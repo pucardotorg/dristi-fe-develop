@@ -7,6 +7,7 @@ import {
   CalendarDaysIcon,
   CheckIcon,
   ChevronsUpDownIcon,
+  ExternalLinkIcon,
   FilePlusIcon,
   FileTextIcon,
   FolderClosedIcon,
@@ -30,6 +31,7 @@ import { resetBulk } from "@/components/bulk/api";
 import { resetSampleDrafts } from "@/lib/filing/sample-drafts";
 import { useTasks } from "@/lib/tasks/store";
 import { BrandGlyph } from "@/components/brand-lockup";
+import { ApproveSettingsRequestsButton } from "@/components/citizen-settings/approve-settings-requests-button";
 import { ConfirmDialog } from "@/components/shell/confirm-dialog";
 import { useAppSearch } from "@/components/shell/app-search";
 import { useChrome } from "@/components/shell/chrome";
@@ -658,6 +660,19 @@ function ProfileFooter() {
                       {tr("appSidebar_joinACaseFromSummons")}
                     </span>
                   </Button>
+                  {/* The lender's case software that files here through the Bulk Filing
+                      API (`src/provakil/`), a demo of its own; it opens beside this one. */}
+                  <Button
+                    asChild
+                    variant="ghost"
+                    className="w-full justify-start font-normal text-muted-foreground"
+                  >
+                    <a href="/provakil" target="_blank" rel="noreferrer">
+                      <ExternalLinkIcon aria-hidden />
+                      <span className="flex-1 text-left">{tr("appSidebar_openProvakilDemo")}</span>
+                    </a>
+                  </Button>
+                  <ApproveSettingsRequestsButton />
                 </div>
 
                 <RailThemePicker />

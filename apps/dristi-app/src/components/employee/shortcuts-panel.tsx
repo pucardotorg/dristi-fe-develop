@@ -44,8 +44,8 @@ export function ShortcutsPanel<T extends PanelShortcut>({
   /** Add one (`id` null) or change it. */
   onSave: (id: string | null, name: string, text: RichTextValue) => void;
   onRemove: (id: string) => void;
-  /** Put this one in the text and go back to it. */
-  onInsert: (entry: T) => void;
+  /** Put this one in the text and go back to it. Without it (Settings) there is no Insert. */
+  onInsert?: (entry: T) => void;
   /** Under the text field: how the text is written. */
   textHint?: React.ReactNode;
   tables?: boolean;
@@ -148,14 +148,16 @@ export function ShortcutsPanel<T extends PanelShortcut>({
                   </p>
                 </div>
                 <div className="flex items-center gap-2 self-end @md:self-auto">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-label={t("shortcutsPanel_insertName", { name: entry.name })}
-                    onClick={() => onInsert(entry)}
-                  >
-                    {t("shortcutsPanel_insert")}
-                  </Button>
+                  {onInsert ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      aria-label={t("shortcutsPanel_insertName", { name: entry.name })}
+                      onClick={() => onInsert(entry)}
+                    >
+                      {t("shortcutsPanel_insert")}
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     variant="ghost"

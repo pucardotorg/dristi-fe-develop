@@ -61,8 +61,8 @@ export function DepositionShortcutsPanel({
   onInsert,
 }: {
   kind: "deposition" | "examination";
-  /** Put this one in the text and go back to it. */
-  onInsert: (entry: DepositionShortcut) => void;
+  /** Put this one in the text and go back to it. Settings, with no statement open, has none. */
+  onInsert?: (entry: DepositionShortcut) => void;
 }) {
   const t = useTranslations();
   const shortcuts = useDepositionShortcuts();

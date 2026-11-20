@@ -77,8 +77,8 @@ export function OrderShortcutsDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Put this one in the order and go back to it. */
-  onInsert: (entry: OrderShortcut) => void;
+  /** Put this one in the order and go back to it. Settings, with no order open, has none. */
+  onInsert?: (entry: OrderShortcut) => void;
 }) {
   const t = useTranslations();
   const shortcuts = useOrderShortcuts();

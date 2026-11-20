@@ -25,6 +25,8 @@ import {
 } from "@/components/ui/select";
 import type { CourtRole } from "@/lib/employee/content";
 import { setCourtSession } from "@/lib/employee/session";
+import { signInCourtroomFor } from "@/lib/employee/court-account-settings";
+import { useCourtAccountSettingsFor } from "@/components/employee/use-court-account-settings";
 import {
   accountFor,
   courtAccounts,
@@ -111,7 +113,13 @@ export function CourtSignInBlock() {
      simply falls back — and a single-room account needs no pick, it lands on its one room.
      No effect syncs this; the fallback is the whole of it. */
   const [courtroomName, setCourtroomName] = React.useState<string | null>(null);
-  const courtroom = courtrooms.find((room) => room.name === courtroomName) ?? courtrooms[0] ?? null;
+  /* Before a pick, the room this account chose in Settings, if it still has it. */
+  const preferred = signInCourtroomFor(
+    useCourtAccountSettingsFor(account?.username ?? ""),
+    courtrooms,
+  );
+  const courtroom =
+    courtrooms.find((room) => room.name === courtroomName) ?? preferred ?? courtrooms[0] ?? null;
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

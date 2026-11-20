@@ -3,13 +3,23 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDownIcon, LogOutIcon, RotateCcwIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  FlaskConicalIcon,
+  LogOutIcon,
+  RotateCcwIcon,
+  SearchIcon,
+  SettingsIcon,
+} from "lucide-react";
 
+import { useCourtAccount } from "@/components/employee/use-court-account";
+import { useCourtAccountSettings } from "@/components/employee/use-court-account-settings";
+import { approveRequests, hasPendingRequests } from "@/lib/employee/court-account-settings";
+import { todayIsoDay } from "@/lib/employee/sign-process";
 import { useCourtRole, useCourtSession } from "@/components/employee/use-court-role";
 import { courtRoleLabel, type CourtRole } from "@/lib/employee/content";
 import { setCourtRole } from "@/lib/employee/court-role";
 import { clearCourtSession } from "@/lib/employee/session";
-import { COURT_ACCOUNTS, courtAccounts } from "@/lib/employee/sign-in";
 import { seatsIn } from "@/lib/employee/seat-roles";
 import {
   COURT_NAV_LINKS,
@@ -30,13 +40,8 @@ import { useCognizanceLayout } from "@/components/employee/use-cognizance-layout
 import type { CognizanceLayout } from "@/lib/employee/cognizance-layout";
 import { useCourtNavLayout } from "@/components/employee/use-court-nav-layout";
 import { useCourtNavShown } from "@/components/employee/use-court-nav-shown";
-import { courtNavRowShown, OPTIONAL_COURT_NAV_ROWS } from "@/lib/employee/nav-shown";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { courtNavRowShown } from "@/lib/employee/nav-shown";
+import { RailTabsMenu } from "@/components/employee/rail-tabs-menu";
 import { useNextHearingEntry } from "@/components/employee/use-next-hearing-entry";
 import { useOrderSigning } from "@/components/employee/use-order-signing";
 import { usePendingOrders } from "@/components/employee/use-pending-orders";
@@ -112,7 +117,6 @@ import { useCourt, useCourtText } from "@/components/court/court-provider";
 import { COURT_IDS, courtProfile, isCourtId } from "@/lib/court/profiles";
 import { ConfirmMark, IrreversibleNote, notify } from "@/components/feedback";
 import { useTranslations } from "next-intl";
-import { translateText } from "@/i18n/translate-text";
 
 /**
  * The court-side navigation rail — the magistrate's own, not the advocate's.
@@ -855,55 +859,16 @@ function CourtRailHeader() {
 }
 
 /**
- * Settings — which seat the court side is being worked from, and which shape its rail
- * takes.
+ * Demo settings — which seat the court side is being worked from, which state's court it
+ * runs as, which demo day it opens on, and which shape its rail takes.
  *
- * It used to be a dead control with a tooltip saying so, because there is no court
- * settings route: the one `/settings` this app has belongs to the citizen half, and a
- * stub route would have been a promise this branch cannot keep. That is still true, and
- * this is still not a route — it is a menu, because what the court side actually has to
- * set is small enough to answer in place.
+ * Internal demo controls, not a product setting. They sat behind the rail's gear while
+ * the court side had no Settings page; once it did, the gear became Settings (owner,
+ * 2026-11-20) and these moved to the account menu, one click from wherever a demo is.
  *
- * **Four seats** (`COURT_SEATS`) — the same four `/employee/login` signs in to, so the
- * menu can always name the seat the person arrived in. Same rail, same queues, same
- * screens, nothing granted
- * and nothing hidden; what differs is what a cause-list row offers — the bench's session
- * controls, or a row that ends at its order (`court-role.ts`). Beyond the sitting, what a
- * typist's work is as against a bench clerk's comes from product, and this build must not
- * answer that by quietly showing a different app. The menu is honest by being small.
- *
- * **Rail layout** (`nav-layout.ts`) — four shapes for the same rail, kept side by side
- * (owner, 2026-09-21 and 2026-09-23) rather than settled on one: "All queues" is the
- * default and shows every queue with no disclosures at all; "Grouped by type" is the rail
- * as it was, four disclosures with one open at a time; "Today's actions" keeps hearings a
- * tab of its own and folds the rest into one row; "Today's schedule" folds hearings in
- * with that same rest instead — see `courtNavRowsFor`. A second section rather than a
- * second control, because both are one person's preference about how their own rail looks,
- * not two different kinds of setting.
- *
- * **Take cognizance** (`cognizance-layout.ts`) — a third, narrower preference: whether
- * that one row keeps its reference-split queues as tabs inside one screen (today's
- * built default) or gives each its own row under it (owner, 2026-09-26, added as a
- * setting rather than a replacement — see `courtNavGroupsFor`). Its own section rather
- * than folded into Rail layout, because it answers a different question — the shape of
- * one row, not the shape of the whole rail — and the two must stay choosable
- * independently of each other.
- *
- * **Court** — which state's court the whole app runs as (`lib/court/profiles.ts`). The
- * same choice as the court icon on the advocate's Settings page (`CourtSwitch`), through
- * the same provider: the court side has no settings page to hold it, and a demo moves
- * between the two halves without signing out.
- *
- * All four sections are radio groups rather than plain items: each is one mutually
- * exclusive answer, and the menu has to show which one is live without being opened
- * twice. `w-auto min-w-48` because the primitive otherwise inherits the trigger's
- * width, and a 40px trigger would pinch "Bench clerk" to a column of letters.
- *
- * The tooltip stays, and now names the control rather than excusing it. Its trigger
- * wraps the menu's so one button carries both — the hover name and the click.
- *
- * It leaves with the labels when the rail folds. A strip has room for one mark at its
- * foot, and that mark is the person.
+ * The seats offered are the state's (`seatsIn`), the same ones `/employee/login` signs in
+ * to, so the dialog can always name the seat the person arrived in. Choosing a seat
+ * changes what a row offers, never what the rail grants (`court-role.ts`).
  */
 /** One small setting in the pop-up's "More settings": a label and a select. */
 type MoreSetting = {
@@ -914,7 +879,13 @@ type MoreSetting = {
   onChange: (value: string) => void;
 };
 
-function CourtSettingsControl() {
+function DemoSettingsDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useTranslations();
   const seat = useCourtRole();
   const { court, setCourt } = useCourt();
@@ -922,8 +893,7 @@ function CourtSettingsControl() {
   const [cognizanceLayout, setCognizanceLayout] = useCognizanceLayout();
   const [nextHearingEntry, setNextHearingEntry] = useNextHearingEntry();
   const demoSeed = useDemoSeed();
-  const [shown, setShown] = useCourtNavShown();
-  const [open, setOpen] = React.useState(false);
+  const [accountSettings, updateAccountSettings] = useCourtAccountSettings();
   const [confirmReset, setConfirmReset] = React.useState(false);
 
   /* Everything but the seat and the court (owner, 2026-10-15: a pop-up "so we can keep
@@ -987,27 +957,11 @@ function CourtSettingsControl() {
 
   return (
     <>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={t("employeeNav_courtSettings")}
-            onClick={() => setOpen(true)}
-            className={`${RAIL_ICON_BUTTON} group-data-[collapsible=icon]:hidden`}
-          >
-            <SettingsIcon aria-hidden />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="top">{t("employeeNav_courtSettings")}</TooltipContent>
-      </Tooltip>
-
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-title-s font-semibold">
-              {t("employeeNav_courtSettings")}
+              {t("employeeNav_demoSettings")}
             </DialogTitle>
             <DialogDescription className="text-body-compact">
               {t("employeeNav_changesApplyAtOnceInThis")}
@@ -1103,40 +1057,23 @@ function CourtSettingsControl() {
                 >
                   {t("employeeNav_tabsToShow")}
                 </Label>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      id="settings-tabs-shown"
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="w-full justify-between font-normal"
-                    >
-                      {t("employeeNav_lengthOfLength2Shown", {
-                        length: String(shown.length),
-                        length2: String(OPTIONAL_COURT_NAV_ROWS.length),
-                      })}
-                      <ChevronDownIcon aria-hidden className="text-muted-foreground" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-56">
-                    {OPTIONAL_COURT_NAV_ROWS.map((row) => (
-                      <DropdownMenuCheckboxItem
-                        key={row.id}
-                        checked={shown.includes(row.id)}
-                        onSelect={(event) => event.preventDefault()}
-                        onCheckedChange={(checked) =>
-                          setShown(
-                            checked ? [...shown, row.id] : shown.filter((id) => id !== row.id),
-                          )
-                        }
-                      >
-                        {translateText(t, row.label)}
-                      </DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <RailTabsMenu id="settings-tabs-shown" className="w-full" />
               </div>
+              {/* Stands in for the court approving this login's Settings requests: a
+                  staff record is changed by the establishment, never by the person. */}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="w-fit px-2"
+                disabled={!hasPendingRequests(accountSettings)}
+                onClick={() => {
+                  updateAccountSettings((current) => approveRequests(current, todayIsoDay()));
+                  notify.success(t("employeeNav_settingsRequestsApproved"));
+                }}
+              >
+                {t("employeeNav_approveSettingsRequests")}
+              </Button>
               {/* A demo control, last and apart: everything filed and drafted in this
                   browser goes, so it asks first (owner, 2026-10-14). */}
               <Button
@@ -1204,12 +1141,13 @@ function CourtSettingsControl() {
  */
 function CourtIdentityFooter() {
   const t = useTranslations();
-  const role = useCourtRole();
-  const { court: state } = useCourt();
   const router = useRouter();
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [demoOpen, setDemoOpen] = React.useState(false);
+  const onSettings = usePathname() === "/employee/settings";
   /* The username alone (owner, 2026-10-14) — the live seat's, so switching the seat
      in settings changes it too. In P&H it is the seat's own name ("reader"). */
-  const username = (courtAccounts(state)[role] ?? COURT_ACCOUNTS[role]).username;
+  const { username } = useCourtAccount();
   /* The settings control leaves the layout with the labels, so folding while it holds
      focus drops the keyboard the same way a section's rows do. Its fallback is the fold
      control — the one thing that caused the change and is on screen either side of it,
@@ -1228,7 +1166,7 @@ function CourtIdentityFooter() {
       {...handoff}
       className={`flex items-center gap-1 border-t ${RAIL_SEAM} p-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0`}
     >
-      <Popover>
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
         <PopoverTrigger asChild>
           <SidebarMenuButton
             className={`${RAIL_ROW} h-auto min-h-12 flex-1 py-2 group-data-[collapsible=icon]:min-h-0 group-data-[collapsible=icon]:flex-none`}
@@ -1250,13 +1188,46 @@ function CourtIdentityFooter() {
           </SidebarMenuButton>
         </PopoverTrigger>
         <PopoverContent side="top" align="start" collisionPadding={16} className="w-56 p-2">
+          {/* The demo's switchboard (seat, state, sample data), moved off the gear when
+              the gear became Settings (owner, 2026-11-20). */}
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={() => {
+              setMenuOpen(false);
+              setDemoOpen(true);
+            }}
+          >
+            <FlaskConicalIcon aria-hidden />
+            <span className="flex-1 text-left">{t("employeeNav_demoSettings")}</span>
+          </Button>
           <Button variant="ghost" className="w-full justify-start" onClick={onSignOut}>
             <LogOutIcon aria-hidden />
             <span className="flex-1 text-left">{t("employeeNav_signOut")}</span>
           </Button>
         </PopoverContent>
       </Popover>
-      <CourtSettingsControl />
+      {/* Personal Settings: the gear, never a rail tab (owner, 2026-11-20). */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            asChild
+            className={`${RAIL_ICON_BUTTON} group-data-[collapsible=icon]:hidden`}
+          >
+            <Link
+              href="/employee/settings"
+              aria-label={t("employeeNav_settings")}
+              aria-current={onSettings ? "page" : undefined}
+            >
+              <SettingsIcon aria-hidden />
+            </Link>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="top">{t("employeeNav_settings")}</TooltipContent>
+      </Tooltip>
+      <DemoSettingsDialog open={demoOpen} onOpenChange={setDemoOpen} />
     </div>
   );
 }

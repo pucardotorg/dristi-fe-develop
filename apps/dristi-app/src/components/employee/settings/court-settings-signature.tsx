@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { dscExpired } from "@/lib/employee/court-account-settings";
 import { formatListingDate } from "@/lib/employee/hearings";
 import { todayIsoDay } from "@/lib/employee/sign-process";
+import { CourtSettingsSignatureAction } from "./court-settings-signature-action";
 
 /**
  * A DSC for signing in bulk (SGN-05), for a seat that signs. The method is still chosen
@@ -21,9 +22,9 @@ export function CourtSettingsSignature() {
   const dsc = settings.dsc;
   if (!dsc) {
     return (
-      <SettingsCard>
+      <SettingsCard action={<CourtSettingsSignatureAction />}>
         <SettingsRow
-          label={t("courtSettingsSignature_dsc")}
+          label={t("courtSettingsSignature_status")}
           description={t("courtSettingsSignature_neededToSignInBulk")}
         >
           <span className="text-muted-foreground">{t("courtSettingsSignature_notSetUp")}</span>
@@ -33,7 +34,7 @@ export function CourtSettingsSignature() {
   }
   const expired = dscExpired(dsc, todayIsoDay());
   return (
-    <SettingsCard>
+    <SettingsCard action={<CourtSettingsSignatureAction />}>
       <SettingsRow label={t("courtSettingsSignature_status")}>
         <Badge variant={expired ? "destructive" : "success"}>
           {expired ? t("courtSettingsSignature_expired") : t("courtSettingsSignature_ready")}

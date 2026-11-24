@@ -5,24 +5,22 @@
  * `today`, so the rules are testable without a browser. The browser store is
  * `court-account-settings-store.ts`.
  *
- * **Requests, not edits.** A court login cannot change its own name, designation,
- * courtrooms or roles: the establishment does, in its staff records ("There is no
- * self-service", RLE-03, REG-38). Settings sends a request, shows it pending, and lets the
- * person withdraw it. Approving is the court's act; the demo stands in for it.
+ * **Requests, not edits.** A court login cannot change its own courtrooms or roles: the
+ * establishment does, in its staff records ("There is no self-service", RLE-03, REG-38).
+ * Settings sends a request, shows it pending, and lets the person withdraw it. Approving
+ * is the court's act; the demo stands in for it. Name and designation are read-only, with
+ * no request at all (design review, 2026-11-20).
  */
 
 import type { Courtroom } from "./sign-in";
 
-export type SettingsRequestKind = "profile" | "access";
-export type ProfileField = "name" | "designation";
+export type SettingsRequestKind = "access";
 export type SettingsRequestStatus = "pending" | "approved" | "withdrawn";
 
 export type SettingsRequest = {
   id: string;
   kind: SettingsRequestKind;
-  /** Which profile detail, for a profile request. */
-  field?: ProfileField;
-  /** The new value, or for an access request what should change. */
+  /** What should change. */
   value: string;
   reason: string;
   sentOn: string;
@@ -60,20 +58,15 @@ export type ProblemReport = {
 
 export type CourtAccountSettings = {
   requests: readonly SettingsRequest[];
-  /** What an approved profile request changed. */
-  name?: string;
-  designation?: string;
   /** The courtroom sign-in opens on, for an account with more than one. */
   signInCourtroom?: string;
   passwordChangedOn?: string;
   dsc?: DscCertificate;
-  emailUpdates: boolean;
   reports: readonly ProblemReport[];
 };
 
 export const EMPTY_COURT_ACCOUNT_SETTINGS: CourtAccountSettings = Object.freeze({
   requests: [],
-  emailUpdates: false,
   reports: [],
 });
 
@@ -91,17 +84,12 @@ export function pendingRequest(
 export type RequestStatus =
   { state: "pending"; request: SettingsRequest } | { state: "changed"; on: string };
 
-/**
- * The status to show beside a detail. A profile detail shows only the requests that name
- * it; courtrooms and roles show any request of their kind.
- */
+/** The status to show under what a request would change. */
 export function requestStatus(
   settings: CourtAccountSettings,
   kind: SettingsRequestKind,
-  field?: ProfileField,
 ): RequestStatus | undefined {
-  const about = (request: SettingsRequest) =>
-    request.kind === kind && (field === undefined || request.field === field);
+  const about = (request: SettingsRequest) => request.kind === kind;
   const pending = settings.requests.find(
     (request) => about(request) && request.status === "pending",
   );
@@ -114,7 +102,6 @@ export function requestStatus(
 
 export type RequestInput = {
   kind: SettingsRequestKind;
-  field?: ProfileField;
   value: string;
   reason: string;
 };
@@ -129,7 +116,6 @@ export function sendRequest(
   const request: SettingsRequest = {
     id: `${input.kind}-${settings.requests.length + 1}`,
     kind: input.kind,
-    ...(input.kind === "profile" ? { field: input.field ?? "name" } : {}),
     value: input.value.trim(),
     reason: input.reason.trim(),
     sentOn: today,
@@ -154,22 +140,15 @@ export function withdrawRequest(
 }
 
 /**
- * The court approves every pending request. A profile request's new value takes effect;
- * an access request changes the staff record, which this build does not hold, so it is
- * marked approved and nothing else moves.
+ * The court approves every pending request. An access request changes the staff record,
+ * which this build does not hold, so it is marked approved and nothing else moves.
  */
 export function approveRequests(
   settings: CourtAccountSettings,
   today: string,
 ): CourtAccountSettings {
-  let next: CourtAccountSettings = { ...settings };
-  for (const request of settings.requests) {
-    if (request.status !== "pending" || request.kind !== "profile") continue;
-    if (request.field === "designation") next = { ...next, designation: request.value };
-    else next = { ...next, name: request.value };
-  }
   return {
-    ...next,
+    ...settings,
     requests: settings.requests.map((request) =>
       request.status === "pending" ? { ...request, status: "approved", decidedOn: today } : request,
     ),

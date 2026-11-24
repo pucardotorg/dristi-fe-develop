@@ -18,6 +18,12 @@ export const SECOND_LANGUAGE: SecondLanguage = "hi";
  */
 export const SECOND_LANGUAGES: readonly SecondLanguage[] = ["hi", "gu", "pa"];
 
+/**
+ * Every language a person can read the app in, English first: what Settings lays out in
+ * one row, so all of them show at once (owner, 2026-11-25).
+ */
+export const LANGUAGE_CHOICES: readonly ("en" | SecondLanguage)[] = ["en", ...SECOND_LANGUAGES];
+
 /** Each language named in its own script, so it is findable by someone who reads only that. */
 export const LANGUAGE_NAME: Record<"en" | SecondLanguage, string> = {
   en: "English",

@@ -21,8 +21,8 @@ import { CourtSettingsDscDialog } from "./court-settings-dsc-dialog";
 import { focusCourtSettingsHeading } from "./court-settings-heading";
 
 /**
- * Beside the Digital signature heading. With no DSC, setting one up is the section's one
- * action; with one, it is replaced or removed. One DSC per login.
+ * In the DSC card's header. With no DSC, setting one up is the card's one action; with
+ * one, it is replaced or removed. One DSC per login.
  */
 export function CourtSettingsSignatureAction() {
   const t = useTranslations();
@@ -53,7 +53,7 @@ export function CourtSettingsSignatureAction() {
           </Button>
         </>
       ) : (
-        <Button type="button" onClick={() => setSettingUp(true)}>
+        <Button type="button" variant="outline" onClick={() => setSettingUp(true)}>
           {t("courtSettingsSignatureAction_setUpDsc")}
         </Button>
       )}

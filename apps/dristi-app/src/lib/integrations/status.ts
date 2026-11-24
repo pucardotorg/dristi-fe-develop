@@ -1,0 +1,68 @@
+/**
+ * Whether each outside service the app depends on is working, as Settings shows it.
+ *
+ * Pure: the list comes from `repository.ts`, which stands in for the integrations health
+ * feed (the Kerala Services Status dashboard) until a real one is wired.
+ */
+
+export type IntegrationId = "email" | "e-payment" | "e-sign" | "icops" | "sms";
+
+/** Working; working but slow or failing some calls; not working at all. */
+export type IntegrationState = "operational" | "degraded" | "down";
+
+export type IntegrationStatus = {
+  id: IntegrationId;
+  state: IntegrationState;
+  /** When the feed last checked it, as an ISO timestamp. */
+  checkedAt: string;
+};
+
+export type StatusSummary = {
+  total: number;
+  operational: number;
+  degraded: number;
+  down: number;
+};
+
+const ATTENTION: Record<IntegrationState, number> = { down: 0, degraded: 1, operational: 2 };
+
+/** Problems first, so a service that is down is the first row anyone reads. */
+export function byAttention(list: readonly IntegrationStatus[]): IntegrationStatus[] {
+  return [...list].sort((a, b) => ATTENTION[a.state] - ATTENTION[b.state]);
+}
+
+export function summarise(list: readonly IntegrationStatus[]): StatusSummary {
+  const count = (state: IntegrationState) => list.filter((item) => item.state === state).length;
+  return {
+    total: list.length,
+    operational: count("operational"),
+    degraded: count("degraded"),
+    down: count("down"),
+  };
+}
+
+/** The state the whole list is in: its worst service. */
+export function overallState(summary: StatusSummary): IntegrationState {
+  if (summary.down > 0) return "down";
+  if (summary.degraded > 0) return "degraded";
+  return "operational";
+}
+
+/** The most recent check across the list. */
+export function lastChecked(list: readonly IntegrationStatus[]): string | undefined {
+  return list.reduce<string | undefined>(
+    (latest, item) => (!latest || item.checkedAt > latest ? item.checkedAt : latest),
+    undefined,
+  );
+}
+
+const IST_TIME = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+
+/** "1:00 AM": the dashboard shows times in IST, so Settings does too. */
+export function formatCheckedTime(iso: string): string {
+  return IST_TIME.format(new Date(iso));
+}

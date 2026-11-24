@@ -43,9 +43,7 @@ export function CourtSettingsRequestStatus({ status, className }: CourtSettingsR
     >
       <Badge variant="warning">{t("courtSettingsRequestStatus_changeRequested")}</Badge>
       <span className="wrap-break-word">
-        {request.kind === "profile"
-          ? t("courtSettingsRequestStatus_toValueSentOnDate", { value: request.value, date })
-          : t("courtSettingsRequestStatus_valueSentOnDate", { value: request.value, date })}
+        {t("courtSettingsRequestStatus_valueSentOnDate", { value: request.value, date })}
       </span>
       <Button
         type="button"

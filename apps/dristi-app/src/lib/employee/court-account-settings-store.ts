@@ -37,7 +37,7 @@ function isRequest(value: unknown): value is SettingsRequest {
   if (!r) return false;
   return (
     isString(r.id) &&
-    (r.kind === "profile" || r.kind === "access") &&
+    r.kind === "access" &&
     isString(r.value) &&
     isString(r.reason) &&
     isString(r.sentOn) &&
@@ -65,9 +65,6 @@ function parseOne(value: unknown): CourtAccountSettings {
   return {
     requests: Array.isArray(v.requests) ? v.requests.filter(isRequest) : [],
     reports: Array.isArray(v.reports) ? v.reports.filter(isReport) : [],
-    emailUpdates: v.emailUpdates === true,
-    ...(isString(v.name) ? { name: v.name } : {}),
-    ...(isString(v.designation) ? { designation: v.designation } : {}),
     ...(isString(v.signInCourtroom) ? { signInCourtroom: v.signInCourtroom } : {}),
     ...(isString(v.passwordChangedOn) ? { passwordChangedOn: v.passwordChangedOn } : {}),
     ...(dsc &&

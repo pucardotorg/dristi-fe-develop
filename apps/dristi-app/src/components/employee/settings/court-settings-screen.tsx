@@ -1,12 +1,16 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ActivityIcon,
+  ArrowUpRightIcon,
   KeyboardIcon,
   LandmarkIcon,
   LifeBuoyIcon,
-  PanelsTopLeftIcon,
+  LockKeyholeIcon,
+  MessageSquareWarningIcon,
   PenLineIcon,
   ScaleIcon,
   ShieldCheckIcon,
@@ -17,33 +21,30 @@ import {
 import { useTranslations } from "next-intl";
 
 import { useCourt } from "@/components/court/court-provider";
-import { useCourtProfile } from "@/components/employee/use-court-account-settings";
 import { useCourtRole } from "@/components/employee/use-court-role";
-import { PAGE_GUTTER, PAGE_SUBTITLE, PAGE_TITLE } from "@/components/shell/page-frame";
+
+import { SettingsIntegrations } from "@/components/settings/settings-integrations";
+import { PAGE_GUTTER, PAGE_TITLE } from "@/components/shell/page-frame";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   COURT_SETTINGS_GROUP_LABEL,
   COURT_SETTINGS_GROUPS,
+  COURT_SETTINGS_LINKS,
   courtSettingsSectionFor,
   courtSettingsSections,
+  type CourtSettingsLink,
   type CourtSettingsSectionId,
 } from "@/lib/employee/court-settings";
 import { cn } from "@/lib/utils";
 
 import { CourtSettingsCourtrooms } from "./court-settings-courtrooms";
 import { COURT_SETTINGS_HEADING_ID } from "./court-settings-heading";
-import { CourtSettingsHelp } from "./court-settings-help";
-import { CourtSettingsHelpAction } from "./court-settings-help-action";
-import { CourtSettingsLegal } from "./court-settings-legal";
+import { CourtSettingsReport } from "./court-settings-report";
 import { CourtSettingsPreferences } from "./court-settings-preferences";
 import { CourtSettingsProfile } from "./court-settings-profile";
-import { CourtSettingsRequestAction } from "./court-settings-request-action";
 import { CourtSettingsSecurity } from "./court-settings-security";
-import { CourtSettingsSecurityAction } from "./court-settings-security-action";
 import { CourtSettingsShortcuts } from "./court-settings-shortcuts";
 import { CourtSettingsSignature } from "./court-settings-signature";
-import { CourtSettingsSignatureAction } from "./court-settings-signature-action";
-import { CourtSettingsWorkspace } from "./court-settings-workspace";
 
 const SECTION_ICON: Record<CourtSettingsSectionId, LucideIcon> = {
   profile: UserRoundIcon,
@@ -52,9 +53,14 @@ const SECTION_ICON: Record<CourtSettingsSectionId, LucideIcon> = {
   signature: PenLineIcon,
   preferences: SlidersHorizontalIcon,
   shortcuts: KeyboardIcon,
-  workspace: PanelsTopLeftIcon,
-  help: LifeBuoyIcon,
-  legal: ScaleIcon,
+  report: MessageSquareWarningIcon,
+  integrations: ActivityIcon,
+};
+
+const LINK_ICON: Record<CourtSettingsLink["id"], LucideIcon> = {
+  support: LifeBuoyIcon,
+  terms: ScaleIcon,
+  privacy: LockKeyholeIcon,
 };
 
 const SECTION_BODY: Record<CourtSettingsSectionId, () => React.ReactNode> = {
@@ -64,19 +70,16 @@ const SECTION_BODY: Record<CourtSettingsSectionId, () => React.ReactNode> = {
   signature: () => <CourtSettingsSignature />,
   preferences: () => <CourtSettingsPreferences />,
   shortcuts: () => <CourtSettingsShortcuts />,
-  workspace: () => <CourtSettingsWorkspace />,
-  help: () => <CourtSettingsHelp />,
-  legal: () => <CourtSettingsLegal />,
+  report: () => <CourtSettingsReport />,
+  integrations: () => <SettingsIntegrations />,
 };
 
-/* What acts on a whole section sits level with its heading. */
-const SECTION_ACTION: Partial<Record<CourtSettingsSectionId, () => React.ReactNode>> = {
-  profile: () => <CourtSettingsRequestAction kind="profile" />,
-  courtrooms: () => <CourtSettingsRequestAction kind="access" />,
-  security: () => <CourtSettingsSecurityAction />,
-  signature: () => <CourtSettingsSignatureAction />,
-  help: () => <CourtSettingsHelpAction />,
-};
+/* A menu row, whether it opens a section or another page. */
+const MENU_ROW =
+  "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-body-compact font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
+
+/* The phone select's value for a menu item that leaves Settings. */
+const LINK_OPTION = "link:";
 
 type CourtSettingsScreenProps = {
   /** `?section=` from the URL, so a link can open one section. */
@@ -85,9 +88,10 @@ type CourtSettingsScreenProps = {
 
 /**
  * Personal Settings for a court login, reached from the gear at the rail's foot — never
- * a rail tab (owner, 2026-11-20). A grouped menu beside the page, one section at a
- * time (the Settings design's round 1). Below `md` the menu becomes a select above the
- * section, so a phone never scrolls sideways.
+ * a rail tab (owner, 2026-11-20). One section at a time beside a grouped menu, a hairline
+ * between them, on the page's own ground (fix list CL1b, D2; the main rail folds).
+ * Below `md` the menu becomes a select above the section, so a phone never scrolls
+ * sideways.
  */
 export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps) {
   const t = useTranslations();
@@ -95,7 +99,6 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
   const pathname = usePathname();
   const seat = useCourtRole();
   const { court } = useCourt();
-  const profile = useCourtProfile();
   const sections = courtSettingsSections(seat, court);
   const [requested, setRequested] = React.useState(initialSection);
   const current = courtSettingsSectionFor(requested, sections);
@@ -108,54 +111,64 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
 
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-6", PAGE_GUTTER)}>
-      <header className="flex flex-col gap-1">
-        <h1 className={PAGE_TITLE}>{t("courtSettingsScreen_settings")}</h1>
-        <p className={PAGE_SUBTITLE}>
-          {t("courtSettingsScreen_nameDesignation", {
-            name: profile.name,
-            designation: profile.designation,
-          })}
-        </p>
-      </header>
+      {/* No subtitle: the name is in the rail and the details are in Profile. */}
+      <h1 className={PAGE_TITLE}>{t("courtSettingsScreen_settings")}</h1>
 
-      <div className="flex min-w-0 flex-col gap-6 md:flex-row md:items-start md:gap-8">
+      {/* One hairline between the menu and the section and nothing else: the page keeps
+          its one ground (fix list CL1b, D2). */}
+      <div className="flex min-w-0 flex-col gap-6 md:flex-row md:items-stretch md:gap-8">
         <nav
           aria-label={t("courtSettingsScreen_settings")}
-          className="hidden w-60 shrink-0 flex-col gap-6 md:sticky md:top-(--chrome-sticky-top) md:flex"
+          className="hidden w-60 shrink-0 border-r border-hairline pr-6 md:block"
         >
-          {COURT_SETTINGS_GROUPS.map((group) => {
-            const inGroup = sections.filter((section) => section.group === group);
-            if (inGroup.length === 0) return null;
-            return (
-              <div key={group} className="flex flex-col gap-1">
-                <p className="px-3 pb-1 text-caption font-semibold text-muted-foreground">
-                  {t(COURT_SETTINGS_GROUP_LABEL[group])}
-                </p>
-                <ul className="flex flex-col gap-0.5">
-                  {inGroup.map((section) => {
-                    const Icon = SECTION_ICON[section.id];
-                    const isCurrent = section.id === current;
-                    return (
-                      <li key={section.id}>
-                        <button
-                          type="button"
-                          aria-current={isCurrent ? "page" : undefined}
-                          onClick={() => open(section.id)}
-                          className={cn(
-                            "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-body-compact font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
-                            isCurrent ? "bg-accent text-foreground" : "text-muted-foreground",
-                          )}
-                        >
-                          <Icon aria-hidden className="size-4 shrink-0" />
-                          <span className="min-w-0 flex-1">{t(section.label)}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
+          <div className="flex flex-col gap-6 md:sticky md:top-(--chrome-sticky-top)">
+            {COURT_SETTINGS_GROUPS.map((group) => {
+              const inGroup = sections.filter((section) => section.group === group);
+              const links = COURT_SETTINGS_LINKS.filter((link) => link.group === group);
+              if (inGroup.length === 0 && links.length === 0) return null;
+              return (
+                <div key={group} className="flex flex-col gap-1">
+                  <p className="px-3 pb-1 text-caption font-semibold text-muted-foreground">
+                    {t(COURT_SETTINGS_GROUP_LABEL[group])}
+                  </p>
+                  <ul className="flex flex-col gap-0.5">
+                    {inGroup.map((section) => {
+                      const Icon = SECTION_ICON[section.id];
+                      const isCurrent = section.id === current;
+                      return (
+                        <li key={section.id}>
+                          <button
+                            type="button"
+                            aria-current={isCurrent ? "page" : undefined}
+                            onClick={() => open(section.id)}
+                            className={cn(
+                              MENU_ROW,
+                              isCurrent ? "bg-accent text-foreground" : "text-muted-foreground",
+                            )}
+                          >
+                            <Icon aria-hidden className="size-4 shrink-0" />
+                            <span className="min-w-0 flex-1">{t(section.label)}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                    {links.map((link) => {
+                      const Icon = LINK_ICON[link.id];
+                      return (
+                        <li key={link.id}>
+                          <Link href={link.href} className={cn(MENU_ROW, "text-muted-foreground")}>
+                            <Icon aria-hidden className="size-4 shrink-0" />
+                            <span className="min-w-0 flex-1">{t(link.label)}</span>
+                            <ArrowUpRightIcon aria-hidden className="size-4 shrink-0" />
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
         </nav>
 
         <NativeSelect
@@ -163,7 +176,13 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
           aria-label={t("courtSettingsScreen_section")}
           value={current}
           onChange={(event) => {
-            const chosen = sections.find((section) => section.id === event.target.value);
+            const { value } = event.target;
+            const link = COURT_SETTINGS_LINKS.find((item) => LINK_OPTION + item.id === value);
+            if (link) {
+              router.push(link.href);
+              return;
+            }
+            const chosen = sections.find((section) => section.id === value);
             if (chosen) open(chosen.id);
           }}
         >
@@ -176,24 +195,28 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
                     {t(section.label)}
                   </NativeSelectOption>
                 ))}
+              {COURT_SETTINGS_LINKS.filter((link) => link.group === group).map((link) => (
+                <NativeSelectOption key={link.id} value={LINK_OPTION + link.id}>
+                  {`${t(link.label)} ↗`}
+                </NativeSelectOption>
+              ))}
             </optgroup>
           ))}
         </NativeSelect>
 
         <section
           aria-labelledby={COURT_SETTINGS_HEADING_ID}
-          className="flex min-w-0 max-w-3xl flex-1 flex-col gap-6"
+          className="flex min-w-0 flex-1 flex-col gap-6"
         >
-          <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <h2
-              id={COURT_SETTINGS_HEADING_ID}
-              tabIndex={-1}
-              className="text-title-s font-semibold outline-none"
-            >
-              {t(currentSection.label)}
-            </h2>
-            {SECTION_ACTION[current]?.()}
-          </div>
+          {/* Nothing beside the heading: each action sits in the header of the card it
+              changes (fix list C1, D6). */}
+          <h2
+            id={COURT_SETTINGS_HEADING_ID}
+            tabIndex={-1}
+            className="text-title-s font-semibold outline-none"
+          >
+            {t(currentSection.label)}
+          </h2>
           {SECTION_BODY[current]()}
         </section>
       </div>

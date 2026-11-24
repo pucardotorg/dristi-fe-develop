@@ -17,9 +17,11 @@ export function SettingsControlRow({ title, description, children }: SettingsCon
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 first:pt-0 last:pb-0">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-body font-medium text-pretty">{title}</span>
+        <span className="text-body-compact font-medium text-pretty">{title}</span>
         {description ? (
-          <span className="text-body-compact text-pretty text-muted-foreground">{description}</span>
+          <span className="text-caption font-normal text-pretty text-muted-foreground">
+            {description}
+          </span>
         ) : null}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>

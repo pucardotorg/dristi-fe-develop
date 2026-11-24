@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 
 import { CourtSettingsReportDialog } from "./court-settings-report-dialog";
 
-/** Beside the Help & support heading: the section's one action. */
+/** At the foot of the reports card: sends a new report to the list above it. */
 export function CourtSettingsHelpAction() {
   const t = useTranslations();
   const [reporting, setReporting] = React.useState(false);
   return (
     <>
-      <Button type="button" onClick={() => setReporting(true)}>
+      <Button type="button" variant="outline" onClick={() => setReporting(true)}>
         {t("courtSettingsHelpAction_reportAProblem")}
       </Button>
       <CourtSettingsReportDialog open={reporting} onOpenChange={setReporting} />

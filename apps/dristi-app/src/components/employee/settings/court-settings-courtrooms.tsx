@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useTranslations } from "next-intl";
 
 import { useCourt } from "@/components/court/court-provider";
@@ -10,7 +11,6 @@ import { notify } from "@/components/feedback";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsControlRow } from "@/components/settings/settings-control-row";
 import { SettingsRow } from "@/components/settings/settings-row";
-import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -19,11 +19,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { requestStatus, signInCourtroomFor } from "@/lib/employee/court-account-settings";
-import { STAFF_ROLE_LABEL } from "@/lib/employee/court-settings";
+import { ROLE_AREA_LABEL, rolesByArea, STAFF_ROLE_LABEL } from "@/lib/employee/court-settings";
 import { rolesOf } from "@/lib/employee/seat-roles";
 import { courtroomsFor } from "@/lib/employee/sign-in";
 
 import { CourtSettingsRequestStatus } from "./court-settings-request-status";
+import { CourtSettingsRequestAction } from "./court-settings-request-action";
+import { CourtSettingsManagedNote } from "./court-settings-managed-note";
 
 /**
  * The courtrooms this login is mapped to and the roles it holds there — what decides what
@@ -43,7 +45,10 @@ export function CourtSettingsCourtrooms() {
   const status = requestStatus(settings, "access");
   return (
     <>
-      <SettingsCard>
+      <SettingsCard
+        action={<CourtSettingsRequestAction kind="access" />}
+        note={<CourtSettingsManagedNote />}
+      >
         <SettingsRow
           alignTop
           label={
@@ -59,13 +64,20 @@ export function CourtSettingsCourtrooms() {
           </ul>
         </SettingsRow>
         <SettingsRow alignTop label={t("courtSettingsCourtrooms_roles")}>
-          <ul className="flex flex-wrap gap-1.5 pt-0.5">
-            {roles.map((role) => (
-              <li key={role}>
-                <Badge variant="secondary">{t(STAFF_ROLE_LABEL[role])}</Badge>
-              </li>
+          {/* Plain text in areas, not chips: chips read as tags to click, and ten of them
+              in one pile could not be scanned (owner, 2026-11-25). */}
+          <dl className="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 border-l border-hairline pl-3 sm:mt-0 sm:border-l-0 sm:pl-0">
+            {rolesByArea(roles).map((group) => (
+              <React.Fragment key={group.area}>
+                <dt className="text-body-compact text-muted-foreground">
+                  {t(ROLE_AREA_LABEL[group.area])}
+                </dt>
+                <dd className="text-body-compact">
+                  {group.roles.map((role) => t(STAFF_ROLE_LABEL[role])).join(", ")}
+                </dd>
+              </React.Fragment>
             ))}
-          </ul>
+          </dl>
         </SettingsRow>
         {/* Not about one row: it may touch rooms, roles or both. */}
         {status ? (

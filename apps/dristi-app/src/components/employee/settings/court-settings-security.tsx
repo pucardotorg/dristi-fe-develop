@@ -6,6 +6,7 @@ import { useCourtAccountSettings } from "@/components/employee/use-court-account
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsRow } from "@/components/settings/settings-row";
 import { formatListingDate } from "@/lib/employee/hearings";
+import { CourtSettingsSecurityAction } from "./court-settings-security-action";
 
 /**
  * A court login signs in with a username and password; the first password is emailed
@@ -16,17 +17,15 @@ export function CourtSettingsSecurity() {
   const t = useTranslations();
   const [settings] = useCourtAccountSettings();
   return (
-    <SettingsCard>
+    <SettingsCard action={<CourtSettingsSecurityAction />}>
       <SettingsRow label={t("courtSettingsSecurity_signIn")}>
         {t("courtSettingsSecurity_usernameAndPassword")}
       </SettingsRow>
-      <SettingsRow label={t("courtSettingsSecurity_password")}>
+      <SettingsRow label={t("courtSettingsSecurity_lastChanged")}>
         {settings.passwordChangedOn ? (
-          t("courtSettingsSecurity_changedOnDate", {
-            date: formatListingDate(settings.passwordChangedOn),
-          })
+          formatListingDate(settings.passwordChangedOn)
         ) : (
-          <span className="text-muted-foreground">{t("courtSettingsSecurity_neverChanged")}</span>
+          <span className="text-muted-foreground">{t("courtSettingsSecurity_never")}</span>
         )}
       </SettingsRow>
     </SettingsCard>

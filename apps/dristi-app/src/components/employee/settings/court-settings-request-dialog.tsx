@@ -14,15 +14,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel, FieldSet, FieldLegend } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  sendRequest,
-  type ProfileField,
-  type SettingsRequestKind,
-} from "@/lib/employee/court-account-settings";
+import { sendRequest, type SettingsRequestKind } from "@/lib/employee/court-account-settings";
 import { todayIsoDay } from "@/lib/employee/sign-process";
 
 import { focusCourtSettingsHeading } from "./court-settings-heading";
@@ -34,8 +28,8 @@ type CourtSettingsRequestDialogProps = {
 };
 
 /**
- * Ask the court to change a staff record: a profile detail, or courtrooms and roles. An
- * entry window, so a click outside does not close it and lose what was typed.
+ * Ask the court to change a staff record: courtrooms and roles. An entry window, so a
+ * click outside does not close it and lose what was typed.
  */
 export function CourtSettingsRequestDialog({
   kind,
@@ -64,9 +58,7 @@ export function CourtSettingsRequestDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {kind === "profile"
-              ? t("courtSettingsRequestDialog_requestAChangeToYourProfile")
-              : t("courtSettingsRequestDialog_requestAChangeToYourCourtrooms")}
+            {t("courtSettingsRequestDialog_requestAChangeToYourCourtrooms")}
           </DialogTitle>
           <DialogDescription>
             {t("courtSettingsRequestDialog_theCourtMakesTheChangeIn")}
@@ -94,7 +86,6 @@ type RequestFormProps = {
 function RequestForm({ kind, onSent, onDone }: RequestFormProps) {
   const t = useTranslations();
   const [, update] = useCourtAccountSettings();
-  const [field, setField] = React.useState<ProfileField>("name");
   const [value, setValue] = React.useState("");
   const [reason, setReason] = React.useState("");
   const [tried, setTried] = React.useState(false);
@@ -105,7 +96,7 @@ function RequestForm({ kind, onSent, onDone }: RequestFormProps) {
     event.preventDefault();
     setTried(true);
     if (!value.trim() || !reason.trim()) return;
-    update((settings) => sendRequest(settings, { kind, field, value, reason }, todayIsoDay()));
+    update((settings) => sendRequest(settings, { kind, value, reason }, todayIsoDay()));
     notify.success(t("courtSettingsRequestDialog_requestSentToTheCourt"));
     onSent();
     onDone();
@@ -113,44 +104,14 @@ function RequestForm({ kind, onSent, onDone }: RequestFormProps) {
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-5">
-      {kind === "profile" ? (
-        <FieldSet>
-          <FieldLegend variant="label">{t("courtSettingsRequestDialog_whatToChange")}</FieldLegend>
-          <RadioGroup
-            value={field}
-            onValueChange={(next) => setField(next === "designation" ? "designation" : "name")}
-            className="flex flex-wrap gap-x-6 gap-y-2"
-          >
-            <label className="flex items-center gap-2 text-body">
-              <RadioGroupItem value="name" />
-              {t("courtSettingsRequestDialog_name")}
-            </label>
-            <label className="flex items-center gap-2 text-body">
-              <RadioGroupItem value="designation" />
-              {t("courtSettingsRequestDialog_designation")}
-            </label>
-          </RadioGroup>
-        </FieldSet>
-      ) : null}
-
       <Field data-invalid={missingValue}>
-        <FieldLabel>
-          {kind === "profile"
-            ? field === "name"
-              ? t("courtSettingsRequestDialog_newName")
-              : t("courtSettingsRequestDialog_newDesignation")
-            : t("courtSettingsRequestDialog_whatShouldChange")}
-        </FieldLabel>
-        {kind === "profile" ? (
-          <Input value={value} onChange={(event) => setValue(event.target.value)} />
-        ) : (
-          <Textarea
-            rows={3}
-            placeholder={t("courtSettingsRequestDialog_forExampleAddJmfcCourt2")}
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-          />
-        )}
+        <FieldLabel>{t("courtSettingsRequestDialog_whatShouldChange")}</FieldLabel>
+        <Textarea
+          rows={3}
+          placeholder={t("courtSettingsRequestDialog_forExampleAddJmfcCourt2")}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
         {missingValue ? (
           <FieldError>{t("courtSettingsRequestDialog_sayWhatShouldChange")}</FieldError>
         ) : null}

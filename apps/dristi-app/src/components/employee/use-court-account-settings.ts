@@ -35,15 +35,14 @@ export function useCourtAccountSettings(): [
   return [settings, (change) => updateCourtAccountSettings(username, change)];
 }
 
-/** Name and designation as the court last approved them, over the directory's. */
+/** Name and designation as the court's records hold them; Settings only shows them. */
 export function useCourtProfile(): { name: string; designation: string; username: string } {
   const account = useCourtAccount();
   const seat = useCourtRole();
   const { court } = useCourt();
-  const settings = useCourtAccountSettingsFor(account.username);
   return {
-    name: settings.name ?? account.name,
-    designation: settings.designation ?? courtRoleLabel(seat, court),
+    name: account.name,
+    designation: courtRoleLabel(seat, court),
     username: account.username,
   };
 }

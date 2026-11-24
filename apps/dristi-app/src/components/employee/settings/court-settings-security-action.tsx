@@ -8,14 +8,14 @@ import { Button } from "@/components/ui/button";
 
 import { CourtSettingsPasswordDialog } from "./court-settings-password-dialog";
 
-/** Beside the Sign-in & security heading: the section's one action. */
+/** In the Password card's header: the one way to change it. */
 export function CourtSettingsSecurityAction() {
   const t = useTranslations();
   const profile = useCourtProfile();
   const [changing, setChanging] = React.useState(false);
   return (
     <>
-      <Button type="button" onClick={() => setChanging(true)}>
+      <Button type="button" variant="outline" onClick={() => setChanging(true)}>
         {t("courtSettingsSecurityAction_changePassword")}
       </Button>
       <CourtSettingsPasswordDialog

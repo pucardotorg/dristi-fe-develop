@@ -8,7 +8,8 @@
  *
  * Which sections a seat gets is read from the roles its state gives it (`seat-roles.ts`),
  * never from the seat's name (`RLE-08`). The Digital signature section goes to a seat that
- * signs; the cause-list columns to a seat that works the cause list.
+ * signs. No Workspace section: cause-list columns live on the cause list itself (design
+ * review, 2026-11-20).
  */
 
 import type { MessageKey } from "@/i18n/messages";
@@ -25,9 +26,8 @@ export type CourtSettingsSectionId =
   | "signature"
   | "shortcuts"
   | "preferences"
-  | "workspace"
-  | "help"
-  | "legal";
+  | "report"
+  | "integrations";
 
 export type CourtSettingsGroup = "account" | "work" | "help";
 
@@ -35,6 +35,18 @@ export type CourtSettingsSection = {
   id: CourtSettingsSectionId;
   group: CourtSettingsGroup;
   label: MessageKey;
+};
+
+/**
+ * A menu item that opens another page instead of a section. The menu marks it with an
+ * arrow, so a click that leaves Settings is never mistaken for one that fills the centre
+ * (design review, 2026-11-20).
+ */
+export type CourtSettingsLink = {
+  id: "support" | "terms" | "privacy";
+  group: CourtSettingsGroup;
+  label: MessageKey;
+  href: string;
 };
 
 /** Every section, in menu order. */
@@ -46,9 +58,19 @@ const SECTIONS: readonly CourtSettingsSection[] = [
   /* Language and email updates: one setting each, so one section (owner, 2026-11-20). */
   { id: "preferences", group: "account", label: "courtSettings_preferences" },
   { id: "shortcuts", group: "work", label: "courtSettings_shortcuts" },
-  { id: "workspace", group: "work", label: "courtSettings_workspace" },
-  { id: "help", group: "help", label: "courtSettings_helpAndSupport" },
-  { id: "legal", group: "help", label: "courtSettings_legal" },
+  /* Whether the outside services the day's work runs on are up (owner, 2026-11-25): work
+     tools, not help, so beside Shortcuts. */
+  { id: "integrations", group: "work", label: "courtSettings_integrations" },
+  /* Its own section, apart from Support (owner, 2026-11-25): the reports you sent, and the
+     way to send one. */
+  { id: "report", group: "help", label: "courtSettings_reportAProblem" },
+];
+
+/** Every menu item that leaves Settings, in menu order: the CMS pages, for every seat. */
+export const COURT_SETTINGS_LINKS: readonly CourtSettingsLink[] = [
+  { id: "support", group: "help", label: "courtSettings_support", href: "/support" },
+  { id: "terms", group: "help", label: "courtSettings_termsOfUse", href: "/terms" },
+  { id: "privacy", group: "help", label: "courtSettings_privacyPolicy", href: "/privacy" },
 ];
 
 export const COURT_SETTINGS_GROUPS: readonly CourtSettingsGroup[] = ["account", "work", "help"];
@@ -79,6 +101,61 @@ export const STAFF_ROLE_LABEL: Record<StaffRole, MessageKey> = {
   "a-diary-signer": "courtSettings_roleADiarySigner",
 };
 
+/** The part of a court's work a role belongs to, so a long role list reads in groups. */
+export type RoleArea =
+  "registrations" | "cases" | "hearings" | "orders" | "applications" | "process" | "a-diary";
+
+const ROLE_AREA: Record<StaffRole, RoleArea> = {
+  "account-approver": "registrations",
+  "scrutiny-officer": "cases",
+  "case-registerer": "cases",
+  "hearing-controller": "hearings",
+  "next-hearing-setter": "hearings",
+  "evidence-marker": "hearings",
+  "order-drafter": "orders",
+  "order-data-filler": "orders",
+  "order-signer": "orders",
+  "application-onboarder": "applications",
+  "envelope-receiver": "process",
+  "process-signer": "process",
+  "process-dispatcher": "process",
+  "process-reporter": "process",
+  "a-diary-editor": "a-diary",
+  "a-diary-signer": "a-diary",
+};
+
+/* The order work moves through a court: a filing is registered, heard, ordered on, then
+   its process goes out; the A-Diary closes the day. */
+const AREA_ORDER: readonly RoleArea[] = [
+  "registrations",
+  "cases",
+  "hearings",
+  "orders",
+  "applications",
+  "process",
+  "a-diary",
+];
+
+export const ROLE_AREA_LABEL: Record<RoleArea, MessageKey> = {
+  registrations: "courtSettings_areaRegistrations",
+  cases: "courtSettings_areaCases",
+  hearings: "courtSettings_areaHearings",
+  orders: "courtSettings_areaOrders",
+  applications: "courtSettings_areaApplications",
+  process: "courtSettings_areaProcess",
+  "a-diary": "courtSettings_areaADiary",
+};
+
+export type RolesInArea = { area: RoleArea; roles: StaffRole[] };
+
+/** A login's roles grouped by area, areas in the order work moves; empty areas left out. */
+export function rolesByArea(roles: readonly StaffRole[]): RolesInArea[] {
+  return AREA_ORDER.map((area) => ({
+    area,
+    roles: roles.filter((role) => ROLE_AREA[role] === area),
+  })).filter((group) => group.roles.length > 0);
+}
+
 /** What a reported problem is about, as the report form offers it. */
 export const PROBLEM_TOPIC_LABEL: Record<ProblemTopic, MessageKey> = {
   "signing-in": "courtSettings_topicSigningIn",
@@ -90,11 +167,6 @@ export const PROBLEM_TOPIC_LABEL: Record<ProblemTopic, MessageKey> = {
 };
 
 const SIGNING_ROLES: readonly StaffRole[] = ["order-signer", "process-signer", "a-diary-signer"];
-const CAUSE_LIST_ROLES: readonly StaffRole[] = [
-  "hearing-controller",
-  "next-hearing-setter",
-  "order-drafter",
-];
 
 function holdsAny(seat: CourtRole, court: CourtId, roles: readonly StaffRole[]): boolean {
   return rolesOf(seat, court).some((role) => roles.includes(role));
@@ -108,11 +180,6 @@ export function seatSigns(seat: CourtRole, court: CourtId): boolean {
 /** Whether this seat writes orders and statements, where text shortcuts are used. */
 export function seatWritesOrders(seat: CourtRole, court: CourtId): boolean {
   return rolesOf(seat, court).includes("order-drafter");
-}
-
-/** Whether this seat works the cause list, whose columns are kept per seat (CLS-04). */
-export function seatWorksCauseList(seat: CourtRole, court: CourtId): boolean {
-  return holdsAny(seat, court, CAUSE_LIST_ROLES);
 }
 
 /** The sections this seat's Settings shows, in menu order. */

@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { useCourt } from "@/components/court/court-provider";
 import { SettingsCard } from "@/components/settings/settings-card";
-import { SettingsLinkRow } from "@/components/settings/settings-link-row";
+import { SettingsEmpty } from "@/components/settings/settings-empty";
 import { SettingsRow } from "@/components/settings/settings-row";
 import { Button } from "@/components/ui/button";
 import { formatCaseDate } from "@/lib/cases/types";
@@ -12,6 +12,7 @@ import { PROBLEM_TOPIC_LABEL } from "@/lib/citizen-settings/settings-sections";
 import { SUMMONS_COURT } from "@/lib/summons/content";
 
 import { useCitizenAccountSettings } from "./use-citizen-account-settings";
+import { CitizenSettingsHelpAction } from "./citizen-settings-help-action";
 
 /* The national legal aid helpline, toll free, as the onboarding help gives it. */
 const LEGAL_AID_HELPLINE = { display: "15100", tel: "15100" } as const;
@@ -37,7 +38,7 @@ function PhoneRow({ label, phone }: { label: string; phone: Phone }) {
   );
 }
 
-type CitizenSettingsHelpProps = {
+type CitizenSettingsReportProps = {
   /** Free legal aid is for a party without a lawyer: the litigant, not the advocate. */
   legalAid: boolean;
 };
@@ -48,7 +49,7 @@ type CitizenSettingsHelpProps = {
  * problems this account reported, newest first, each with the reference to quote. Report
  * a problem sits beside the heading.
  */
-export function CitizenSettingsHelp({ legalAid }: CitizenSettingsHelpProps) {
+export function CitizenSettingsReport({ legalAid }: CitizenSettingsReportProps) {
   const t = useTranslations();
   const { court } = useCourt();
   const contacts = SUMMONS_COURT[court];
@@ -56,7 +57,9 @@ export function CitizenSettingsHelp({ legalAid }: CitizenSettingsHelpProps) {
   const reports = settings.reports;
   return (
     <>
-      <SettingsCard>
+      {/* Someone about to report a problem is the person who needs the number (owner,
+          2026-11-25). */}
+      <SettingsCard title={t("citizenSettingsHelp_callInstead")}>
         <PhoneRow label={t("citizenSettingsHelp_courtHelpDesk")} phone={contacts.helpline} />
         {legalAid ? (
           <>
@@ -69,15 +72,13 @@ export function CitizenSettingsHelp({ legalAid }: CitizenSettingsHelpProps) {
         ) : null}
       </SettingsCard>
 
-      <SettingsCard>
-        <SettingsLinkRow href="/support" title={t("citizenSettingsHelp_supportPage")} />
-      </SettingsCard>
-
-      <SettingsCard title={t("citizenSettingsHelp_myReports")}>
+      <SettingsCard
+        title={t("citizenSettingsHelp_myReports")}
+        action={<CitizenSettingsHelpAction />}
+        fill={reports.length === 0}
+      >
         {reports.length === 0 ? (
-          <p className="text-body-compact text-muted-foreground">
-            {t("citizenSettingsHelp_noReportsSent")}
-          </p>
+          <SettingsEmpty title={t("citizenSettingsHelp_noReportsSent")} />
         ) : (
           <ul className="flex flex-col divide-y divide-hairline">
             {reports.map((report) => (

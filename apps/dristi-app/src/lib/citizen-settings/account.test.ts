@@ -27,9 +27,12 @@ import {
   withdrawAdvocateRequest,
 } from "./account";
 import {
+  ADVOCATE_LINKS,
   ADVOCATE_SECTIONS,
+  CLERK_LINKS,
   CLERK_SECTIONS,
   groupsOf,
+  LITIGANT_LINKS,
   LITIGANT_SECTIONS,
   settingsSectionFor,
 } from "./settings-sections";
@@ -191,12 +194,35 @@ test("a link opens the section asked for when this profile has it, else Profile"
   assert.equal(settingsSectionFor("account-type", ADVOCATE_SECTIONS), "profile");
   assert.equal(settingsSectionFor("credentials", ADVOCATE_SECTIONS), "credentials");
   assert.equal(settingsSectionFor("office", LITIGANT_SECTIONS), "profile");
+  /* Menu links and the old Legal section are not sections, so their links land on Profile. */
+  for (const requested of ["office", "filing", "legal", "help", "support", "terms", "privacy"]) {
+    assert.equal(settingsSectionFor(requested, ADVOCATE_SECTIONS), "profile", requested);
+  }
 });
 
 test("the litigant has no Work group; the advocate and the clerk do", () => {
-  assert.deepEqual(groupsOf(LITIGANT_SECTIONS), ["account", "help"]);
+  assert.deepEqual(groupsOf(LITIGANT_SECTIONS, LITIGANT_LINKS), ["account", "help"]);
+  assert.deepEqual(groupsOf(ADVOCATE_SECTIONS, ADVOCATE_LINKS), ["account", "work", "help"]);
+  /* Integrations is the Work group's one section; the rest of it is links. */
   assert.deepEqual(groupsOf(ADVOCATE_SECTIONS), ["account", "work", "help"]);
-  assert.deepEqual(groupsOf(CLERK_SECTIONS), ["account", "work", "help"]);
+  assert.deepEqual(groupsOf(CLERK_SECTIONS, CLERK_LINKS), ["account", "work", "help"]);
+});
+
+test("pages that leave Settings are menu links, each to its own page", () => {
+  const where = (links: typeof ADVOCATE_LINKS) => links.map((link) => [link.id, link.href]);
+  assert.deepEqual(where(ADVOCATE_LINKS), [
+    ["office", "/people"],
+    ["filing", "/filings/formats"],
+    ["support", "/support"],
+    ["terms", "/terms"],
+    ["privacy", "/privacy"],
+  ]);
+  assert.deepEqual(where(LITIGANT_LINKS), [
+    ["support", "/support"],
+    ["terms", "/terms"],
+    ["privacy", "/privacy"],
+  ]);
+  assert.deepEqual(where(CLERK_LINKS), where(LITIGANT_LINKS));
 });
 
 test("a clerk has nothing to sign with and no profile to switch to", () => {

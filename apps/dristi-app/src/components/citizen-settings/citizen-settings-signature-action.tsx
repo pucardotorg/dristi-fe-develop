@@ -21,7 +21,7 @@ import { focusCitizenSettingsHeading } from "./citizen-settings-heading";
 import { useCitizenAccountSettings } from "./use-citizen-account-settings";
 
 /**
- * Beside the Digital signature heading. With no DSC, setting one up is the section's one
+ * In its card's header (Digital signature). With no DSC, setting one up is the section's one
  * action; with one, it is replaced or removed. One DSC per account.
  */
 export function CitizenSettingsSignatureAction() {
@@ -53,7 +53,7 @@ export function CitizenSettingsSignatureAction() {
           </Button>
         </>
       ) : (
-        <Button type="button" onClick={() => setSettingUp(true)}>
+        <Button type="button" variant="outline" onClick={() => setSettingUp(true)}>
           {t("citizenSettingsSignatureAction_setUpDsc")}
         </Button>
       )}

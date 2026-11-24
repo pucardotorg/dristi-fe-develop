@@ -6,6 +6,10 @@
  * how you sign in and sign, your choices; the advocate's office and filing work; then
  * help. A section more than one profile has is the same section, so they cannot drift
  * apart.
+ *
+ * What only opens another page is a menu link, not a section: the menu marks it with an
+ * arrow, so a click that leaves Settings is never mistaken for one that fills the centre
+ * (design review, 2026-11-20).
  */
 
 import type { MessageKey } from "@/i18n/messages";
@@ -20,17 +24,23 @@ export type CitizenSettingsSectionId =
   | "security"
   | "signature"
   | "preferences"
-  | "office"
   | "clerk-office"
-  | "filing"
-  | "help"
-  | "legal";
+  | "report"
+  | "integrations";
 
 export type CitizenSettingsGroup = "account" | "work" | "help";
 
 export type CitizenSettingsSection = {
   id: CitizenSettingsSectionId;
   group: CitizenSettingsGroup;
+};
+
+export type CitizenSettingsLinkId = "office" | "filing" | "support" | "terms" | "privacy";
+
+export type CitizenSettingsLink = {
+  id: CitizenSettingsLinkId;
+  group: CitizenSettingsGroup;
+  href: string;
 };
 
 export const SECTION_LABEL: Record<CitizenSettingsSectionId, MessageKey> = {
@@ -42,11 +52,17 @@ export const SECTION_LABEL: Record<CitizenSettingsSectionId, MessageKey> = {
   signature: "settingsSections_digitalSignature",
   /* Language and updates: one setting each, so one section, as on the court side. */
   preferences: "settingsSections_preferences",
-  office: "settingsSections_officeAndAccess",
   "clerk-office": "settingsSections_office",
+  report: "settingsSections_reportAProblem",
+  integrations: "settingsSections_integrations",
+};
+
+export const LINK_LABEL: Record<CitizenSettingsLinkId, MessageKey> = {
+  office: "settingsSections_officeAndAccess",
   filing: "settingsSections_filingDefaults",
-  help: "settingsSections_helpAndSupport",
-  legal: "settingsSections_legal",
+  support: "settingsSections_support",
+  terms: "settingsSections_termsOfUse",
+  privacy: "settingsSections_privacyPolicy",
 };
 
 export const GROUP_LABEL: Record<CitizenSettingsGroup, MessageKey> = {
@@ -64,9 +80,17 @@ export const LITIGANT_SECTIONS: readonly CitizenSettingsSection[] = [
   { id: "security", group: "account" },
   { id: "signature", group: "account" },
   { id: "preferences", group: "account" },
-  { id: "help", group: "help" },
-  { id: "legal", group: "help" },
+  { id: "report", group: "help" },
 ];
+
+/** The CMS pages every profile reaches from its Help group: Support, then the legal ones. */
+const HELP_LINKS: readonly CitizenSettingsLink[] = [
+  { id: "support", group: "help", href: "/support" },
+  { id: "terms", group: "help", href: "/terms" },
+  { id: "privacy", group: "help", href: "/privacy" },
+];
+
+export const LITIGANT_LINKS: readonly CitizenSettingsLink[] = HELP_LINKS;
 
 /**
  * The advocate profile: Bar details in place of the ID, the switch back to the litigant
@@ -79,10 +103,21 @@ export const ADVOCATE_SECTIONS: readonly CitizenSettingsSection[] = [
   { id: "security", group: "account" },
   { id: "signature", group: "account" },
   { id: "preferences", group: "account" },
-  { id: "office", group: "work" },
-  { id: "filing", group: "work" },
-  { id: "help", group: "help" },
-  { id: "legal", group: "help" },
+  { id: "report", group: "help" },
+  /* Whether the outside services filing runs on are up (owner, 2026-11-25; Anshumanth:
+     advocates too): work tools, not help. */
+  { id: "integrations", group: "work" },
+];
+
+/**
+ * The advocate's office and filing formats each live on their own page (OFC-10,
+ * BLK-10a), so Settings links there without a count: a count would need an API of its
+ * own (design review, 2026-11-20).
+ */
+export const ADVOCATE_LINKS: readonly CitizenSettingsLink[] = [
+  { id: "office", group: "work", href: "/people" },
+  { id: "filing", group: "work", href: "/filings/formats" },
+  ...HELP_LINKS,
 ];
 
 /**
@@ -95,13 +130,19 @@ export const CLERK_SECTIONS: readonly CitizenSettingsSection[] = [
   { id: "security", group: "account" },
   { id: "preferences", group: "account" },
   { id: "clerk-office", group: "work" },
-  { id: "help", group: "help" },
-  { id: "legal", group: "help" },
+  { id: "report", group: "help" },
 ];
 
-/** The groups these sections fall in, in menu order. */
-export function groupsOf(sections: readonly CitizenSettingsSection[]): CitizenSettingsGroup[] {
-  return GROUP_ORDER.filter((group) => sections.some((section) => section.group === group));
+export const CLERK_LINKS: readonly CitizenSettingsLink[] = HELP_LINKS;
+
+/** The groups these sections and links fall in, in menu order. */
+export function groupsOf(
+  sections: readonly CitizenSettingsSection[],
+  links: readonly CitizenSettingsLink[] = [],
+): CitizenSettingsGroup[] {
+  return GROUP_ORDER.filter((group) =>
+    [...sections, ...links].some((entry) => entry.group === group),
+  );
 }
 
 /**

@@ -10,6 +10,7 @@ import { dscExpired } from "@/lib/citizen-settings/account";
 import { todayIso } from "@/lib/filing/format";
 
 import { useCitizenAccountSettings } from "./use-citizen-account-settings";
+import { CitizenSettingsSignatureAction } from "./citizen-settings-signature-action";
 
 /**
  * The DSC this account signs with, when it signs with one ("once they have set up their
@@ -23,8 +24,8 @@ export function CitizenSettingsSignature() {
   const dsc = settings.dsc;
   if (!dsc) {
     return (
-      <SettingsCard>
-        <SettingsRow label={t("citizenSettingsSignature_dsc")}>
+      <SettingsCard action={<CitizenSettingsSignatureAction />}>
+        <SettingsRow label={t("citizenSettingsSignature_status")}>
           <span className="text-muted-foreground">{t("citizenSettingsSignature_notSetUp")}</span>
         </SettingsRow>
       </SettingsCard>
@@ -32,7 +33,7 @@ export function CitizenSettingsSignature() {
   }
   const expired = dscExpired(dsc, todayIso());
   return (
-    <SettingsCard>
+    <SettingsCard action={<CitizenSettingsSignatureAction />}>
       <SettingsRow label={t("citizenSettingsSignature_status")}>
         <Badge variant={expired ? "destructive" : "success"}>
           {expired ? t("citizenSettingsSignature_expired") : t("citizenSettingsSignature_ready")}

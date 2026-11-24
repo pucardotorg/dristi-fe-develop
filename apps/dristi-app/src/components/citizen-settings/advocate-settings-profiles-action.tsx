@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useProfile } from "@/components/shell/profile";
 import { Button } from "@/components/ui/button";
 
-/** Beside the Profiles heading: the switch the rail's account menu also offers. */
+/** In its card's header (Profiles): the switch the rail's account menu also offers. */
 export function AdvocateSettingsProfilesAction() {
   const t = useTranslations();
   const router = useRouter();
@@ -14,6 +14,7 @@ export function AdvocateSettingsProfilesAction() {
   return (
     <Button
       type="button"
+      variant="outline"
       onClick={() => {
         // As the rail's switch does: the litigant profile opens on its own home.
         setProfileRole("litigant");

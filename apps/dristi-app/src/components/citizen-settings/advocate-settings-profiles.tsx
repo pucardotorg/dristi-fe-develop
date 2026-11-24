@@ -6,6 +6,7 @@ import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsRow } from "@/components/settings/settings-row";
 
 import { useCitizenProfile } from "./use-citizen-account-settings";
+import { AdvocateSettingsProfilesAction } from "./advocate-settings-profiles-action";
 
 /**
  * The two profiles one mobile number holds (REG-24): the advocate one in use, and the
@@ -15,7 +16,7 @@ export function AdvocateSettingsProfiles() {
   const t = useTranslations();
   const profile = useCitizenProfile();
   return (
-    <SettingsCard>
+    <SettingsCard action={<AdvocateSettingsProfilesAction />}>
       <SettingsRow label={t("advocateSettingsProfiles_profileInUse")}>
         {t("advocateSettingsProfiles_advocate")}
       </SettingsRow>

@@ -12,7 +12,7 @@ import { CitizenSettingsAdvocateRequestDialog } from "./citizen-settings-advocat
 import { useCitizenAccountSettings } from "./use-citizen-account-settings";
 
 /**
- * Beside the Account type heading: ask for an advocate profile, or, once it is approved,
+ * In its card's header (Account type): ask for an advocate profile, or, once it is approved,
  * switch to it. Nothing while a request waits: its Withdraw sits under it.
  */
 export function CitizenSettingsAccountTypeAction() {
@@ -27,6 +27,7 @@ export function CitizenSettingsAccountTypeAction() {
     return (
       <Button
         type="button"
+        variant="outline"
         onClick={() => {
           // As the rail's switch does: the advocate profile opens on its own home.
           setProfileRole("advocate");
@@ -40,7 +41,7 @@ export function CitizenSettingsAccountTypeAction() {
   return (
     <>
       {advocate.state === "none" ? (
-        <Button type="button" onClick={() => setRequesting(true)}>
+        <Button type="button" variant="outline" onClick={() => setRequesting(true)}>
           {t("citizenSettingsAccountTypeAction_requestAdvocateProfile")}
         </Button>
       ) : null}

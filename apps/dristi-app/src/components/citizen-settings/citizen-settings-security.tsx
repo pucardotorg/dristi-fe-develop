@@ -8,6 +8,7 @@ import { formatCaseDate } from "@/lib/cases/types";
 import { mobileDisplayValue } from "@/lib/cases/witnesses";
 
 import { useCitizenAccountSettings, useCitizenProfile } from "./use-citizen-account-settings";
+import { CitizenSettingsSecurityAction } from "./citizen-settings-security-action";
 
 /**
  * A citizen signs in with an OTP to their mobile number; a password is optional and, once
@@ -22,13 +23,13 @@ export function CitizenSettingsSecurity() {
     ? t("citizenSettingsSecurity_otpToMobile", { mobile: mobileDisplayValue(profile.mobile) })
     : t("citizenSettingsSecurity_otpToYourMobile");
   return (
-    <SettingsCard>
+    <SettingsCard action={<CitizenSettingsSecurityAction />}>
       <SettingsRow label={t("citizenSettingsSecurity_signIn")}>
         {settings.passwordSetOn ? t("citizenSettingsSecurity_otpOrPassword") : otpTo}
       </SettingsRow>
-      <SettingsRow label={t("citizenSettingsSecurity_password")}>
+      <SettingsRow label={t("citizenSettingsSecurity_lastChanged")}>
         {settings.passwordSetOn ? (
-          t("citizenSettingsSecurity_setOnDate", { date: formatCaseDate(settings.passwordSetOn) })
+          formatCaseDate(settings.passwordSetOn)
         ) : (
           <span className="text-muted-foreground">{t("citizenSettingsSecurity_notSet")}</span>
         )}

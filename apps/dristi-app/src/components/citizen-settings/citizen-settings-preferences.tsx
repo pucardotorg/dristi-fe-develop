@@ -3,49 +3,29 @@
 import { useTranslations } from "next-intl";
 
 import { notify } from "@/components/feedback";
-import { useLocale } from "@/components/shell/locale";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsControlRow } from "@/components/settings/settings-control-row";
-import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
+import { SettingsLanguageControl } from "@/components/settings/settings-language-control";
 import { Switch } from "@/components/ui/switch";
 import { mobileDisplayValue } from "@/lib/cases/witnesses";
-import { LANGUAGE_NAME } from "@/lib/locale-config";
-import type { Locale } from "@/lib/onboarding/content";
 
 import { useCitizenAccountSettings, useCitizenProfile } from "./use-citizen-account-settings";
 
 /**
  * This account's own choices:
- * - Language: English and the deployment's second language, the top bar's switch.
+ * - Language: every language at once, the one in use highlighted.
  * - Updates by SMS and by email. No PRD sets them per trigger yet, so one switch each,
  *   at the number and address in Profile. Email has nothing to send to until one is added.
  */
 export function CitizenSettingsPreferences() {
   const t = useTranslations();
-  const { locale, setLocale, secondLanguage } = useLocale();
   const profile = useCitizenProfile();
   const [settings, update] = useCitizenAccountSettings();
-  const languages: readonly Locale[] = ["en", secondLanguage];
   const emailOn = settings.emailUpdates && Boolean(profile.email);
   return (
     <SettingsCard>
       <SettingsControlRow title={t("citizenSettingsPreferences_language")}>
-        <SegmentedControl
-          type="single"
-          className="w-fit"
-          value={locale}
-          onValueChange={(value) => {
-            const chosen = languages.find((language) => language === value);
-            if (chosen) setLocale(chosen);
-          }}
-          aria-label={t("citizenSettingsPreferences_language")}
-        >
-          {languages.map((language) => (
-            <SegmentedControlItem key={language} value={language} lang={language}>
-              {LANGUAGE_NAME[language]}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
+        <SettingsLanguageControl label={t("citizenSettingsPreferences_language")} />
       </SettingsControlRow>
       <SettingsControlRow
         title={t("citizenSettingsPreferences_smsUpdates")}

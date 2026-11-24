@@ -20,7 +20,11 @@ import { TopBar } from "@/components/shell/top-bar";
  * screens and collapsed inside a flow (a task's pay/sign/fix, a filing draft), where
  * the page needs the width for a document and its actions.
  */
-function areaOf(pathname: string): "list" | "flow" {
+function areaOf(pathname: string): "list" | "flow" | "settings" {
+  /* Settings folds it too, so its own menu is the only one on the left (design review,
+     2026-11-20). An area of its own, so a rail opened there does not stay open into a
+     flow. */
+  if (/^\/settings(?:\/|$)/.test(pathname)) return "settings";
   if (pathname.startsWith("/tasks")) {
     return pathname.replace(/^\/tasks\/?/, "") ? "flow" : "list";
   }

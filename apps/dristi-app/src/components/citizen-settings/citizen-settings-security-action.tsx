@@ -16,7 +16,7 @@ export function CitizenSettingsSecurityAction() {
   const hasPassword = Boolean(settings.passwordSetOn);
   return (
     <>
-      <Button type="button" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
         {hasPassword
           ? t("citizenSettingsSecurityAction_changePassword")
           : t("citizenSettingsSecurityAction_setPassword")}

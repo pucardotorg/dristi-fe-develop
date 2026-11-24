@@ -12,6 +12,7 @@ import { changeStatus, pendingChange } from "@/lib/citizen-settings/account";
 import { AdvocateSettingsChangeDialog } from "./advocate-settings-change-dialog";
 import { AdvocateSettingsChangeStatus } from "./advocate-settings-change-status";
 import { useAdvocateBarDetails, useCitizenAccountSettings } from "./use-citizen-account-settings";
+import { AdvocateSettingsManagedNote } from "./advocate-settings-managed-note";
 
 /**
  * The Bar details the advocate profile was approved on (REG-13, REG-14, REG-21–23). The
@@ -32,7 +33,7 @@ export function AdvocateSettingsCredentials() {
 
   return (
     <>
-      <SettingsCard>
+      <SettingsCard note={<AdvocateSettingsManagedNote />}>
         <SettingsRow
           label={t("advocateSettingsCredentials_barRegistrationNo")}
           alignTop={Boolean(numberStatus)}

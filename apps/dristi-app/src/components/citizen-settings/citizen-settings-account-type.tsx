@@ -14,6 +14,7 @@ import { todayIso } from "@/lib/filing/format";
 
 import { focusCitizenSettingsHeading } from "./citizen-settings-heading";
 import { useCitizenAccountSettings } from "./use-citizen-account-settings";
+import { CitizenSettingsAccountTypeAction } from "./citizen-settings-account-type-action";
 
 /**
  * Which profiles this account holds. One mobile number can hold a litigant and an
@@ -28,7 +29,7 @@ export function CitizenSettingsAccountType() {
   const advocate = advocateProfileState(settings, advocateProfileAvailable);
 
   return (
-    <SettingsCard>
+    <SettingsCard action={<CitizenSettingsAccountTypeAction />}>
       <SettingsRow label={t("citizenSettingsAccountType_profileInUse")}>
         {t("citizenSettingsAccountType_litigant")}
       </SettingsRow>

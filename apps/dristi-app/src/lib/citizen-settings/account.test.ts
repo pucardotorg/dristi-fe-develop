@@ -22,7 +22,7 @@ import {
   ownDetailsChanges,
   ownDetailsProblems,
   otpComplete,
-  passwordProblems,
+  newPasswordProblems,
   reportReference,
   sampleCertificate,
   sendAdvocateRequest,
@@ -115,30 +115,18 @@ test("an approved request dates the advocate profile; an account that had one sh
   );
 });
 
-test("a first password asks for no current one; a change does", () => {
-  const ok = { current: "", next: "court-file-77", confirm: "court-file-77" };
-  assert.deepEqual(passwordProblems(ok, OWNER, false), []);
-  assert.deepEqual(passwordProblems(ok, OWNER, true), ["currentMissing"]);
-  assert.deepEqual(passwordProblems({ ...ok, current: "court-file-77" }, OWNER, true), [
-    "sameAsCurrent",
+test("a new password follows registration's rules, every one listed, no current password", () => {
+  const problems = (next: string, confirm = next, common?: ReadonlySet<string>) =>
+    newPasswordProblems({ next, confirm }, OWNER, common);
+  assert.deepEqual(problems("court-file-77"), { failing: [], mismatch: false });
+  assert.deepEqual(problems("short").failing, ["length"]);
+  assert.deepEqual(problems("1234567").failing, ["length", "numeric"]);
+  assert.deepEqual(problems("9847012345").failing, ["mobile", "numeric"]);
+  assert.deepEqual(problems("anjalinair").failing, ["name", "email"]);
+  assert.deepEqual(problems("letmein-now", "letmein-now", new Set(["letmein-now"])).failing, [
+    "common",
   ]);
-});
-
-test("a password keeps the person's mobile, name and email out", () => {
-  const problems = (next: string) =>
-    passwordProblems({ current: "", next, confirm: next }, OWNER, false);
-  assert.deepEqual(problems("short"), ["tooShort"]);
-  assert.deepEqual(problems("pw-9847012345"), ["hasMobile"]);
-  assert.deepEqual(problems("Anjali-2026!"), ["hasName"]);
-  assert.deepEqual(problems("anjali.nair-x"), ["hasName", "hasEmail"]);
-  assert.deepEqual(
-    passwordProblems(
-      { current: "", next: "court-file-77", confirm: "court-file-78" },
-      OWNER,
-      false,
-    ),
-    ["mismatch"],
-  );
+  assert.equal(problems("court-file-77", "court-file-78").mismatch, true);
 });
 
 test("a sample certificate runs two years and expires after its last day", () => {

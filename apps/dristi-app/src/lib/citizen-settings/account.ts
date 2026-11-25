@@ -9,8 +9,8 @@
  * pending until then, and can be withdrawn.
  */
 
-import { toNationalMobile } from "@/lib/auth/mobile";
 import { isValidEmail } from "@/lib/cases/witnesses";
+import { failingPasswordRules, type PasswordRule } from "@/lib/registration/password-policy";
 
 import type {
   Address,
@@ -383,51 +383,30 @@ export function advocateBarNumber(settings: CitizenAccountSettings, fallback: st
 
 /* ---------- Password ---------- */
 
-export const PASSWORD_MIN_LENGTH = 8;
-
-export type PasswordProblem =
-  | "currentMissing"
-  | "tooShort"
-  | "hasMobile"
-  | "hasName"
-  | "hasEmail"
-  | "sameAsCurrent"
-  | "mismatch";
-
-export type PasswordInput = { current: string; next: string; confirm: string };
-
 export type PasswordOwner = { mobile: string; name: string; email: string };
 
+export type NewPasswordProblems = {
+  /** Every one of registration's rules the new password fails, in registration's order. */
+  failing: PasswordRule[];
+  /** The confirmation does not match. */
+  mismatch: boolean;
+};
+
 /**
- * What is wrong with a new password, every problem at once: eight characters or more,
- * and not the person's mobile number, name or email (REG-40–44). A first password has
- * no current one to ask for: the account signs in with an OTP until then (REG-55).
+ * What stops a new password being saved: registration's rules, the backend's (fix list
+ * A9: one set of rules, so a password registration takes is never refused here), and the
+ * confirmation. No current password is asked for: the mobile OTP before it proves it is
+ * the owner, and most people here have forgotten the old one.
  */
-export function passwordProblems(
-  input: PasswordInput,
+export function newPasswordProblems(
+  input: { next: string; confirm: string },
   owner: PasswordOwner,
-  hasPassword: boolean,
-): PasswordProblem[] {
-  const problems: PasswordProblem[] = [];
-  const next = input.next.toLowerCase();
-  if (hasPassword && !input.current) problems.push("currentMissing");
-  if (input.next.length < PASSWORD_MIN_LENGTH) problems.push("tooShort");
-  const mobile = toNationalMobile(owner.mobile);
-  if (mobile && input.next.replace(/\D/g, "").includes(mobile)) problems.push("hasMobile");
-  const nameParts = owner.name
-    .toLowerCase()
-    .split(/\s+/)
-    .map((part) => part.replace(/[^\p{L}\p{N}]/gu, ""))
-    .filter((part) => part.length >= 3);
-  if (nameParts.some((part) => next.includes(part))) problems.push("hasName");
-  const email = owner.email.trim().toLowerCase();
-  const mailbox = email.split("@")[0] ?? "";
-  if (email && (next.includes(email) || (mailbox.length >= 3 && next.includes(mailbox)))) {
-    problems.push("hasEmail");
-  }
-  if (hasPassword && input.current && input.next === input.current) problems.push("sameAsCurrent");
-  if (input.confirm !== input.next) problems.push("mismatch");
-  return problems;
+  commonPasswords?: ReadonlySet<string>,
+): NewPasswordProblems {
+  return {
+    failing: failingPasswordRules(input.next, owner, commonPasswords),
+    mismatch: input.confirm !== input.next,
+  };
 }
 
 /* ---------- DSC ---------- */

@@ -1,89 +1,77 @@
 "use client";
 
 import * as React from "react";
+import { LockIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsRow } from "@/components/settings/settings-row";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { changeStatus, pendingChange } from "@/lib/citizen-settings/account";
-import { addressLine } from "@/lib/vakalatnama/format";
+import { mobileDisplayValue } from "@/lib/cases/witnesses";
+import { detailsChangeStatus } from "@/lib/citizen-settings/account";
 
-import { AdvocateSettingsChangeDialog } from "./advocate-settings-change-dialog";
-import { AdvocateSettingsChangeStatus } from "./advocate-settings-change-status";
-import { CitizenSettingsAddressDialog } from "./citizen-settings-address-dialog";
-import { CitizenSettingsContactRows } from "./citizen-settings-contact-rows";
+import { AdvocateSettingsDetailsDialog } from "./advocate-settings-details-dialog";
+import { AdvocateSettingsDetailsStatus } from "./advocate-settings-details-status";
 import { CitizenSettingsNotAdded } from "./citizen-settings-not-added";
-import { useCitizenAccountSettings, useCitizenProfile } from "./use-citizen-account-settings";
+import {
+  useAdvocateBarDetails,
+  useCitizenAccountSettings,
+  useCitizenProfile,
+} from "./use-citizen-account-settings";
 
 /**
- * Who the advocate is. The name comes from the Bar register, so a change to it goes to
- * the court (REG-18) and shows under it until approved; the mobile number, email and
- * chamber address change in place.
+ * Who the advocate is, on one card with one way to change it (design review,
+ * 2026-11-20). The name, Bar registration number and Bar Council ID card are what the
+ * court approved the profile on, so they change together, by one request; the email
+ * saves straight away; the mobile number does not change here for now.
  */
 export function AdvocateSettingsProfile() {
   const t = useTranslations();
   const profile = useCitizenProfile();
+  const bar = useAdvocateBarDetails();
   const [settings] = useCitizenAccountSettings();
-  const [editing, setEditing] = React.useState<"name" | "chamber" | null>(null);
-  const close = (open: boolean) => {
-    if (!open) setEditing(null);
-  };
-  const nameStatus = changeStatus(settings, "name");
-  const nameWaiting = Boolean(pendingChange(settings, "name"));
+  const [editing, setEditing] = React.useState(false);
+  const status = detailsChangeStatus(settings);
 
   return (
     <>
-      <SettingsCard>
-        <SettingsRow
-          label={t("advocateSettingsProfile_fullName")}
-          alignTop={Boolean(nameStatus)}
-          description={
-            nameStatus ? undefined : t("advocateSettingsProfile_changesNeedTheCourtsApproval")
-          }
-          action={
-            nameWaiting ? null : (
-              <Button type="button" variant="outline" onClick={() => setEditing("name")}>
-                {t("advocateSettingsProfile_requestChange")}
-              </Button>
-            )
-          }
-        >
-          {profile.name}
-          {nameStatus ? (
-            <AdvocateSettingsChangeStatus status={nameStatus} className="mt-1.5" />
-          ) : null}
+      <SettingsCard
+        note={
+          <>
+            <LockIcon aria-hidden className="size-3.5 shrink-0" />
+            {t("advocateSettingsProfile_courtApprovesNameAndBarDetails")}
+          </>
+        }
+        action={
+          <Button type="button" variant="outline" onClick={() => setEditing(true)}>
+            {t("advocateSettingsProfile_editAccountDetails")}
+          </Button>
+        }
+      >
+        {status ? <AdvocateSettingsDetailsStatus status={status} /> : null}
+        <SettingsRow label={t("advocateSettingsProfile_fullName")}>{profile.name}</SettingsRow>
+        <SettingsRow label={t("advocateSettingsProfile_barRegistrationNo")}>
+          <span className="tabular-nums">{bar.barNumber}</span>
         </SettingsRow>
-        <CitizenSettingsContactRows />
+        <SettingsRow label={t("advocateSettingsProfile_barCouncilIdCard")}>
+          {bar.barIdFileName || t("advocateSettingsProfile_onFile")}
+        </SettingsRow>
+        <SettingsRow label={t("advocateSettingsProfile_verification")}>
+          <Badge variant="success">{t("advocateSettingsProfile_approved")}</Badge>
+        </SettingsRow>
         <SettingsRow
-          label={t("advocateSettingsProfile_chamberAddress")}
-          action={
-            <Button type="button" variant="outline" onClick={() => setEditing("chamber")}>
-              {settings.chamberAddress
-                ? t("advocateSettingsProfile_edit")
-                : t("advocateSettingsProfile_add")}
-            </Button>
-          }
+          label={t("advocateSettingsProfile_mobileNumber")}
+          description={t("advocateSettingsProfile_usedToSignIn")}
         >
-          {settings.chamberAddress ? (
-            addressLine(settings.chamberAddress)
-          ) : (
-            <CitizenSettingsNotAdded />
-          )}
+          <span className="tabular-nums">{mobileDisplayValue(profile.mobile)}</span>
+        </SettingsRow>
+        <SettingsRow label={t("advocateSettingsProfile_email")}>
+          {profile.email || <CitizenSettingsNotAdded />}
         </SettingsRow>
       </SettingsCard>
 
-      <AdvocateSettingsChangeDialog
-        kind="name"
-        current={profile.name}
-        open={editing === "name"}
-        onOpenChange={close}
-      />
-      <CitizenSettingsAddressDialog
-        field="chamberAddress"
-        open={editing === "chamber"}
-        onOpenChange={close}
-      />
+      <AdvocateSettingsDetailsDialog open={editing} onOpenChange={setEditing} />
     </>
   );
 }

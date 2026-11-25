@@ -15,19 +15,31 @@ import { DocumentSlot } from "@/components/ui/document-slot";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { isAcceptedDocument } from "@/lib/uploads/accepted-document";
 
-type BarCouncilIdFieldProps = {
+type DocumentFileFieldProps = {
   file: File | null;
   onChange: (file: File) => void;
   /** The form was sent without a file. */
   missing: boolean;
+  /** What to say when it was: it names the document asked for. */
+  missingMessage: string;
   label: string;
+  /** Marked required; an account-details change needs a document only with what it shows. */
+  required?: boolean;
 };
 
 /**
- * The Bar Council ID the court checks a Bar registration number against (REG-14): a
- * JPG, PNG or PDF, previewed once chosen. A file of another kind is refused on the spot.
+ * A document Settings asks for: the Bar Council ID the court checks a Bar registration
+ * number against (REG-14), or the litigant's official ID. A JPG, PNG or PDF, previewed
+ * once chosen; a file of another kind is refused on the spot.
  */
-export function BarCouncilIdField({ file, onChange, missing, label }: BarCouncilIdFieldProps) {
+export function DocumentFileField({
+  file,
+  onChange,
+  missing,
+  missingMessage,
+  label,
+  required = true,
+}: DocumentFileFieldProps) {
   const t = useTranslations();
   const { locale } = useLocale();
   const [rejected, setRejected] = React.useState(false);
@@ -46,9 +58,9 @@ export function BarCouncilIdField({ file, onChange, missing, label }: BarCouncil
   }
 
   const error = rejected
-    ? t("barCouncilIdField_chooseAJpgPngOrPdf")
+    ? t("documentFileField_chooseAJpgPngOrPdf")
     : missing && !file
-      ? t("barCouncilIdField_uploadYourBarCouncilId")
+      ? missingMessage
       : null;
 
   return (
@@ -70,7 +82,7 @@ export function BarCouncilIdField({ file, onChange, missing, label }: BarCouncil
         status={file ? "filled" : "empty"}
         media={file && url ? "thumbnail" : "icon"}
         label={label}
-        required
+        required={required}
         filename={file?.name}
         thumbnail={
           file && url ? (
@@ -87,12 +99,12 @@ export function BarCouncilIdField({ file, onChange, missing, label }: BarCouncil
         }
         onChooseFile={() => inputRef.current?.click()}
         copy={{
-          noFile: t("barCouncilIdField_noFileChosenYet"),
-          chooseFile: t("barCouncilIdField_chooseFile"),
+          noFile: t("documentFileField_noFileChosenYet"),
+          chooseFile: t("documentFileField_chooseFile"),
         }}
       />
       <div className="flex items-start justify-between gap-4">
-        <FieldDescription>{t("barCouncilIdField_jpgPngOrPdfUpTo10Mb")}</FieldDescription>
+        <FieldDescription>{t("documentFileField_jpgPngOrPdfUpTo10Mb")}</FieldDescription>
         {file ? (
           <Button
             type="button"
@@ -100,7 +112,7 @@ export function BarCouncilIdField({ file, onChange, missing, label }: BarCouncil
             className="h-auto shrink-0 p-0"
             onClick={() => inputRef.current?.click()}
           >
-            {t("barCouncilIdField_changeFile")}
+            {t("documentFileField_changeFile")}
           </Button>
         ) : null}
       </div>

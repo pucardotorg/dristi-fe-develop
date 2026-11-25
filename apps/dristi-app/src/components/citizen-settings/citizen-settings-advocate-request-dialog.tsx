@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { sendAdvocateRequest } from "@/lib/citizen-settings/account";
 import { todayIso } from "@/lib/filing/format";
 
-import { BarCouncilIdField } from "./bar-council-id-field";
+import { DocumentFileField } from "./document-file-field";
 import { focusCitizenSettingsHeading } from "./citizen-settings-heading";
 import { useCitizenAccountSettings } from "./use-citizen-account-settings";
 
@@ -111,7 +111,8 @@ function RequestForm({ onSent, onDone }: { onSent: () => void; onDone: () => voi
           </FieldError>
         ) : null}
       </Field>
-      <BarCouncilIdField
+      <DocumentFileField
+        missingMessage={t("citizenSettingsAdvocateRequestDialog_uploadYourBarCouncilId")}
         file={barId}
         onChange={setBarId}
         missing={tried}

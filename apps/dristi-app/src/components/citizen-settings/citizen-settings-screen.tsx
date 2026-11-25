@@ -7,7 +7,6 @@ import {
   ActivityIcon,
   ArrowLeftRightIcon,
   ArrowUpRightIcon,
-  BadgeCheckIcon,
   Building2Icon,
   FileTextIcon,
   LifeBuoyIcon,
@@ -23,7 +22,8 @@ import {
 import { useTranslations } from "next-intl";
 
 import { SettingsIntegrations } from "@/components/settings/settings-integrations";
-import { PAGE_GUTTER, PAGE_TITLE } from "@/components/shell/page-frame";
+import { PAGE_GROUND, PAGE_GUTTER, PAGE_TITLE } from "@/components/shell/page-frame";
+import { useProfile } from "@/components/shell/profile";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   ADVOCATE_LINKS,
@@ -34,7 +34,7 @@ import {
   groupsOf,
   LINK_LABEL,
   LITIGANT_LINKS,
-  LITIGANT_SECTIONS,
+  litigantSections,
   SECTION_LABEL,
   settingsSectionFor,
   type CitizenSettingsLinkId,
@@ -42,11 +42,10 @@ import {
 } from "@/lib/citizen-settings/settings-sections";
 import { cn } from "@/lib/utils";
 
-import { AdvocateSettingsCredentials } from "./advocate-settings-credentials";
 import { AdvocateSettingsProfile } from "./advocate-settings-profile";
-import { AdvocateSettingsProfiles } from "./advocate-settings-profiles";
 import { CitizenSettingsAccountType } from "./citizen-settings-account-type";
 import { CITIZEN_SETTINGS_HEADING_ID } from "./citizen-settings-heading";
+import { CitizenSettingsProfileSwitch } from "./citizen-settings-profile-switch";
 import { CitizenSettingsReport } from "./citizen-settings-report";
 import { CitizenSettingsPreferences } from "./citizen-settings-preferences";
 import { CitizenSettingsSecurity } from "./citizen-settings-security";
@@ -58,11 +57,11 @@ import { LitigantSettingsProfile } from "./litigant-settings-profile";
 /** The profile the account is acting as: each has its own Settings. */
 export type SettingsProfile = "litigant" | "advocate" | "clerk";
 
-const SECTIONS = {
-  litigant: LITIGANT_SECTIONS,
-  advocate: ADVOCATE_SECTIONS,
-  clerk: CLERK_SECTIONS,
-} as const;
+function sectionsOf(profile: SettingsProfile, hasAdvocateProfile: boolean) {
+  if (profile === "advocate") return ADVOCATE_SECTIONS;
+  if (profile === "clerk") return CLERK_SECTIONS;
+  return litigantSections(hasAdvocateProfile);
+}
 
 const LINKS = {
   litigant: LITIGANT_LINKS,
@@ -79,8 +78,6 @@ const PROFILE_BODY: Record<SettingsProfile, () => React.ReactNode> = {
 const SECTION_ICON: Record<CitizenSettingsSectionId, LucideIcon> = {
   profile: UserRoundIcon,
   "account-type": ArrowLeftRightIcon,
-  credentials: BadgeCheckIcon,
-  profiles: ArrowLeftRightIcon,
   security: ShieldCheckIcon,
   signature: PenLineIcon,
   preferences: SlidersHorizontalIcon,
@@ -112,8 +109,6 @@ const SECTION_BODY: Record<
 > = {
   profile: (profile) => PROFILE_BODY[profile](),
   "account-type": () => <CitizenSettingsAccountType />,
-  credentials: () => <AdvocateSettingsCredentials />,
-  profiles: () => <AdvocateSettingsProfiles />,
   security: () => <CitizenSettingsSecurity />,
   signature: () => <CitizenSettingsSignature />,
   preferences: () => <CitizenSettingsPreferences />,
@@ -139,7 +134,8 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
-  const sections = SECTIONS[profile];
+  const { advocateProfileAvailable } = useProfile();
+  const sections = sectionsOf(profile, advocateProfileAvailable);
   const links = LINKS[profile];
   const groups = groupsOf(sections, links);
   const [requested, setRequested] = React.useState(initialSection);
@@ -152,100 +148,109 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
 
   return (
     // The citizen shell leaves the `<main>` landmark to each screen.
-    <main className={cn("flex min-w-0 flex-1 flex-col gap-6", PAGE_GUTTER)}>
+    <main className={cn("flex min-w-0 flex-1 flex-col gap-6", PAGE_GROUND, PAGE_GUTTER)}>
       {/* No subtitle: the name is in the rail and the details are in Profile. */}
       <h1 className={PAGE_TITLE}>{t("citizenSettingsScreen_settings")}</h1>
 
       {/* One hairline between the menu and the section and nothing else: the page keeps
           its one ground (fix list AL1b, D2). */}
       <div className="flex min-w-0 flex-col gap-6 md:flex-row md:items-stretch md:gap-8">
-        <nav
-          aria-label={t("citizenSettingsScreen_settings")}
-          className="hidden w-60 shrink-0 border-r border-hairline pr-6 md:block"
-        >
-          <div className="flex flex-col gap-6 md:sticky md:top-(--chrome-sticky-top)">
-            {groups.map((group) => (
-              <div key={group} className="flex flex-col gap-1">
-                <p className="px-3 pb-1 text-caption font-semibold text-muted-foreground">
-                  {t(GROUP_LABEL[group])}
-                </p>
-                <ul className="flex flex-col gap-0.5">
+        {/* The profile picker heads the menu it decides (fix list A7, D4); below `md` it
+            heads the select that stands in for the menu. */}
+        <div className="flex min-w-0 flex-col md:w-60 md:shrink-0 md:border-r md:border-hairline md:pr-6">
+          <div className="flex flex-col gap-4 md:sticky md:top-(--chrome-sticky-top) md:gap-6">
+            <CitizenSettingsProfileSwitch />
+            <nav aria-label={t("citizenSettingsScreen_settings")} className="hidden md:block">
+              <div className="flex flex-col gap-6">
+                {groups.map((group) => (
+                  <div key={group} className="flex flex-col gap-1">
+                    <p className="px-3 pb-1 text-caption font-semibold text-muted-foreground">
+                      {t(GROUP_LABEL[group])}
+                    </p>
+                    <ul className="flex flex-col gap-0.5">
+                      {sections
+                        .filter((section) => section.group === group)
+                        .map((section) => {
+                          const Icon = SECTION_ICON[section.id];
+                          const isCurrent = section.id === current;
+                          return (
+                            <li key={section.id}>
+                              <button
+                                type="button"
+                                aria-current={isCurrent ? "page" : undefined}
+                                onClick={() => open(section.id)}
+                                className={cn(
+                                  MENU_ROW,
+                                  isCurrent ? "bg-accent text-foreground" : "text-muted-foreground",
+                                )}
+                              >
+                                <Icon aria-hidden className="size-4 shrink-0" />
+                                <span className="min-w-0 flex-1">
+                                  {t(SECTION_LABEL[section.id])}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      {links
+                        .filter((link) => link.group === group)
+                        .map((link) => {
+                          const Icon = LINK_ICON[link.id];
+                          return (
+                            <li key={link.id}>
+                              <Link
+                                href={link.href}
+                                className={cn(MENU_ROW, "text-muted-foreground")}
+                              >
+                                <Icon aria-hidden className="size-4 shrink-0" />
+                                <span className="min-w-0 flex-1">{t(LINK_LABEL[link.id])}</span>
+                                <ArrowUpRightIcon aria-hidden className="size-4 shrink-0" />
+                              </Link>
+                            </li>
+                          );
+                        })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </nav>
+
+            <NativeSelect
+              className="w-full md:hidden"
+              aria-label={t("citizenSettingsScreen_section")}
+              value={current}
+              onChange={(event) => {
+                const { value } = event.target;
+                const link = links.find((item) => LINK_OPTION + item.id === value);
+                if (link) {
+                  router.push(link.href);
+                  return;
+                }
+                const chosen = sections.find((section) => section.id === value);
+                if (chosen) open(chosen.id);
+              }}
+            >
+              {groups.map((group) => (
+                <optgroup key={group} label={t(GROUP_LABEL[group])}>
                   {sections
                     .filter((section) => section.group === group)
-                    .map((section) => {
-                      const Icon = SECTION_ICON[section.id];
-                      const isCurrent = section.id === current;
-                      return (
-                        <li key={section.id}>
-                          <button
-                            type="button"
-                            aria-current={isCurrent ? "page" : undefined}
-                            onClick={() => open(section.id)}
-                            className={cn(
-                              MENU_ROW,
-                              isCurrent ? "bg-accent text-foreground" : "text-muted-foreground",
-                            )}
-                          >
-                            <Icon aria-hidden className="size-4 shrink-0" />
-                            <span className="min-w-0 flex-1">{t(SECTION_LABEL[section.id])}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
+                    .map((section) => (
+                      <NativeSelectOption key={section.id} value={section.id}>
+                        {t(SECTION_LABEL[section.id])}
+                      </NativeSelectOption>
+                    ))}
                   {links
                     .filter((link) => link.group === group)
-                    .map((link) => {
-                      const Icon = LINK_ICON[link.id];
-                      return (
-                        <li key={link.id}>
-                          <Link href={link.href} className={cn(MENU_ROW, "text-muted-foreground")}>
-                            <Icon aria-hidden className="size-4 shrink-0" />
-                            <span className="min-w-0 flex-1">{t(LINK_LABEL[link.id])}</span>
-                            <ArrowUpRightIcon aria-hidden className="size-4 shrink-0" />
-                          </Link>
-                        </li>
-                      );
-                    })}
-                </ul>
-              </div>
-            ))}
+                    .map((link) => (
+                      <NativeSelectOption key={link.id} value={LINK_OPTION + link.id}>
+                        {`${t(LINK_LABEL[link.id])} ↗`}
+                      </NativeSelectOption>
+                    ))}
+                </optgroup>
+              ))}
+            </NativeSelect>
           </div>
-        </nav>
-
-        <NativeSelect
-          className="w-full md:hidden"
-          aria-label={t("citizenSettingsScreen_section")}
-          value={current}
-          onChange={(event) => {
-            const { value } = event.target;
-            const link = links.find((item) => LINK_OPTION + item.id === value);
-            if (link) {
-              router.push(link.href);
-              return;
-            }
-            const chosen = sections.find((section) => section.id === value);
-            if (chosen) open(chosen.id);
-          }}
-        >
-          {groups.map((group) => (
-            <optgroup key={group} label={t(GROUP_LABEL[group])}>
-              {sections
-                .filter((section) => section.group === group)
-                .map((section) => (
-                  <NativeSelectOption key={section.id} value={section.id}>
-                    {t(SECTION_LABEL[section.id])}
-                  </NativeSelectOption>
-                ))}
-              {links
-                .filter((link) => link.group === group)
-                .map((link) => (
-                  <NativeSelectOption key={link.id} value={LINK_OPTION + link.id}>
-                    {`${t(LINK_LABEL[link.id])} ↗`}
-                  </NativeSelectOption>
-                ))}
-            </optgroup>
-          ))}
-        </NativeSelect>
+        </div>
 
         <section
           aria-labelledby={CITIZEN_SETTINGS_HEADING_ID}

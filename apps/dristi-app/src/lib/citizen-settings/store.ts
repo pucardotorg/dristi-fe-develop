@@ -12,7 +12,7 @@ import { PROBLEM_TOPICS, EMPTY_CITIZEN_ACCOUNT_SETTINGS } from "./account";
 import type {
   Address,
   AdvocateRequest,
-  ApprovalChange,
+  AccountDetailsChange,
   BarDetails,
   CitizenAccountSettings,
   DscCertificate,
@@ -87,19 +87,35 @@ function parseRequest(value: unknown): AdvocateRequest | undefined {
   };
 }
 
-function parseChange(value: unknown): ApprovalChange | undefined {
+/**
+ * One account-details request. A request saved before 25 Nov 2026 named one detail by
+ * `kind`; it is read as the same request with that one detail set.
+ */
+function parseChange(value: unknown): AccountDetailsChange | undefined {
   const v = fields(value);
-  if (!v || !isString(v.id) || !isString(v.value) || !isString(v.sentOn)) return undefined;
-  const kind = (["name", "bar-number", "bar-id"] as const).find((k) => k === v.kind);
+  if (!v || !isString(v.id) || !isString(v.sentOn)) return undefined;
   const status = (["pending", "approved", "withdrawn"] as const).find((s) => s === v.status);
-  if (!kind || !status) return undefined;
+  if (!status) return undefined;
+  const legacyValue = isString(v.value) && v.value ? v.value : undefined;
+  const name = isString(v.name) ? v.name : v.kind === "name" ? legacyValue : undefined;
+  const barNumber = isString(v.barNumber)
+    ? v.barNumber
+    : v.kind === "bar-number"
+      ? legacyValue
+      : undefined;
+  const barIdFileName = isString(v.barIdFileName)
+    ? v.barIdFileName
+    : isString(v.fileName)
+      ? v.fileName
+      : undefined;
+  if (!name && !barNumber && !barIdFileName) return undefined;
   return {
     id: v.id,
-    kind,
-    value: v.value,
+    ...(name ? { name } : {}),
+    ...(barNumber ? { barNumber } : {}),
+    ...(barIdFileName ? { barIdFileName } : {}),
     sentOn: v.sentOn,
     status,
-    ...(isString(v.fileName) ? { fileName: v.fileName } : {}),
     ...(isString(v.decidedOn) ? { decidedOn: v.decidedOn } : {}),
   };
 }
@@ -130,7 +146,6 @@ export function parseCitizenAccountSettings(value: unknown): CitizenAccountSetti
   const v = fields(value);
   if (!v) return EMPTY_CITIZEN_ACCOUNT_SETTINGS;
   const address = parseAddress(v.address);
-  const chamberAddress = parseAddress(v.chamberAddress);
   const barDetails = parseBarDetails(v.barDetails);
   const officialId = parseOfficialId(v.officialId);
   const dsc = parseDsc(v.dsc);
@@ -149,7 +164,6 @@ export function parseCitizenAccountSettings(value: unknown): CitizenAccountSetti
     ...(isString(v.email) ? { email: v.email } : {}),
     ...(isString(v.passwordSetOn) ? { passwordSetOn: v.passwordSetOn } : {}),
     ...(address ? { address } : {}),
-    ...(chamberAddress ? { chamberAddress } : {}),
     ...(barDetails ? { barDetails } : {}),
     ...(officialId ? { officialId } : {}),
     ...(dsc ? { dsc } : {}),

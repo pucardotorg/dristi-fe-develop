@@ -19,8 +19,6 @@ import type { ProblemTopic } from "./types";
 export type CitizenSettingsSectionId =
   | "profile"
   | "account-type"
-  | "credentials"
-  | "profiles"
   | "security"
   | "signature"
   | "preferences"
@@ -46,8 +44,6 @@ export type CitizenSettingsLink = {
 export const SECTION_LABEL: Record<CitizenSettingsSectionId, MessageKey> = {
   profile: "settingsSections_profile",
   "account-type": "settingsSections_accountType",
-  credentials: "settingsSections_advocateCredentials",
-  profiles: "settingsSections_profiles",
   security: "settingsSections_signInAndSecurity",
   signature: "settingsSections_digitalSignature",
   /* Language and updates: one setting each, so one section, as on the court side. */
@@ -83,6 +79,17 @@ export const LITIGANT_SECTIONS: readonly CitizenSettingsSection[] = [
   { id: "report", group: "help" },
 ];
 
+/**
+ * The litigant's sections for this account. Account type is where a litigant asks for an
+ * advocate profile; once the account holds one, the profile picker at the top of the
+ * menu switches between the two, so the section goes (owner, 2026-11-25).
+ */
+export function litigantSections(hasAdvocateProfile: boolean): readonly CitizenSettingsSection[] {
+  return hasAdvocateProfile
+    ? LITIGANT_SECTIONS.filter((section) => section.id !== "account-type")
+    : LITIGANT_SECTIONS;
+}
+
 /** The CMS pages every profile reaches from its Help group: Support, then the legal ones. */
 const HELP_LINKS: readonly CitizenSettingsLink[] = [
   { id: "support", group: "help", href: "/support" },
@@ -93,13 +100,13 @@ const HELP_LINKS: readonly CitizenSettingsLink[] = [
 export const LITIGANT_LINKS: readonly CitizenSettingsLink[] = HELP_LINKS;
 
 /**
- * The advocate profile: Bar details in place of the ID, the switch back to the litigant
- * profile, and the office and filing work no litigant has.
+ * The advocate profile: Bar details on Profile itself (they change with the name, by one
+ * request), and the work no litigant has. No Profiles section: switching to the litigant
+ * profile stays in the rail's account menu, where it is in reach from every screen
+ * (design review, 2026-11-20).
  */
 export const ADVOCATE_SECTIONS: readonly CitizenSettingsSection[] = [
   { id: "profile", group: "account" },
-  { id: "credentials", group: "account" },
-  { id: "profiles", group: "account" },
   { id: "security", group: "account" },
   { id: "signature", group: "account" },
   { id: "preferences", group: "account" },

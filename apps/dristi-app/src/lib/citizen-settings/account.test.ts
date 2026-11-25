@@ -4,20 +4,23 @@ import assert from "node:assert/strict";
 import {
   addressProblems,
   advocateBarNumber,
-  approvalChangeProblems,
-  approveApprovalChanges,
-  changeStatus,
+  approveDetailsChanges,
+  detailsChangeProblems,
+  detailsChangeStatus,
+  detailsDiff,
   hasPendingApprovals,
-  pendingChange,
-  sendApprovalChange,
-  withdrawApprovalChange,
+  pendingDetailsChange,
+  sendDetailsChange,
+  withdrawDetailsChange,
   advocateProfileState,
   approveAdvocateRequest,
   dscExpired,
   EMPTY_ADDRESS,
   EMPTY_CITIZEN_ACCOUNT_SETTINGS,
   emailProblem,
-  mobileProblem,
+  applyOwnDetails,
+  ownDetailsChanges,
+  ownDetailsProblems,
   otpComplete,
   passwordProblems,
   reportReference,
@@ -34,21 +37,15 @@ import {
   groupsOf,
   LITIGANT_LINKS,
   LITIGANT_SECTIONS,
+  litigantSections,
   settingsSectionFor,
 } from "./settings-sections";
 import { parseCitizenAccountSettings } from "./store";
 
 const TODAY = "2026-11-20";
+const EMPTY = EMPTY_CITIZEN_ACCOUNT_SETTINGS;
 const OWNER = { mobile: "9847012345", name: "Anjali Nair", email: "anjali.nair@gmail.com" };
 const REQUEST = { barNumber: " K/1234/2020 ", barIdFileName: "bar-id.jpg" };
-
-test("a new mobile number must be a 10-digit Indian mobile, and a different one", () => {
-  assert.equal(mobileProblem("12345", "9847012345"), "invalid");
-  assert.equal(mobileProblem("5847012345", "9847012345"), "invalid");
-  assert.equal(mobileProblem("+91 98470 12345", "9847012345"), "same");
-  assert.equal(mobileProblem("98470 54321", "9847012345"), null);
-  assert.equal(mobileProblem("9847054321", ""), null);
-});
 
 test("an OTP is six digits", () => {
   assert.equal(otpComplete("12345"), false);
@@ -192,7 +189,10 @@ test("a link opens the section asked for when this profile has it, else Profile"
   assert.equal(settingsSectionFor("courtrooms", LITIGANT_SECTIONS), "profile");
   assert.equal(settingsSectionFor(undefined, LITIGANT_SECTIONS), "profile");
   assert.equal(settingsSectionFor("account-type", ADVOCATE_SECTIONS), "profile");
-  assert.equal(settingsSectionFor("credentials", ADVOCATE_SECTIONS), "credentials");
+  /* Bar details moved into Profile; an old link to them lands there. */
+  assert.equal(settingsSectionFor("credentials", ADVOCATE_SECTIONS), "profile");
+  /* Switching profile moved to the rail's account menu; an old link lands on Profile. */
+  assert.equal(settingsSectionFor("profiles", ADVOCATE_SECTIONS), "profile");
   assert.equal(settingsSectionFor("office", LITIGANT_SECTIONS), "profile");
   /* Menu links and the old Legal section are not sections, so their links land on Profile. */
   for (const requested of ["office", "filing", "legal", "help", "support", "terms", "privacy"]) {
@@ -229,93 +229,88 @@ test("a clerk has nothing to sign with and no profile to switch to", () => {
   const ids = CLERK_SECTIONS.map((section) => section.id);
   assert.equal(ids.includes("signature"), false);
   assert.equal(ids.includes("account-type"), false);
-  assert.equal(ids.includes("profiles"), false);
   assert.equal(settingsSectionFor("signature", CLERK_SECTIONS), "profile");
   assert.equal(settingsSectionFor("clerk-office", CLERK_SECTIONS), "clerk-office");
 });
 
-test("a change for the court must change something, and Bar details need the ID card", () => {
-  assert.deepEqual(approvalChangeProblems({ kind: "name", value: " " }, "Anjali Nair"), [
-    "valueMissing",
+test("account details change together: what differs from now, in one request", () => {
+  const current = { name: "Anjali Nair", barNumber: "K/1450/2012" };
+  assert.deepEqual(detailsDiff({ name: " anjali nair ", barNumber: "K/1450/2012" }, current), {});
+  assert.deepEqual(
+    detailsDiff(
+      { name: "Anjali R. Nair", barNumber: "K/9/2020", barIdFileName: "id.pdf" },
+      current,
+    ),
+    { name: "Anjali R. Nair", barNumber: "K/9/2020", barIdFileName: "id.pdf" },
+  );
+  assert.deepEqual(detailsChangeProblems({ name: " ", barNumber: "" }, current), [
+    "nameMissing",
+    "barNumberMissing",
   ]);
-  assert.deepEqual(approvalChangeProblems({ kind: "name", value: "anjali nair" }, "Anjali Nair"), [
-    "sameValue",
-  ]);
-  assert.deepEqual(approvalChangeProblems({ kind: "bar-number", value: "K/9/2020" }, "K/1/2012"), [
+  /* A new number needs the ID card that shows it; a new card alone needs nothing more. */
+  assert.deepEqual(detailsChangeProblems({ name: "Anjali Nair", barNumber: "K/9/2020" }, current), [
     "fileMissing",
   ]);
-  assert.deepEqual(approvalChangeProblems({ kind: "bar-id", value: "" }, ""), ["fileMissing"]);
   assert.deepEqual(
-    approvalChangeProblems({ kind: "bar-id", value: "", fileName: "card.jpg" }, ""),
+    detailsChangeProblems(
+      { name: "Anjali Nair", barNumber: "K/1450/2012", barIdFileName: "a.pdf" },
+      current,
+    ),
     [],
   );
 });
 
-test("one change waits per group: the name apart from the Bar details", () => {
-  const name = sendApprovalChange(
-    EMPTY_CITIZEN_ACCOUNT_SETTINGS,
-    { kind: "name", value: " Anjali Menon " },
+test("one request waits at a time, and withdrawing frees the way", () => {
+  const current = { name: "Anjali Nair", barNumber: "K/1450/2012" };
+  const sent = sendDetailsChange(
+    EMPTY,
+    { name: "Anjali R. Nair", barNumber: "K/1450/2012", barIdFileName: "id.pdf" },
+    current,
     TODAY,
   );
-  assert.equal(pendingChange(name, "name")?.value, "Anjali Menon");
-  assert.equal(pendingChange(name, "bar"), undefined);
-  assert.equal(sendApprovalChange(name, { kind: "name", value: "Other" }, TODAY), name);
-
-  const both = sendApprovalChange(
-    name,
-    { kind: "bar-id", value: "ignored", fileName: "card.jpg" },
-    TODAY,
+  const waiting = pendingDetailsChange(sent);
+  assert.deepEqual(
+    { name: waiting?.name, barNumber: waiting?.barNumber, file: waiting?.barIdFileName },
+    { name: "Anjali R. Nair", barNumber: undefined, file: "id.pdf" },
   );
-  assert.equal(pendingChange(both, "bar")?.value, "");
+  assert.equal(detailsChangeStatus(sent)?.state, "pending");
   assert.equal(
-    sendApprovalChange(both, { kind: "bar-number", value: "K/9/2020", fileName: "x.jpg" }, TODAY),
-    both,
+    sendDetailsChange(sent, { name: "Other", barNumber: "K/1450/2012" }, current, TODAY),
+    sent,
   );
-  assert.equal(changeStatus(both, "bar-number"), undefined);
-  assert.equal(changeStatus(both, "bar-id")?.state, "pending");
-  assert.equal(hasPendingApprovals(both), true);
+  /* Nothing changed: nothing is sent. */
+  assert.equal(sendDetailsChange(EMPTY, { ...current }, current, TODAY), EMPTY);
+  const withdrawn = withdrawDetailsChange(sent, waiting?.id ?? "", "2026-11-26");
+  assert.equal(pendingDetailsChange(withdrawn), undefined);
+  assert.equal(detailsChangeStatus(withdrawn), undefined);
 });
 
-test("a withdrawn change frees its group; an approved one dates the detail", () => {
-  const sent = sendApprovalChange(
-    EMPTY_CITIZEN_ACCOUNT_SETTINGS,
-    { kind: "bar-number", value: "K/9/2020", fileName: "new-card.jpg" },
+test("approval applies the Bar details and hands back the name", () => {
+  const current = { name: "Anjali Nair", barNumber: "K/1450/2012" };
+  const sent = sendDetailsChange(
+    EMPTY,
+    { name: "Anjali R. Nair", barNumber: "K/9/2020", barIdFileName: "new.pdf" },
+    current,
     TODAY,
   );
-  const id = pendingChange(sent, "bar")?.id ?? "";
-  const withdrawn = withdrawApprovalChange(sent, id, "2026-11-21");
-  assert.equal(pendingChange(withdrawn, "bar"), undefined);
-  assert.equal(hasPendingApprovals(withdrawn), false);
-
-  const approved = approveApprovalChanges(sent, "K/1450/2012", "2026-11-22");
+  assert.equal(hasPendingApprovals(sent), true);
+  const approved = approveDetailsChanges(sent, "K/1450/2012", "2026-11-27");
+  assert.equal(hasPendingApprovals(approved.settings), false);
+  assert.equal(approved.name, "Anjali R. Nair");
   assert.deepEqual(approved.settings.barDetails, {
     barNumber: "K/9/2020",
-    barIdFileName: "new-card.jpg",
-    approvedOn: "2026-11-22",
+    barIdFileName: "new.pdf",
+    approvedOn: "2026-11-27",
   });
-  assert.deepEqual(changeStatus(approved.settings, "bar-number"), {
-    state: "changed",
-    on: "2026-11-22",
-  });
-  assert.equal(approved.name, undefined);
-  assert.equal(advocateBarNumber(approved.settings, "K/1450/2012"), "K/9/2020");
-});
-
-test("a new ID card alone keeps the number; an approved name is handed back", () => {
-  const sent = sendApprovalChange(
-    sendApprovalChange(
-      EMPTY_CITIZEN_ACCOUNT_SETTINGS,
-      { kind: "name", value: "Anjali Menon" },
-      TODAY,
-    ),
-    { kind: "bar-id", value: "", fileName: "card-2026.pdf" },
+  assert.deepEqual(detailsChangeStatus(approved.settings), { state: "changed", on: "2026-11-27" });
+  /* A name alone leaves the Bar details as they were. */
+  const nameOnly = approveDetailsChanges(
+    sendDetailsChange(EMPTY, { name: "A. Nair", barNumber: "K/1450/2012" }, current, TODAY),
+    "K/1450/2012",
     TODAY,
   );
-  const approved = approveApprovalChanges(sent, "K/1450/2012", TODAY);
-  assert.equal(approved.name, "Anjali Menon");
-  assert.equal(approved.settings.barDetails?.barNumber, "K/1450/2012");
-  assert.equal(approved.settings.barDetails?.barIdFileName, "card-2026.pdf");
-  assert.equal(hasPendingApprovals(approved.settings), false);
+  assert.equal(nameOnly.settings.barDetails, undefined);
+  assert.equal(nameOnly.name, "A. Nair");
 });
 
 test("the Bar number: last approved, else the litigant's approved request, else the account's", () => {
@@ -326,4 +321,85 @@ test("the Bar number: last approved, else the litigant's approved request, else 
     advocateBarNumber(approveAdvocateRequest(asked, TODAY), "K/1450/2012"),
     "K/1234/2020",
   );
+});
+
+test("own details: what stops a save, and an address on file is not cleared", () => {
+  const current = { name: "Anjali Nair", email: "" };
+  const address = {
+    line1: "12 MG Road",
+    city: "Kochi",
+    pin: "682001",
+    district: "Ernakulam",
+    state: "Kerala",
+  };
+  assert.deepEqual(ownDetailsProblems({ name: " ", email: "nope" }, current).fields, [
+    "nameMissing",
+    "emailInvalid",
+  ]);
+  /* An empty address is fine while there is none; blanking one on file is not. */
+  assert.deepEqual(
+    ownDetailsProblems({ name: "A", email: "", address: EMPTY_ADDRESS }, current).address,
+    [],
+  );
+  assert.equal(
+    ownDetailsProblems({ name: "A", email: "", address: EMPTY_ADDRESS }, { ...current, address })
+      .address.length,
+    5,
+  );
+  /* A new document needs its kind; a new kind needs its document. */
+  assert.deepEqual(
+    ownDetailsProblems({ name: "A", email: "", idType: "", idFileName: "id.pdf" }, current).fields,
+    ["idTypeMissing"],
+  );
+  assert.deepEqual(
+    ownDetailsProblems({ name: "A", email: "", idType: "aadhaar" }, { ...current, idType: "pan" })
+      .fields,
+    ["idFileMissing"],
+  );
+  assert.deepEqual(
+    ownDetailsProblems({ name: "A", email: "", idType: "pan" }, { ...current, idType: "pan" })
+      .fields,
+    [],
+  );
+});
+
+test("own details: only what changed is applied, all at once", () => {
+  const current = { name: "Anjali Nair", email: "a@b.in" };
+  const address = {
+    line1: " 12 MG Road ",
+    city: "Kochi",
+    pin: "682001",
+    district: "Ernakulam",
+    state: "Kerala",
+  };
+  const input = {
+    name: " anjali nair ",
+    email: "A@B.in",
+    address,
+    idType: "pan" as const,
+    idFileName: "pan.pdf",
+  };
+  assert.deepEqual(ownDetailsChanges(input, current), {
+    name: false,
+    email: false,
+    address: true,
+    id: true,
+  });
+  const next = applyOwnDetails(EMPTY, input, current, "2026-11-25");
+  assert.equal(next.email, undefined);
+  assert.equal(next.address?.line1, "12 MG Road");
+  assert.deepEqual(next.officialId, { type: "pan", fileName: "pan.pdf", addedOn: "2026-11-25" });
+  assert.deepEqual(
+    ownDetailsChanges({ name: "Anjali Nair", email: "a@b.in", address: EMPTY_ADDRESS }, current),
+    { name: false, email: false, address: false, id: false },
+  );
+});
+
+test("Account type goes once the account holds an advocate profile: the picker switches", () => {
+  assert.equal(litigantSections(false), LITIGANT_SECTIONS);
+  const both = litigantSections(true).map((section) => section.id);
+  assert.equal(both.includes("account-type"), false);
+  assert.equal(both.includes("profile"), true);
+  /* An old link to it lands on Profile. */
+  assert.equal(settingsSectionFor("account-type", litigantSections(true)), "profile");
 });

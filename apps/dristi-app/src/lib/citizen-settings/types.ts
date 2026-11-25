@@ -27,21 +27,20 @@ export type AdvocateRequest = {
   decidedOn?: string;
 };
 
-/**
- * What an advocate changes only through the court: the name, which comes from the Bar
- * register (REG-18), and the Bar details the profile was approved on (REG-13, REG-14).
- */
-export type ApprovalChangeKind = "name" | "bar-number" | "bar-id";
-
 export type ApprovalChangeStatus = "pending" | "approved" | "withdrawn";
 
-export type ApprovalChange = {
+/**
+ * One request to the court for the details it approved the advocate on: the name, from
+ * the Bar register (REG-18), and the Bar registration number with its Bar Council ID card
+ * (REG-13, REG-14). They go together, never one by one (design review, 2026-11-20); only
+ * what changes is set.
+ */
+export type AccountDetailsChange = {
   id: string;
-  kind: ApprovalChangeKind;
-  /** The new name or Bar registration number; empty for a new ID card alone. */
-  value: string;
-  /** The Bar Council ID sent with a Bar details change. */
-  fileName?: string;
+  name?: string;
+  barNumber?: string;
+  /** A new Bar Council ID card; required with a new number. */
+  barIdFileName?: string;
   sentOn: string;
   status: ApprovalChangeStatus;
   decidedOn?: string;
@@ -83,13 +82,11 @@ export type CitizenAccountSettings = {
   mobile?: string;
   email?: string;
   address?: Address;
-  /** The advocate profile's address (Account Creation Q-4 leaves its collection open). */
-  chamberAddress?: Address;
   officialId?: OfficialId;
   passwordSetOn?: string;
   dsc?: DscCertificate;
   advocateRequest?: AdvocateRequest;
-  changes: readonly ApprovalChange[];
+  changes: readonly AccountDetailsChange[];
   barDetails?: BarDetails;
   smsUpdates: boolean;
   emailUpdates: boolean;

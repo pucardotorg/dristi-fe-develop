@@ -8,7 +8,7 @@ import { useProfile } from "@/components/shell/profile";
 import { Button } from "@/components/ui/button";
 import {
   approveAdvocateRequest,
-  approveApprovalChanges,
+  approveDetailsChanges,
   hasPendingApprovals,
 } from "@/lib/citizen-settings/account";
 import { todayIso } from "@/lib/filing/format";
@@ -37,7 +37,7 @@ export function ApproveSettingsRequestsButton() {
       onClick={() => {
         const today = todayIso();
         const profileWaiting = settings.advocateRequest?.status === "pending";
-        const approved = approveApprovalChanges(
+        const approved = approveDetailsChanges(
           approveAdvocateRequest(settings, today),
           bar.barNumber,
           today,

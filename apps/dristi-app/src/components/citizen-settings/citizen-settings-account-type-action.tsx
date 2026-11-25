@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { useProfile } from "@/components/shell/profile";
@@ -12,32 +11,19 @@ import { CitizenSettingsAdvocateRequestDialog } from "./citizen-settings-advocat
 import { useCitizenAccountSettings } from "./use-citizen-account-settings";
 
 /**
- * In its card's header (Account type): ask for an advocate profile, or, once it is approved,
- * switch to it. Nothing while a request waits: its Withdraw sits under it.
+ * At its card's foot (Account type): ask for an advocate profile. Nothing while a request
+ * waits (its Withdraw sits under it), and nothing once approved.
  */
 export function CitizenSettingsAccountTypeAction() {
   const t = useTranslations();
-  const router = useRouter();
-  const { advocateProfileAvailable, setProfileRole } = useProfile();
+  const { advocateProfileAvailable } = useProfile();
   const [settings] = useCitizenAccountSettings();
   const [requesting, setRequesting] = React.useState(false);
   const advocate = advocateProfileState(settings, advocateProfileAvailable);
 
-  if (advocate.state === "approved") {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => {
-          // As the rail's switch does: the advocate profile opens on its own home.
-          setProfileRole("advocate");
-          router.push("/advocate");
-        }}
-      >
-        {t("citizenSettingsAccountTypeAction_switchToAdvocate")}
-      </Button>
-    );
-  }
+  /* Approved: the account holds both profiles, and the picker at the top of the menu
+     switches between them. */
+  if (advocate.state === "approved") return null;
   return (
     <>
       {advocate.state === "none" ? (

@@ -9,16 +9,16 @@
  * pending until then, and can be withdrawn.
  */
 
-import { isIndianMobile, toNationalMobile } from "@/lib/auth/mobile";
+import { toNationalMobile } from "@/lib/auth/mobile";
 import { isValidEmail } from "@/lib/cases/witnesses";
 
 import type {
   Address,
-  ApprovalChange,
-  ApprovalChangeKind,
+  AccountDetailsChange,
   AdvocateRequest,
   CitizenAccountSettings,
   DscCertificate,
+  OfficialIdType,
   ProblemReport,
   ProblemTopic,
 } from "./types";
@@ -32,16 +32,6 @@ export const EMPTY_CITIZEN_ACCOUNT_SETTINGS: CitizenAccountSettings = Object.fre
 });
 
 /* ---------- Profile ---------- */
-
-export type MobileProblem = "invalid" | "same";
-
-/** What is wrong with a new mobile number, if anything. */
-export function mobileProblem(input: string, current: string): MobileProblem | null {
-  const next = toNationalMobile(input);
-  if (!isIndianMobile(next)) return "invalid";
-  if (next === toNationalMobile(current)) return "same";
-  return null;
-}
 
 export const OTP_LENGTH = 6;
 
@@ -82,6 +72,102 @@ export function trimAddress(address: Address): Address {
     district: address.district.trim(),
     state: address.state.trim(),
   };
+}
+
+/* ---------- Edit account details (litigant and clerk) ---------- */
+
+/**
+ * What the litigant's or the clerk's Edit account details window holds. Address and ID
+ * are left out for the clerk, whose Profile has neither. Nothing here waits for anyone:
+ * it all saves at once.
+ */
+export type OwnDetailsInput = {
+  name: string;
+  email: string;
+  address?: Address;
+  idType?: OfficialIdType | "";
+  /** A new ID document chosen in the window. */
+  idFileName?: string;
+};
+
+export type OwnDetails = {
+  name: string;
+  email: string;
+  address?: Address;
+  idType?: OfficialIdType;
+};
+
+export type OwnDetailsProblem = "nameMissing" | "emailInvalid" | "idTypeMissing" | "idFileMissing";
+
+export type OwnDetailsProblems = {
+  fields: OwnDetailsProblem[];
+  address: AddressField[];
+};
+
+function isBlankAddress(address: Address): boolean {
+  return Object.values(address).every((value) => !value.trim());
+}
+
+/**
+ * What stops the window saving. An address may stay empty if there was none, but one on
+ * file is not cleared by blanking it. A new ID document needs its kind, and a new kind
+ * needs the document that shows it.
+ */
+export function ownDetailsProblems(
+  input: OwnDetailsInput,
+  current: OwnDetails,
+): OwnDetailsProblems {
+  const fields: OwnDetailsProblem[] = [];
+  if (!input.name.trim()) fields.push("nameMissing");
+  if (input.email.trim() && emailProblem(input.email.trim())) fields.push("emailInvalid");
+  if (input.idFileName && !input.idType) fields.push("idTypeMissing");
+  if (input.idType && input.idType !== current.idType && !input.idFileName) {
+    fields.push("idFileMissing");
+  }
+  const address =
+    input.address && (current.address || !isBlankAddress(input.address))
+      ? addressProblems(input.address)
+      : [];
+  return { fields, address };
+}
+
+/** Which of the details differ from those on file: names and emails ignore case and spaces. */
+export function ownDetailsChanges(
+  input: OwnDetailsInput,
+  current: OwnDetails,
+): { name: boolean; email: boolean; address: boolean; id: boolean } {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const address = input.address ? trimAddress(input.address) : undefined;
+  return {
+    name: !same(input.name, current.name),
+    email: !same(input.email, current.email),
+    address:
+      address !== undefined &&
+      !isBlankAddress(address) &&
+      JSON.stringify(address) !==
+        JSON.stringify(current.address ? trimAddress(current.address) : undefined),
+    id: Boolean(input.idType && input.idFileName),
+  };
+}
+
+/** The Settings with the window's email, address and ID applied; the name lives with the shell. */
+export function applyOwnDetails(
+  settings: CitizenAccountSettings,
+  input: OwnDetailsInput,
+  current: OwnDetails,
+  today: string,
+): CitizenAccountSettings {
+  const changed = ownDetailsChanges(input, current);
+  let next = settings;
+  if (changed.email) next = { ...next, email: input.email.trim() };
+  if (changed.address && input.address) next = { ...next, address: trimAddress(input.address) };
+  if (changed.id && input.idType && input.idFileName) {
+    next = {
+      ...next,
+      officialId: { type: input.idType, fileName: input.idFileName, addedOn: today },
+    };
+  }
+  return next;
 }
 
 /* ---------- Advocate profile ---------- */
@@ -153,86 +239,85 @@ export function approveAdvocateRequest(
 
 /* ---------- Changes the court approves (advocate) ---------- */
 
-/**
- * Changes queue by what they touch: the name on its own, the two Bar details together,
- * since a new number comes with a new ID card. One change waits per group at a time.
- */
-export type ApprovalGroup = "name" | "bar";
+/* ---------- Account details: one request to the court ---------- */
 
-export function approvalGroup(kind: ApprovalChangeKind): ApprovalGroup {
-  return kind === "name" ? "name" : "bar";
+/** The details as they stand, which a request is measured against. */
+export type AccountDetails = { name: string; barNumber: string };
+
+export type AccountDetailsInput = { name: string; barNumber: string; barIdFileName?: string };
+
+export type AccountDetailsProblem = "nameMissing" | "barNumberMissing" | "fileMissing";
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The request still waiting on the court, if any. One at a time. */
+export function pendingDetailsChange(
+  settings: CitizenAccountSettings,
+): AccountDetailsChange | undefined {
+  return settings.changes.find((change) => change.status === "pending");
 }
 
-/** The change in this group still waiting on the court, if any. */
-export function pendingChange(
-  settings: CitizenAccountSettings,
-  group: ApprovalGroup,
-): ApprovalChange | undefined {
-  return settings.changes.find(
-    (change) => change.status === "pending" && approvalGroup(change.kind) === group,
-  );
-}
+/** Where the details stand: a request waiting for the court, or the day it last made one. */
+export type DetailsChangeStatus =
+  { state: "pending"; change: AccountDetailsChange } | { state: "changed"; on: string };
 
-/** Where a detail stands: a change waiting for the court, or the day the court last made one. */
-export type ChangeStatus =
-  { state: "pending"; change: ApprovalChange } | { state: "changed"; on: string };
-
-/** The status to show under one detail: only the changes of its kind. */
-export function changeStatus(
+export function detailsChangeStatus(
   settings: CitizenAccountSettings,
-  kind: ApprovalChangeKind,
-): ChangeStatus | undefined {
-  const pending = settings.changes.find(
-    (change) => change.kind === kind && change.status === "pending",
-  );
+): DetailsChangeStatus | undefined {
+  const pending = pendingDetailsChange(settings);
   if (pending) return { state: "pending", change: pending };
-  const approved = [...settings.changes]
-    .reverse()
-    .find((change) => change.kind === kind && change.status === "approved");
+  const approved = [...settings.changes].reverse().find((change) => change.status === "approved");
   return approved?.decidedOn ? { state: "changed", on: approved.decidedOn } : undefined;
 }
 
-export type ApprovalChangeInput = { kind: ApprovalChangeKind; value: string; fileName?: string };
-
-export type ApprovalChangeProblem = "valueMissing" | "sameValue" | "fileMissing";
+/** What a request would change: only the details that differ from now. */
+export function detailsDiff(
+  input: AccountDetailsInput,
+  current: AccountDetails,
+): Pick<AccountDetailsChange, "name" | "barNumber" | "barIdFileName"> {
+  return {
+    ...(same(input.name, current.name) ? {} : { name: input.name.trim() }),
+    ...(same(input.barNumber, current.barNumber) ? {} : { barNumber: input.barNumber.trim() }),
+    ...(input.barIdFileName ? { barIdFileName: input.barIdFileName } : {}),
+  };
+}
 
 /**
- * What is wrong with a change before it is sent: a new name or number that is blank or
- * the same as now, or a Bar details change without the ID card that shows it.
+ * What is wrong before a request is sent: a blank name or number, or a new number
+ * without the Bar Council ID card that shows it.
  */
-export function approvalChangeProblems(
-  input: ApprovalChangeInput,
-  current: string,
-): ApprovalChangeProblem[] {
-  const problems: ApprovalChangeProblem[] = [];
-  if (input.kind !== "bar-id") {
-    const value = input.value.trim();
-    if (!value) problems.push("valueMissing");
-    else if (value.toLowerCase() === current.trim().toLowerCase()) problems.push("sameValue");
+export function detailsChangeProblems(
+  input: AccountDetailsInput,
+  current: AccountDetails,
+): AccountDetailsProblem[] {
+  const problems: AccountDetailsProblem[] = [];
+  if (!input.name.trim()) problems.push("nameMissing");
+  if (!input.barNumber.trim()) problems.push("barNumberMissing");
+  else if (!same(input.barNumber, current.barNumber) && !input.barIdFileName) {
+    problems.push("fileMissing");
   }
-  if (input.kind !== "name" && !input.fileName) problems.push("fileMissing");
   return problems;
 }
 
-/** Send a change. A second one in the same group waits until the first is settled. */
-export function sendApprovalChange(
+/** Send what changed as one request. Nothing is sent while one waits, or if nothing changed. */
+export function sendDetailsChange(
   settings: CitizenAccountSettings,
-  input: ApprovalChangeInput,
+  input: AccountDetailsInput,
+  current: AccountDetails,
   today: string,
 ): CitizenAccountSettings {
-  if (pendingChange(settings, approvalGroup(input.kind))) return settings;
-  const change: ApprovalChange = {
-    id: `${input.kind}-${settings.changes.length + 1}`,
-    kind: input.kind,
-    value: input.kind === "bar-id" ? "" : input.value.trim(),
-    ...(input.fileName ? { fileName: input.fileName } : {}),
+  const diff = detailsDiff(input, current);
+  if (pendingDetailsChange(settings) || Object.keys(diff).length === 0) return settings;
+  const change: AccountDetailsChange = {
+    id: `details-${settings.changes.length + 1}`,
+    ...diff,
     sentOn: today,
     status: "pending",
   };
   return { ...settings, changes: [...settings.changes, change] };
 }
 
-export function withdrawApprovalChange(
+export function withdrawDetailsChange(
   settings: CitizenAccountSettings,
   id: string,
   today: string,
@@ -248,41 +333,33 @@ export function withdrawApprovalChange(
 }
 
 /**
- * The court approves every pending change. Bar details take effect in the settings; an
- * approved name is handed back, because the name lives with the shell, not here.
+ * The court approves the waiting request. New Bar details take effect in the settings;
+ * an approved name is handed back, because the name lives with the shell, not here.
  */
-export function approveApprovalChanges(
+export function approveDetailsChanges(
   settings: CitizenAccountSettings,
   barNumber: string,
   today: string,
 ): { settings: CitizenAccountSettings; name?: string } {
-  let next: CitizenAccountSettings = settings;
-  let name: string | undefined;
-  for (const change of settings.changes) {
-    if (change.status !== "pending") continue;
-    if (change.kind === "name") {
-      name = change.value;
-      continue;
-    }
-    next = {
-      ...next,
-      barDetails: {
-        barNumber:
-          change.kind === "bar-number" ? change.value : (next.barDetails?.barNumber ?? barNumber),
-        barIdFileName: change.fileName ?? next.barDetails?.barIdFileName ?? "",
-        approvedOn: today,
-      },
-    };
-  }
-  return {
-    settings: {
-      ...next,
-      changes: settings.changes.map((change) =>
-        change.status === "pending" ? { ...change, status: "approved", decidedOn: today } : change,
-      ),
-    },
-    ...(name ? { name } : {}),
+  const pending = pendingDetailsChange(settings);
+  if (!pending) return { settings };
+  const barChanged = Boolean(pending.barNumber || pending.barIdFileName);
+  const next: CitizenAccountSettings = {
+    ...settings,
+    ...(barChanged
+      ? {
+          barDetails: {
+            barNumber: pending.barNumber ?? settings.barDetails?.barNumber ?? barNumber,
+            barIdFileName: pending.barIdFileName ?? settings.barDetails?.barIdFileName ?? "",
+            approvedOn: today,
+          },
+        }
+      : {}),
+    changes: settings.changes.map((change) =>
+      change.id === pending.id ? { ...change, status: "approved", decidedOn: today } : change,
+    ),
   };
+  return { settings: next, ...(pending.name ? { name: pending.name } : {}) };
 }
 
 /** Whether the sandbox has anything for the court to approve. */

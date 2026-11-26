@@ -37,8 +37,8 @@ export type CaseSummary = {
   courtAddress?: string;
   hearingDate?: string;
   complainant?: string;
-  /** Every accused named in the complaint, not only the person served (row 95). */
-  filedAgainst?: string;
+  /** Every accused named in the complaint, the person served first (row 95). */
+  filedAgainst?: string[];
   /** When the complaint was filed (row 95). */
   filingDate?: string;
   chequeAmount?: string;
@@ -83,6 +83,12 @@ export const ui = {
     "onboarding_caseDetailsArentConnectedYet",
     "കേസ് വിവരങ്ങൾ ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല",
   ),
+  /* "A, B, C and 4 others": past four accused the rest open from the count (owner,
+     2026-11-26). Malayalam drafted, needs review. */
+  and: t("onboarding_and", "കൂടാതെ"),
+  oneOther: t("onboarding_oneOther", "മറ്റൊരാൾ"),
+  countOthers: t("onboarding_countOthers", "മറ്റ് {count} പേർ"),
+  otherAccused: t("onboarding_otherAccused", "മറ്റ് പ്രതികൾ"),
   missingCaseBody: t(
     "onboarding_yourCaseNumberAndHearingDate",
     "കേസ് നമ്പറും ഹിയറിംഗ് തീയതിയും സമൻസിൽ ഉണ്ട്.",

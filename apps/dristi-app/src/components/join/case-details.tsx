@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/description-list";
 import { pick, type Locale } from "@/lib/onboarding/content";
 import { caseDetails, type JoinCase } from "@/lib/join/content";
+import { splitOthersTail } from "@/lib/join/others";
+import { OthersPopover } from "@/components/join/others-popover";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { OutcomeSummary } from "@/components/feedback";
@@ -103,39 +105,28 @@ export function hasAccusedAdvocate(joinCase: JoinCase) {
  */
 export function CaseTitleWithOthers({ joinCase, locale }: { joinCase: JoinCase; locale: Locale }) {
   const t = useTranslations();
-  const otherMarker = " and 1 other";
-  const otherAccused = joinCase.accused.slice(1);
-  const hasOtherAccused = joinCase.title.endsWith(otherMarker) && otherAccused.length > 0;
-  const titleLead = hasOtherAccused ? joinCase.title.slice(0, -otherMarker.length) : joinCase.title;
+  // "… and 1 other" or "… and 6 others": either way the count opens the names (owner,
+  // 2026-11-26), not only when there is one.
+  const tail = splitOthersTail(joinCase.title);
+  const otherAccused = joinCase.accused.slice(1).map((accused) => accused.name);
+  const folded = tail && otherAccused.length > 0 ? tail : null;
 
   return (
     <p className="text-body font-semibold text-pretty">
-      {titleLead}
-      {hasOtherAccused ? (
+      {folded ? folded.lead : joinCase.title}
+      {folded ? (
         <>
           {/* The catalog holds the bare word; the spaces either side are layout. */}
           {` ${t("caseDetails_and")} `}
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex min-h-10 items-center rounded-sm underline decoration-dotted underline-offset-4 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                aria-label={pick(caseDetails.otherAccused, locale)}
-              >
-                {t("caseDetails_1Other")}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-64">
-              <p className="text-caption font-semibold text-muted-foreground">
-                {pick(caseDetails.otherAccused, locale)}
-              </p>
-              <ul className="mt-2 flex flex-col gap-1 text-body-compact">
-                {otherAccused.map((accused) => (
-                  <li key={accused.id}>{accused.name}</li>
-                ))}
-              </ul>
-            </PopoverContent>
-          </Popover>
+          <OthersPopover
+            label={
+              otherAccused.length === 1
+                ? t("caseDetails_1Other")
+                : t("caseDetails_countOthers", { count: otherAccused.length })
+            }
+            heading={pick(caseDetails.otherAccused, locale)}
+            names={otherAccused}
+          />
         </>
       ) : null}
     </p>

@@ -33,6 +33,8 @@ import {
   type Locale,
 } from "@/lib/onboarding/content";
 import { StatusLine } from "@/components/feedback";
+import { OthersPopover } from "@/components/join/others-popover";
+import { foldNames } from "@/lib/join/others";
 
 /**
  * Step bodies.
@@ -50,6 +52,30 @@ type StepProps = {
 };
 
 /* ------------------------------------------------------------- 1 · papers */
+
+/** "A, B and C", or past four names "A, B, C and 4 others" with the others a tap away. */
+function NamesWithOthers({ names, locale }: { names: readonly string[]; locale: Locale }) {
+  const { named, others } = foldNames(names);
+  const and = pick(ui.and, locale);
+  if (others.length === 0) {
+    if (named.length < 2) return <>{named.join("")}</>;
+    return <>{`${named.slice(0, -1).join(", ")} ${and} ${named[named.length - 1]}`}</>;
+  }
+  return (
+    <>
+      {`${named.join(", ")} ${and} `}
+      <OthersPopover
+        label={
+          others.length === 1
+            ? pick(ui.oneOther, locale)
+            : pick(ui.countOthers, locale).replace("{count}", String(others.length))
+        }
+        heading={pick(ui.otherAccused, locale)}
+        names={others}
+      />
+    </>
+  );
+}
 
 export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps) {
   const [notMeOpen, setNotMeOpen] = React.useState(false);
@@ -102,7 +128,11 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
                         value ? "text-body font-medium" : "text-body text-muted-foreground"
                       }
                     >
-                      {value ?? pick(field.fallback, locale)}
+                      {Array.isArray(value) ? (
+                        <NamesWithOthers names={value} locale={locale} />
+                      ) : (
+                        (value ?? pick(field.fallback, locale))
+                      )}
                     </DescriptionDetails>
                   </DescriptionRow>
                 );

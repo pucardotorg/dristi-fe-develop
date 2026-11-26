@@ -277,14 +277,14 @@ export const joinDialog = {
     "{name}-ന് വേണ്ടി മറ്റൊരു പവർ ഓഫ് അറ്റോർണി ഉടമ ഇതിനകം ഈ കേസ് കൈകാര്യം ചെയ്യുന്നു. ഒരു സമയം ഒരു പവർ ഓഫ് അറ്റോർണി ഉടമയ്ക്ക് മാത്രമേ പ്രവർത്തിക്കാനാകൂ — ഇത് മാറ്റണമെങ്കിൽ 0000 000000 എന്ന നമ്പറിൽ കോടതിയെ വിളിക്കുക.",
   ),
   appearLegend: t("join_howWillYouAppearInCourt", "കോടതിയിൽ എങ്ങനെ ഹാജരാകും?"),
-  /* "Find a lawyer", pointing to free legal aid at the District Legal Services
-     Authority (owner, 2026-10-14). Malayalam drafted — needs review. */
+  /* "Find a lawyer", pointing to free legal aid at the District Legal
+     Committee (owner, 2026-10-14; renamed, row 138). Malayalam drafted — needs review. */
   appearHire: t("join_findALawyer", "അഭിഭാഷകനെ കണ്ടെത്തുക"),
   appearHireHint: t("join_youCanJoinNowAndAdd", "ഇപ്പോൾ ചേരുകയും പിന്നീട് അഭിഭാഷകനെ ചേർക്കുകയും ചെയ്യാം."),
   findAdvocate: t("join_aboutFreeLegalAid", "സൗജന്യ നിയമസഹായത്തെക്കുറിച്ച്"),
   findAdvocateHelp: t(
     "join_theDistrictLegalServicesAuthorityGives",
-    "ജില്ലാ നിയമ സേവന അതോറിറ്റി സൗജന്യ നിയമസഹായം നൽകുകയും നിങ്ങൾക്ക് ഒരു അഭിഭാഷകനെ നിയോഗിക്കുകയും ചെയ്യും.",
+    "ജില്ലാ നിയമ സമിതി സൗജന്യ നിയമസഹായം നൽകുകയും നിങ്ങൾക്ക് ഒരു അഭിഭാഷകനെ നിയോഗിക്കുകയും ചെയ്യും.",
   ),
   openBarCouncil: t("join_openTheLegalAidPortal", "നിയമസഹായ പോർട്ടൽ തുറക്കുക"),
   findAdvocateHref: "https://nalsa.gov.in/",

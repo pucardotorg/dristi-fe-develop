@@ -704,8 +704,8 @@ export function JoinCaseDialog({
                                 >
                                   {pick(joinDialog.appearHire, locale)}
                                 </Label>
-                                {/* Straight to free legal aid at the District Legal Services
-                              Authority (owner, 2026-10-14), not a note about it. */}
+                                {/* Straight to free legal aid at the District Legal
+                              Committee (owner, 2026-10-14), not a note about it. */}
                                 <Button asChild variant="link" size="sm" className="h-auto px-1">
                                   <a
                                     href={joinDialog.findAdvocateHref}

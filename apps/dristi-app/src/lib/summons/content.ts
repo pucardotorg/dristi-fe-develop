@@ -51,7 +51,8 @@ export const SUMMONS_FACTS = {
   accessCode: "472905",
   /** Bail on contesting: two sureties, for an amount the court has not yet supplied. */
   suretyAmount: "[surety amount]",
-  legalAid: "District Legal Services Authority, Kollam",
+  /** Named as field feedback row 138 asks, not "District Legal Services Authority". */
+  legalAid: "District Legal Committee, Kollam",
   barCouncil: "Bar Council of Kerala",
   helpInPerson: "e-Sewa Kendra, District Court Complex, Kollam",
 } as const;

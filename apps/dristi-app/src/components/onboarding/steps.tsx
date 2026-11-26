@@ -150,9 +150,12 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
       </div>
 
       <div className="flex flex-col gap-2">
+        {/* The 40px tap target stays, but its empty top and bottom overlap the gaps
+            around it, so the link sits 24px from the card above and the video
+            below like every other block (owner, 2026-11-26). */}
         <Button
           variant="link"
-          className="h-10 self-start px-0 text-body"
+          className="-my-2.5 h-10 self-start px-0 text-body"
           aria-expanded={notMeOpen}
           onClick={() => setNotMeOpen((v) => !v)}
         >

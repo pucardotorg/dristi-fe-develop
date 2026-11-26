@@ -37,8 +37,14 @@ export type CaseSummary = {
   courtAddress?: string;
   hearingDate?: string;
   complainant?: string;
+  /** Every accused named in the complaint, not only the person served (row 95). */
+  filedAgainst?: string;
+  /** When the complaint was filed (row 95). */
+  filingDate?: string;
   chequeAmount?: string;
   chequeNumber?: string;
+  /** A summons can arrive months late; the date pins which cheque it is (row 93). */
+  chequeDate?: string;
 };
 
 export type StepId = "papers" | "choices" | "date" | "help" | "join";
@@ -105,6 +111,17 @@ export const summaryFields: {
     label: t("onboarding_filedBy", "പരാതി നൽകിയത്"),
     fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
   },
+  /* Filed against and filed on (field feedback row 95). Malayalam drafted. */
+  {
+    key: "filedAgainst",
+    label: t("onboarding_filedAgainst", "ആർക്കെതിരെ"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
+  {
+    key: "filingDate",
+    label: t("onboarding_filedOn", "ഫയൽ ചെയ്ത തീയതി"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
   /* The hearing date on the first page (field feedback row 94). Malayalam drafted. */
   {
     key: "hearingDate",
@@ -119,6 +136,12 @@ export const summaryFields: {
   {
     key: "chequeNumber",
     label: t("onboarding_chequeNumber", "ചെക്ക് നമ്പർ"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
+  /* The cheque date (field feedback row 93). Malayalam drafted. */
+  {
+    key: "chequeDate",
+    label: t("onboarding_chequeDate", "ചെക്കിന്റെ തീയതി"),
     fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
   },
 ];

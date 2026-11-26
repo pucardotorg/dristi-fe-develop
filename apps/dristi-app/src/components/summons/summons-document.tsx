@@ -90,12 +90,20 @@ export function SummonsDocument({ court, facts }: Props) {
               <td style={{ width: "98mm", verticalAlign: "middle" }}>
                 <div className="label">{tr("summonsDocument_caseNumber")}</div>
                 <div className="pt1 big">{caseNumber}</div>
+                <div className="t2 pt1 muted">
+                  {tr("summonsDocument_filedOnDate", { date: f.filingDate })}
+                </div>
                 <div className="s4" />
                 <div className="label">{tr("summonsDocument_inTheMatterOf")}</div>
                 <div className="pt1 big" style={{ lineHeight: 1.3 }}>
                   {t(f.complainant)}
                   <br />
-                  {tr("summonsDocument_versusT", { t: t(f.accused) })}
+                  {/* Every accused in the complaint, the person served first (row 95). */}
+                  {tr("summonsDocument_versusT", {
+                    t: [f.accused, ...f.otherAccused]
+                      .map((name) => t(name))
+                      .join(` ${tr("summonsDocument_and")} `),
+                  })}
                 </div>
               </td>
               <td style={{ paddingBottom: "2mm" }}>
@@ -144,6 +152,7 @@ export function SummonsDocument({ court, facts }: Props) {
           {tr.rich("summonsDocument_tHasFiledAComplaintAgainst", {
             t: t(f.complainant),
             chequeNumber: f.chequeNumber,
+            chequeDate: f.chequeDate,
             amount: f.amount,
             hearingDate: f.hearingDate,
             b: (chunks) => <b>{chunks}</b>,

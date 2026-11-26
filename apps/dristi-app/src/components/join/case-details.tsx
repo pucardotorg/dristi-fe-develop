@@ -113,7 +113,8 @@ export function CaseTitleWithOthers({ joinCase, locale }: { joinCase: JoinCase; 
       {titleLead}
       {hasOtherAccused ? (
         <>
-          {t("caseDetails_and")}
+          {/* The catalog holds the bare word; the spaces either side are layout. */}
+          {` ${t("caseDetails_and")} `}
           <Popover>
             <PopoverTrigger asChild>
               <button

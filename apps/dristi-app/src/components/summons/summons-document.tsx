@@ -28,6 +28,12 @@ import type { CourtId } from "@/lib/court/profiles";
 import { SUMMONS_COURT, type SummonsFacts } from "@/lib/summons/content";
 import { useTranslations } from "next-intl";
 
+/** "A", "A and B", "A, B and C": commas, with the last pair joined by `and`. */
+function listNames(names: string[], and: string) {
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} ${and} ${names[names.length - 1]}`;
+}
+
 type Props = {
   court: CourtId;
   /** The case as this summons states it, from the summons repository. */
@@ -100,9 +106,7 @@ export function SummonsDocument({ court, facts }: Props) {
                   <br />
                   {/* Every accused in the complaint, the person served first (row 95). */}
                   {tr("summonsDocument_versusT", {
-                    t: [f.accused, ...f.otherAccused]
-                      .map((name) => t(name))
-                      .join(` ${tr("summonsDocument_and")} `),
+                    t: listNames([f.accused, ...f.otherAccused].map(t), tr("summonsDocument_and")),
                   })}
                 </div>
               </td>

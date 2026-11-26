@@ -203,7 +203,7 @@ export function OnboardingModal({
 
           {/* --------------------------------------------------------- body */}
           <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto bg-muted">
-            <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-6 p-6 md:max-w-6xl md:grid-cols-12 md:items-start md:gap-12 md:p-8 lg:p-12">
+            <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-8 p-6 md:max-w-6xl md:grid-cols-12 md:items-start md:gap-12 md:p-8 lg:p-12">
               <section className="flex min-w-0 flex-col gap-6 md:col-span-7 lg:col-span-8">
                 <DialogTitle className="max-w-3xl text-title font-semibold text-pretty text-foreground md:text-title-l">
                   {pick(stepHeadings[step], locale)}

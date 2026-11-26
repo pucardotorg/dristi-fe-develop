@@ -147,21 +147,21 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
             </DescriptionList>
           </CardContent>
         </Card>
-      </div>
 
-      <div className="flex flex-col gap-2">
-        {/* The 40px tap target stays, but its empty top and bottom overlap the gaps
-            around it, so the link sits 24px from the card above and the video
-            below like every other block (owner, 2026-11-26). */}
-        <Button
-          variant="link"
-          className="-my-2.5 h-10 self-start px-0 text-body"
-          aria-expanded={notMeOpen}
-          onClick={() => setNotMeOpen((v) => !v)}
-        >
-          {pick(ui.notMe, locale)}
-        </Button>
-        {notMeOpen && <StatusLine tone="warning">{pick(ui.notMeBody, locale)}</StatusLine>}
+        {/* Part of the case box's block, 16px under it and 32px above the video, so it
+            reads as being about these facts, not the video (owner, 2026-11-26). The
+            40px tap target stays; its empty top and bottom overlap the gaps. */}
+        <div className="flex flex-col gap-2">
+          <Button
+            variant="link"
+            className="-my-2.5 h-10 self-start px-0 text-body"
+            aria-expanded={notMeOpen}
+            onClick={() => setNotMeOpen((v) => !v)}
+          >
+            {pick(ui.notMe, locale)}
+          </Button>
+          {notMeOpen && <StatusLine tone="warning">{pick(ui.notMeBody, locale)}</StatusLine>}
+        </div>
       </div>
     </div>
   );

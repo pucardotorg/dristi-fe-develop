@@ -375,10 +375,7 @@ export const helpPanel: Record<StepId, HelpEntry[]> = {
     },
     {
       q: t("onboarding_whatIfMyDateHasPassed", "തീയതി കഴിഞ്ഞുപോയെങ്കിൽ?"),
-      a: t(
-        "onboarding_doNotIgnoreItSignIn",
-        "അവഗണിക്കരുത്. പുതിയ തീയതി അറിയാൻ സൈൻ ഇൻ ചെയ്യുക, അല്ലെങ്കിൽ 0000 000000 വിളിക്കുക.",
-      ),
+      a: t("onboarding_doNotIgnoreItSignIn", "അവഗണിക്കരുത്. പുതിയ തീയതി അറിയാൻ സൈൻ ഇൻ ചെയ്യുക."),
     },
     {
       q: t("onboarding_whatIfINeitherComeNor", "ഹാജരാകാതെയും അപേക്ഷിക്കാതെയും ഇരുന്നാൽ?"),

@@ -293,8 +293,8 @@ export function SummonsDocument({ court, facts }: Props) {
               hearingDate: f.hearingDate,
               b: (chunks) => <b>{chunks}</b>,
             })}{" "}
-            {portal()} {tr("summonsDocument_forYourNewDateOrCall")} {phone(local.helpline)}{" "}
-            {tr("summonsDocument_first")}
+            {/* The date is on the portal; no helpline for it (field feedback row 155). */}
+            {portal()} {tr("summonsDocument_forYourNewDateOrCall")}
           </p>
         </div>
 

@@ -36,7 +36,6 @@ import {
   FileSearchIcon,
   FolderOpenIcon,
   HourglassIcon,
-  LandmarkIcon,
   LockOpenIcon,
   PenLineIcon,
   SendIcon,
@@ -281,22 +280,8 @@ const GUIDES: ApplicationTypeGuide[] = [
       "paid the amount",
     ],
   },
-  {
-    id: "transfer",
-    label: "Case transfer",
-    description: "Ask for the case to be moved to a different court, with your grounds.",
-    icon: LandmarkIcon,
-    keywords: [
-      "transfer",
-      "shift",
-      "another court",
-      "different court",
-      "move the case",
-      "jurisdiction",
-      "move",
-      "different judge",
-    ],
-  },
+  /* Case transfer is not offered (field feedback row 105): the id stays in
+     applications.ts, so a transfer already filed keeps its label. */
   {
     id: "warrant-by-hand",
     label: "Warrant by hand",

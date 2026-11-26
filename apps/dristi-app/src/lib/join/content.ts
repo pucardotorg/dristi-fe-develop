@@ -278,8 +278,9 @@ export const joinDialog = {
   ),
   appearLegend: t("join_howWillYouAppearInCourt", "കോടതിയിൽ എങ്ങനെ ഹാജരാകും?"),
   /* "Find a lawyer", pointing to free legal aid at the District Legal
-     Committee (owner, 2026-10-14; renamed, row 138). Malayalam drafted — needs review. */
-  appearHire: t("join_findALawyer", "അഭിഭാഷകനെ കണ്ടെത്തുക"),
+     Committee (owner, 2026-10-14; renamed, row 138). Worded as the person's own choice,
+     "I want to find a lawyer" (field feedback row 163). Malayalam drafted — needs review. */
+  appearHire: t("join_findALawyer", "എനിക്ക് ഒരു അഭിഭാഷകനെ കണ്ടെത്തണം"),
   appearHireHint: t("join_youCanJoinNowAndAdd", "ഇപ്പോൾ ചേരുകയും പിന്നീട് അഭിഭാഷകനെ ചേർക്കുകയും ചെയ്യാം."),
   findAdvocate: t("join_aboutFreeLegalAid", "സൗജന്യ നിയമസഹായത്തെക്കുറിച്ച്"),
   findAdvocateHelp: t(

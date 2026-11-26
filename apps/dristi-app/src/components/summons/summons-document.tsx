@@ -374,14 +374,11 @@ export function SummonsDocument({ court, facts }: Props) {
                 <div className="t4 pt1">{tr("summonsDocument_contestTheCase")}</div>
                 <div className="s1" />
                 <p>{tr("summonsDocument_defendTheCaseWithALawyer")}</p>
-                {/* Bail sits with contesting, the choice that needs it (owner, 2026-10-14). */}
-                <p>
-                  {tr.rich("summonsDocument_ifYouContestTheCaseYour", {
-                    suretyAmount: f.suretyAmount,
-                    b: (chunks) => <b>{chunks}</b>,
-                  })}{" "}
-                  {portal()}.
-                </p>
+                {/* Bail sits with contesting, the choice that needs it (owner, 2026-10-14).
+                    No bail application: be ready to give bail as the court may require,
+                    with sureties, ID proof and solvency documents (field feedback rows
+                    136, 137). */}
+                <p>{tr("summonsDocument_ifYouContestTheCaseYour")}</p>
                 <p className="last aid">
                   <span className="aidlabel">{tr("summonsDocument_freeLegalAid")}</span>
                   {t(f.legalAid)} &nbsp;·&nbsp; {phone(local.legalAid)}

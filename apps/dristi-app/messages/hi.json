@@ -6444,7 +6444,7 @@
   "summonsDocument_helpInPerson": "व्यक्तिगत रूप से सहायता",
   "summonsDocument_helpIsAvailableInYourLanguage": "आपकी भाषा में सहायता उपलब्ध है।",
   "summonsDocument_ifTodayIsAlreadyOnOr": "<b>यदि आज {hearingDate} या उसके बाद की तारीख है,</b> तो इसे अनदेखा न करें। जाँचें",
-  "summonsDocument_ifYouContestTheCaseYour": "यदि आप मामले का विरोध करते हैं, तो आपका अगला कदम ज़मानत के लिए आवेदन करना है। <b>{suretyAmount} के दो ज़मानतदारों</b> के साथ ज़मानत आवेदन दायर करें, और ज़मानतदारों के दस्तावेज़ तथा ज़मानत बंधपत्र न्यायालय में लाएँ। अपने मामले से जुड़ने के बाद, आप ज़मानत आवेदन यहाँ दायर कर सकते हैं:",
+  "summonsDocument_ifYouContestTheCaseYour": "यदि आप मामले का विरोध करते हैं, तो न्यायालय की अपेक्षा के अनुसार ज़मानतदार या नकद पर ज़मानत देने की तैयारी के साथ न्यायालय आएँ। अपने ज़मानतदार, पहचान प्रमाण और शोधन-क्षमता के दस्तावेज़ साथ लाएँ।",
   "summonsDocument_ifYouDisputeTheClaim": "यदि आप दावे पर विवाद करते हैं",
   "summonsDocument_ifYouDoNotAppearAnd": "<b>यदि आप उपस्थित नहीं होते और आवेदन नहीं करते,</b> तो न्यायालय आपकी गिरफ़्तारी का वारंट जारी कर सकता है।",
   "summonsDocument_inTheMatterOf": "के मामले में",

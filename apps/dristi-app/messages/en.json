@@ -6444,7 +6444,7 @@
   "summonsDocument_helpInPerson": "Help in person",
   "summonsDocument_helpIsAvailableInYourLanguage": "Help is available in your language.",
   "summonsDocument_ifTodayIsAlreadyOnOr": "<b>If today is already on or after {hearingDate},</b> do not ignore this. Check",
-  "summonsDocument_ifYouContestTheCaseYour": "If you contest the case, your next step is to apply for bail. File the bail application with <b>two sureties for {suretyAmount}</b>, and bring the sureties' documents and the bail bond to the court. Once you have joined your case, you can file the bail application on",
+  "summonsDocument_ifYouContestTheCaseYour": "If you contest the case, come to court prepared to give bail as the court may require, on surety or cash. Bring your sureties, ID proof and solvency documents.",
   "summonsDocument_ifYouDisputeTheClaim": "If you dispute the claim",
   "summonsDocument_ifYouDoNotAppearAnd": "<b>If you do not appear and do not apply,</b> the court can issue a warrant for your arrest.",
   "summonsDocument_inTheMatterOf": "In the matter of",

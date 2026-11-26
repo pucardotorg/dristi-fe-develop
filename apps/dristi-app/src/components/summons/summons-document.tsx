@@ -348,12 +348,12 @@ export function SummonsDocument({ court, facts }: Props) {
                   {tr("summonsDocument_youCanAgreeAPaymentPlan", {
                     t: t(f.complainantAdvocate),
                     t2: t(f.complainant),
-                  })}
+                  })}{" "}
                   {phone(local.complainantAdvocate)}.
                 </p>
                 <p className="last">
-                  {tr("summonsDocument_youCanAlsoAskTheCourt")}
-                  {portal("/lokadalat")}
+                  {/* The catalog trims the space before a link; it is layout. */}
+                  {tr("summonsDocument_youCanAlsoAskTheCourt")} {portal("/lokadalat")}
                   {tr("summonsDocument_applyOnThePortalWhereYou")}
                 </p>
               </td>

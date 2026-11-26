@@ -265,7 +265,7 @@ export const join = {
   heading: t("onboarding_joinYourCaseByLoggingIn", "ലോഗിൻ ചെയ്തോ രജിസ്റ്റർ ചെയ്തോ കേസിൽ ചേരുക"),
   body: t(
     "onboarding_signInToReadTheFull",
-    "പൂർണ്ണ പരാതി വായിക്കാനും, പണം അടയ്ക്കാനും, പുതിയ തീയതി ചോദിക്കാനും, ജാമ്യത്തിന് അപേക്ഷിക്കാനും, അഭിഭാഷകനെ ചേർക്കാനും സൈൻ ഇൻ ചെയ്യുക.",
+    "പൂർണ്ണ പരാതി വായിക്കാനും, പണം അടയ്ക്കാനും, പുതിയ തീയതി ചോദിക്കാനും, അഭിഭാഷകനെ ചേർക്കാനും സൈൻ ഇൻ ചെയ്യുക.",
   ),
   safety: t(
     "onboarding_yourAccessCodeIsOnYour",
@@ -479,13 +479,7 @@ export const helpPanel: Record<StepId, HelpEntry[]> = {
         "കോടതി അതിലേക്ക് ഒറ്റത്തവണ കോഡ് അയക്കും, ഹിയറിംഗ് തീയതികളും ഉത്തരവുകളും അറിയിക്കാൻ ഉപയോഗിക്കും. ഇമെയിൽ നിർബന്ധമല്ല.",
       ),
     },
-    {
-      q: t("onboarding_canIJoinLaterInstead", "പിന്നീട് ചേരാമോ?"),
-      a: t(
-        "onboarding_yesAtAnyStageButThe",
-        "അതെ, ഏത് ഘട്ടത്തിലും. പക്ഷേ എത്ര നേരത്തെയോ അത്രയും കൂടുതൽ വഴികൾ തുറന്നിരിക്കും.",
-      ),
-    },
+    /* "Can I join later instead?" removed (field feedback row 160). */
     {
       q: t("onboarding_isMyInformationPrivate", "എന്റെ വിവരങ്ങൾ രഹസ്യമാണോ?"),
       a: t(

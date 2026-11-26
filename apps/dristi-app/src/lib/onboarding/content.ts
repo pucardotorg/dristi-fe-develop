@@ -93,9 +93,22 @@ export const summaryFields: {
     label: t("onboarding_caseNumber", "കേസ് നമ്പർ"),
     fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
   },
+  /* The court on the first screen after the QR scan (field feedback row 81).
+     Malayalam drafted, needs review. */
+  {
+    key: "court",
+    label: t("onboarding_court", "കോടതി"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
   {
     key: "complainant",
     label: t("onboarding_filedBy", "പരാതി നൽകിയത്"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
+  /* The hearing date on the first page (field feedback row 94). Malayalam drafted. */
+  {
+    key: "hearingDate",
+    label: t("onboarding_hearingDate", "ഹിയറിംഗ് തീയതി"),
     fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
   },
   {

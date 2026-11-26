@@ -115,11 +115,18 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
 
         <Card variant="raised">
           <CardContent>
-            <DescriptionList>
+            {/* The box decides, not the screen: on a phone, and beside the help column
+                on an upright iPad Mini, it is too narrow for two columns, so each label
+                sits over its value, as the join pop-up does on phones (owner,
+                2026-11-26). */}
+            <DescriptionList className="@container">
               {summaryFields.map((field) => {
                 const value = caseSummary?.[field.key];
                 return (
-                  <DescriptionRow key={field.key} className="border-hairline">
+                  <DescriptionRow
+                    key={field.key}
+                    className="border-hairline @max-xl:grid-cols-1 @max-xl:gap-1"
+                  >
                     <DescriptionTerm className="text-body">
                       {pick(field.label, locale)}
                     </DescriptionTerm>

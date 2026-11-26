@@ -229,10 +229,7 @@ export const dateStep = {
   heading: t("onboarding_whenAndWhereYouMustAppear", "എപ്പോൾ, എവിടെ ഹാജരാകണം"),
   dateLabel: t("onboarding_yourHearingDate", "ഹിയറിംഗ് തീയതി"),
   noDate: t("onboarding_onYourSummons", "സമൻസിൽ ഉണ്ട്"),
-  attendBody: t(
-    "onboarding_comeInPersonSendYourLawyer",
-    "നേരിട്ട് വരാം, അഭിഭാഷകനെ അയക്കാം, അല്ലെങ്കിൽ വീഡിയോ വഴി ചേരാം.",
-  ),
+  attendBody: t("onboarding_comeInPersonSendYourLawyer", "നേരിട്ട് വരാം, അല്ലെങ്കിൽ അഭിഭാഷകനെ അയക്കാം."),
   cantCome: t(
     "onboarding_cannotMakeItAskTheCourt",
     "വരാൻ കഴിയില്ലേ? അതിന് മുൻപ് കോടതിയോട് പുതിയ തീയതി ചോദിക്കുക. വെറുതെ വിട്ടുനിൽക്കരുത്.",
@@ -373,7 +370,7 @@ export const helpPanel: Record<StepId, HelpEntry[]> = {
       q: t("onboarding_canIAttendFromHome", "വീട്ടിൽ നിന്ന് ഹാജരാകാമോ?"),
       a: t(
         "onboarding_yesByVideoYouCanAlso",
-        "അതെ, വീഡിയോ വഴി. നേരിട്ട് ഹാജരാകുന്നതിൽ നിന്ന് ഒഴിവാക്കി അഭിഭാഷകൻ ഹാജരായാൽ മതിയെന്നും ചോദിക്കാം. ചെക്ക് കേസുകളിൽ ഇത് സാധാരണമാണ്.",
+        "ഇല്ല. ആദ്യ ഹിയറിംഗിൽ കോടതിയിൽ നേരിട്ട് ഹാജരാകണം. നേരിട്ട് ഹാജരാകുന്നതിൽ നിന്ന് ഒഴിവാക്കി അഭിഭാഷകൻ ഹാജരായാൽ മതിയെന്നും ചോദിക്കാം. ചെക്ക് കേസുകളിൽ ഇത് സാധാരണമാണ്.",
       ),
     },
     {

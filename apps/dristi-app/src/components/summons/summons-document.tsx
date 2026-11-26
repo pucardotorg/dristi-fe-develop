@@ -394,8 +394,8 @@ export function SummonsDocument({ court, facts }: Props) {
         <div className="rule-mid" />
 
         <p>
-          {tr("summonsDocument_atTheHearingYouCanRespond")} {portal()}{" "}
-          {tr("summonsDocument_andOpenYourCaseTheVideo")}
+          {/* First hearing in person; no video line (field feedback row 140). */}
+          {tr("summonsDocument_atTheHearingYouCanRespond")}
         </p>
         <p>{tr("summonsDocument_cannotAttendThatDayApplyOn", { hearingDate: f.hearingDate })}</p>
         <p className="last">

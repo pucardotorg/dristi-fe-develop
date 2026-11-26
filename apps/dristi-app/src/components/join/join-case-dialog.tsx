@@ -122,6 +122,15 @@ function emphasise(text: string, values: Record<string, string>) {
   );
 }
 
+/**
+ * One "How will you appear?" option; the chosen one takes the selected-card fill. A
+ * two-column grid so the radio centres on the option's title line and every hint sits
+ * the same distance under its title (field feedback row 99, owner 2026-10-27).
+ */
+const APPEAR_OPTION =
+  "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 rounded-lg border border-hairline px-4 py-3 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-brand-muted";
+const APPEAR_HINT = "col-start-2 text-left text-caption font-normal text-muted-foreground";
+
 /** JOIN-23: the one accused, when there is only one; otherwise no pick. */
 function soleAccusedId(joinCase: JoinCase | undefined) {
   return joinCase?.accused.length === 1 ? joinCase.accused[0].id : "";
@@ -694,72 +703,55 @@ export function JoinCaseDialog({
                           }}
                           className="flex flex-col gap-3"
                         >
-                          <div className="flex items-start gap-2">
-                            <RadioGroupItem value="hire" id="join-appear-hire" className="mt-2.5" />
-                            <div className="flex min-w-0 flex-col items-start gap-0.5">
-                              <div className="flex min-h-10 items-center gap-1">
-                                <Label
-                                  htmlFor="join-appear-hire"
-                                  className="text-left leading-snug"
-                                >
-                                  {pick(joinDialog.appearHire, locale)}
-                                </Label>
-                                {/* Straight to free legal aid at the District Legal
-                              Committee (owner, 2026-10-14), not a note about it. */}
-                                <Button asChild variant="link" size="sm" className="h-auto px-1">
-                                  <a
-                                    href={joinDialog.findAdvocateHref}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    {pick(joinDialog.openBarCouncil, locale)}
-                                    <span className="sr-only">
-                                      {" "}
-                                      {t("joinJoinCaseDialog_opensInANewTab")}
-                                    </span>
-                                    <ExternalLinkIcon data-icon="inline-end" aria-hidden />
-                                  </a>
-                                </Button>
-                              </div>
-                              <Label
-                                htmlFor="join-appear-hire"
-                                className="text-caption font-normal text-muted-foreground"
-                              >
-                                {pick(joinDialog.appearHireHint, locale)}
+                          {/* The chosen option reads as chosen, not only by its dot (field
+                              feedback row 99): the registration role picker's selected card. */}
+                          <div className={APPEAR_OPTION}>
+                            <RadioGroupItem value="hire" id="join-appear-hire" />
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-1">
+                              <Label htmlFor="join-appear-hire" className="text-left leading-snug">
+                                {pick(joinDialog.appearHire, locale)}
                               </Label>
+                              {/* Straight to free legal aid at the District Legal
+                                  Committee (owner, 2026-10-14), not a note about it. */}
+                              <Button asChild variant="link" size="sm" className="h-auto px-1">
+                                <a
+                                  href={joinDialog.findAdvocateHref}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {pick(joinDialog.openBarCouncil, locale)}
+                                  <span className="sr-only">
+                                    {" "}
+                                    {t("joinJoinCaseDialog_opensInANewTab")}
+                                  </span>
+                                  <ExternalLinkIcon data-icon="inline-end" aria-hidden />
+                                </a>
+                              </Button>
                             </div>
+                            <Label htmlFor="join-appear-hire" className={APPEAR_HINT}>
+                              {pick(joinDialog.appearHireHint, locale)}
+                            </Label>
                           </div>
-                          <div className="flex items-start gap-2">
-                            <RadioGroupItem
-                              value="advocate"
-                              id="join-appear-advocate"
-                              className="mt-2.5"
-                            />
+                          <div className={APPEAR_OPTION}>
+                            <RadioGroupItem value="advocate" id="join-appear-advocate" />
                             <Label
                               htmlFor="join-appear-advocate"
-                              className="flex min-h-10 flex-col items-start justify-center gap-0.5 text-left leading-snug"
+                              className="text-left leading-snug"
                             >
                               {pick(joinDialog.appearAdvocate, locale)}
-                              <span className="text-caption font-normal text-muted-foreground">
-                                {pick(joinDialog.appearAdvocateHint, locale)}
-                              </span>
+                            </Label>
+                            <Label htmlFor="join-appear-advocate" className={APPEAR_HINT}>
+                              {pick(joinDialog.appearAdvocateHint, locale)}
                             </Label>
                           </div>
                           {accusedAdvocateJoined ? null : (
-                            <div className="flex items-start gap-2">
-                              <RadioGroupItem
-                                value="self"
-                                id="join-appear-self"
-                                className="mt-2.5"
-                              />
-                              <Label
-                                htmlFor="join-appear-self"
-                                className="flex min-h-10 flex-col items-start justify-center gap-0.5 text-left leading-snug"
-                              >
+                            <div className={APPEAR_OPTION}>
+                              <RadioGroupItem value="self" id="join-appear-self" />
+                              <Label htmlFor="join-appear-self" className="text-left leading-snug">
                                 {pick(joinDialog.appearSelf, locale)}
-                                <span className="text-caption font-normal text-muted-foreground">
-                                  {pick(joinDialog.appearSelfHint, locale)}
-                                </span>
+                              </Label>
+                              <Label htmlFor="join-appear-self" className={APPEAR_HINT}>
+                                {pick(joinDialog.appearSelfHint, locale)}
                               </Label>
                             </div>
                           )}

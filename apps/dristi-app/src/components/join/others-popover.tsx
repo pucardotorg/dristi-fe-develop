@@ -22,7 +22,9 @@ export function OthersPopover({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex min-h-10 items-center rounded-sm underline decoration-dotted underline-offset-4 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          // The 40px tap target is an invisible layer around the words, so it does not
+          // stretch the line it sits in and push that line away from the one above.
+          className="relative inline rounded-sm underline decoration-dotted underline-offset-4 after:absolute after:inset-x-0 after:top-1/2 after:h-10 after:-translate-y-1/2 after:content-[''] hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-label={`${heading}: ${label}`}
         >
           {label}

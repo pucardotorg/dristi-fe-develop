@@ -20,6 +20,8 @@ import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { useStageFade } from "@/components/chrome/stage-fade";
 
 import { Badge } from "@/components/ui/badge";
+import { useProfile } from "@/components/shell/profile";
+import { ProfileSwitchVisual } from "@/components/advocate/profile-switch-visual";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import {
@@ -141,6 +143,9 @@ type Stage =
   | "invited"
   | "details"
   | "account"
+  /* Litigant or PoA chosen: the step that asks before the profile switches (field
+     feedback row 164). Its own step, so it fades in like every other. */
+  | "switch"
   | "code"
   | "role"
   | "verify"
@@ -156,6 +161,7 @@ const LEAVE_ASKS: readonly Stage[] = [
   "code",
   "details",
   "account",
+  "switch",
   "role",
   "verify",
   "vakalatnama",
@@ -167,6 +173,7 @@ const STAGE_ORDER: readonly Stage[] = [
   "code",
   "details",
   "account",
+  "switch",
   "role",
   "verify",
   "vakalatnama",
@@ -358,6 +365,8 @@ export function AdvocateJoinCaseDialog({
   const [codeTouched, setCodeTouched] = React.useState(false);
   const [accountRole, setAccountRole] = React.useState<AccountRole>("advocate");
   const [switchingProfile, setSwitchingProfile] = React.useState(false);
+  /* The account's name: switching profile changes the role, not the person. */
+  const { displayName } = useProfile();
   const switchTimerRef = React.useRef<number | null>(null);
 
   // Summons reach the accused side, so an advocate arriving from the unique link
@@ -599,6 +608,10 @@ export function AdvocateJoinCaseDialog({
       setStage("role");
       return;
     }
+    setStage("switch");
+  }
+
+  function confirmProfileSwitch() {
     setSwitchingProfile(true);
     const kind = accountRole === "poa" ? "poa" : "self";
     switchTimerRef.current = window.setTimeout(() => onJoinAsLitigant(kind), 2000);
@@ -740,41 +753,51 @@ export function AdvocateJoinCaseDialog({
                 ),
               }
             : stage === "account"
-              ? switchingProfile
-                ? {
-                    title: pick(advDialog.accountSwitchTitle, locale),
-                    body: pick(advDialog.accountSwitchBody, locale),
-                  }
-                : {
-                    title: pick(advDialog.accountTitle, locale),
-                    body: pick(advDialog.accountBody, locale),
-                  }
-              : stage === "role"
-                ? { title: pick(advDialog.title, locale), body: pick(advDialog.roleBody, locale) }
-                : stage === "verify"
+              ? {
+                  title: pick(advDialog.accountTitle, locale),
+                  body: pick(advDialog.accountBody, locale),
+                }
+              : stage === "switch"
+                ? switchingProfile
                   ? {
-                      title: pick(advDialog.verifyTitle, locale),
-                      body: pick(advDialog.verifyBody, locale),
+                      title: pick(advDialog.accountSwitchTitle, locale),
+                      body: pick(advDialog.accountSwitchBody, locale),
                     }
-                  : stage === "pay"
+                  : {
+                      title: pick(advDialog.accountConfirmTitle, locale),
+                      body: pick(
+                        accountRole === "poa"
+                          ? advDialog.accountConfirmBodyPoa
+                          : advDialog.accountConfirmBodyLitigant,
+                        locale,
+                      ),
+                    }
+                : stage === "role"
+                  ? { title: pick(advDialog.title, locale), body: pick(advDialog.roleBody, locale) }
+                  : stage === "verify"
                     ? {
-                        title: pick(advDialog.payTitle, locale),
-                        body: pick(advDialog.payBody, locale),
+                        title: pick(advDialog.verifyTitle, locale),
+                        body: pick(advDialog.verifyBody, locale),
                       }
-                    : stage === "processing"
+                    : stage === "pay"
                       ? {
-                          title: pick(advDialog.payProcessingTitle, locale),
-                          body: pick(advDialog.payProcessingBody, locale),
+                          title: pick(advDialog.payTitle, locale),
+                          body: pick(advDialog.payBody, locale),
                         }
-                      : stage === "paid"
+                      : stage === "processing"
                         ? {
-                            title: pick(advDialog.paidTitle, locale),
-                            body: pick(advDialog.paidBody, locale),
+                            title: pick(advDialog.payProcessingTitle, locale),
+                            body: pick(advDialog.payProcessingBody, locale),
                           }
-                        : {
-                            title: pick(advDialog.vkTitle, locale),
-                            body: pick(advDialog.vkBody, locale),
-                          };
+                        : stage === "paid"
+                          ? {
+                              title: pick(advDialog.paidTitle, locale),
+                              body: pick(advDialog.paidBody, locale),
+                            }
+                          : {
+                              title: pick(advDialog.vkTitle, locale),
+                              body: pick(advDialog.vkBody, locale),
+                            };
 
   return (
     <>
@@ -930,7 +953,7 @@ export function AdvocateJoinCaseDialog({
                 ) : null}
 
                 {/* --------------------------------------------- account for this case */}
-                {stage === "account" && joinCase ? (
+                {stage === "switch" && joinCase ? (
                   switchingProfile ? (
                     <div className="flex min-h-32 flex-col items-center justify-center gap-3 text-center">
                       <Spinner className="size-6 text-primary" />
@@ -939,34 +962,50 @@ export function AdvocateJoinCaseDialog({
                       </p>
                     </div>
                   ) : (
+                    /* What changes, before it changes: the profile now, a flowing arrow,
+                       the profile after switching. Same person, different profile. */
                     <div className={JOIN_PANEL}>
-                      <Field>
-                        <FieldLabel>{pick(advDialog.accountLabel, locale)}</FieldLabel>
-                        <Select
-                          value={accountRole}
-                          onValueChange={(value) => setAccountRole(value as AccountRole)}
-                        >
-                          <SelectTrigger className="w-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="advocate">
-                              {pick(advDialog.accountAdvocate, locale)}
-                            </SelectItem>
-                            <SelectItem value="litigant">
-                              {pick(advDialog.accountLitigant, locale)}
-                            </SelectItem>
-                            <SelectItem value="poa">
-                              {pick(advDialog.accountPoa, locale)}
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </Field>
-                      <Banner variant="info" className="items-start">
-                        {pick(advDialog.accountNote, locale)}
-                      </Banner>
+                      <ProfileSwitchVisual
+                        name={displayName}
+                        fromCaption={pick(advDialog.accountConfirmNow, locale)}
+                        fromProfile={pick(advDialog.accountConfirmAdvocateProfile, locale)}
+                        toCaption={pick(advDialog.accountConfirmAfter, locale)}
+                        toProfile={pick(advDialog.accountConfirmLitigantProfile, locale)}
+                        label={fill(advDialog.accountConfirmLabel, locale, {
+                          from: pick(advDialog.accountConfirmAdvocateProfile, locale),
+                          to: pick(advDialog.accountConfirmLitigantProfile, locale),
+                        })}
+                      />
                     </div>
                   )
+                ) : null}
+
+                {stage === "account" && joinCase ? (
+                  <div className={JOIN_PANEL}>
+                    <Field>
+                      <FieldLabel>{pick(advDialog.accountLabel, locale)}</FieldLabel>
+                      <Select
+                        value={accountRole}
+                        onValueChange={(value) => setAccountRole(value as AccountRole)}
+                      >
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="advocate">
+                            {pick(advDialog.accountAdvocate, locale)}
+                          </SelectItem>
+                          <SelectItem value="litigant">
+                            {pick(advDialog.accountLitigant, locale)}
+                          </SelectItem>
+                          <SelectItem value="poa">{pick(advDialog.accountPoa, locale)}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Banner variant="info" className="items-start">
+                      {pick(advDialog.accountNote, locale)}
+                    </Banner>
+                  </div>
                 ) : null}
 
                 {/* --------------------------------------------------- access code */}
@@ -1773,6 +1812,30 @@ export function AdvocateJoinCaseDialog({
                       data-icon="inline-end"
                     >
                       {pick(joinDialog.continue, locale)}
+                      <ArrowRightIcon aria-hidden />
+                    </Button>
+                  </>
+                ) : null}
+
+                {stage === "switch" ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={switchingProfile}
+                      onClick={() => setStage("account")}
+                      data-icon="inline-start"
+                    >
+                      <ArrowLeftIcon aria-hidden />
+                      {pick(joinDialog.back, locale)}
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={switchingProfile}
+                      onClick={confirmProfileSwitch}
+                      data-icon="inline-end"
+                    >
+                      {pick(advDialog.accountConfirmGo, locale)}
                       <ArrowRightIcon aria-hidden />
                     </Button>
                   </>

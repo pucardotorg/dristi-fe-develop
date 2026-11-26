@@ -1,0 +1,36 @@
+/* The switch step's arrow: a track with a pulse that flows from the profile now to
+   the profile after switching, so the step reads as "switching" at a glance (field
+   feedback row 164). Transform only, so it stays cheap. */
+.profile-switch-track {
+  position: relative;
+  overflow: hidden;
+  height: 3px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.profile-switch-pulse {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 45%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  animation: profile-switch-flow 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes profile-switch-flow {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No movement: the track itself carries the direction, solid in the brand colour. */
+  .profile-switch-track {
+    background: var(--primary);
+  }
+  .profile-switch-pulse {
+    display: none;
+  }
+}

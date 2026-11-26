@@ -620,6 +620,26 @@ export const advDialog = {
     "advocate_ifYouChooseLitigantOrPo",
     "കക്ഷി അല്ലെങ്കിൽ പവർ ഓഫ് അറ്റോർണി ഉടമ തിരഞ്ഞെടുക്കുകയാണെങ്കിൽ, തുടരുന്നതിന് മുൻപ് നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറും. പ്രൊഫൈൽ മെനുവിൽ നിന്ന് എപ്പോൾ വേണമെങ്കിലും പ്രൊഫൈൽ മാറ്റാം.",
   ),
+  /* Asked in this window before the switch, never a second modal (field feedback row
+     164: make it obvious it is switching). Malayalam drafted, needs review. */
+  accountConfirmTitle: t(
+    "advocate_switchToYourLitigantProfileQuestion",
+    "നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറണോ?",
+  ),
+  accountConfirmBodyLitigant: t(
+    "advocate_youllJoinAsALitigantFromYour",
+    "നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിൽ നിന്ന് കക്ഷിയായി ഈ കേസിൽ ചേരും. പ്രൊഫൈൽ മെനുവിൽ നിന്ന് എപ്പോൾ വേണമെങ്കിലും തിരികെ മാറാം.",
+  ),
+  accountConfirmBodyPoa: t(
+    "advocate_youllJoinAsAPoaHolderFromYour",
+    "നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിൽ നിന്ന് പവർ ഓഫ് അറ്റോർണി ഉടമയായി ഈ കേസിൽ ചേരും. പ്രൊഫൈൽ മെനുവിൽ നിന്ന് എപ്പോൾ വേണമെങ്കിലും തിരികെ മാറാം.",
+  ),
+  accountConfirmGo: t("advocate_switchToLitigantProfile", "കക്ഷി പ്രൊഫൈലിലേക്ക് മാറുക"),
+  accountConfirmLabel: t("advocate_fromProfileToProfile", "നിങ്ങളുടെ {from} നിന്ന് {to} ലേക്ക് മാറുന്നു"),
+  accountConfirmNow: t("advocate_now", "ഇപ്പോൾ"),
+  accountConfirmAfter: t("advocate_afterSwitching", "മാറിയ ശേഷം"),
+  accountConfirmAdvocateProfile: t("advocate_advocateProfile", "അഭിഭാഷക പ്രൊഫൈൽ"),
+  accountConfirmLitigantProfile: t("advocate_litigantProfile", "കക്ഷി പ്രൊഫൈൽ"),
   accountSwitchTitle: t(
     "advocate_switchingToYourLitigantProfile",
     "നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറുന്നു",

@@ -148,6 +148,19 @@ export const summonsModal = {
     "join_yourNameAppearsInThisCase",
     "ഈ കേസിൽ നിങ്ങളുടെ പേര് ഉണ്ട്. വിവരങ്ങൾ പരിശോധിച്ച്, പരാതി വായിക്കാനും ഓൺലൈനായി മറുപടി നൽകാനും കേസിൽ ചേരുക.",
   ),
+  /* The first screen after sign-in from a summons (the access code) states the case
+     plainly (field feedback row 92); the statement runs across the title and the line
+     under it, the {slots} set heavier. Malayalam drafted, needs review. */
+  firstHeading: t(
+    "join_aChequeBounceCaseUnderSection138",
+    "നെഗോഷ്യബിൾ ഇൻസ്ട്രുമെന്റ്സ് ആക്ടിലെ 138-ാം വകുപ്പ് പ്രകാരം നിങ്ങൾക്കെതിരെ ഒരു ചെക്ക് മടക്ക കേസ് ഫയൽ ചെയ്തിട്ടുണ്ട്",
+  ),
+  firstBody: t(
+    "join_complainantFiledItAndItIsPending",
+    "{complainant} നൽകിയ പരാതിയിൽ {court} മുമ്പാകെ കേസ് നിലവിലുണ്ട്.",
+  ),
+  firstCode: t("join_enterTheCodePrintedOnYourSummons", "സമൻസിൽ അച്ചടിച്ചിട്ടുള്ള {code} നൽകുക."),
+  codeWord: t("join_sixDigitAccessCode", "ആറക്ക ആക്‌സസ് കോഡ്"),
   cta: t("join_joinThisCase", "ഈ കേസിൽ ചേരുക"),
   dismiss: t("join_notNow", "ഇപ്പോൾ വേണ്ട"),
 } as const;

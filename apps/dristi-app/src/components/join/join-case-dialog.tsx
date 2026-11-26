@@ -109,6 +109,19 @@ function fileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Fills `{key}` slots with their values, set in a heavier weight than the line. */
+function emphasise(text: string, values: Record<string, string>) {
+  return text.split(/\{(\w+)\}/).map((part, index) =>
+    index % 2 === 1 ? (
+      <strong key={index} className="font-semibold text-foreground">
+        {values[part] ?? ""}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
+
 /** JOIN-23: the one accused, when there is only one; otherwise no pick. */
 function soleAccusedId(joinCase: JoinCase | undefined) {
   return joinCase?.accused.length === 1 ? joinCase.accused[0].id : "";
@@ -354,6 +367,8 @@ export function JoinCaseDialog({
   }
 
   const isSummonsIntro = mode === "summons" && stage === "details";
+  // The first screen a summoned person sees after sign-in (field feedback row 92).
+  const isSummonsFirst = mode === "summons" && stage === "code" && Boolean(joinCase);
 
   return (
     <>
@@ -390,11 +405,13 @@ export function JoinCaseDialog({
               )}
             />
           ) : (
-            <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 pr-16 text-left">
+            <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 text-left">
+              {/* Only the title keeps clear of the close button; the lines under it run
+                  the full width (owner, 2026-10-27). */}
               <DialogTitle
                 ref={titleRef}
                 tabIndex={-1}
-                className="text-title-s font-semibold text-balance outline-none"
+                className="pr-10 text-title-s font-semibold text-balance outline-none"
               >
                 {leaving ? (
                   pick(joinDialog.leaveTitle, locale)
@@ -404,7 +421,9 @@ export function JoinCaseDialog({
                       ? pick(joinDialog.joinedTitle, locale)
                       : isSummonsIntro
                         ? pick(summonsModal.heading, locale)
-                        : pick(joinDialog.title, locale)}
+                        : isSummonsFirst
+                          ? pick(summonsModal.firstHeading, locale)
+                          : pick(joinDialog.title, locale)}
                   </>
                 )}
               </DialogTitle>
@@ -413,31 +432,48 @@ export function JoinCaseDialog({
                   pick(joinDialog.leaveBody, locale)
                 ) : (
                   <>
-                    {stage === "done"
-                      ? fill(
-                          kind === "poa" ? joinDialog.poaJoinedBody : joinDialog.joinedBody,
-                          locale,
-                          {
-                            name:
-                              kind === "poa"
-                                ? poaSelected.map((entry) => entry.name).join(", ")
-                                : (party?.name ?? ""),
-                          },
-                        )
-                      : isSummonsIntro
-                        ? pick(summonsModal.body, locale)
-                        : stage === "lookup"
-                          ? pick(joinDialog.lookupBody, locale)
-                          : stage === "code"
-                            ? pick(
-                                mode === "summons"
-                                  ? joinDialog.codeSummonsBody
-                                  : joinDialog.codeBody,
-                                locale,
-                              )
-                            : stage === "details"
-                              ? pick(joinDialog.detailsBody, locale)
-                              : pick(joinDialog.identityBody, locale)}
+                    {stage === "done" ? (
+                      fill(
+                        kind === "poa" ? joinDialog.poaJoinedBody : joinDialog.joinedBody,
+                        locale,
+                        {
+                          name:
+                            kind === "poa"
+                              ? poaSelected.map((entry) => entry.name).join(", ")
+                              : (party?.name ?? ""),
+                        },
+                      )
+                    ) : isSummonsIntro ? (
+                      pick(summonsModal.body, locale)
+                    ) : isSummonsFirst && joinCase ? (
+                      <>
+                        {/* Plain wrapping: the line fills to the edge instead of
+                                    pulling words down to even out the last line (owner,
+                                    2026-10-27). */}
+                        <span className="mt-1 block text-wrap">
+                          {emphasise(pick(summonsModal.firstBody, locale), {
+                            complainant: joinCase.complainant,
+                            court: joinCase.court,
+                          })}
+                        </span>
+                        <span className="mt-3 block">
+                          {emphasise(pick(summonsModal.firstCode, locale), {
+                            code: pick(summonsModal.codeWord, locale),
+                          })}
+                        </span>
+                      </>
+                    ) : stage === "lookup" ? (
+                      pick(joinDialog.lookupBody, locale)
+                    ) : stage === "code" ? (
+                      pick(
+                        mode === "summons" ? joinDialog.codeSummonsBody : joinDialog.codeBody,
+                        locale,
+                      )
+                    ) : stage === "details" ? (
+                      pick(joinDialog.detailsBody, locale)
+                    ) : (
+                      pick(joinDialog.identityBody, locale)
+                    )}
                   </>
                 )}
               </DialogDescription>

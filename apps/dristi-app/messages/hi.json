@@ -4016,6 +4016,7 @@
   "onboarding_canIJoinLaterInstead": "क्या मैं बाद में जुड़ सकता/सकती हूँ?",
   "onboarding_canISettleThis": "क्या मैं इसमें समझौता कर सकता/सकती हूँ?",
   "onboarding_cannotMakeItAskTheCourt": "नहीं आ सकते? उससे पहले न्यायालय से नई तारीख माँगें। बस अनुपस्थित न रहें।",
+  "onboarding_caseDetailsArentConnectedYet": "Case details aren't connected yet",
   "onboarding_caseNumber": "मामला संख्या",
   "onboarding_chequeCasesAreTriedInA": "चेक मामलों का विचारण संक्षिप्त रूप में होता है, और कानून न्यायालयों से अपेक्षा करता है कि वे इन्हें दायर होने के छह महीने के भीतर निपटाएँ।",
   "onboarding_chequeNumber": "चेक संख्या",
@@ -6731,5 +6732,7 @@
   "wizard_stepValueOfLengthTitle": "चरण {value} / {length} · <span>{title}</span>",
   "wizard_thisVakalatnamaIsntInThisBrowser": "यह वकालतनामा इस ब्राउज़र में नहीं है।",
   "yesNoChoice_no": "नहीं",
-  "yesNoChoice_yes": "हाँ"
+  "yesNoChoice_yes": "हाँ",
+  "summonsPage_theSummonsIsntConnectedYet": "The summons isn't connected yet",
+  "summonsPage_thisPartOfDristiIsntConnected": "This part of DRISTI isn't connected to the court's system yet."
 }

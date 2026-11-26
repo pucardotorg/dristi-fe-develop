@@ -4016,6 +4016,7 @@
   "onboarding_canIJoinLaterInstead": "Can I join later instead?",
   "onboarding_canISettleThis": "Can I settle this?",
   "onboarding_cannotMakeItAskTheCourt": "Cannot make it? Ask the court for a new date before then. Do not simply stay away.",
+  "onboarding_caseDetailsArentConnectedYet": "Case details aren't connected yet",
   "onboarding_caseNumber": "Case number",
   "onboarding_chequeCasesAreTriedInA": "Cheque cases are tried in a short form, and the law asks courts to finish them within six months of filing.",
   "onboarding_chequeNumber": "Cheque number",
@@ -6731,5 +6732,7 @@
   "wizard_stepValueOfLengthTitle": "Step {value} of {length} · <span>{title}</span>",
   "wizard_thisVakalatnamaIsntInThisBrowser": "This vakalatnama isn’t in this browser.",
   "yesNoChoice_no": "No",
-  "yesNoChoice_yes": "Yes"
+  "yesNoChoice_yes": "Yes",
+  "summonsPage_theSummonsIsntConnectedYet": "The summons isn't connected yet",
+  "summonsPage_thisPartOfDristiIsntConnected": "This part of DRISTI isn't connected to the court's system yet."
 }

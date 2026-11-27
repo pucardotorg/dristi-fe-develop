@@ -1,8 +1,9 @@
 /**
  * Whether each outside service the app depends on is working, as Settings shows it.
  *
- * Pure: the list comes from `repository.ts`, which stands in for the integrations health
- * feed (the Kerala Services Status dashboard) until a real one is wired.
+ * Pure: the list comes from the feature's repository (`data/`, read through
+ * `use-integration-status.ts`); the sandbox answers with a sample of the Kerala Services
+ * Status dashboard until engineering connects the real feed.
  */
 
 export type IntegrationId = "email" | "e-payment" | "e-sign" | "icops" | "sms";

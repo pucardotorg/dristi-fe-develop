@@ -1,10 +1,16 @@
+"use client";
+
+import { UnplugIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+
+import { StatusLine } from "@/components/feedback";
 
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsControlRow } from "@/components/settings/settings-control-row";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { MessageKey } from "@/i18n/messages";
-import { readIntegrationStatus } from "@/lib/integrations/repository";
 import {
   byAttention,
   formatCheckedTime,
@@ -14,6 +20,7 @@ import {
   type IntegrationId,
   type IntegrationState,
 } from "@/lib/integrations/status";
+import { useIntegrationStatus } from "@/lib/integrations/use-integration-status";
 import { cn } from "@/lib/utils";
 
 const SERVICE: Record<IntegrationId, { name: MessageKey; use: MessageKey }> = {
@@ -36,11 +43,34 @@ const STATE: Record<
 /**
  * Whether each outside service the app depends on is working right now (owner,
  * 2026-11-25: a Settings section, after the Kerala Services Status dashboard). One line
- * for the whole list, then a row per service with what it does, problems first.
+ * for the whole list, then a row per service with what it does, problems first. Not
+ * connected is a known state, not a failure: neutral, with no Try again.
  */
 export function SettingsIntegrations() {
   const t = useTranslations();
-  const list = readIntegrationStatus();
+  const { load, list, reload } = useIntegrationStatus();
+  if (load === "loading") return <Skeleton aria-hidden className="h-64 rounded-xl" />;
+  if (load === "not-connected") {
+    return (
+      <StatusLine tone="neutral" icon={UnplugIcon}>
+        {t("settingsIntegrations_statusIsntConnectedYet")}
+      </StatusLine>
+    );
+  }
+  if (load === "load-failed") {
+    return (
+      <StatusLine
+        tone="error"
+        action={
+          <Button variant="outline" onClick={reload}>
+            {t("settingsIntegrations_tryAgain")}
+          </Button>
+        }
+      >
+        {t("settingsIntegrations_statusDidntLoad")}
+      </StatusLine>
+    );
+  }
   const summary = summarise(list);
   const overall = overallState(summary);
   const checked = lastChecked(list);

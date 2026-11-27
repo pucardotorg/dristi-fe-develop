@@ -1,5 +1,7 @@
 "use client";
 
+import * as React from "react";
+
 import { CheckIcon, EyeIcon, Redo2Icon, XIcon } from "lucide-react";
 
 import { CausePostingNote, useFromCauseList } from "@/components/employee/cause-posting";
@@ -8,9 +10,7 @@ import { PurposeField } from "@/components/employee/purpose-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {} from "@/components/ui/select";
 import {
   courtHearingPurposeLabel,
   formatListingDate,
@@ -78,23 +78,21 @@ export const FRAMED_HEAD =
   "flex min-h-14 items-center justify-between gap-4 border-b border-hairline px-4 py-1 md:px-6";
 export const FRAMED_BODY = "p-4 md:p-6";
 
-/**
- * Under a litigant's advocate row, who is on record. One name sits as a line; several
- * names sit as a list — not "Any one of A, B".
- */
-function AdvocatesOnRecord({ advocates }: { advocates: readonly string[] }) {
-  if (advocates.length === 1) {
-    return <span className="text-muted-foreground">{advocates[0]}</span>;
-  }
-  return (
-    <ul className="list-disc pl-4 text-muted-foreground">
-      {advocates.map((name) => (
-        <li key={name}>{name}</li>
-      ))}
-    </ul>
-  );
+/** Who the row is, on one line: the advocates on record for a counsel line, else the name. */
+function attendanceWho(appearance: Appearance): { name: string; role: string | null } {
+  const name =
+    appearance.advocates && appearance.advocates.length > 0
+      ? appearance.advocates.join(", ")
+      : appearance.name;
+  return { name, role: appearance.role === name ? null : appearance.role };
 }
 
+/**
+ * The hearing's roll on the order (`ATT-01`–`ATT-05`): one 40px line per person — name ·
+ * role — with Present, Absent and Skip. Once everyone has a mark it folds to what the
+ * order prints (Present, Absent, Skipped) with Edit, so the text comes up under it; Done
+ * folds it again after an edit (order screen v6, owner 2026-11-23).
+ */
 export function AttendanceSection({
   attendance,
   disabled,
@@ -103,6 +101,27 @@ export function AttendanceSection({
   disabled: boolean;
 }) {
   const t = useTranslations();
+  const [editing, setEditing] = React.useState(false);
+  const { appearances, marks } = attendance;
+  const allMarked = appearances.length > 0 && appearances.every((entry) => marks[entry.id]);
+  const folded = allMarked && !editing;
+  const groups = (
+    [
+      ["present", t("orderSections_present")],
+      ["absent", t("orderSections_absent")],
+      ["not-required", t("orderSections_skipped")],
+    ] as const
+  )
+    .map(([mark, label]) => ({
+      label,
+      names: appearances
+        .filter((entry) => marks[entry.id] === mark)
+        /* The counsel line by its office ("Advocate for …"), so the summary says which
+           side was represented, as the order prints it. */
+        .map((entry) => entry.name),
+    }))
+    .filter((group) => group.names.length > 0);
+
   return (
     <section
       id="order-attendance"
@@ -110,95 +129,99 @@ export function AttendanceSection({
       aria-labelledby="order-attendance-heading"
       className="flex min-w-0 scroll-mt-40 flex-col gap-3 outline-none"
     >
-      <div className="flex min-h-10 items-center justify-between gap-4">
+      <div className="-my-1 flex min-h-10 items-center justify-between gap-3">
         <h2 id="order-attendance-heading" className="text-body-compact font-semibold">
           {t("orderSections_attendance")}
         </h2>
         {disabled ? null : (
-          <Button
-            type="button"
-            variant="ghost"
-            className="-mr-3 text-body-compact"
-            onClick={attendance.onMarkAllPresent}
-          >
-            {t("orderSections_markAllPresent")}
-          </Button>
+          <div className="-mr-3 flex items-center gap-1">
+            {folded ? (
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={t("orderSections_editAttendance")}
+                onClick={() => setEditing(true)}
+              >
+                {t("orderSections_edit")}
+              </Button>
+            ) : (
+              <>
+                <Button type="button" variant="ghost" onClick={attendance.onMarkAllPresent}>
+                  {t("orderSections_markAllPresent")}
+                </Button>
+                {editing && allMarked ? (
+                  <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+                    {t("orderSections_done")}
+                  </Button>
+                ) : null}
+              </>
+            )}
+          </div>
         )}
       </div>
-      {/* A container, so every row changes shape together at the list's width — never
-          one row wrapping because its name happens to be long. */}
-      <div className="min-w-0">
+      {folded ? (
+        <dl className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-hairline px-4 py-3 text-body-compact">
+          {groups.map((group) => (
+            <React.Fragment key={group.label}>
+              <dt className="text-muted-foreground">{group.label}</dt>
+              <dd className="min-w-0">{group.names.join(", ")}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      ) : (
+        /* A container, so every row changes shape together at the list's width — never
+           one row wrapping because its name happens to be long. */
         <ul className="@container flex min-w-0 flex-col divide-y divide-hairline rounded-xl border border-hairline">
-          {attendance.appearances.map((appearance) => {
-            const mark = attendance.marks[appearance.id];
+          {appearances.map((appearance) => {
+            const mark = marks[appearance.id];
+            const who = attendanceWho(appearance);
+            const full = who.role ? `${who.name} · ${who.role}` : who.name;
             return (
               <li
                 key={appearance.id}
-                className="flex min-w-0 flex-col gap-2 py-2 pr-2 pl-4 @min-[24rem]:flex-row @min-[24rem]:items-center @min-[24rem]:justify-between @min-[24rem]:gap-3"
+                className="flex min-h-10 min-w-0 flex-col gap-1 py-1 pr-1 pl-4 @min-[30rem]:flex-row @min-[30rem]:items-center @min-[30rem]:gap-4 @min-[30rem]:py-0"
               >
-                <div className="flex min-w-0 flex-col text-body-compact">
-                  <span className="font-medium">{appearance.name}</span>
-                  {appearance.advocates ? (
-                    <AdvocatesOnRecord advocates={appearance.advocates} />
-                  ) : (
-                    <span className="text-muted-foreground">{appearance.role}</span>
-                  )}
-                </div>
+                <p title={full} className="min-w-0 flex-1 truncate text-body-compact">
+                  <span className="font-medium">{who.name}</span>
+                  {who.role ? <span className="text-muted-foreground"> · {who.role}</span> : null}
+                </p>
                 <div
                   role="radiogroup"
-                  aria-label={appearance.name}
-                  className="grid shrink-0 grid-cols-3 gap-1 @min-[24rem]:w-72"
+                  aria-label={full}
+                  className="grid shrink-0 grid-cols-3 gap-1 @min-[30rem]:w-72"
                 >
-                  <MarkButton
-                    label={t("orderSections_present")}
-                    checked={mark === "present"}
-                    tone="present"
-                    disabled={disabled}
-                    onClick={() =>
-                      attendance.onMark(appearance.id, mark === "present" ? undefined : "present")
-                    }
-                  />
-                  <MarkButton
-                    label={t("orderSections_absent")}
-                    checked={mark === "absent"}
-                    tone="absent"
-                    disabled={disabled}
-                    onClick={() =>
-                      attendance.onMark(appearance.id, mark === "absent" ? undefined : "absent")
-                    }
-                  />
-                  <MarkButton
-                    label={t("orderSections_skip")}
-                    checked={mark === "not-required"}
-                    tone="not-required"
-                    disabled={disabled}
-                    onClick={() =>
-                      attendance.onMark(
-                        appearance.id,
-                        mark === "not-required" ? undefined : "not-required",
-                      )
-                    }
-                  />
+                  {(["present", "absent", "not-required"] as const).map((tone) => (
+                    <MarkButton
+                      key={tone}
+                      label={
+                        tone === "present"
+                          ? t("orderSections_present")
+                          : tone === "absent"
+                            ? t("orderSections_absent")
+                            : t("orderSections_skip")
+                      }
+                      checked={mark === tone}
+                      tone={tone}
+                      disabled={disabled}
+                      onClick={() =>
+                        attendance.onMark(appearance.id, mark === tone ? undefined : tone)
+                      }
+                    />
+                  ))}
                 </div>
               </li>
             );
           })}
         </ul>
-      </div>
-      {/* `ATT-02`: *not required* is Skip, asked of each person (owner, 2026-10-29), and
-          still follows from leaving someone unmarked — so the roll is never incomplete,
-          and attendance never holds up sending for signing (`ATT-04`). */}
-      <p className="text-caption text-muted-foreground">
-        {t("orderSections_skippedAndUnmarkedPeopleAreNot")}
-      </p>
+      )}
     </section>
   );
 }
 
 /**
  * Present, Absent or Skip — a mark pressed again is cleared, because no answer for a
- * person is a real state and an uncorrectable one is not (`ATT-02`). Skip takes Data
- * flags' neutral fill for *not required*.
+ * person is a real state and an uncorrectable one is not (`ATT-02`). 32px to fit the
+ * 40px line, its hit area stretched to 40px.
  */
 function MarkButton({
   label,
@@ -222,13 +245,13 @@ function MarkButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-body-compact font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
+        "relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-body-compact font-medium transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
         checked
           ? tone === "present"
             ? "bg-success-muted text-success-muted-foreground hover:bg-success-muted-hover"
             : tone === "absent"
               ? "bg-destructive-muted text-destructive-muted-foreground hover:bg-destructive-muted-hover"
-              : "bg-muted text-foreground ring-1 ring-input ring-inset hover:bg-accent"
+              : "bg-accent-strong text-muted-foreground"
           : "text-muted-foreground hover:bg-accent hover:text-foreground",
       )}
     >
@@ -343,7 +366,13 @@ export function ApplicationsSection({
   );
 }
 
-export function NextHearingSection({
+/**
+ * The next hearing as one strip pinned under the writing card (order screen v6, owner
+ * 2026-11-23): its label, the date, the purpose and Not listed again, in view however long
+ * the order runs. It never holds up Send for signing. Where the cause list sets the
+ * posting (owner, 2026-10-15) the strip shows what it set, read only.
+ */
+export function NextHearingStrip({
   nextHearing,
   today,
   disabled,
@@ -354,130 +383,77 @@ export function NextHearingSection({
 }) {
   const t = useTranslations();
   const id = "order-next";
-  const listed = nextHearing.next !== "none";
-  /* A hearing's order shows the posting the cause list set and does not take one
-     (owner, 2026-10-15). The fields stay where they were, read-only rather than
-     disabled: the DS read-only fill is a light grey under full-strength text, so the
-     value still reads (owner: "a more subtle gray-out"), and a disabled control inside
-     the order's paper greys the whole paper — the input group around it dims itself
-     whenever anything in it is disabled. */
   const fromCauseList = useFromCauseList();
-  const off = disabled;
-  const set = !listed || Boolean(nextHearing.date && nextHearing.purpose);
-  const hasBody = listed || fromCauseList;
+  const listed = nextHearing.next !== "none";
+  const off = disabled || !listed;
   return (
     <section
       id="order-next-hearing"
       tabIndex={-1}
       aria-labelledby={`${id}-heading`}
-      className="flex min-w-0 scroll-mt-40 flex-col gap-3 outline-none"
+      className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-hairline bg-card px-4 py-3 outline-none md:px-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2 id={`${id}-heading`} className="text-body-compact font-semibold">
-          {t("orderSections_nextHearing")}
-        </h2>
-        {fromCauseList ? null : (
-          <div className="flex min-h-10 items-center gap-2">
+      <h2 id={`${id}-heading`} className="mr-1 text-body-compact font-semibold whitespace-nowrap">
+        {t("orderSections_nextHearing")}
+      </h2>
+      {fromCauseList ? (
+        <>
+          {!listed || nextHearing.date ? (
+            <p className="min-w-0 text-body-compact tabular-nums">
+              {!listed
+                ? t("orderSections_notListedAgain")
+                : `${formatListingDate(nextHearing.date ?? "")}${
+                    nextHearing.purpose ? `, ${courtHearingPurposeLabel(nextHearing.purpose)}` : ""
+                  }`}
+            </p>
+          ) : null}
+          <CausePostingNote set={!listed || Boolean(nextHearing.date && nextHearing.purpose)} />
+        </>
+      ) : (
+        <>
+          <span id={`${id}-date-label`} className="sr-only">
+            {t("orderSections_date")}
+          </span>
+          <div className="w-40 shrink-0">
+            <OrderDatePicker
+              id={`${id}-date`}
+              label={null}
+              value={listed ? (nextHearing.date ?? "") : ""}
+              today={today}
+              disabled={off}
+              onChange={(date) => nextHearing.onChange({ date: date || null })}
+            />
+          </div>
+          <span id={`${id}-purpose-label`} className="sr-only">
+            {t("orderSections_purpose")}
+          </span>
+          <div className="min-w-40 flex-1 basis-40">
+            <PurposeField
+              value={listed ? nextHearing.purpose : ""}
+              disabled={off}
+              placeholder="orderSections_purpose"
+              onChange={(purpose) => nextHearing.onChange({ purpose })}
+              labelledBy={`${id}-purpose-label`}
+            />
+          </div>
+          <div className="flex min-h-10 shrink-0 items-center gap-2">
             <Checkbox
               id={`${id}-none`}
-              checked={nextHearing.next === "none"}
-              disabled={off}
+              checked={!listed}
+              disabled={disabled}
               onCheckedChange={(checked) =>
                 nextHearing.onChange({ next: checked === true ? "none" : "list" })
               }
             />
-            <Label htmlFor={`${id}-none`} className="cursor-pointer text-body-compact font-normal">
+            <Label
+              htmlFor={`${id}-none`}
+              className="cursor-pointer text-body-compact font-normal whitespace-nowrap"
+            >
               {t("orderSections_notListedAgain")}
             </Label>
           </div>
-        )}
-      </div>
-      {hasBody ? (
-        <div className="flex min-w-0 flex-col gap-4">
-          {fromCauseList ? <CausePostingNote set={set} /> : null}
-          {fromCauseList ? (
-            <CausePostingValues
-              id={id}
-              next={nextHearing.next}
-              date={nextHearing.date}
-              purpose={nextHearing.purpose}
-            />
-          ) : listed ? (
-            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <OrderDatePicker
-                id={`${id}-date`}
-                label={
-                  <span id={`${id}-date-label`} className="text-body-compact font-medium">
-                    {t("orderSections_date")}
-                  </span>
-                }
-                value={nextHearing.date ?? ""}
-                today={today}
-                disabled={off}
-                onChange={(date) => nextHearing.onChange({ date: date || null })}
-              />
-              <div className="flex min-w-0 flex-col gap-1">
-                <span id={`${id}-purpose-label`} className="text-body-compact font-medium">
-                  {t("orderSections_purpose")}
-                </span>
-                <PurposeField
-                  value={nextHearing.purpose}
-                  disabled={off}
-                  onChange={(purpose) => nextHearing.onChange({ purpose })}
-                  labelledBy={`${id}-purpose-label`}
-                />
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+        </>
+      )}
     </section>
-  );
-}
-
-/**
- * The cause list's posting, shown in the order as read-only fields — the same two
- * labelled boxes the steno would fill, in the DS read-only dress (`bg-muted` under
- * `text-foreground`), so the value is legible and plainly not for typing into.
- */
-function CausePostingValues({
-  id,
-  next,
-  date,
-  purpose,
-}: {
-  id: string;
-  next: ComposerNextHearing["next"];
-  date: string | null;
-  purpose: CourtHearingPurposeId | "";
-}) {
-  const t = useTranslations();
-  const listed = next !== "none";
-  return (
-    <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-2">
-        <Label htmlFor={`${id}-date`} className="text-body-compact font-medium">
-          {t("orderSections_date")}
-        </Label>
-        <Input
-          id={`${id}-date`}
-          readOnly
-          value={!listed ? "Not listed again" : date ? formatListingDate(date) : ""}
-          placeholder={t("orderSections_notSet")}
-          className="tabular-nums"
-        />
-      </div>
-      <div className="flex min-w-0 flex-col gap-2">
-        <Label htmlFor={`${id}-purpose`} className="text-body-compact font-medium">
-          {t("orderSections_purpose")}
-        </Label>
-        <Input
-          id={`${id}-purpose`}
-          readOnly
-          value={listed && purpose ? courtHearingPurposeLabel(purpose) : ""}
-          placeholder={listed ? t("orderSections_notSet") : t("orderSections_notListed")}
-        />
-      </div>
-    </div>
   );
 }

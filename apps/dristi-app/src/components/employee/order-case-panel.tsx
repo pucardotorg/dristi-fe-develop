@@ -8,6 +8,8 @@ import {
   FileTextIcon,
   LinkIcon,
   Maximize2Icon,
+  PanelRightCloseIcon,
+  UnlinkIcon,
   UnplugIcon,
   XIcon,
 } from "lucide-react";
@@ -51,9 +53,9 @@ type DocumentRow = {
   /** The case file's outline number ("5.1"), as its own index shows it. */
   outline?: string;
   label: string;
-  /** §1.1: an order can be linked to it. */
-  linkable: boolean;
   node?: CaseFileNode;
+  /** §1.1: an order can be linked to it (`order-links.ts`). */
+  linkable: boolean;
 };
 
 /**
@@ -70,6 +72,11 @@ type DocumentRow = {
  * **Case history**: the court's own case history, when the screen gives one.
  *
  * **Data flags** (`ORD-15`): named, not yet defined.
+ *
+ * **Preview**: the order as it prints, when the screen gives it (order screen v6).
+ *
+ * The panel puts itself away from its own tab row (`onCollapse`). An order of a type that
+ * carries no links (a Roznama) shows no link controls and no linked list.
  */
 export function OrderCasePanel({
   className,
@@ -79,11 +86,19 @@ export function OrderCasePanel({
   disabled,
   historyContent,
   dataFlagsContent,
+  previewContent,
+  onCollapse,
+  linksOff = false,
 }: {
   className?: string;
   /** The case whose case file this is. */
   caseId: string;
-  /** Linked document ids. */
+  /** The order as it prints — shows the Preview tab. */
+  previewContent?: React.ReactNode;
+  /** Puts the panel away; shows the button at the tab row's end. */
+  onCollapse?: () => void;
+  /** The order carries no links (a Roznama): no Link, no linked list. */
+  linksOff?: boolean;
   links: readonly string[];
   onLinksChange: (links: string[]) => void;
   disabled: boolean;
@@ -194,18 +209,22 @@ export function OrderCasePanel({
   }
 
   return (
-    <Card variant="raised" className={cn("min-w-0 flex-col gap-0 overflow-hidden py-0", className)}>
+    <Card
+      id="order-case-file"
+      variant="raised"
+      className={cn("min-w-0 flex-col gap-0 overflow-hidden py-0", className)}
+    >
       <CaseFileTreeContext.Provider value={caseFile}>
         <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col gap-0">
           {/* The product's line tabs (case peek, Approve registrations): left-aligned on
             their own rule, the active mark landing on it. Here the strip is the panel's
             head, so it takes the head's height and its rule lines up with the heads either
             side; the header button already names the panel. */}
-          <div className="h-14 shrink-0 border-b border-hairline px-1">
+          <div className="flex h-14 shrink-0 items-center border-b border-hairline pr-2 pl-1">
             <TabsList
               variant="line"
               aria-label={t("orderCasePanel_besideTheOrder")}
-              className="h-14 w-full justify-start rounded-none p-0 group-data-horizontal/tabs:h-14"
+              className="h-14 min-w-0 flex-1 justify-start overflow-x-auto rounded-none p-0 group-data-horizontal/tabs:h-14"
             >
               <TabsTrigger value="case-file" className="h-full flex-none text-body-compact">
                 {t("orderCasePanel_caseFile")}
@@ -218,7 +237,26 @@ export function OrderCasePanel({
               <TabsTrigger value="data-flags" className="h-full flex-none text-body-compact">
                 {t("orderCasePanel_dataFlags")}
               </TabsTrigger>
+              {previewContent ? (
+                <TabsTrigger value="preview" className="h-full flex-none text-body-compact">
+                  {t("orderCasePanel_preview")}
+                </TabsTrigger>
+              ) : null}
             </TabsList>
+            {onCollapse ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("orderCasePanel_hideThePanel")}
+                aria-controls="order-case-file"
+                title={t("orderCasePanel_hideThePanel")}
+                className="shrink-0 text-muted-foreground hover:text-foreground"
+                onClick={onCollapse}
+              >
+                <PanelRightCloseIcon aria-hidden />
+              </Button>
+            ) : null}
           </div>
 
           <TabsContent
@@ -264,7 +302,7 @@ export function OrderCasePanel({
                         <TooltipContent>{t("orderCasePanel_fullView")}</TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
-                    {disabled || !viewing.linkable ? null : (
+                    {disabled || linksOff || !viewing.linkable ? null : (
                       <Button
                         type="button"
                         variant="outline"
@@ -324,7 +362,11 @@ export function OrderCasePanel({
                   />
                 </div>
 
-                {needle ? null : (
+                {needle || linksOff ? null : linkedRows.length === 0 ? (
+                  <p className="px-1 text-body-compact text-muted-foreground">
+                    {t("orderCasePanel_noDocumentsLinked")}
+                  </p>
+                ) : (
                   <section
                     aria-labelledby={`${searchId}-linked`}
                     className="flex min-w-0 flex-col gap-1 rounded-lg border border-hairline bg-surface-sunken p-2"
@@ -333,51 +375,43 @@ export function OrderCasePanel({
                       <h3 id={`${searchId}-linked`} className="text-body-compact font-semibold">
                         {t("orderCasePanel_linkedToThisOrder")}
                       </h3>
-                      {linkedRows.length > 0 ? (
-                        <span className="text-body-compact tabular-nums text-muted-foreground">
-                          {linkedRows.length}
-                        </span>
-                      ) : null}
+                      <span className="text-body-compact tabular-nums text-muted-foreground">
+                        {linkedRows.length}
+                      </span>
                     </div>
-                    {linkedRows.length === 0 ? (
-                      <p className="px-2 pb-1 text-body-compact text-muted-foreground">
-                        {t("orderCasePanel_nothingYetChooseLinkOnA")}
-                      </p>
-                    ) : (
-                      /* The list rows' grammar in the well: one hover per row, the name
-                   shortening before anything else does, and the unlink held to one edge. */
-                      <ul className="flex min-w-0 flex-col">
-                        {linkedRows.map((row) => {
-                          return (
-                            <li
-                              key={row.id}
-                              className="group/row flex min-w-0 items-center gap-2 rounded-md pr-1 transition-colors hover:bg-accent has-focus-visible:bg-accent"
+                    {/* The list rows' grammar in the well: one hover per row, the name
+                      shortening before anything else does, and the unlink held to one edge. */}
+                    <ul className="flex min-w-0 flex-col">
+                      {linkedRows.map((row) => {
+                        return (
+                          <li
+                            key={row.id}
+                            className="group/row flex min-w-0 items-center gap-2 rounded-md pr-1 transition-colors hover:bg-accent has-focus-visible:bg-accent"
+                          >
+                            <button
+                              type="button"
+                              data-opens={`linked:${row.id}`}
+                              onClick={() => open(row, `linked:${row.id}`)}
+                              className="flex min-h-10 min-w-0 flex-1 items-center rounded-md px-2 text-left text-body-compact font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                             >
-                              <button
+                              <span className="truncate">{row.label}</span>
+                            </button>
+                            {disabled ? null : (
+                              <Button
                                 type="button"
-                                data-opens={`linked:${row.id}`}
-                                onClick={() => open(row, `linked:${row.id}`)}
-                                className="flex min-h-10 min-w-0 flex-1 items-center rounded-md px-2 text-left text-body-compact font-medium focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={t("orderCasePanel_unlinkLabel", { label: row.label })}
+                                className="relative shrink-0 text-muted-foreground after:absolute after:-inset-1 after:content-[''] group-hover/row:text-foreground hover:bg-accent-strong"
+                                onClick={() => toggle(row.documentId)}
                               >
-                                <span className="truncate">{row.label}</span>
-                              </button>
-                              {disabled ? null : (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={t("orderCasePanel_unlinkLabel", { label: row.label })}
-                                  className="relative shrink-0 text-muted-foreground after:absolute after:-inset-1 after:content-[''] group-hover/row:text-foreground hover:bg-accent-strong"
-                                  onClick={() => toggle(row.documentId)}
-                                >
-                                  <XIcon aria-hidden />
-                                </Button>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
+                                <XIcon aria-hidden />
+                              </Button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </section>
                 )}
 
@@ -416,7 +450,7 @@ export function OrderCasePanel({
                                 />
                               }
                               linked={linkedIds.includes(row.documentId)}
-                              disabled={disabled}
+                              disabled={disabled || linksOff || !row.linkable}
                               onOpen={() => open(row, `list:${row.id}`)}
                               opens={`list:${row.id}`}
                               onToggle={() => toggle(row.documentId)}
@@ -468,7 +502,7 @@ export function OrderCasePanel({
                                   key={row.id}
                                   row={row}
                                   linked={linkedIds.includes(row.documentId)}
-                                  disabled={disabled}
+                                  disabled={disabled || linksOff || !row.linkable}
                                   onOpen={() => open(row, `list:${row.id}`)}
                                   opens={`list:${row.id}`}
                                   onToggle={() => toggle(row.documentId)}
@@ -497,6 +531,14 @@ export function OrderCasePanel({
           <TabsContent value="data-flags" className="min-h-0 flex-1 overflow-y-auto p-4">
             {dataFlagsContent ?? <OrderDataFlags />}
           </TabsContent>
+          {previewContent ? (
+            <TabsContent
+              value="preview"
+              className="min-h-0 flex-1 overflow-y-auto bg-surface-sunken p-4"
+            >
+              {previewContent}
+            </TabsContent>
+          ) : null}
         </Tabs>
       </CaseFileTreeContext.Provider>
 
@@ -512,7 +554,7 @@ export function OrderCasePanel({
               <DialogTitle className="text-title-s font-semibold">{viewing?.label}</DialogTitle>
               <DialogDescription>{t("orderCasePanel_fromTheCaseFile")}</DialogDescription>
             </div>
-            {viewing && viewing.linkable && !disabled ? (
+            {viewing && !disabled && !linksOff && viewing.linkable ? (
               <Button
                 type="button"
                 variant={links.includes(viewing.documentId) ? "outline" : "default"}
@@ -564,7 +606,8 @@ function CaseDocument({ src, title }: { src: string; title: string }) {
  * name on one line, shortening rather than wrapping (the full text is the row's
  * tooltip).
  * One hover covers the row. Link is not drawn at rest, so thirty papers do not carry
- * thirty buttons and the words keep the row's full width: on hover or keyboard focus it
+ * thirty buttons — a quiet link glyph marks the papers that can be linked (order screen
+ * v6), and the case's own orders carry none and the words keep the row's full width: on hover or keyboard focus it
  * comes in over the row's end, on the row's own fill, with no box of its own; on a touch
  * screen it always stands at the end. A linked paper keeps its tick. A paper that is a
  * section of its own carries a glyph (`icon`) in the chevron's column.
@@ -603,7 +646,7 @@ function DocumentLine({
           {row.label}
         </span>
       </button>
-      {!row.linkable ? null : linked ? (
+      {linked ? (
         disabled ? (
           <span className="inline-flex h-9 shrink-0 items-center gap-1 px-2 text-body-compact font-medium text-success-ink">
             <CheckIcon className="size-4" aria-hidden />
@@ -616,36 +659,49 @@ function DocumentLine({
             size="sm"
             aria-pressed
             aria-label={t("orderCasePanel_unlinkLabelFromTheOrder", { label: row.label })}
-            className="relative shrink-0 px-2 text-body-compact font-medium text-success-ink after:absolute after:-inset-1 after:content-[''] hover:bg-accent-strong hover:text-success-ink"
+            className="relative shrink-0 px-2 text-body-compact font-medium text-success-ink after:absolute after:-inset-1 after:content-[''] hover:bg-accent-strong hover:text-foreground"
             onClick={onToggle}
           >
-            <CheckIcon data-icon="inline-start" aria-hidden />
-            {t("orderCasePanel_linked")}
+            {/* Linked at rest; on the row's hover or focus, what a press does. */}
+            <span className="inline-flex items-center gap-1.5 group-hover/row:hidden group-has-focus-visible/row:hidden">
+              <CheckIcon className="size-4" aria-hidden />
+              {t("orderCasePanel_linked")}
+            </span>
+            <span className="hidden items-center gap-1.5 group-hover/row:inline-flex group-has-focus-visible/row:inline-flex">
+              <UnlinkIcon className="size-4" aria-hidden />
+              {t("orderCasePanel_unlink")}
+            </span>
           </Button>
         )
       ) : disabled ? null : (
-        /* Over the row's end, fading in from the row's fill so a shortened name runs
-           under it rather than stopping short of it. */
-        <div
-          className={cn(
-            "pointer-events-none absolute inset-y-0 right-0 flex items-center rounded-r-lg bg-linear-to-l from-accent from-75% to-transparent pl-6 opacity-0 transition-opacity",
-            "group-hover/row:pointer-events-auto group-hover/row:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100",
-            "[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:static [@media(hover:none)]:bg-none [@media(hover:none)]:pl-0 [@media(hover:none)]:opacity-100",
-          )}
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-pressed={false}
-            aria-label={t("orderCasePanel_linkLabelToTheOrder", { label: row.label })}
-            className="px-2 text-body-compact font-medium hover:bg-accent-strong"
-            onClick={onToggle}
+        <>
+          <LinkIcon
+            aria-hidden
+            className="mr-3 size-4 shrink-0 text-muted-foreground transition-opacity group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0 [@media(hover:none)]:hidden"
+          />
+          {/* Over the row's end, fading in from the row's fill so a shortened name runs
+              under it rather than stopping short of it. */}
+          <div
+            className={cn(
+              "pointer-events-none absolute inset-y-0 right-0 flex items-center rounded-r-lg bg-linear-to-l from-accent from-75% to-transparent pl-6 opacity-0 transition-opacity",
+              "group-hover/row:pointer-events-auto group-hover/row:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100",
+              "[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:static [@media(hover:none)]:bg-none [@media(hover:none)]:pl-0 [@media(hover:none)]:opacity-100",
+            )}
           >
-            <LinkIcon data-icon="inline-start" aria-hidden />
-            {t("orderCasePanel_link")}
-          </Button>
-        </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-pressed={false}
+              aria-label={t("orderCasePanel_linkLabelToTheOrder", { label: row.label })}
+              className="px-2 text-body-compact font-medium hover:bg-accent-strong"
+              onClick={onToggle}
+            >
+              <LinkIcon data-icon="inline-start" aria-hidden />
+              {t("orderCasePanel_link")}
+            </Button>
+          </div>
+        </>
       )}
     </li>
   );

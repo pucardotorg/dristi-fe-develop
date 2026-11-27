@@ -11,7 +11,13 @@
 import * as React from "react";
 
 import { blankWitness } from "@/lib/filing/blank";
-import { witnessComplete } from "@/lib/filing/selectors";
+import {
+  advocateMobileClashes,
+  firstWitnessClash,
+  mobileConflicts,
+} from "@/lib/filing/mobile-conflicts";
+import { useProfile } from "@/lib/filing/profile";
+import { filingAdvocateMobile, witnessComplete, witnessEntered } from "@/lib/filing/selectors";
 import { neighbours } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { removePartyFromCase, useCaseParties } from "@/lib/filing/use-case-parties";
@@ -24,6 +30,7 @@ import { FilingPageHeader } from "@/components/filing/filing-page-header";
 import { FilingMain } from "@/components/filing/filing-shell";
 import { FormCard, HalfWidth } from "@/components/filing/form-card";
 import { FormField } from "@/components/filing/form-field";
+import { useMobileConflictMessage } from "@/components/filing/mobile-field";
 import { CorrectionInstance } from "@/components/filing/posture";
 import { TextField } from "@/components/filing/inputs";
 import { SectionNotice, UnsavedNotice } from "@/components/filing/notices";
@@ -34,6 +41,7 @@ import { useTranslations } from "next-intl";
 export function WitnessesSection() {
   const t = useTranslations();
   const { draft, update, hrefFor } = useFiling();
+  const advocateMobile = filingAdvocateMobile(useProfile().profile);
   const { prev, next } = neighbours("witnesses");
   const { unsaved, retryUnsaved } = useCaseParties("witness");
 
@@ -45,6 +53,16 @@ export function WitnessesSection() {
   const found = draft.witnesses.findIndex((x) => x.id === activeId);
   const index = found >= 0 ? found : draft.witnesses.length - 1;
   const w = draft.witnesses[index];
+
+  const conflicts = mobileConflicts(draft);
+  const partyClashAt = firstWitnessClash(conflicts);
+  // A party with the advocate's own number stops the step the same way.
+  const clashAt = partyClashAt ?? advocateMobileClashes(draft, advocateMobile).witness;
+  const conflictMessage = useMobileConflictMessage();
+  /** A number a complainant or accused already has stops the step; the filer is taken to it. */
+  const showClash = () => {
+    if (clashAt !== undefined) setActiveId(draft.witnesses[clashAt].id);
+  };
 
   const setField = <K extends keyof Witness>(key: K, value: Witness[K]) =>
     update((d) => {
@@ -61,21 +79,25 @@ export function WitnessesSection() {
 
   const askRemove = (id: string) => {
     const i = draft.witnesses.findIndex((x) => x.id === id);
-    if (i < 0 || draft.witnesses.length <= 1) return;
+    if (i < 0) return;
     setRemoveNumber(i + 1);
     setRemoveId(id);
   };
 
+  // Removing the only witness leaves a blank row in its place: a witness with nothing
+  // entered is no witness, so the page always has a form and the case has none.
   const confirmRemove = () => {
     const i = removeId ? draft.witnesses.findIndex((x) => x.id === removeId) : -1;
-    if (i < 0 || draft.witnesses.length <= 1) {
+    if (i < 0) {
       setRemoveId(null);
       return;
     }
-    const fallback = draft.witnesses[i + 1] ?? draft.witnesses[i - 1];
+    const replacement = draft.witnesses.length === 1 ? blankWitness() : undefined;
+    const fallback = replacement ?? draft.witnesses[i + 1] ?? draft.witnesses[i - 1];
     removePartyFromCase(draft.witnesses[i]);
     update((d) => {
-      d.witnesses.splice(i, 1);
+      if (replacement) d.witnesses.splice(i, 1, replacement);
+      else d.witnesses.splice(i, 1);
     });
     if (removeId === activeId && fallback) setActiveId(fallback.id);
     setRemoveId(null);
@@ -105,7 +127,8 @@ export function WitnessesSection() {
             id: wit.id,
             label: `Witness ${i + 1}`,
             status: witnessComplete(wit) ? "complete" : "attention",
-            removable: draft.witnesses.length > 1,
+            // A lone blank row is already "no witness"; there is nothing to remove.
+            removable: draft.witnesses.length > 1 || witnessEntered(wit),
           }))}
           activeId={w.id}
           onSelect={setActiveId}
@@ -190,6 +213,8 @@ export function WitnessesSection() {
               emailLabel={t("witnessesSection_emailId")}
               mobilePlaceholder={t("witnessesSection_enterMobileNumber")}
               emailPlaceholder={t("witnessesSection_exXyzGmailCom")}
+              advocateMobile={advocateMobile}
+              mobileConflicts={conflicts.witness[index]?.map((other) => conflictMessage(other))}
             />
           </FormCard>
 
@@ -204,6 +229,7 @@ export function WitnessesSection() {
               blocks={w.addresses}
               onChange={(addresses) => setField("addresses", addresses)}
               addLabel={t("witnessesSection_addAddress")}
+              policeOptional
             />
           </FormCard>
         </CorrectionInstance>
@@ -212,6 +238,13 @@ export function WitnessesSection() {
       <FilingFooter
         backHref={prev ? hrefFor(prev) : undefined}
         continueHref={next ? hrefFor(next) : undefined}
+        onContinue={showClash}
+        continueBlocked={clashAt !== undefined}
+        continueHint={t(
+          partyClashAt !== undefined
+            ? "mobileConflict_continueHint"
+            : "mobileConflict_advocateContinueHint",
+        )}
       />
 
       <ConfirmDialog

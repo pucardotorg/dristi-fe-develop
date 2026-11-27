@@ -168,12 +168,6 @@ export const summonsModal = {
 /* -------------------------------------------------------------------- join dialog */
 
 export const joinDialog = {
-  /* Closing partway through asks first (owner, 2026-10-13). Malayalam drafted. */
-  /* The product's one discard question (`DiscardQuestion`), in this window's chrome. */
-  leaveTitle: t("join_doYouWantToDiscardYour", "ഇതുവരെ നൽകിയത് ഉപേക്ഷിക്കണോ?"),
-  leaveBody: t("join_whatYouveEnteredHereWillNot", "ഇതുവരെ നൽകിയ വിവരങ്ങൾ സൂക്ഷിക്കില്ല."),
-  leaveStay: t("join_keepEditing", "തിരുത്തൽ തുടരുക"),
-  leaveGo: t("join_discard", "ഉപേക്ഷിക്കുക"),
   title: t("join_joinYourCase", "നിങ്ങളുടെ കേസിൽ ചേരുക"),
 
   /* lookup — manual entry only */

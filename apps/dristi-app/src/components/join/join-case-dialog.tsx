@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
+import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { JOIN_DEMO_CASE_ID } from "@/lib/cases/party-cases";
 import { useStageFade } from "@/components/chrome/stage-fade";
 
@@ -283,9 +284,9 @@ export function JoinCaseDialog({
     setDownloadNotice(false);
   }
 
-  /* Partway through, the close asks first (owner, 2026-10-13), in this window's own
-     header and footer — never a second modal. */
-  const [leaving, setLeaving] = React.useState(false);
+  /* Partway through, the close asks first (owner, 2026-10-13): the product's one
+     discard question (`DiscardQuestion`), the window dimmed and the question risen over
+     its foot (owner, 2026-11-27). */
   const entered =
     (stage === "lookup" && query.trim() !== "") ||
     (stage === "code" && (mode !== "summons" || code.length > 0)) ||
@@ -310,34 +311,27 @@ export function JoinCaseDialog({
     [],
   );
   function beginSwitchBack(reason: JoinReturnReason) {
-    setLeaving(false);
     setSwitchingBack(reason);
     titleRef.current?.focus();
     switchBackTimerRef.current = window.setTimeout(() => onSwitchBack?.(reason), 2000);
   }
+  function discard() {
+    reset();
+    onOpenChange(false);
+  }
+
+  /* After the switch, leaving midway is more than a discard: it switches back too, so
+     the same question asks in those words. */
   const handoffLeave = mode === "handoff" && Boolean(onSwitchBack);
+  const guard = useDiscardGuard(entered && !switchingBack, () =>
+    handoffLeave ? beginSwitchBack("leave") : discard(),
+  );
 
   function handleOpenChange(next: boolean) {
     // Nothing closes the window while the profile switches back.
     if (!next && switchingBack) return;
-    if (!next && entered && !leaving) {
-      setLeaving(true);
-      titleRef.current?.focus();
-      return;
-    }
-    // A second close while the question is up keeps editing; only Discard leaves.
-    if (!next && leaving) {
-      setLeaving(false);
-      return;
-    }
-    if (!next) discard();
+    if (!next) guard.close();
     else onOpenChange(next);
-  }
-
-  function discard() {
-    setLeaving(false);
-    reset();
-    onOpenChange(false);
   }
 
   function submitLookup(event: React.FormEvent<HTMLFormElement>) {
@@ -418,13 +412,33 @@ export function JoinCaseDialog({
           // A click outside never closes it (FlowDialogContent), which also keeps the PoA
           // party combobox's portalled list clickable. Escape closes the list first.
           onEscapeKeyDown={(event) => {
-            if (document.querySelector('[data-slot="combobox-content"]')) event.preventDefault();
+            if (document.querySelector('[data-slot="combobox-content"]')) {
+              event.preventDefault();
+              return;
+            }
+            guard.contentProps.onEscapeKeyDown(event);
           }}
+          onClickCapture={guard.contentProps.onClickCapture}
+          {...guard.outsideProps}
         >
+          <DiscardQuestion
+            guard={guard}
+            locale={locale}
+            copy={
+              handoffLeave
+                ? {
+                    title: switchBackCopy.leaveTitle,
+                    body: switchBackCopy.leaveBody,
+                    keep: switchBackCopy.leaveStay,
+                    discard: switchBackCopy.leaveGo,
+                  }
+                : undefined
+            }
+          />
           {/* The same header on every stage (owner, Oct 6), except the outcome: that takes
             the window over, as the owner approved on the states board (Oct 29, skill
             `feedback-states`). */}
-          {stage === "done" && !leaving ? (
+          {stage === "done" ? (
             <OutcomeHeader
               titleFrom="dialog"
               focusTitle
@@ -451,17 +465,13 @@ export function JoinCaseDialog({
               >
                 {switchingBack ? (
                   pick(switchBackCopy.title, locale)
-                ) : leaving ? (
-                  pick(handoffLeave ? switchBackCopy.leaveTitle : joinDialog.leaveTitle, locale)
                 ) : (
                   <>
-                    {stage === "done"
-                      ? pick(joinDialog.joinedTitle, locale)
-                      : isSummonsIntro
-                        ? pick(summonsModal.heading, locale)
-                        : isSummonsFirst
-                          ? pick(summonsModal.firstHeading, locale)
-                          : pick(joinDialog.title, locale)}
+                    {isSummonsIntro
+                      ? pick(summonsModal.heading, locale)
+                      : isSummonsFirst
+                        ? pick(summonsModal.firstHeading, locale)
+                        : pick(joinDialog.title, locale)}
                   </>
                 )}
               </DialogTitle>
@@ -471,22 +481,9 @@ export function JoinCaseDialog({
                     switchingBack === "back" ? switchBackCopy.bodyBack : switchBackCopy.bodyLeave,
                     locale,
                   )
-                ) : leaving ? (
-                  pick(handoffLeave ? switchBackCopy.leaveBody : joinDialog.leaveBody, locale)
                 ) : (
                   <>
-                    {stage === "done" ? (
-                      fill(
-                        kind === "poa" ? joinDialog.poaJoinedBody : joinDialog.joinedBody,
-                        locale,
-                        {
-                          name:
-                            kind === "poa"
-                              ? poaSelected.map((entry) => entry.name).join(", ")
-                              : (party?.name ?? ""),
-                        },
-                      )
-                    ) : isSummonsIntro ? (
+                    {isSummonsIntro ? (
                       pick(summonsModal.body, locale)
                     ) : isSummonsFirst && joinCase ? (
                       <>
@@ -954,7 +951,7 @@ export function JoinCaseDialog({
             className={cn(
               "flex shrink-0 flex-col-reverse gap-2 border-t border-hairline px-6 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between",
               /* Under the outcome, the warm band every outcome dialog closes on. */
-              stage === "done" && !leaving && "bg-surface-sunken",
+              stage === "done" && "bg-surface-sunken",
             )}
           >
             {switchingBack ? (
@@ -965,19 +962,6 @@ export function JoinCaseDialog({
                 <Spinner className="size-4 text-primary" />
                 {pick(switchBackCopy.status, locale)}
               </p>
-            ) : leaving ? (
-              <>
-                <Button type="button" variant="outline" onClick={() => setLeaving(false)}>
-                  {pick(handoffLeave ? switchBackCopy.leaveStay : joinDialog.leaveStay, locale)}
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive-solid"
-                  onClick={handoffLeave ? () => beginSwitchBack("leave") : discard}
-                >
-                  {pick(handoffLeave ? switchBackCopy.leaveGo : joinDialog.leaveGo, locale)}
-                </Button>
-              </>
             ) : (
               <>
                 {stage === "lookup" ? (
@@ -1098,7 +1082,7 @@ export function JoinCaseDialog({
                         data-icon="inline-start"
                       >
                         <ArrowLeftIcon aria-hidden />
-                        {pick(joinDialog.back, locale)}
+                        {pick(switchBackCopy.back, locale)}
                       </Button>
                     ) : mode === "handoff" ? (
                       <Button

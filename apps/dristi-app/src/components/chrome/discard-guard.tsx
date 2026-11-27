@@ -131,6 +131,8 @@ const COPY = {
   discard: { en: "discardGuard_discard", ml: "ഉപേക്ഷിക്കുക" },
 } satisfies Record<string, Copy>;
 
+export type DiscardCopy = Record<keyof typeof COPY, Copy>;
+
 /**
  * The question itself. Render it anywhere inside the popup's content: it finds the popup
  * surface it sits in and portals there, so a staged overlay's scrolling stage or a form's
@@ -139,11 +141,16 @@ const COPY = {
 export function DiscardQuestion({
   guard,
   locale = "en",
+  copy,
 }: {
   guard: DiscardGuard;
   /** The person's language on the advocate and litigant side; court screens are English. */
   locale?: Locale;
+  /** Other words for a close that does more than discard, such as leaving a join that
+   *  also switches the profile back. Same layer, same buttons, same order. */
+  copy?: Partial<DiscardCopy>;
 }) {
+  const words = { ...COPY, ...copy };
   const [surface, setSurface] = React.useState<HTMLElement | null>(null);
   /* The same element, for the code that changes it; the state is for rendering into it. */
   const surfaceRef = React.useRef<HTMLElement | null>(null);
@@ -218,18 +225,18 @@ export function DiscardQuestion({
                   tabIndex={-1}
                   className="text-title-s font-semibold text-balance outline-none"
                 >
-                  {pick(COPY.title, locale)}
+                  {pick(words.title, locale)}
                 </h2>
                 <p id={bodyId} className="text-body-compact text-pretty text-muted-foreground">
-                  {pick(COPY.body, locale)}
+                  {pick(words.body, locale)}
                 </p>
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <Button type="button" variant="outline" onClick={guard.keep}>
-                  {pick(COPY.keep, locale)}
+                  {pick(words.keep, locale)}
                 </Button>
                 <Button type="button" variant="destructive-solid" onClick={guard.discard}>
-                  {pick(COPY.discard, locale)}
+                  {pick(words.discard, locale)}
                 </Button>
               </div>
             </div>

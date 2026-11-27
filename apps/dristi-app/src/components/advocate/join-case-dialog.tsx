@@ -17,6 +17,7 @@ import {
 import { OutcomeAmount, OutcomeHeader, StatusLine, notify } from "@/components/feedback";
 
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
+import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { useStageFade } from "@/components/chrome/stage-fade";
 
 import { Badge } from "@/components/ui/badge";
@@ -537,8 +538,9 @@ export function AdvocateJoinCaseDialog({
   }
 
   /* Partway through, the close asks first (owner, 2026-10-13): what was entered would be
-     lost. The question takes this window's header and footer — never a second modal. */
-  const [leaving, setLeaving] = React.useState(false);
+     lost. The product's one discard question (`DiscardQuestion`): the window dims and the
+     question rises over its foot, never a second modal (owner, 2026-11-27: the old swap
+     of this window's title alone read as nothing happening). */
   // Arriving from the summons, the code step is the first: nothing typed, nothing to lose.
   // On the first step, only once a case number has been typed (2026-10-21).
   const entered =
@@ -546,26 +548,16 @@ export function AdvocateJoinCaseDialog({
     (LEAVE_ASKS.includes(stage) &&
       !(stage === "code" && mode === "summons" && !searched && code.length === 0));
 
+  const guard = useDiscardGuard(entered && stage !== "processing", discard);
+
   function handleOpenChange(next: boolean) {
     // The gateway is confirming; the window holds until it answers.
     if (!next && stage === "processing") return;
-    if (!next && entered && !leaving) {
-      setLeaving(true);
-      titleRef.current?.focus();
-      return;
-    }
-    // A second close while the question is up — Escape again, the corner X — keeps
-    // editing; only Discard leaves.
-    if (!next && leaving) {
-      setLeaving(false);
-      return;
-    }
-    if (!next) discard();
+    if (!next) guard.close();
     else onOpenChange(next);
   }
 
   function discard() {
-    setLeaving(false);
     // Leaving at the payment step still records the join as unpaid: the fee becomes a
     // pending task and access waits for it (JOIN-54).
     if (stage === "pay") reportJoined(false);
@@ -828,9 +820,16 @@ export function AdvocateJoinCaseDialog({
           // (its popup is in the DOM), the dialog stands down and lets the list
           // close; a second Escape then closes the dialog.
           onEscapeKeyDown={(event) => {
-            if (document.querySelector('[data-slot="combobox-content"]')) event.preventDefault();
+            if (document.querySelector('[data-slot="combobox-content"]')) {
+              event.preventDefault();
+              return;
+            }
+            guard.contentProps.onEscapeKeyDown(event);
           }}
+          onClickCapture={guard.contentProps.onClickCapture}
+          {...guard.outsideProps}
         >
+          <DiscardQuestion guard={guard} locale={locale} />
           {/* The chrome, on every stage including the outcome: the same header the
             product's staged overlays carry, so the outcome reads as this window
             settling rather than a different one (owner, Oct 6). Only the words
@@ -838,7 +837,7 @@ export function AdvocateJoinCaseDialog({
           {/* ...except the outcomes: payment and joining take the window over, as the owner
             approved on the states board (Oct 29, skill `feedback-states`). Waiting on the
             fee is a gate, not news: neutral. */}
-          {!leaving && stage === "paid" ? (
+          {stage === "paid" ? (
             <OutcomeHeader
               key="paid"
               titleFrom="dialog"
@@ -848,7 +847,7 @@ export function AdvocateJoinCaseDialog({
             >
               <OutcomeAmount label={pick(advDialog.paidAmount, locale)} value={fee} />
             </OutcomeHeader>
-          ) : !leaving && stage === "done" ? (
+          ) : stage === "done" ? (
             <OutcomeHeader
               key={unpaidOutcome ? "unpaid" : "joined"}
               titleFrom="dialog"
@@ -868,18 +867,10 @@ export function AdvocateJoinCaseDialog({
                 tabIndex={-1}
                 className="pr-10 text-title-s font-semibold outline-none"
               >
-                {leaving
-                  ? pick(advDialog.leaveTitle, locale)
-                  : stage === "done"
-                    ? pick(unpaidOutcome ? advDialog.unpaidTitle : advDialog.joinedTitle, locale)
-                    : headerCopy.title}
+                {headerCopy.title}
               </DialogTitle>
               <DialogDescription className="text-body-compact text-muted-foreground">
-                {leaving
-                  ? pick(advDialog.leaveBody, locale)
-                  : stage === "done"
-                    ? pick(unpaidOutcome ? advDialog.unpaidBody : advDialog.joinedBody, locale)
-                    : headerCopy.body}
+                {headerCopy.body}
               </DialogDescription>
             </DialogHeader>
           )}
@@ -1657,97 +1648,205 @@ export function AdvocateJoinCaseDialog({
 
           {/* ------------------------------------------------------------ footer */}
           <footer
-            className={`flex shrink-0 flex-col-reverse gap-2 border-t border-hairline px-6 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] sm:flex-row sm:items-center ${unpaidOutcome ? "sm:justify-end" : "sm:justify-between"} ${stage === "processing" ? "hidden" : ""} ${!leaving && (stage === "paid" || stage === "done") ? "bg-surface-sunken" : ""}`}
+            className={`flex shrink-0 flex-col-reverse gap-2 border-t border-hairline px-6 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] sm:flex-row sm:items-center ${unpaidOutcome ? "sm:justify-end" : "sm:justify-between"} ${stage === "processing" ? "hidden" : ""} ${stage === "paid" || stage === "done" ? "bg-surface-sunken" : ""}`}
           >
-            {leaving ? (
-              <>
-                <Button type="button" variant="outline" onClick={() => setLeaving(false)}>
-                  {pick(advDialog.leaveStay, locale)}
-                </Button>
-                <Button type="button" variant="destructive-solid" onClick={discard}>
-                  {pick(advDialog.leaveGo, locale)}
-                </Button>
-              </>
-            ) : (
-              <>
-                {stage === "lookup" ? (
-                  <>
-                    {mode === "summons" ? (
-                      /* "Not my case?" is not a dead end: back to the summons's own case and its
+            <>
+              {stage === "lookup" ? (
+                <>
+                  {mode === "summons" ? (
+                    /* "Not my case?" is not a dead end: back to the summons's own case and its
                      code (owner, 2026-10-14). */
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setJoinCase(summonsCase);
-                          setSearched(false);
-                          setStage("code");
-                        }}
-                        data-icon="inline-start"
-                      >
-                        <ArrowLeftIcon aria-hidden />
-                        {pick(joinDialog.backToSummonsCase, locale)}
-                      </Button>
-                    ) : (
-                      <span aria-hidden className="hidden sm:block" />
-                    )}
-                    <div className="flex items-center gap-2">
-                      {/* Sandbox, under the flask as on Pay: whether another advocate already
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setJoinCase(summonsCase);
+                        setSearched(false);
+                        setStage("code");
+                      }}
+                      data-icon="inline-start"
+                    >
+                      <ArrowLeftIcon aria-hidden />
+                      {pick(joinDialog.backToSummonsCase, locale)}
+                    </Button>
+                  ) : (
+                    <span aria-hidden className="hidden sm:block" />
+                  )}
+                  <div className="flex items-center gap-2">
+                    {/* Sandbox, under the flask as on Pay: whether another advocate already
                       named this one on a paid vakalatnama. Not modal — a modal menu inside
                       the dialog leaves the page pointer-locked once an item is chosen. */}
-                      {IS_SANDBOX ? (
-                        <DropdownMenu modal={false}>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={pick(advDialog.lookupSandboxTip, locale)}
-                                  className="text-muted-foreground"
-                                >
-                                  <FlaskConicalIcon aria-hidden />
-                                </Button>
-                              </DropdownMenuTrigger>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {pick(advDialog.lookupSandboxTip, locale)}
-                            </TooltipContent>
-                          </Tooltip>
-                          <DropdownMenuContent align="end" className="w-72">
-                            <DropdownMenuLabel>
-                              {pick(advDialog.lookupSandboxLabel, locale)}
-                            </DropdownMenuLabel>
-                            <DropdownMenuRadioGroup
-                              value={alreadyAdded ? "added" : "new"}
-                              onValueChange={(value) => setAlreadyAdded(value === "added")}
-                            >
-                              <DropdownMenuRadioItem value="new">
-                                {pick(advDialog.lookupSandboxNew, locale)}
-                              </DropdownMenuRadioItem>
-                              <DropdownMenuRadioItem value="added">
-                                {pick(advDialog.lookupSandboxAdded, locale)}
-                              </DropdownMenuRadioItem>
-                            </DropdownMenuRadioGroup>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : null}
-                      <Button
-                        type="submit"
-                        form="adv-lookup"
-                        data-icon="inline-start"
-                        className="flex-1 sm:flex-none"
-                      >
-                        <SearchIcon aria-hidden />
-                        {pick(advDialog.findAndJoin, locale)}
-                      </Button>
-                    </div>
-                  </>
-                ) : null}
+                    {IS_SANDBOX ? (
+                      <DropdownMenu modal={false}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={pick(advDialog.lookupSandboxTip, locale)}
+                                className="text-muted-foreground"
+                              >
+                                <FlaskConicalIcon aria-hidden />
+                              </Button>
+                            </DropdownMenuTrigger>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {pick(advDialog.lookupSandboxTip, locale)}
+                          </TooltipContent>
+                        </Tooltip>
+                        <DropdownMenuContent align="end" className="w-72">
+                          <DropdownMenuLabel>
+                            {pick(advDialog.lookupSandboxLabel, locale)}
+                          </DropdownMenuLabel>
+                          <DropdownMenuRadioGroup
+                            value={alreadyAdded ? "added" : "new"}
+                            onValueChange={(value) => setAlreadyAdded(value === "added")}
+                          >
+                            <DropdownMenuRadioItem value="new">
+                              {pick(advDialog.lookupSandboxNew, locale)}
+                            </DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem value="added">
+                              {pick(advDialog.lookupSandboxAdded, locale)}
+                            </DropdownMenuRadioItem>
+                          </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                    <Button
+                      type="submit"
+                      form="adv-lookup"
+                      data-icon="inline-start"
+                      className="flex-1 sm:flex-none"
+                    >
+                      <SearchIcon aria-hidden />
+                      {pick(advDialog.findAndJoin, locale)}
+                    </Button>
+                  </div>
+                </>
+              ) : null}
 
-                {stage === "invited" ? (
-                  <>
+              {stage === "invited" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setStage("lookup")}
+                    data-icon="inline-start"
+                  >
+                    <ArrowLeftIcon aria-hidden />
+                    {pick(joinDialog.back, locale)}
+                  </Button>
+                  <Button type="button" onClick={viewCase}>
+                    {pick(joinDialog.viewCase, locale)}
+                  </Button>
+                </>
+              ) : null}
+
+              {stage === "details" ? (
+                <>
+                  {mode === "manual" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setStage("code")}
+                      data-icon="inline-start"
+                    >
+                      <ArrowLeftIcon aria-hidden />
+                      {pick(joinDialog.back, locale)}
+                    </Button>
+                  ) : (
+                    <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+                      {locale === "ml" ? "ഇപ്പോൾ വേണ്ട" : t("advocateJoinCaseDialog_notNow")}
+                    </Button>
+                  )}
+                  {/* Download sits next to the primary action as a compact icon; the label
+                    rides in its hover tooltip. */}
+                  <div className="flex items-center gap-2">
+                    <DownloadCaseFileButton
+                      label={pick(joinDialog.downloadCaseFile, locale)}
+                      onClick={() => setDownloadNotice(true)}
+                    />
+                    {/* Stacked footer on a phone: the primary fills the row beside
+                      the icon, as wide as the Back button under it. */}
+                    <Button
+                      type="button"
+                      className="flex-1 sm:flex-none"
+                      onClick={() => setStage("account")}
+                      data-icon="inline-end"
+                    >
+                      {pick(joinDialog.continue, locale)}
+                      <ArrowRightIcon aria-hidden />
+                    </Button>
+                  </div>
+                </>
+              ) : null}
+
+              {stage === "account" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={switchingProfile}
+                    onClick={() => setStage("details")}
+                    data-icon="inline-start"
+                  >
+                    <ArrowLeftIcon aria-hidden />
+                    {pick(joinDialog.back, locale)}
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={switchingProfile}
+                    onClick={continueFromAccount}
+                    data-icon="inline-end"
+                  >
+                    {pick(joinDialog.continue, locale)}
+                    <ArrowRightIcon aria-hidden />
+                  </Button>
+                </>
+              ) : null}
+
+              {stage === "switch" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={switchingProfile}
+                    onClick={() => setStage("account")}
+                    data-icon="inline-start"
+                  >
+                    <ArrowLeftIcon aria-hidden />
+                    {pick(joinDialog.back, locale)}
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={switchingProfile}
+                    onClick={confirmProfileSwitch}
+                    data-icon="inline-end"
+                  >
+                    {pick(advDialog.accountConfirmGo, locale)}
+                    <ArrowRightIcon aria-hidden />
+                  </Button>
+                </>
+              ) : null}
+
+              {stage === "code" ? (
+                <>
+                  {mode === "summons" && !searched ? (
+                    /* The wrong summons, or a mistyped link: search for the right case. */
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setCode("");
+                        setCodeTouched(false);
+                        setStage("lookup");
+                      }}
+                    >
+                      {pick(joinDialog.notMyCase, locale)}
+                    </Button>
+                  ) : (
                     <Button
                       type="button"
                       variant="outline"
@@ -1757,304 +1856,175 @@ export function AdvocateJoinCaseDialog({
                       <ArrowLeftIcon aria-hidden />
                       {pick(joinDialog.back, locale)}
                     </Button>
-                    <Button type="button" onClick={viewCase}>
-                      {pick(joinDialog.viewCase, locale)}
-                    </Button>
-                  </>
-                ) : null}
+                  )}
+                  <Button type="submit" form="adv-code" data-icon="inline-end">
+                    {pick(joinDialog.codeVerify, locale)}
+                    <ArrowRightIcon aria-hidden />
+                  </Button>
+                </>
+              ) : null}
 
-                {stage === "details" ? (
-                  <>
-                    {mode === "manual" ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setStage("code")}
-                        data-icon="inline-start"
-                      >
-                        <ArrowLeftIcon aria-hidden />
-                        {pick(joinDialog.back, locale)}
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => handleOpenChange(false)}
-                      >
-                        {locale === "ml" ? "ഇപ്പോൾ വേണ്ട" : t("advocateJoinCaseDialog_notNow")}
-                      </Button>
-                    )}
-                    {/* Download sits next to the primary action as a compact icon; the label
-                    rides in its hover tooltip. */}
-                    <div className="flex items-center gap-2">
-                      <DownloadCaseFileButton
-                        label={pick(joinDialog.downloadCaseFile, locale)}
-                        onClick={() => setDownloadNotice(true)}
-                      />
-                      {/* Stacked footer on a phone: the primary fills the row beside
-                      the icon, as wide as the Back button under it. */}
-                      <Button
-                        type="button"
-                        className="flex-1 sm:flex-none"
-                        onClick={() => setStage("account")}
-                        data-icon="inline-end"
-                      >
-                        {pick(joinDialog.continue, locale)}
-                        <ArrowRightIcon aria-hidden />
-                      </Button>
-                    </div>
-                  </>
-                ) : null}
-
-                {stage === "account" ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={switchingProfile}
-                      onClick={() => setStage("details")}
-                      data-icon="inline-start"
-                    >
-                      <ArrowLeftIcon aria-hidden />
-                      {pick(joinDialog.back, locale)}
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={switchingProfile}
-                      onClick={continueFromAccount}
-                      data-icon="inline-end"
-                    >
-                      {pick(joinDialog.continue, locale)}
-                      <ArrowRightIcon aria-hidden />
-                    </Button>
-                  </>
-                ) : null}
-
-                {stage === "switch" ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={switchingProfile}
-                      onClick={() => setStage("account")}
-                      data-icon="inline-start"
-                    >
-                      <ArrowLeftIcon aria-hidden />
-                      {pick(joinDialog.back, locale)}
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={switchingProfile}
-                      onClick={confirmProfileSwitch}
-                      data-icon="inline-end"
-                    >
-                      {pick(advDialog.accountConfirmGo, locale)}
-                      <ArrowRightIcon aria-hidden />
-                    </Button>
-                  </>
-                ) : null}
-
-                {stage === "code" ? (
-                  <>
-                    {mode === "summons" && !searched ? (
-                      /* The wrong summons, or a mistyped link: search for the right case. */
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setCode("");
-                          setCodeTouched(false);
-                          setStage("lookup");
-                        }}
-                      >
-                        {pick(joinDialog.notMyCase, locale)}
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => setStage("lookup")}
-                        data-icon="inline-start"
-                      >
-                        <ArrowLeftIcon aria-hidden />
-                        {pick(joinDialog.back, locale)}
-                      </Button>
-                    )}
-                    <Button type="submit" form="adv-code" data-icon="inline-end">
-                      {pick(joinDialog.codeVerify, locale)}
-                      <ArrowRightIcon aria-hidden />
-                    </Button>
-                  </>
-                ) : null}
-
-                {stage === "role" ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      // Representation always follows the account step in both modes.
-                      onClick={() => setStage("account")}
-                      data-icon="inline-start"
-                    >
-                      <ArrowLeftIcon aria-hidden />
-                      {pick(joinDialog.back, locale)}
-                    </Button>
-                    <Button type="submit" form="adv-role" data-icon="inline-end">
-                      {pick(joinDialog.continue, locale)}
-                      <ArrowRightIcon aria-hidden />
-                    </Button>
-                  </>
-                ) : null}
-
-                {stage === "verify" ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      data-icon="inline-start"
-                      onClick={() => {
-                        setVerifyTouched(false);
-                        setStage("role");
-                      }}
-                    >
-                      <ArrowLeftIcon aria-hidden />
-                      {pick(joinDialog.back, locale)}
-                    </Button>
-                    <Button type="submit" form="adv-verify" data-icon="inline-end">
-                      {pick(joinDialog.continue, locale)}
-                      <ArrowRightIcon aria-hidden />
-                    </Button>
-                  </>
-                ) : null}
-
-                {stage === "vakalatnama" ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      data-icon="inline-start"
-                      onClick={() => {
-                        setVkTouched(false);
-                        // Return to contact capture only if any litigant needed one;
-                        // otherwise step straight back to the representation stage.
-                        setStage(contactParties.length > 0 ? "verify" : "role");
-                      }}
-                    >
-                      <ArrowLeftIcon aria-hidden />
-                      {pick(joinDialog.back, locale)}
-                    </Button>
-                    <Button type="submit" form="adv-vakalatnama" data-icon="inline-end">
-                      {/* The fee is always due here, so the next step is payment. */}
-                      {pick(joinDialog.continue, locale)}
-                      <ArrowRightIcon aria-hidden />
-                    </Button>
-                  </>
-                ) : null}
-
-                {stage === "pay" ? (
-                  <>
-                    <Button type="button" variant="outline" onClick={payLater}>
-                      {pick(advDialog.payLater, locale)}
-                    </Button>
-                    <div className="flex items-center gap-2">
-                      {/* Sandbox, tucked under the flask as on Sign (owner, 2026-10-12): the
-                      gateway's answer is a demo control, not part of the payment. */}
-                      {IS_SANDBOX ? (
-                        <DropdownMenu>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  aria-label={pick(advDialog.paySandboxTip, locale)}
-                                  className="text-muted-foreground"
-                                >
-                                  <FlaskConicalIcon aria-hidden />
-                                </Button>
-                              </DropdownMenuTrigger>
-                            </TooltipTrigger>
-                            <TooltipContent>{pick(advDialog.paySandboxTip, locale)}</TooltipContent>
-                          </Tooltip>
-                          <DropdownMenuContent align="end" className="w-56">
-                            <DropdownMenuLabel>
-                              {pick(advDialog.payOutcomeLabel, locale)}
-                            </DropdownMenuLabel>
-                            <DropdownMenuRadioGroup
-                              value={payOutcome}
-                              onValueChange={(value) =>
-                                setPayOutcome(value as "success" | "failed")
-                              }
-                            >
-                              <DropdownMenuRadioItem value="success">
-                                {pick(advDialog.payOutcomeSuccess, locale)}
-                              </DropdownMenuRadioItem>
-                              <DropdownMenuRadioItem value="failed">
-                                {pick(advDialog.payOutcomeFailed, locale)}
-                              </DropdownMenuRadioItem>
-                            </DropdownMenuRadioGroup>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : null}
-                      <Button type="submit" form="adv-pay" className="flex-1 sm:flex-none">
-                        {fill(advDialog.payNow, locale, { amount: fee })}
-                      </Button>
-                    </div>
-                  </>
-                ) : null}
-
-                {stage === "paid" ? (
+              {stage === "role" ? (
+                <>
                   <Button
                     type="button"
-                    className="sm:ml-auto"
-                    onClick={() => setStage("done")}
-                    data-icon="inline-end"
+                    variant="outline"
+                    // Representation always follows the account step in both modes.
+                    onClick={() => setStage("account")}
+                    data-icon="inline-start"
                   >
+                    <ArrowLeftIcon aria-hidden />
+                    {pick(joinDialog.back, locale)}
+                  </Button>
+                  <Button type="submit" form="adv-role" data-icon="inline-end">
                     {pick(joinDialog.continue, locale)}
                     <ArrowRightIcon aria-hidden />
                   </Button>
-                ) : null}
+                </>
+              ) : null}
 
-                {stage === "done" ? (
-                  unpaidOutcome ? (
+              {stage === "verify" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    data-icon="inline-start"
+                    onClick={() => {
+                      setVerifyTouched(false);
+                      setStage("role");
+                    }}
+                  >
+                    <ArrowLeftIcon aria-hidden />
+                    {pick(joinDialog.back, locale)}
+                  </Button>
+                  <Button type="submit" form="adv-verify" data-icon="inline-end">
+                    {pick(joinDialog.continue, locale)}
+                    <ArrowRightIcon aria-hidden />
+                  </Button>
+                </>
+              ) : null}
+
+              {stage === "vakalatnama" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    data-icon="inline-start"
+                    onClick={() => {
+                      setVkTouched(false);
+                      // Return to contact capture only if any litigant needed one;
+                      // otherwise step straight back to the representation stage.
+                      setStage(contactParties.length > 0 ? "verify" : "role");
+                    }}
+                  >
+                    <ArrowLeftIcon aria-hidden />
+                    {pick(joinDialog.back, locale)}
+                  </Button>
+                  <Button type="submit" form="adv-vakalatnama" data-icon="inline-end">
+                    {/* The fee is always due here, so the next step is payment. */}
+                    {pick(joinDialog.continue, locale)}
+                    <ArrowRightIcon aria-hidden />
+                  </Button>
+                </>
+              ) : null}
+
+              {stage === "pay" ? (
+                <>
+                  <Button type="button" variant="outline" onClick={payLater}>
+                    {pick(advDialog.payLater, locale)}
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    {/* Sandbox, tucked under the flask as on Sign (owner, 2026-10-12): the
+                      gateway's answer is a demo control, not part of the payment. */}
+                    {IS_SANDBOX ? (
+                      <DropdownMenu>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={pick(advDialog.paySandboxTip, locale)}
+                                className="text-muted-foreground"
+                              >
+                                <FlaskConicalIcon aria-hidden />
+                              </Button>
+                            </DropdownMenuTrigger>
+                          </TooltipTrigger>
+                          <TooltipContent>{pick(advDialog.paySandboxTip, locale)}</TooltipContent>
+                        </Tooltip>
+                        <DropdownMenuContent align="end" className="w-56">
+                          <DropdownMenuLabel>
+                            {pick(advDialog.payOutcomeLabel, locale)}
+                          </DropdownMenuLabel>
+                          <DropdownMenuRadioGroup
+                            value={payOutcome}
+                            onValueChange={(value) => setPayOutcome(value as "success" | "failed")}
+                          >
+                            <DropdownMenuRadioItem value="success">
+                              {pick(advDialog.payOutcomeSuccess, locale)}
+                            </DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem value="failed">
+                              {pick(advDialog.payOutcomeFailed, locale)}
+                            </DropdownMenuRadioItem>
+                          </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                    <Button type="submit" form="adv-pay" className="flex-1 sm:flex-none">
+                      {fill(advDialog.payNow, locale, { amount: fee })}
+                    </Button>
+                  </div>
+                </>
+              ) : null}
+
+              {stage === "paid" ? (
+                <Button
+                  type="button"
+                  className="sm:ml-auto"
+                  onClick={() => setStage("done")}
+                  data-icon="inline-end"
+                >
+                  {pick(joinDialog.continue, locale)}
+                  <ArrowRightIcon aria-hidden />
+                </Button>
+              ) : null}
+
+              {stage === "done" ? (
+                unpaidOutcome ? (
+                  <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+                    {pick(joinDialog.backHome, locale)}
+                  </Button>
+                ) : side === "accused" ? (
+                  // Bail is an accused-side step; it leads only for the accused's advocate.
+                  <>
+                    <Button type="button" variant="outline" onClick={viewCase}>
+                      {pick(joinDialog.viewCase, locale)}
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={bailOpening}
+                      onClick={openBail}
+                      data-icon="inline-end"
+                    >
+                      {pick(joinDialog.fileBail, locale)}
+                      <ArrowRightIcon aria-hidden />
+                    </Button>
+                  </>
+                ) : (
+                  <>
                     <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
                       {pick(joinDialog.backHome, locale)}
                     </Button>
-                  ) : side === "accused" ? (
-                    // Bail is an accused-side step; it leads only for the accused's advocate.
-                    <>
-                      <Button type="button" variant="outline" onClick={viewCase}>
-                        {pick(joinDialog.viewCase, locale)}
-                      </Button>
-                      <Button
-                        type="button"
-                        disabled={bailOpening}
-                        onClick={openBail}
-                        data-icon="inline-end"
-                      >
-                        {pick(joinDialog.fileBail, locale)}
-                        <ArrowRightIcon aria-hidden />
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => handleOpenChange(false)}
-                      >
-                        {pick(joinDialog.backHome, locale)}
-                      </Button>
-                      <Button type="button" onClick={viewCase} data-icon="inline-end">
-                        {pick(joinDialog.viewCase, locale)}
-                        <ArrowRightIcon aria-hidden />
-                      </Button>
-                    </>
-                  )
-                ) : null}
-              </>
-            )}
+                    <Button type="button" onClick={viewCase} data-icon="inline-end">
+                      {pick(joinDialog.viewCase, locale)}
+                      <ArrowRightIcon aria-hidden />
+                    </Button>
+                  </>
+                )
+              ) : null}
+            </>
           </footer>
         </FlowDialogContent>
       </Dialog>

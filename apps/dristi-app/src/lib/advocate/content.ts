@@ -578,12 +578,6 @@ export const advDialog = {
   /* lookup */
   lookupBody: t("advocate_enterTheCaseNumberOrFiling", "കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക."),
   findAndJoin: t("advocate_findCaseAndJoin", "കേസ് കണ്ടെത്തി ചേരുക"),
-  /* Closing partway through asks first (owner, 2026-10-13). Malayalam drafted. */
-  /* The product's one discard question (`DiscardQuestion`), in this window's chrome. */
-  leaveTitle: t("advocate_doYouWantToDiscardYour", "ഇതുവരെ നൽകിയത് ഉപേക്ഷിക്കണോ?"),
-  leaveBody: t("advocate_whatYouveEnteredHereWillNot", "ഇതുവരെ നൽകിയ വിവരങ്ങൾ സൂക്ഷിക്കില്ല."),
-  leaveStay: t("advocate_keepEditing", "തിരുത്തൽ തുടരുക"),
-  leaveGo: t("advocate_discard", "ഉപേക്ഷിക്കുക"),
   lookupSandboxTip: t("advocate_sandboxWhoYouAreOnThis", "സാൻഡ്‌ബോക്സ്: ഈ കേസിൽ നിങ്ങൾ ആര്"),
   lookupSandboxLabel: t("advocate_forTheCaseYouLookUp", "നിങ്ങൾ തിരയുന്ന കേസിന്"),
   lookupSandboxNew: t("advocate_youAreNotOnItYet", "നിങ്ങൾ ഇതുവരെ ഇതിലില്ല"),

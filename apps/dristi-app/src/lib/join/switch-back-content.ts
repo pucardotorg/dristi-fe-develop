@@ -10,6 +10,8 @@ const t = (en: string, ml: string): Copy => ({ en, ml });
  * same thing. Malayalam drafted, needs review.
  */
 export const switchBackCopy = {
+  /* The litigant pop-up's Back after the switch says where it goes. */
+  back: t("join_backToAdvocateProfile", "അഭിഭാഷക പ്രൊഫൈലിലേക്ക് തിരികെ"),
   title: t("join_switchingBackToYourAdvocateProfile", "നിങ്ങളുടെ അഭിഭാഷക പ്രൊഫൈലിലേക്ക് തിരികെ മാറുന്നു"),
   bodyBack: t(
     "join_youllPickUpAtHowAreYouJoining",

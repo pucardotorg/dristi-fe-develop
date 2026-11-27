@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 
 import { CourtSettingsCourtrooms } from "./court-settings-courtrooms";
 import { COURT_SETTINGS_HEADING_ID } from "./court-settings-heading";
+import { CourtSettingsLoadState } from "./court-settings-load-state";
 import { CourtSettingsReport } from "./court-settings-report";
 import { CourtSettingsPreferences } from "./court-settings-preferences";
 import { CourtSettingsProfile } from "./court-settings-profile";
@@ -65,12 +66,29 @@ const LINK_ICON: Record<CourtSettingsLink["id"], LucideIcon> = {
 
 const SECTION_BODY: Record<CourtSettingsSectionId, () => React.ReactNode> = {
   profile: () => <CourtSettingsProfile />,
-  courtrooms: () => <CourtSettingsCourtrooms />,
-  security: () => <CourtSettingsSecurity />,
-  signature: () => <CourtSettingsSignature />,
+  /* The sections that show the login's own Settings wait for them to load. */
+  courtrooms: () => (
+    <CourtSettingsLoadState>
+      <CourtSettingsCourtrooms />
+    </CourtSettingsLoadState>
+  ),
+  security: () => (
+    <CourtSettingsLoadState>
+      <CourtSettingsSecurity />
+    </CourtSettingsLoadState>
+  ),
+  signature: () => (
+    <CourtSettingsLoadState>
+      <CourtSettingsSignature />
+    </CourtSettingsLoadState>
+  ),
   preferences: () => <CourtSettingsPreferences />,
   shortcuts: () => <CourtSettingsShortcuts />,
-  report: () => <CourtSettingsReport />,
+  report: () => (
+    <CourtSettingsLoadState>
+      <CourtSettingsReport />
+    </CourtSettingsLoadState>
+  ),
   integrations: () => <SettingsIntegrations />,
 };
 

@@ -26,7 +26,7 @@ import {
 import type { CourtRole } from "@/lib/employee/content";
 import { setCourtSession } from "@/lib/employee/session";
 import { signInCourtroomFor } from "@/lib/employee/court-account-settings";
-import { useCourtAccountSettingsFor } from "@/components/employee/use-court-account-settings";
+import { useSignInCourtroom } from "@/lib/court-settings/use-sign-in-courtroom";
 import {
   accountFor,
   courtAccounts,
@@ -114,10 +114,8 @@ export function CourtSignInBlock() {
      No effect syncs this; the fallback is the whole of it. */
   const [courtroomName, setCourtroomName] = React.useState<string | null>(null);
   /* Before a pick, the room this account chose in Settings, if it still has it. */
-  const preferred = signInCourtroomFor(
-    useCourtAccountSettingsFor(account?.username ?? ""),
-    courtrooms,
-  );
+  const chosenRoom = useSignInCourtroom(account?.username ?? "");
+  const preferred = signInCourtroomFor({ signInCourtroom: chosenRoom ?? undefined }, courtrooms);
   const courtroom =
     courtrooms.find((room) => room.name === courtroomName) ?? preferred ?? courtrooms[0] ?? null;
 

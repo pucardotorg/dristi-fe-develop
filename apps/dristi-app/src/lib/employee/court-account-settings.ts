@@ -2,8 +2,8 @@
  * What a court login keeps in its Settings, and the rules for changing it.
  *
  * Pure: every function takes the settings and returns new ones, and anything dated takes
- * `today`, so the rules are testable without a browser. The browser store is
- * `court-account-settings-store.ts`.
+ * `today`, so the rules are testable without a browser. They are kept and loaded by
+ * `lib/court-settings/` (its repository and store).
  *
  * **Requests, not edits.** A court login cannot change its own courtrooms or roles: the
  * establishment does, in its staff records ("There is no self-service", RLE-03, REG-38).
@@ -249,7 +249,7 @@ export function sendReport(
  * rooms, otherwise the first. A room taken off the account falls back on its own.
  */
 export function signInCourtroomFor(
-  settings: CourtAccountSettings,
+  settings: Pick<CourtAccountSettings, "signInCourtroom">,
   rooms: readonly Courtroom[],
 ): Courtroom | undefined {
   return rooms.find((room) => room.name === settings.signInCourtroom) ?? rooms[0];

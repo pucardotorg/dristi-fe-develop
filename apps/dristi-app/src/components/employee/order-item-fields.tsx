@@ -9,6 +9,8 @@ import { PurposeField } from "@/components/employee/purpose-field";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
+import { StatusFieldError } from "@/components/feedback";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   InputGroup,
@@ -66,6 +68,8 @@ export function OrderItemFields({
   disabled,
   onValue,
   onRecipients,
+  missing = [],
+  attempt = 0,
 }: {
   block: ItemBlock;
   context: ComposerContext;
@@ -73,7 +77,16 @@ export function OrderItemFields({
   disabled: boolean;
   onValue: (key: string, value: string) => void;
   onRecipients: (recipients: ProcessRecipients) => void;
+  /**
+   * Mandatory gaps Send for signing was refused over (`missingMandatory` keys): each is
+   * ringed and says so under itself, so nobody has to hunt for it (owner, 2026-11-27).
+   */
+  missing?: readonly string[];
+  /** The refusal (`useRefusal`); the first gap's line replays on each one. */
+  attempt?: number;
 }) {
+  const gap = (key: string): MissingMark | undefined =>
+    missing.includes(key) ? { attempt, still: missing[0] !== key } : undefined;
   const fields = orderTemplate(block.type).fields.filter((field) => !field.derived);
   if (fields.length === 0) return null;
   /* In the catalogue's order, so the fields read in the order the sentence uses them: a
@@ -86,9 +99,10 @@ export function OrderItemFields({
       <div className="grid min-w-0 gap-x-4 gap-y-6 @lg:grid-cols-2">
         {group.map((field) => (
           /* `data-field`: a field found by its key — to open an item on a field. */
-          <div key={field.key} data-field={field.key} className="contents">
+          <div key={field.key} data-field={field.key} data-gap={field.key} className="contents">
             <OrderField
               id={`${block.id}-${field.key}`}
+              missing={gap(field.key)}
               field={field}
               value={block.values[field.key] ?? ""}
               context={context}
@@ -111,11 +125,26 @@ export function OrderItemFields({
             context={context}
             disabled={disabled}
             onChange={onRecipients}
+            missing={(name) => gap(`recipients-${name}`)}
           />
         </div>
       )}
       {grid(after)}
     </div>
+  );
+}
+
+/** A mandatory field Send for signing was refused over. */
+type MissingMark = { attempt: number; still: boolean };
+
+/** The line under a field Send for signing was refused over. */
+function MissingLine({ mark }: { mark: MissingMark | undefined }) {
+  const t = useTranslations();
+  if (!mark) return null;
+  return (
+    <StatusFieldError attempt={mark.still ? undefined : mark.attempt} still={mark.still}>
+      {t("orderItemFields_neededBeforeSendingForSigning")}
+    </StatusFieldError>
   );
 }
 
@@ -148,6 +177,7 @@ function OrderField({
   today,
   disabled,
   onChange,
+  missing,
 }: {
   id: string;
   field: OrderField;
@@ -156,9 +186,11 @@ function OrderField({
   today: string;
   disabled: boolean;
   onChange: (value: string) => void;
+  missing?: MissingMark;
 }) {
   const t = useTranslations();
   const labelId = `${id}-label`;
+  const invalid = missing ? true : undefined;
 
   if (field.kind === "fixed") {
     return (
@@ -201,34 +233,42 @@ function OrderField({
             </SegmentedControlItem>
           ))}
         </SegmentedControl>
+        <MissingLine mark={missing} />
       </div>
     );
   }
 
   if (field.kind === "date") {
     return (
-      <DateField
-        id={id}
-        field={field}
-        value={value}
-        today={today}
-        disabled={disabled}
-        onChange={onChange}
-      />
+      <div className="flex min-w-0 flex-col gap-2">
+        <DateField
+          id={id}
+          field={field}
+          value={value}
+          today={today}
+          disabled={disabled}
+          invalid={Boolean(missing)}
+          onChange={onChange}
+        />
+        <MissingLine mark={missing} />
+      </div>
     );
   }
 
   if (field.kind === "purpose") {
     return (
-      <div className="flex min-w-0 flex-col gap-2">
+      /* `Field`s here and below: outside one the DS input drops `aria-invalid`. */
+      <Field className="min-w-0 gap-2">
         <FieldName id={labelId} field={field} />
         <PurposeField
           value={value as CourtHearingPurposeId}
           disabled={disabled}
+          invalid={Boolean(missing)}
           onChange={onChange}
           labelledBy={labelId}
         />
-      </div>
+        <MissingLine mark={missing} />
+      </Field>
     );
   }
 
@@ -238,7 +278,7 @@ function OrderField({
       <div className="flex min-w-0 flex-col gap-2">
         <FieldName id={labelId} field={field} />
         <Select value={value || undefined} disabled={disabled} onValueChange={onChange}>
-          <SelectTrigger aria-labelledby={labelId} className="w-full">
+          <SelectTrigger aria-labelledby={labelId} aria-invalid={invalid} className="w-full">
             <SelectValue placeholder={t("orderItemFields_chooseOne")}>
               {translateText(t, options.find((entry) => entry.value === value)?.label) ?? null}
             </SelectValue>
@@ -251,6 +291,7 @@ function OrderField({
             ))}
           </SelectContent>
         </Select>
+        <MissingLine mark={missing} />
       </div>
     );
   }
@@ -266,7 +307,7 @@ function OrderField({
           </p>
         ) : (
           <Select value={value || undefined} disabled={disabled} onValueChange={onChange}>
-            <SelectTrigger aria-labelledby={labelId} className="w-full">
+            <SelectTrigger aria-labelledby={labelId} aria-invalid={invalid} className="w-full">
               <SelectValue placeholder={t("orderItemFields_chooseAWitness")}>
                 {witnesses.find((person) => person.id === value)?.name ?? null}
               </SelectValue>
@@ -280,13 +321,14 @@ function OrderField({
             </SelectContent>
           </Select>
         )}
+        <MissingLine mark={missing} />
       </div>
     );
   }
 
   if (field.kind === "amount") {
     return (
-      <div className="flex min-w-0 flex-col gap-2">
+      <Field className="min-w-0 gap-2">
         <FieldName htmlFor={id} field={field} />
         <InputGroup>
           <InputGroupAddon>
@@ -301,24 +343,28 @@ function OrderField({
             className="tabular-nums"
             value={value}
             disabled={disabled}
+            aria-invalid={invalid}
             onChange={(event) => onChange(event.target.value)}
           />
         </InputGroup>
-      </div>
+        <MissingLine mark={missing} />
+      </Field>
     );
   }
 
   /* `text` — free text (Document details is the catalogue's one free-text variable). */
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <Field className="min-w-0 gap-2">
       <FieldName htmlFor={id} field={field} />
       <Input
         id={id}
         value={value}
         disabled={disabled}
+        aria-invalid={invalid}
         onChange={(event) => onChange(event.target.value)}
       />
-    </div>
+      <MissingLine mark={missing} />
+    </Field>
   );
 }
 
@@ -328,6 +374,7 @@ function DateField({
   value,
   today,
   disabled,
+  invalid,
   onChange,
 }: {
   id: string;
@@ -335,6 +382,7 @@ function DateField({
   value: string;
   today: string;
   disabled: boolean;
+  invalid: boolean;
   onChange: (value: string) => void;
 }) {
   return (
@@ -344,6 +392,7 @@ function DateField({
       value={value}
       today={today}
       disabled={disabled}
+      invalid={invalid}
       onChange={onChange}
     />
   );
@@ -435,12 +484,15 @@ function RecipientsField({
   context,
   disabled,
   onChange,
+  missing,
 }: {
   id: string;
   block: ItemBlock;
   context: ComposerContext;
   disabled: boolean;
   onChange: (recipients: ProcessRecipients) => void;
+  /** Its gaps Send for signing was refused over, by `recipientGaps` name. */
+  missing: (name: string) => MissingMark | undefined;
 }) {
   const t = useTranslations();
   const { court } = useCourt();
@@ -517,7 +569,7 @@ function RecipientsField({
     <div className="flex min-w-0 flex-col gap-6">
       {/* The same half width as the fields around it. */}
       <div className="grid min-w-0 gap-4 @lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-2">
+        <div data-gap="recipients-Addressed to" className="flex min-w-0 flex-col gap-2">
           <span id={`${id}-person-label`} className="text-body-compact font-medium">
             {t("orderItemFields_addressedTo")}
           </span>
@@ -526,7 +578,11 @@ function RecipientsField({
             disabled={disabled}
             onValueChange={(value) => onChange({ ...recipients, person: value })}
           >
-            <SelectTrigger aria-labelledby={`${id}-person-label`} className="w-full">
+            <SelectTrigger
+              aria-labelledby={`${id}-person-label`}
+              aria-invalid={missing("Addressed to") ? true : undefined}
+              className="w-full"
+            >
               <SelectValue placeholder={t("orderItemFields_chooseAPerson")}>
                 {person ? `${person.name} · ${person.role}` : null}
               </SelectValue>
@@ -539,11 +595,12 @@ function RecipientsField({
               ))}
             </SelectContent>
           </Select>
+          <MissingLine mark={missing("Addressed to")} />
         </div>
       </div>
 
       {person && asksDestinations ? (
-        <fieldset className="flex min-w-0 flex-col gap-3">
+        <fieldset data-gap="recipients-Addresses" className="flex min-w-0 flex-col gap-3">
           <legend className="mb-2 text-body-compact font-medium">
             {t("orderItemFields_addressesOfName", { name: person.name })}
           </legend>
@@ -588,10 +645,11 @@ function RecipientsField({
               )}
             </div>
           ))}
+          <MissingLine mark={missing("Addresses")} />
         </fieldset>
       ) : null}
 
-      <fieldset className="flex min-w-0 flex-col gap-2">
+      <fieldset data-gap="recipients-Channels" className="flex min-w-0 flex-col gap-2">
         <legend className="mb-2 text-body-compact font-medium">
           {t("orderItemFields_channels")}
         </legend>
@@ -613,6 +671,7 @@ function RecipientsField({
             );
           })}
         </div>
+        <MissingLine mark={missing("Channels")} />
       </fieldset>
 
       {unreachable.length > 0 && person ? (
@@ -636,7 +695,7 @@ function RecipientsField({
       {needsPoliceStation(recipients) &&
       person &&
       selectedAddresses(person, recipients).length > 0 ? (
-        <fieldset className="flex min-w-0 flex-col gap-3">
+        <fieldset data-gap="recipients-Police station" className="flex min-w-0 flex-col gap-3">
           <legend className="mb-2 text-body-compact font-medium">
             {t("orderItemFields_policeStationForEachAddress")}
           </legend>
@@ -672,7 +731,11 @@ function RecipientsField({
                         })
                       }
                     >
-                      <SelectTrigger aria-labelledby={labelId} className="w-full">
+                      <SelectTrigger
+                        aria-labelledby={labelId}
+                        aria-invalid={missing("Police station") && !station ? true : undefined}
+                        className="w-full"
+                      >
                         <SelectValue placeholder={t("orderItemFields_chooseAPoliceStation")}>
                           {station || null}
                         </SelectValue>
@@ -689,6 +752,7 @@ function RecipientsField({
                 );
               })}
           </div>
+          <MissingLine mark={missing("Police station")} />
         </fieldset>
       ) : null}
     </div>

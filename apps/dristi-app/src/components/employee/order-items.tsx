@@ -5,7 +5,7 @@ import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
 import { FRAMED_BODY, FRAMED_HEAD } from "@/components/employee/order-sections";
 import { OrderItemFields } from "@/components/employee/order-item-fields";
-import { StatusFieldControl, StatusFieldError } from "@/components/feedback";
+import { StatusFieldControl } from "@/components/feedback";
 import { QueueSearchField } from "@/components/employee/queue-search-field";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -545,10 +545,9 @@ function OpenItem({
      field. Runs after `StatusFieldControl` has taken focus, so it has the last word. */
   React.useEffect(() => {
     if (attempt < 1 || !firstGap) return;
-    const field = firstGap.startsWith("recipients") ? "recipients" : firstGap;
     boxRef.current
       ?.querySelector<HTMLElement>(
-        `[data-field="${field}"] :is(input, button, [role=combobox], [tabindex]:not([tabindex="-1"]))`,
+        `[data-gap="${firstGap}"] :is(input, button, [role=combobox], [tabindex]:not([tabindex="-1"]))`,
       )
       ?.focus();
     // Only a new refusal moves focus; answering a field must not pull it away.
@@ -560,30 +559,28 @@ function OpenItem({
         <span className="text-body-compact tabular-nums text-muted-foreground">{number}.</span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-body-compact font-semibold">{label}</span>
-          {refused ? null : caption}
+          {caption}
         </span>
       </div>
+      {/* A refused send rings and marks each field still to answer, under itself (owner,
+          2026-11-27: "I needed to hunt for it"); a repeat shakes the item. */}
       <StatusFieldControl attempt={refused ? attempt : 0}>
         <div
           ref={boxRef}
           role="group"
           aria-label={label}
-          data-invalid={refused || undefined}
-          className="flex min-w-0 flex-col gap-6 rounded-lg border border-hairline bg-surface-sunken p-4 transition-[border-color,box-shadow] data-invalid:border-destructive data-invalid:ring-3 data-invalid:ring-destructive/20 dark:data-invalid:border-destructive/50 dark:data-invalid:ring-destructive/40"
+          className="flex min-w-0 flex-col gap-6 rounded-lg border border-hairline bg-surface-sunken p-4"
         >
           <OrderItemFields
             block={block}
             context={context}
             today={today}
             disabled={false}
+            missing={refused ? gaps : []}
+            attempt={attempt}
             onValue={(key, value) => onChange(setItemValue(block, key, value, context))}
             onRecipients={(recipients) => onChange(setItemRecipients(block, recipients, context))}
           />
-          {refused ? (
-            <StatusFieldError attempt={attempt}>
-              {t("orderItems_fillMandatoryBeforeSending", { length: String(gaps.length) })}
-            </StatusFieldError>
-          ) : null}
           <div className="-mx-1 -mb-1 flex items-center justify-between gap-2">
             {removable ? (
               <Button type="button" variant="destructive-ghost" onClick={onRemove}>

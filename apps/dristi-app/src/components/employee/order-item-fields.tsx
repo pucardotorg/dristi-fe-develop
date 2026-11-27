@@ -225,7 +225,12 @@ function OrderField({
           onValueChange={(next) => {
             if (next || !field.required) onChange(next);
           }}
-          className="w-full"
+          /* The DS invalid ring, which the segmented control has no state for. */
+          className={cn(
+            "w-full",
+            missing &&
+              "border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40",
+          )}
         >
           {(field.options ?? []).map((option) => (
             <SegmentedControlItem key={option.value} value={option.value} className="flex-1">

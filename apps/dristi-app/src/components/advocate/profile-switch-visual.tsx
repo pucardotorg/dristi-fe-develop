@@ -23,7 +23,7 @@ const BODY =
   "L368.2 -4.7 Q374 0 368.2 4.7 L339.5 27.8 Q333 33 333 24.6 L333 20.5 L63.5 26 " +
   "A10 10 0 0 0 54.8 31.1 A63 63 0 1 1 54.8 -31.1 Z";
 /* Quiet movement, nothing more (owner, 2026-11-27): the shape rests in a soft teal
-   and a slightly deeper, fully soft glow drifts through it, out of the ring and on
+   and a deeper, fully soft glow drifts through it, out of the ring and on
    past the tip, always forward. Low contrast on purpose: a strong band read as a
    shine, and a fill that faded back read as progress undone. */
 const GLOW = 200;
@@ -72,9 +72,9 @@ export function ProfileSwitchVisual({
         >
           <defs>
             <linearGradient id={fill} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="var(--brand-7)" stopOpacity="0" />
-              <stop offset="0.5" stopColor="var(--brand-7)" stopOpacity="0.85" />
-              <stop offset="1" stopColor="var(--brand-7)" stopOpacity="0" />
+              <stop offset="0" stopColor="var(--brand-8)" stopOpacity="0" />
+              <stop offset="0.5" stopColor="var(--brand-8)" stopOpacity="0.85" />
+              <stop offset="1" stopColor="var(--brand-8)" stopOpacity="0" />
             </linearGradient>
             <clipPath id={clip}>
               <path d={BODY} />

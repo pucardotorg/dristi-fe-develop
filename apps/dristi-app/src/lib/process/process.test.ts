@@ -1,0 +1,235 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+  defaultPill,
+  dispatchGroupOf,
+  envelopeCaseFor,
+  expiresTonight,
+  isSelectable,
+  markPublished,
+  pileCases,
+  pillOf,
+  pillRows,
+  processesElsewhere,
+  processSeatFor,
+  processWorkCount,
+  receiveEnvelopes,
+  recordReturns,
+  returnProblem,
+  sendElectronically,
+  signGroups,
+  signProcesses,
+  sortProcesses,
+  statusWord,
+  tabCount,
+  tabRows,
+  visiblePills,
+} from "./process";
+import { seedProcesses } from "./sandbox";
+import type { CourtProcess } from "./types";
+
+const TODAY = "2026-11-22";
+const line = seedProcesses(TODAY);
+const bench = processSeatFor("bench-clerk", "kerala");
+const magistrate = processSeatFor("magistrate", "kerala");
+const postOfficer = processSeatFor("post-officer", "kerala");
+const byId = (id: string, rows: CourtProcess[] = line) => {
+  const found = rows.find((process) => process.id === id);
+  assert.ok(found, `no row ${id}`);
+  return found;
+};
+
+describe("the seat", () => {
+  it("gives the bench clerk every tab", () => {
+    assert.deepEqual(bench.tabs, ["to-sign", "to-send", "returns", "all"]);
+  });
+
+  it("gives the Magistrate To sign and All, with only the types it signs", () => {
+    assert.deepEqual(magistrate.tabs, ["to-sign", "all"]);
+    const types = new Set(tabRows(line, magistrate, "all").map((process) => process.type));
+    assert.deepEqual([...types].sort(), ["attachment", "proclamation", "warrant"]);
+    assert.ok(tabRows(line, magistrate, "to-sign").every((p) => p.status === "to-sign"));
+  });
+
+  it("gives the Post officer sending and returns, and no signing", () => {
+    assert.deepEqual(postOfficer.tabs, ["to-send", "returns", "all"]);
+  });
+
+  it("keeps warrants out of the bench clerk's signing", () => {
+    const ready = pillRows(line, bench, "to-sign", "ready");
+    assert.ok(ready.length > 0);
+    assert.ok(ready.every((process) => process.type !== "warrant"));
+  });
+});
+
+describe("tabs and pills", () => {
+  it("puts every waiting process, envelope or fee, under Envelope or fee due", () => {
+    const due = pillRows(line, bench, "to-sign", "due");
+    assert.ok(due.some((process) => process.feeDue && !process.envelopeDue));
+    assert.ok(due.every((process) => process.status === "waiting"));
+  });
+
+  it("lets only rows with an envelope due be picked", () => {
+    const feeOnly = byId("p7");
+    assert.equal(isSelectable(bench, "to-sign", feeOnly), false);
+    assert.equal(isSelectable(bench, "to-sign", byId("p1")), true);
+  });
+
+  it("sorts signed paper by how it leaves", () => {
+    assert.equal(dispatchGroupOf(byId("p30")), "post");
+    assert.equal(dispatchGroupOf(byId("p35")), "hand");
+    assert.equal(dispatchGroupOf(byId("p37")), "publish");
+    assert.equal(dispatchGroupOf(byId("p38")), "send");
+    assert.equal(pillOf("to-send", byId("p40")), "errored");
+  });
+
+  it("shows only expired processes that were signed, view-only", () => {
+    const expired = pillRows(line, bench, "to-send", "expired");
+    assert.equal(expired.length, 3);
+    assert.ok(expired.every((process) => !isSelectable(bench, "to-send", process)));
+  });
+
+  it("keeps SMS returns out of Record returns: the channel reports them", () => {
+    const returns = tabRows(line, bench, "returns");
+    assert.ok(returns.every((process) => process.channel !== "sms"));
+    assert.ok(returns.length > 0);
+  });
+
+  it("counts work, not expired rows", () => {
+    const toSend = tabRows(line, bench, "to-send");
+    assert.equal(tabCount(line, bench, "to-send"), toSend.length - 3);
+    assert.equal(tabCount(line, bench, "all"), null);
+  });
+
+  it("opens To sign on Envelope or fee due while any are due", () => {
+    assert.equal(defaultPill(line, bench, "to-sign"), "due");
+    assert.equal(defaultPill(line, magistrate, "to-sign"), "ready");
+  });
+
+  it("opens To send on the pill with the nearest hearing", () => {
+    /* p30 (RPAD) and p35 (By hand) both have hearings tomorrow; paper to post wins. */
+    assert.equal(defaultPill(line, bench, "to-send"), "post");
+  });
+
+  it("hides empty pills but keeps the chosen one", () => {
+    const empty = line.filter((process) => dispatchGroupOf(process) !== "publish");
+    assert.ok(!visiblePills(empty, bench, "to-send", "post").includes("publish"));
+    assert.ok(visiblePills(empty, bench, "to-send", "publish").includes("publish"));
+  });
+});
+
+describe("rows", () => {
+  it("signs a summons going by RPAD and SMS as one row", () => {
+    const groups = signGroups(pillRows(line, bench, "to-sign", "ready"));
+    const merged = groups.find((group) => group[0].caseNumber === "eCC/1588/2026");
+    assert.deepEqual(
+      merged?.map((process) => process.channel),
+      ["rpad", "sms"],
+    );
+  });
+
+  it("expires an unsent process the night before its hearing", () => {
+    assert.equal(expiresTonight(byId("p5"), TODAY), true);
+    assert.equal(expiresTonight(byId("p51"), TODAY), false, "already sent");
+  });
+
+  it("says errored processes in the error tone with their reason", () => {
+    const word = statusWord(byId("p40"));
+    assert.equal(word.label, "process_statusErrored");
+    assert.equal(word.tone, "error");
+    assert.equal(word.detail, "process_errorInvalidMobile");
+  });
+
+  it("sorts by hearing, soonest first, then case number", () => {
+    const sorted = sortProcesses(line, "hearing");
+    for (let i = 1; i < sorted.length; i += 1) {
+      assert.ok(sorted[i - 1].hearingDate <= sorted[i].hearingDate);
+    }
+  });
+});
+
+describe("search and the envelope pile", () => {
+  it("names where a search's matches went", () => {
+    const found = processesElsewhere(line, bench, "to-sign", "due", "1588");
+    assert.deepEqual(found, [{ kind: "pill", pill: "ready", count: 2 }]);
+  });
+
+  it("commits only on an exact case number", () => {
+    const pool = pillRows(line, bench, "to-sign", "due");
+    assert.equal(envelopeCaseFor(pool, "1702/2026"), "eCC/1702/2026");
+    assert.equal(envelopeCaseFor(pool, "eCC/1702/2026"), "eCC/1702/2026");
+    assert.equal(envelopeCaseFor(pool, "1702"), "eCC/1702/2026");
+    assert.equal(envelopeCaseFor(pool, "17"), null);
+  });
+
+  it("groups the pile by case", () => {
+    const pile = pileCases(line, new Set(["p3", "p12", "p1"]));
+    assert.deepEqual(
+      pile.map((entry) => [entry.caseNumber, entry.processes.length]),
+      [
+        ["eCC/1747/2026", 2],
+        ["eCC/1702/2026", 1],
+      ],
+    );
+  });
+});
+
+describe("acts", () => {
+  it("moves a received envelope to To sign, unless the fee is still due", () => {
+    const next = receiveEnvelopes(line, new Set(["p1", "p9"]));
+    assert.equal(byId("p1", next).status, "to-sign");
+    assert.equal(byId("p9", next).status, "waiting");
+    assert.equal(byId("p9", next).envelopeDue, false);
+  });
+
+  it("signs without sending", () => {
+    const next = signProcesses(line, new Set(["p14"]), TODAY);
+    assert.equal(byId("p14", next).status, "signed");
+    assert.equal(byId("p14", next).sentOn, undefined);
+  });
+
+  it("publishes a proclamation as sent and executed", () => {
+    const next = markPublished(line, new Set(["p37"]), TODAY, "Rekha S.");
+    assert.equal(byId("p37", next).status, "closed");
+    assert.equal(byId("p37", next).outcome?.delivered, true);
+  });
+
+  it("lands a failed send in Errored, and a good one in Sent", () => {
+    const next = sendElectronically(line, new Set(["p38", "p39"]), TODAY, (process) =>
+      process.id === "p39" ? "process_errorIcopsNoResponse" : null,
+    );
+    assert.equal(byId("p38", next).status, "sent");
+    assert.equal(byId("p39", next).status, "errored");
+  });
+
+  it("records a return with its own day and reason", () => {
+    const next = recordReturns(
+      line,
+      [
+        {
+          id: "p42",
+          delivered: false,
+          returnedOn: "2026-11-20",
+          reason: "process_reasonDoorLocked",
+        },
+      ],
+      "Rekha S.",
+    );
+    const outcome = byId("p42", next).outcome;
+    assert.equal(byId("p42", next).status, "closed");
+    assert.equal(outcome?.on, "2026-11-20");
+    assert.equal(outcome?.reason, "process_reasonDoorLocked");
+  });
+
+  it("needs a reason for a negative return", () => {
+    assert.equal(returnProblem({ delivered: false }), "reason");
+    assert.equal(returnProblem({}), "outcome");
+    assert.equal(returnProblem({ delivered: true }), null);
+  });
+
+  it("counts the rail's work", () => {
+    assert.ok(processWorkCount(line) > 0);
+    assert.equal(processWorkCount(line.filter((p) => p.status === "closed")), 0);
+  });
+});

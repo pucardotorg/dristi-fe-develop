@@ -154,7 +154,7 @@ function DetailsForm({ onDone }: { onDone: () => void }) {
           )}
         </FieldSet>
 
-        <div className="flex flex-col gap-5 border-t border-hairline pt-5">
+        <div className="flex flex-col gap-6 border-t border-hairline pt-6">
           {/* Shown so it is plainly not forgotten, but read-only (fix list A3). */}
           <SettingsLockedField
             label={t("advocateSettingsDetailsDialog_mobileNumber")}

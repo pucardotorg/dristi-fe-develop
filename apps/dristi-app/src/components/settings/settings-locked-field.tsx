@@ -24,7 +24,7 @@ export function SettingsLockedField({ label, value, note }: SettingsLockedFieldP
       <div
         role="group"
         aria-labelledby={titleId}
-        className="flex h-10 w-full min-w-0 cursor-default items-center gap-2 rounded-lg border border-input bg-muted px-3 text-base md:text-sm"
+        className="flex h-10 w-full min-w-0 cursor-default items-center gap-2 rounded-lg border border-input bg-muted px-3 text-body md:text-body-compact"
       >
         <span className="min-w-0 flex-1 truncate tabular-nums">{value}</span>
         <LockIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />

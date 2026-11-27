@@ -122,7 +122,7 @@ function CodeStep({ onVerified, onCancel }: { onVerified: () => void; onCancel: 
   const mobile = mobileDisplayValue(profile.mobile);
   const wrong = tried && !otpComplete(code);
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       {sent ? (
         <Field data-invalid={wrong}>
           <FieldLabel>{pick(contactStep.otpLabel, locale)}</FieldLabel>
@@ -261,7 +261,7 @@ function NewPasswordStep({ hasPassword, onDone }: { hasPassword: boolean; onDone
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <Field data-invalid={tried && broken}>
         <FieldLabel>{t("citizenSettingsPasswordDialog_newPassword")}</FieldLabel>
         <Input

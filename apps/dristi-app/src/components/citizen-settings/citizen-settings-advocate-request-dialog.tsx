@@ -97,7 +97,7 @@ function RequestForm({ onSent, onDone }: { onSent: () => void; onDone: () => voi
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <Field data-invalid={missingNumber}>
         <FieldLabel>{t("citizenSettingsAdvocateRequestDialog_barRegistrationNumber")}</FieldLabel>
         <Input

@@ -193,7 +193,7 @@ function DetailsForm({ profile, onDone }: { profile: OwnDetailsProfile; onDone: 
 
         {litigant ? (
           <>
-            <div className="border-t border-hairline pt-5">
+            <div className="border-t border-hairline pt-6">
               <FieldSet className="flex flex-col gap-4">
                 <FieldLegend>{t("citizenSettingsDetailsDialog_address")}</FieldLegend>
                 <FieldPolicyProvider value={policy}>
@@ -207,7 +207,7 @@ function DetailsForm({ profile, onDone }: { profile: OwnDetailsProfile; onDone: 
               </FieldSet>
             </div>
 
-            <div className="border-t border-hairline pt-5">
+            <div className="border-t border-hairline pt-6">
               <FieldSet className="flex flex-col gap-4">
                 <FieldLegend>{t("citizenSettingsDetailsDialog_officialId")}</FieldLegend>
                 <Field data-invalid={problems.fields.includes("idTypeMissing")}>

@@ -82,7 +82,7 @@ function ReportForm({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <Field data-invalid={missingTopic}>
         <FieldLabel>{t("courtSettingsReportDialog_whatIsItAbout")}</FieldLabel>
         <Select

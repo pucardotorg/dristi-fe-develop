@@ -116,7 +116,7 @@ function PasswordForm({
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <Field data-invalid={shown("currentMissing")}>
         <FieldLabel>{t("courtSettingsPasswordDialog_currentPassword")}</FieldLabel>
         <Input

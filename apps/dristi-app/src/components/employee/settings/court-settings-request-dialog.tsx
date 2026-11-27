@@ -103,7 +103,7 @@ function RequestForm({ kind, onSent, onDone }: RequestFormProps) {
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <Field data-invalid={missingValue}>
         <FieldLabel>{t("courtSettingsRequestDialog_whatShouldChange")}</FieldLabel>
         <Textarea

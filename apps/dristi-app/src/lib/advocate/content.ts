@@ -636,8 +636,6 @@ export const advDialog = {
   ),
   accountConfirmGo: t("advocate_switchToLitigantProfile", "കക്ഷി പ്രൊഫൈലിലേക്ക് മാറുക"),
   accountConfirmLabel: t("advocate_fromProfileToProfile", "നിങ്ങളുടെ {from} നിന്ന് {to} ലേക്ക് മാറുന്നു"),
-  accountConfirmNow: t("advocate_now", "ഇപ്പോൾ"),
-  accountConfirmAfter: t("advocate_afterSwitching", "മാറിയ ശേഷം"),
   accountConfirmAdvocateProfile: t("advocate_advocateProfile", "അഭിഭാഷക പ്രൊഫൈൽ"),
   accountConfirmLitigantProfile: t("advocate_litigantProfile", "കക്ഷി പ്രൊഫൈൽ"),
   accountSwitchTitle: t(

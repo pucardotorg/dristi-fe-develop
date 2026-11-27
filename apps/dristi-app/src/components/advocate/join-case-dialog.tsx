@@ -20,7 +20,6 @@ import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { useStageFade } from "@/components/chrome/stage-fade";
 
 import { Badge } from "@/components/ui/badge";
-import { useProfile } from "@/components/shell/profile";
 import { ProfileSwitchVisual } from "@/components/advocate/profile-switch-visual";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -365,8 +364,6 @@ export function AdvocateJoinCaseDialog({
   const [codeTouched, setCodeTouched] = React.useState(false);
   const [accountRole, setAccountRole] = React.useState<AccountRole>("advocate");
   const [switchingProfile, setSwitchingProfile] = React.useState(false);
-  /* The account's name: switching profile changes the role, not the person. */
-  const { displayName } = useProfile();
   const switchTimerRef = React.useRef<number | null>(null);
 
   // Summons reach the accused side, so an advocate arriving from the unique link
@@ -964,13 +961,12 @@ export function AdvocateJoinCaseDialog({
                   ) : (
                     /* What changes, before it changes: the profile now, a flowing arrow,
                        the profile after switching. Same person, different profile. */
-                    <div className={JOIN_PANEL}>
+                    <div className={cn(JOIN_PANEL, "py-10 sm:py-12")}>
                       <ProfileSwitchVisual
-                        name={displayName}
-                        fromCaption={pick(advDialog.accountConfirmNow, locale)}
-                        fromProfile={pick(advDialog.accountConfirmAdvocateProfile, locale)}
-                        toCaption={pick(advDialog.accountConfirmAfter, locale)}
-                        toProfile={pick(advDialog.accountConfirmLitigantProfile, locale)}
+                        from="advocate"
+                        to={accountRole === "poa" ? "poa" : "litigant"}
+                        fromLabel={pick(advDialog.accountConfirmAdvocateProfile, locale)}
+                        toLabel={pick(advDialog.accountConfirmLitigantProfile, locale)}
                         label={fill(advDialog.accountConfirmLabel, locale, {
                           from: pick(advDialog.accountConfirmAdvocateProfile, locale),
                           to: pick(advDialog.accountConfirmLitigantProfile, locale),

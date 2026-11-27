@@ -1,36 +1,44 @@
-/* The switch step's arrow: a track with a pulse that flows from the profile now to
-   the profile after switching, so the step reads as "switching" at a glance (field
-   feedback row 164). Transform only, so it stays cheap. */
-.profile-switch-track {
-  position: relative;
-  overflow: hidden;
-  height: 3px;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--primary) 18%, transparent);
+/* The switch step's arrow: a lighter green travels from the profile now to the
+   profile after switching, and the new profile's circle answers with a soft ring as
+   it arrives (field feedback row 164). Transform and opacity only, so it stays cheap.
+   One 1.8s loop drives both, so they stay in step. */
+.profile-switch-sheen {
+  animation: profile-switch-flow 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
-.profile-switch-pulse {
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: 45%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, transparent, var(--primary), transparent);
-  animation: profile-switch-flow 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+.profile-switch-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: profile-switch-halo 1.8s ease-out infinite;
 }
 @keyframes profile-switch-flow {
   from {
-    transform: translateX(-100%);
+    transform: translateX(0);
   }
   to {
-    transform: translateX(250%);
+    /* Past the head's tip, so the sheen leaves the arrow before the loop restarts. */
+    transform: translateX(205px);
+  }
+}
+@keyframes profile-switch-halo {
+  0%,
+  70% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  78% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* No movement: the track itself carries the direction, solid in the brand colour. */
-  .profile-switch-track {
-    background: var(--primary);
-  }
-  .profile-switch-pulse {
-    display: none;
+  /* No movement: the grey-to-green arrow carries the direction on its own. */
+  .profile-switch-sheen,
+  .profile-switch-halo {
+    animation: none;
+    opacity: 0;
   }
 }

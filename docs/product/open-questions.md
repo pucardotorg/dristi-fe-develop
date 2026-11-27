@@ -25,6 +25,12 @@ in orientation docs until PUCAR confirms them.
   backend case. A draft does not follow the filer to another device, and clearing the
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
+- Court rail (court side, v1 cleanup, owner's table 2026-11-23): the table is silent on
+  whether the Scrutiny officer keeps Configurations; it stays, now in the profile menu,
+  for every seat but the Post officer, as before. Punjab & Haryana follows the code for
+  now (the Ahlmad scrutinises and approves registrations; Typist / Steno is one seat).
+  Approve copy application, Sign orders and the four separate Sign screens left the rail
+  but still open by URL: should any of them be retired?
 
 ## Evidence still needed
 

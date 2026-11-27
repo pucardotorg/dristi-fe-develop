@@ -38,6 +38,9 @@ import {
 import { caseSearchKey } from "@/lib/court/localize";
 import { localizeForDownload, voicedForDownload } from "@/lib/court/browser";
 
+/** Where Bulk reschedule opens — an action on Today's hearings since the court rail cleanup. */
+export const BULK_RESCHEDULE_HREF = "/employee/hearings/bulk-reschedule";
+
 export type ReschedulableHearing = {
   id: string;
   caseNumber: string;

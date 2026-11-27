@@ -7,8 +7,11 @@ import {
   COURT_NAV_GROUPS,
   courtNavGroupsForCourt,
   seatHasNavRow,
+  COURT_CONFIGURATIONS,
   COURT_NAV_LINKS,
-  COURT_NAV_TRAILING,
+  COURT_REGISTERS_TAB,
+  seatHasConfigurations,
+  seatHasRegistersTab,
   type CourtNavItem,
 } from "@/lib/employee/navigation";
 import { useCourt } from "@/components/court/court-provider";
@@ -61,13 +64,21 @@ type CourtSearchRow = {
 };
 
 function courtSearchRows(court: CourtId, seat: CourtRole): CourtSearchRow[] {
+  /* The Registers tab and Configurations are not rail rows any more, but they are still
+     places a seat can go, so search keeps finding them for the seats that have them. */
+  const extras: CourtSearchRow[] = [
+    ...(seatHasRegistersTab(seat) ? [{ item: COURT_REGISTERS_TAB, family: null }] : []),
+    ...(seatHasConfigurations(seat) ? [{ item: COURT_CONFIGURATIONS, family: null }] : []),
+  ];
   return [
-    ...COURT_NAV_LINKS.map((item) => ({ item, family: null })),
-    ...courtNavGroupsForCourt(COURT_NAV_GROUPS, court).flatMap((group) =>
-      group.items.map((item) => ({ item, family: group.label })),
-    ),
-    ...COURT_NAV_TRAILING.map((item) => ({ item, family: null })),
-  ].filter((row) => seatHasNavRow(seat, row.item.id, court));
+    ...[
+      ...COURT_NAV_LINKS.map((item) => ({ item, family: null })),
+      ...courtNavGroupsForCourt(COURT_NAV_GROUPS, court).flatMap((group) =>
+        group.items.map((item) => ({ item, family: group.label })),
+      ),
+    ].filter((row) => seatHasNavRow(seat, row.item.id, court)),
+    ...extras,
+  ];
 }
 
 /**

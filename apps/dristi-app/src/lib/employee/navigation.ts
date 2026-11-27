@@ -1,33 +1,22 @@
 import {
   CalendarClockIcon,
   CalendarDaysIcon,
-  CalendarIcon,
-  CopyIcon,
-  FileCheckIcon,
   FileClockIcon,
-  FilePenIcon,
   FilePlusIcon,
   FolderIcon,
   LayoutDashboardIcon,
   InboxIcon,
   ListChecksIcon,
-  MessageSquareIcon,
   NotebookPenIcon,
-  PaperclipIcon,
-  RefreshCwIcon,
   ScanIcon,
   SendIcon,
-  SettingsIcon,
   SignatureIcon,
   StampIcon,
-  TableIcon,
   UserCheckIcon,
-  UserPenIcon,
   type LucideIcon,
 } from "lucide-react";
 
 import { seatHolds, seatsIn } from "./seat-roles";
-import { APPROVE_COPY_QUEUE_COUNT } from "./approve-copy-application";
 import { COGNIZANCE_QUEUE_COUNT, cognizanceCaseById, cognizanceTabCount } from "./cognizance";
 import { type CognizanceLayout, readCognizanceLayout } from "./cognizance-layout";
 import { hearingById, TODAYS_HEARING_COUNT } from "./hearings";
@@ -38,14 +27,10 @@ import { scrutinyRegistersIn } from "./court-role";
 import { APPROVE_REGISTRATIONS_TITLE, REGISTRATIONS_QUEUE_COUNT } from "./approve-registrations";
 import { registerCaseById, REGISTER_QUEUE_COUNT } from "./register-cases";
 import { readPendingOrders } from "./pending-orders";
-import { registerById, registerCrumb, REGISTERS_PAGE } from "./registers";
+import { registerById, registerCrumb, REGISTERS_PAGE, UNDATED_HEARINGS } from "./registers";
 import { findFiling, SCRUTINY_QUEUE_COUNT } from "./scrutiny/queue";
-import { SCHEDULING_QUEUE_COUNT } from "./schedule";
 import { A_DIARY_PENDING_COUNT } from "./sign-a-diary";
-import { SIGN_BAIL_BOND_QUEUE_COUNT } from "./sign-bail-bonds";
-import { SIGN_EVIDENCE_QUEUE_COUNT } from "./sign-evidence";
-import { SIGN_FORM_QUEUE_COUNT } from "./sign-forms";
-import { SIGN_ORDER_PENDING_COUNT } from "./sign-orders";
+import { SIGN_HREF, signQueueTotal } from "./sign";
 import {
   PROCESS_LINE,
   PROCESS_QUEUE_COUNT,
@@ -53,42 +38,25 @@ import {
   processScopeFor,
   scopeLine,
 } from "./sign-process";
-import { WITNESS_DEPOSITION_QUEUE_COUNT } from "./sign-witness-deposition";
 import type { CourtRole } from "./content";
 
 /**
  * What the bench navigates between, as data.
  *
- * The shape of the court-side rail — two standalone links, then four groups of work —
- * is transcribed from the magistrate's reference screens. It is deliberately data and
- * not markup: the rail renders whatever is here, so a row's destination, its count or
- * its position is a change to this file rather than to a component.
+ * The shape of the court-side rail — two standalone links, then three groups of work —
+ * is the owner's court rail cleanup (v1, 2026-11-23), which cut the reference's rail down
+ * to the rows each seat works in. It is deliberately data and not markup: the rail renders
+ * whatever is here, so a row's destination, its count or its position is a change to
+ * this file rather than to a component.
  *
- * **Most of it is not wired yet.** The three Hearings rows, all five Actions rows —
- * Scrutinise submitted cases, Register cases, Take cognizance, Review Applications,
- * Approve copy application and Register advocates — and all seven of the Sign rows —
- * Sign forms, Sign orders, Sign process, Sign bail bonds, Sign witness deposition, Sign
- * evidence and Sign A-Diary — have an `href`, and they point at the court-side routes
- * that exist. Every other row is a real, focusable control that says plainly it goes
- * nowhere — no stub routes, no hrefs that 404. Giving a row its destination later is the
- * one `href` line below.
+ * Every row has an `href` and points at a built court-side route. A row without one would
+ * still render as a focusable control that says it goes nowhere.
  *
- * **The counts are demo data, with a few exceptions.** They are the reference's numbers,
- * kept so the rail can be judged at the widths it will really see (`1312` is the one that
- * decides how a row truncates). None of these labels describes an action this build
- * performs. The exceptions are the built rows whose counts are derived from the lists
- * they lead to (`lib/employee/hearings.ts`, `lib/employee/schedule.ts`,
- * `lib/employee/register-cases.ts`, `lib/employee/cognizance.ts`,
- * `lib/employee/approve-copy-application.ts`,
- * `lib/employee/approve-registrations.ts`,
- * `lib/employee/sign-forms.ts`, `lib/employee/sign-orders.ts`,
- * `lib/employee/sign-process.ts`, `lib/employee/sign-bail-bonds.ts`,
- * `lib/employee/sign-witness-deposition.ts`, `lib/employee/sign-evidence.ts`,
- * `lib/employee/sign-a-diary.ts`) — still demo data
- * underneath, but a real count of it, so the rail cannot claim a different number from
- * the screen it opens. Sign orders counts only what is still pending, because that
- * screen also holds the orders this bench has signed; Sign process counts only the three
- * stages of its line that still need an act, for the same reason.
+ * **The counts are demo data**, derived from the lists the rows lead to (`hearings.ts`,
+ * `register-cases.ts`, `cognizance.ts`, `approve-registrations.ts`, `sign-process.ts`,
+ * `sign.ts`, `sign-a-diary.ts`, `scrutiny/queue.ts`) so the rail cannot claim a different
+ * number from the screen it opens. Process management counts only the three stages of
+ * its line that still need an act; Sign is the sum of its four kinds.
  *
  * The vocabulary is the court's, taken from the reference — a copy application, a delay
  * condonation, the A-Diary. `docs/product/` does not yet define these for §138, so this
@@ -137,6 +105,12 @@ export type CourtNavItem = {
    * mechanism.
    */
   children?: CourtNavItem[];
+  /**
+   * Other pages this row stands for, by path prefix — today only the Dashboard row, whose
+   * Registers tab (and every register under it) is a tab of the same row rather than a
+   * row of its own (court rail cleanup, owner 2026-11-23).
+   */
+  activeUnder?: readonly string[];
 };
 
 export type CourtNavGroup = {
@@ -200,7 +174,9 @@ export const COURT_CASES_PAGE = {
  * `All cases`, both then marked `external`; both are built now and both are internal —
  * see `COURT_DASHBOARD` and `COURT_CASES_PAGE` above.
  *
- * **Configurations is no longer one of them** — see `COURT_NAV_TRAILING` below.
+ * Registers and Configurations are no longer rows: Registers is the Dashboard's second
+ * tab and Configurations is in the profile menu (`COURT_REGISTERS_TAB`,
+ * `COURT_CONFIGURATIONS`).
  *
  * **None carries a count.** Every other number in this rail is work waiting on the
  * bench, and the rail prints them in the destructive red its badge is painted in. Forty
@@ -213,6 +189,9 @@ export const COURT_NAV_LINKS: CourtNavItem[] = [
     label: COURT_DASHBOARD.label,
     href: COURT_DASHBOARD.href,
     icon: LayoutDashboardIcon,
+    /* Registers is the Dashboard's second tab now, not a row (court rail cleanup, owner
+       2026-11-23), so the row stays lit on it and on every register under it. */
+    activeUnder: [REGISTERS_PAGE.href],
   },
   {
     id: "all-cases",
@@ -220,56 +199,37 @@ export const COURT_NAV_LINKS: CourtNavItem[] = [
     href: COURT_CASES_PAGE.href,
     icon: FolderIcon,
   },
-  /* The court's registers (note, section B). A noun, beside the other two places to look
-     at this court — kept apart from "Register cases", the Actions queue that registers a
-     complaint, by its wording, its mark and its place in the rail. */
-  {
-    id: "registers",
-    label: REGISTERS_PAGE.label,
-    href: REGISTERS_PAGE.href,
-    icon: TableIcon,
-  },
 ];
 
 /**
- * The rows that close the rail, under every layout (owner, 2026-09-23).
- *
- * Configurations opens the order-template configuration screen for the magistrate. It
- * sat at the head of `COURT_NAV_LINKS`, above Dashboard, and it is the one row in this
- * rail that is not a destination the bench works *in*: everything above it is either a
- * place to look at this court or a queue with work waiting, and a settings-shaped screen
- * read as the first of those by sitting first. Last is where it belongs, for the same
- * reason the person and the seat sit at the foot rather than the top.
- *
- * It is a list of its own rather than a flag on the item, because the rail renders the
- * leading links, then whatever the layout puts in the middle, then this — and a layout
- * must not be able to lose it by choosing a different middle.
+ * The Registers tab, as a row-shaped value for the trail and search — not a rail row.
+ * Which seats get the tab is `seatHasRegistersTab`.
  */
-export const COURT_NAV_TRAILING: CourtNavItem[] = [
-  /* Scheduling and bulk rescheduling, at the foot of the rail above Configurations
-     (owner, 2026-10-14): the bench reaches for them less often than the day's work. */
-  {
-    id: "schedule-hearing",
-    label: "Schedule hearing",
-    icon: CalendarIcon,
-    href: "/employee/hearings/schedule",
-    count: SCHEDULING_QUEUE_COUNT,
-  },
-  {
-    id: "bulk-reschedule",
-    label: "Bulk reschedule hearings",
-    icon: RefreshCwIcon,
-    href: "/employee/hearings/bulk-reschedule",
-  },
-  {
-    id: "configurations",
-    label: "Configurations",
-    icon: SettingsIcon,
-    href: "/employee/configurations",
-  },
-];
+export const COURT_REGISTERS_TAB: CourtNavItem = {
+  id: "registers",
+  label: REGISTERS_PAGE.label,
+  href: REGISTERS_PAGE.href,
+};
 
-/** The bench's work, in the four groups the reference names. The rail opens one. */
+/**
+ * Configurations, as a row-shaped value for search — it lives in the profile menu now,
+ * not the rail (court rail cleanup, owner 2026-11-23). Which seats get it is
+ * `seatHasConfigurations`.
+ */
+export const COURT_CONFIGURATIONS: CourtNavItem = {
+  id: "configurations",
+  label: "Configurations",
+  href: "/employee/configurations",
+};
+
+/**
+ * The bench's work, in three groups (court rail cleanup v1, owner 2026-11-23): Hearings,
+ * Actions, and Process and signing. Gone from the rail, though every screen still opens by
+ * URL: Approve copy application, Schedule hearing (now the Undated hearings register),
+ * Sign orders and the four separate Sign rows (now one Sign row with a pill per kind),
+ * Bulk reschedule (an action inside Today's hearings) and Configurations (the profile
+ * menu).
+ */
 export const COURT_NAV_GROUPS: CourtNavGroup[] = [
   {
     id: "hearings",
@@ -359,13 +319,6 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         icon: InboxIcon,
         href: "/employee/applications",
       },
-      {
-        id: "approve-copy",
-        label: "Approve copy application",
-        icon: CopyIcon,
-        href: "/employee/approve-copy-application",
-        count: APPROVE_COPY_QUEUE_COUNT,
-      },
       /* Last in the group, and deliberately so. The three rows above it are a complaint's
          own progression — scrutiny, then the register, then what the office does for a
          party afterwards. An advocate's registration is not part of any case's life at
@@ -381,30 +334,15 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
     ],
   },
   {
-    id: "sign",
-    label: "Sign",
+    id: "process",
+    label: "Process and signing",
     icon: SignatureIcon,
     items: [
-      {
-        id: "sign-forms",
-        label: "Sign forms",
-        icon: FileCheckIcon,
-        href: "/employee/sign-forms",
-        count: SIGN_FORM_QUEUE_COUNT,
-      },
-      {
-        id: "sign-orders",
-        label: "Sign orders",
-        icon: FilePenIcon,
-        href: "/employee/sign-orders",
-        /* The pending rows, not the whole queue: the screen also holds the orders
-           this bench has already signed, and a badge that counted those would send
-           the magistrate to less work than the number promised. */
-        count: SIGN_ORDER_PENDING_COUNT,
-      },
+      /* The process line, under the name the owner's table gives it. The id stays
+         `sign-process` so the route, the seat scope and the saved layouts keep working. */
       {
         id: "sign-process",
-        label: "Sign process",
+        label: "Process management",
         icon: SendIcon,
         href: "/employee/sign-process",
         /* The three stages of the line that still need an act, not its whole length:
@@ -412,26 +350,14 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
            counting those would send the bench to less work than the number promised. */
         count: PROCESS_QUEUE_COUNT,
       },
+      /* One row for forms, bail bonds, witness depositions and evidence, its count their
+         sum; the screen splits them again with a pill per kind (`sign.ts`). */
       {
-        id: "sign-bail-bonds",
-        label: "Sign bail bonds",
-        icon: UserPenIcon,
-        href: "/employee/sign-bail-bonds",
-        count: SIGN_BAIL_BOND_QUEUE_COUNT,
-      },
-      {
-        id: "sign-deposition",
-        label: "Sign witness deposition",
-        icon: MessageSquareIcon,
-        href: "/employee/sign-witness-deposition",
-        count: WITNESS_DEPOSITION_QUEUE_COUNT,
-      },
-      {
-        id: "sign-evidence",
-        label: "Sign evidence",
-        icon: PaperclipIcon,
-        href: "/employee/sign-evidence",
-        count: SIGN_EVIDENCE_QUEUE_COUNT,
+        id: "sign",
+        label: "Sign",
+        icon: SignatureIcon,
+        href: SIGN_HREF,
+        count: signQueueTotal(),
       },
       {
         // The A-Diary is the court's own register — a proper name, so it keeps its case.
@@ -467,80 +393,82 @@ function cognizanceChildren(): CourtNavItem[] {
 }
 
 /**
- * The rows a seat sees, by id, where a seat sees fewer than all of them (owner,
- * 2026-10-08: the scrutiny officer keeps Dashboard, Scrutinise submitted cases, Approve
- * registrations and Configurations). A seat with no entry sees every row.
+ * The rows each seat sees, by id — the owner's table (court rail cleanup v1, 2026-11-23),
+ * with Punjab & Haryana following the code for now: its Ahlmad scrutinises and approves
+ * registrations, and Typist / Steno is one seat. Every seat is listed, so a seat added to
+ * `CourtRole` cannot reach the rail without a decision here.
  *
  * **A view rule, not a permission** — the same footing as `seatHasBenchControls`. The
  * other screens stay reachable by URL; this decides what the rail offers.
  */
-const SEAT_ROWS: Partial<Record<CourtRole, ReadonlySet<string>>> = {
-  "scrutiny-officer": new Set(["dashboard", "scrutiny", "approve-registrations", "configurations"]),
-  /* Owner, 2026-10-25: the Post officer sees Sign process and nothing else. */
+const BENCH_ROWS = [
+  "dashboard",
+  "all-cases",
+  "todays-hearings",
+  "pending-orders",
+  "register-cases",
+  "cognizance",
+  "applications",
+  "sign-process",
+  "sign",
+  "sign-a-diary",
+] as const;
+const TYPIST_ROWS = [
+  "dashboard",
+  "all-cases",
+  "todays-hearings",
+  "pending-orders",
+  "register-cases",
+  "applications",
+] as const;
+const SEAT_ROWS: Record<CourtRole, ReadonlySet<string>> = {
+  magistrate: new Set(BENCH_ROWS),
+  "bench-clerk": new Set(BENCH_ROWS),
+  typist: new Set(TYPIST_ROWS),
+  "scrutiny-officer": new Set(["dashboard", "scrutiny", "approve-registrations"]),
+  ahlmad: new Set([...TYPIST_ROWS, "scrutiny", "approve-registrations"]),
   "post-officer": new Set(["sign-process"]),
 };
 
-/**
- * Rows hidden from a seat that otherwise sees everything (owner, 2026-10-13: the
- * magistrate and the bench clerk — Punjab & Haryana's Reader — do not see Scrutinise
- * submitted cases, Approve copy application or Approve registrations).
- *
- * Hidden, not removed: the queues and their screens are untouched and still open by URL,
- * and the scrutiny officer's rail still carries the two that are theirs. Unlike
- * `SEAT_ROWS` this does not narrow the rail, so the saved layout still applies.
- */
-const HIDDEN_FROM_BENCH: ReadonlySet<string> = new Set([
-  "scrutiny",
-  "approve-copy",
-  "approve-registrations",
-]);
-/**
- * What the steno does not see (owner, 2026-10-14): the registry’s queues and
- * every Sign row — signing is the bench’s act, not the steno’s.
- */
-const HIDDEN_FROM_STENO: ReadonlySet<string> = new Set([
-  "scrutiny",
-  "cognizance",
-  "approve-copy",
-  "approve-registrations",
-  "sign-forms",
-  "sign-orders",
-  "sign-process",
-  "sign-bail-bonds",
-  "sign-deposition",
-  "sign-evidence",
-  "sign-a-diary",
-]);
-const SEAT_HIDDEN_ROWS: Partial<Record<CourtRole, ReadonlySet<string>>> = {
-  magistrate: HIDDEN_FROM_BENCH,
-  "bench-clerk": HIDDEN_FROM_BENCH,
-  typist: HIDDEN_FROM_STENO,
-  /* Punjab & Haryana's Ahlmad (court-roles §3.3) holds no signing role. */
-  ahlmad: HIDDEN_FROM_STENO,
-};
+/** Seats whose rail is a handful of rows, shown open whatever layout is saved. */
+const NARROW_RAIL_SEATS: ReadonlySet<CourtRole> = new Set(["scrutiny-officer", "post-officer"]);
 
 /** Whether this seat is offered this row — the one test every seat filter below shares. */
 export function seatHasNavRow(role: CourtRole, id: string, court: CourtId = "kerala"): boolean {
-  /* Approve registrations goes to whoever holds Account approver in this state
-     (court-roles §3: the Scrutiny officer in Gujarat, the Ahlmad in Punjab & Haryana).
-     Where the table names nobody yet (Kerala), the seat rules below still decide. */
+  if (!SEAT_ROWS[role].has(id)) return false;
   /* Scrutinise submitted cases goes to whoever holds Scrutiny officer in this state —
      the Ahlmad in Punjab & Haryana (court-roles §3.3). */
   if (id === "scrutiny") return seatHolds(role, court, "scrutiny-officer");
+  /* Approve registrations goes to whoever holds Account approver in this state
+     (court-roles §3: the Scrutiny officer in Gujarat, the Ahlmad in Punjab & Haryana).
+     Where the table names nobody yet (Kerala), the seat's row list decides. */
   if (id === "approve-registrations") {
     const approvers = seatsIn(court).filter((seat) => seatHolds(seat, court, "account-approver"));
     if (approvers.length > 0) return approvers.includes(role);
   }
-  /* Pending orders is where the magistrate signs (owner, 2026-10-14). */
-  if (role === "magistrate" && id === "sign-orders") return false;
-  const keep = SEAT_ROWS[role];
-  if (keep && !keep.has(id)) return false;
-  return !SEAT_HIDDEN_ROWS[role]?.has(id);
+  return true;
+}
+
+/**
+ * Whether the Dashboard shows its Registers tab to this seat. The Scrutiny officer gets
+ * the Dashboard part only (owner's table, 2026-11-23); a seat with no Dashboard row has
+ * neither.
+ */
+export function seatHasRegistersTab(role: CourtRole): boolean {
+  return SEAT_ROWS[role].has("dashboard") && role !== "scrutiny-officer";
+}
+
+/**
+ * Whether the profile menu offers Configurations. Every seat but the Post officer, as the
+ * rail did before it moved — the owner's table is silent on it (2026-11-23).
+ */
+export function seatHasConfigurations(role: CourtRole): boolean {
+  return role !== "post-officer";
 }
 
 /** Whether this seat's rail is cut down to a named set of rows. */
 export function seatHasNarrowRail(role: CourtRole): boolean {
-  return SEAT_ROWS[role] !== undefined;
+  return NARROW_RAIL_SEATS.has(role);
 }
 
 /** A list of rows, less the ones this seat does not see. */
@@ -852,12 +780,19 @@ const NESTED_ROUTES: {
    * list the page was opened from.
    */
   keepsView?: boolean;
+  /**
+   * Pages of the queue's own that sit under it by segment, named by their label rather
+   * than a record number — Bulk reschedule under Today's hearings, now an action inside
+   * that screen rather than a row (court rail cleanup, owner 2026-11-23).
+   */
+  pages?: Readonly<Record<string, string>>;
 }[] = [
   {
     queue: "/employee/hearings",
     pattern: /^\/employee\/hearings\/([^/]+)(\/order)?\/?$/,
     identify: (id) => hearingById(id)?.caseNumber,
     order: true,
+    pages: { "bulk-reschedule": "Bulk reschedule hearings" },
   },
   {
     queue: "/employee/scrutiny",
@@ -889,6 +824,7 @@ const NESTED_ROUTES: {
     queue: REGISTERS_PAGE.href,
     pattern: /^\/employee\/registers\/([^/]+)\/?$/,
     identify: (id) => {
+      if (id === UNDATED_HEARINGS.id) return UNDATED_HEARINGS.label;
       const register = registerById(id);
       return register ? registerCrumb(register) : undefined;
     },
@@ -930,7 +866,15 @@ function nestedRecordOf(
   pathname: string,
   queue: string,
   resolve?: CourtRecordResolver,
-): { record: string | undefined; segment: string; order: boolean; keepsView: boolean } | undefined {
+):
+  | {
+      record: string | undefined;
+      segment: string;
+      order: boolean;
+      keepsView: boolean;
+      page: boolean;
+    }
+  | undefined {
   const nested = NESTED_ROUTES.find((entry) => entry.queue === queue);
   if (!nested) return undefined;
   const match = nested.pattern.exec(pathname);
@@ -941,6 +885,10 @@ function nestedRecordOf(
   } catch {
     /* A malformed escape stays as typed. */
   }
+  const page = nested.pages?.[match[1]];
+  if (page !== undefined && !match[2]) {
+    return { record: page, segment: match[1], order: false, keepsView: false, page: true };
+  }
   const record = nested.identify(match[1]) ?? resolve?.(queue, segment);
   if (record === undefined && !nested.clientRecord) return undefined;
   return {
@@ -948,6 +896,7 @@ function nestedRecordOf(
     segment: match[1],
     order: Boolean(nested.order && match[2]),
     keepsView: Boolean(nested.keepsView),
+    page: false,
   };
 }
 
@@ -961,6 +910,15 @@ function viewOf(query: string | undefined): string | undefined {
 export function isCourtNavActive(pathname: string, href: string): boolean {
   if (pathname === href) return true;
   return nestedRecordOf(pathname, href) !== undefined;
+}
+
+/** Whether a row is the page open: its own href, a record under it, or a page it stands for. */
+export function isCourtNavItemActive(pathname: string, item: CourtNavItem): boolean {
+  if (item.href !== undefined && isCourtNavActive(pathname, item.href)) return true;
+  return (
+    item.activeUnder?.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)) ??
+    false
+  );
 }
 
 /**
@@ -1102,7 +1060,8 @@ export function courtTrail(
       return [
         { label: group.label, href: queueHref },
         { label: item.label, href: queueHref },
-        { label: record, mono: true },
+        /* A record is named by its number; a page of the queue's own, by its label. */
+        nested.page ? { label: record } : { label: record, mono: true },
       ];
     }
   }
@@ -1110,7 +1069,7 @@ export function courtTrail(
   /* A standalone row has no section, so its own page carries no trail — but a record
      nested under one does: today only a register under Registers. The row is the way
      back; the register is named by its number, not an identifier, so it is not mono. */
-  for (const item of COURT_NAV_LINKS) {
+  for (const item of [...COURT_NAV_LINKS, COURT_REGISTERS_TAB]) {
     if (!item.href) continue;
     const record = nestedRecordOf(pathname, item.href)?.record;
     if (record !== undefined) {

@@ -81,6 +81,7 @@ import {
 } from "@/components/document-preview";
 import { pick, type Locale } from "@/lib/onboarding/content";
 import { fill, joinDialog, type CaseParty, type JoinCase } from "@/lib/join/content";
+import type { JoinResume } from "@/lib/join/use-join-resume";
 import {
   advDialog,
   VAKALATNAMA_CO_ADVOCATES,
@@ -314,6 +315,7 @@ export function AdvocateJoinCaseDialog({
   locale,
   onJoined,
   onJoinAsLitigant,
+  resume,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -322,13 +324,25 @@ export function AdvocateJoinCaseDialog({
   summonsCase?: JoinCase;
   locale: Locale;
   onJoined: (result: AdvocateJoinResult) => void;
-  /** The person chose Litigant or PoA holder; continue this case in the litigant flow. */
-  onJoinAsLitigant: (kind: "self" | "poa") => void;
+  /** The person chose Litigant or PoA holder; continue this case in the litigant flow,
+   *  carrying the code they verified so a switch back can pick up here. */
+  onJoinAsLitigant: (kind: "self" | "poa", code: string) => void;
+  /** Back from the litigant side: open on "How are you joining this case?" with the
+   *  case and the verified code kept, and the role they had chosen (row 164). */
+  resume?: JoinResume | null;
 }) {
   const t = useTranslations();
   /* From the summons the case is known but the code is still asked, as on every other
      way in (owner, 2026-10-14) — the litigant's door does the same. */
-  const initialStage: Stage = mode === "summons" ? "code" : "lookup";
+  const initialStage: Stage = resume ? "account" : mode === "summons" ? "code" : "lookup";
+  /* Back from the litigant side: a looked-up case is the demo case (as the lookup
+     resolves it), and the code is the one already verified. */
+  const initialCase = summonsCase ?? (resume ? ADVOCATE_JOIN_CASE : undefined);
+  const initialRole: AccountRole = resume
+    ? resume.kind === "poa"
+      ? "poa"
+      : "litigant"
+    : "advocate";
   /* Each step fades softly into the next (`useStageFade`), its content drifting a
      hint the way the person is going; the height changes while the window is clear,
      so nothing resizes in view (owner, Oct 6). */
@@ -352,17 +366,17 @@ export function AdvocateJoinCaseDialog({
       titleRef.current?.focus();
     }
   }, [stage, stageChanged]);
-  const [joinCase, setJoinCase] = React.useState<JoinCase | undefined>(summonsCase);
+  const [joinCase, setJoinCase] = React.useState<JoinCase | undefined>(initialCase);
 
   const [query, setQuery] = React.useState("");
   const [queryTouched, setQueryTouched] = React.useState(false);
   const [lookupMiss, setLookupMiss] = React.useState(false);
 
-  const [code, setCode] = React.useState("");
+  const [code, setCode] = React.useState(resume?.code ?? "");
   /* Found by searching, after "Not my case?" — the way back is then the search. */
-  const [searched, setSearched] = React.useState(false);
+  const [searched, setSearched] = React.useState(Boolean(resume) && mode === "manual");
   const [codeTouched, setCodeTouched] = React.useState(false);
-  const [accountRole, setAccountRole] = React.useState<AccountRole>("advocate");
+  const [accountRole, setAccountRole] = React.useState<AccountRole>(initialRole);
   const [switchingProfile, setSwitchingProfile] = React.useState(false);
   const switchTimerRef = React.useRef<number | null>(null);
 
@@ -471,14 +485,14 @@ export function AdvocateJoinCaseDialog({
 
   function reset() {
     resetStage(initialStage);
-    setSearched(false);
-    setJoinCase(summonsCase);
+    setSearched(Boolean(resume) && mode === "manual");
+    setJoinCase(initialCase);
     setQuery("");
     setQueryTouched(false);
     setLookupMiss(false);
-    setCode("");
+    setCode(resume?.code ?? "");
     setCodeTouched(false);
-    setAccountRole("advocate");
+    setAccountRole(initialRole);
     setSwitchingProfile(false);
     if (switchTimerRef.current !== null) window.clearTimeout(switchTimerRef.current);
     switchTimerRef.current = null;
@@ -611,7 +625,7 @@ export function AdvocateJoinCaseDialog({
   function confirmProfileSwitch() {
     setSwitchingProfile(true);
     const kind = accountRole === "poa" ? "poa" : "self";
-    switchTimerRef.current = window.setTimeout(() => onJoinAsLitigant(kind), 2000);
+    switchTimerRef.current = window.setTimeout(() => onJoinAsLitigant(kind, code), 2000);
   }
 
   function submitRole(event: React.FormEvent<HTMLFormElement>) {

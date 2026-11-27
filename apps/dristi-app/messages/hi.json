@@ -6753,5 +6753,12 @@
   "yesNoChoice_no": "नहीं",
   "yesNoChoice_yes": "हाँ",
   "summonsPage_theSummonsIsntConnectedYet": "The summons isn't connected yet",
-  "summonsPage_thisPartOfDristiIsntConnected": "This part of DRISTI isn't connected to the court's system yet."
+  "summonsPage_thisPartOfDristiIsntConnected": "This part of DRISTI isn't connected to the court's system yet.",
+  "join_switchingBackToYourAdvocateProfile": "Switching back to your advocate profile",
+  "join_youllPickUpAtHowAreYouJoining": "You’ll pick up at “How are you joining this case?”",
+  "join_youllReturnToThePageYouStarted": "You’ll return to the page you started from.",
+  "join_leaveWithoutJoiningThisCase": "Leave without joining this case?",
+  "join_youHaventJoinedYetWellSwitchYou": "You haven’t joined yet. We’ll switch you back to your advocate profile.",
+  "join_continueJoining": "Continue joining",
+  "join_leave": "Leave"
 }

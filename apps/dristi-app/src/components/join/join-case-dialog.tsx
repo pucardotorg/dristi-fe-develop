@@ -65,6 +65,10 @@ import {
   type JoinCase,
 } from "@/lib/join/content";
 import { OutcomeHeader, StatusLine } from "@/components/feedback";
+import { ProfileSwitchVisual } from "@/components/advocate/profile-switch-visual";
+import { Spinner } from "@/components/ui/spinner";
+import type { JoinReturnReason } from "@/lib/join/handoff";
+import { switchBackCopy } from "@/lib/join/switch-back-content";
 import { useTranslations } from "next-intl";
 
 /**
@@ -150,6 +154,7 @@ export function JoinCaseDialog({
   initialKind = "",
   locale,
   onJoined,
+  onSwitchBack,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -161,6 +166,8 @@ export function JoinCaseDialog({
   initialKind?: JoinerKind;
   locale: Locale;
   onJoined: (result: JoinResult) => void;
+  /** Handoff only: switch back to the advocate profile, after Back or Leave (row 164). */
+  onSwitchBack?: (reason: JoinReturnReason) => void;
 }) {
   const t = useTranslations();
   /* From the summons the case is known but the code is still asked, as on every other
@@ -292,7 +299,27 @@ export function JoinCaseDialog({
     router.push(`/cases/${JOIN_DEMO_CASE_ID}`);
   }
 
+  /* Handoff: Back and Leave switch the profile back. The same 2-second beat as the
+     switch over (a stand-in for the backend's time), shown in this window. */
+  const [switchingBack, setSwitchingBack] = React.useState<JoinReturnReason | null>(null);
+  const switchBackTimerRef = React.useRef<number | null>(null);
+  React.useEffect(
+    () => () => {
+      if (switchBackTimerRef.current !== null) window.clearTimeout(switchBackTimerRef.current);
+    },
+    [],
+  );
+  function beginSwitchBack(reason: JoinReturnReason) {
+    setLeaving(false);
+    setSwitchingBack(reason);
+    titleRef.current?.focus();
+    switchBackTimerRef.current = window.setTimeout(() => onSwitchBack?.(reason), 2000);
+  }
+  const handoffLeave = mode === "handoff" && Boolean(onSwitchBack);
+
   function handleOpenChange(next: boolean) {
+    // Nothing closes the window while the profile switches back.
+    if (!next && switchingBack) return;
     if (!next && entered && !leaving) {
       setLeaving(true);
       titleRef.current?.focus();
@@ -422,8 +449,10 @@ export function JoinCaseDialog({
                 tabIndex={-1}
                 className="pr-10 text-title-s font-semibold text-balance outline-none"
               >
-                {leaving ? (
-                  pick(joinDialog.leaveTitle, locale)
+                {switchingBack ? (
+                  pick(switchBackCopy.title, locale)
+                ) : leaving ? (
+                  pick(handoffLeave ? switchBackCopy.leaveTitle : joinDialog.leaveTitle, locale)
                 ) : (
                   <>
                     {stage === "done"
@@ -437,8 +466,13 @@ export function JoinCaseDialog({
                 )}
               </DialogTitle>
               <DialogDescription className="text-body-compact text-pretty text-muted-foreground">
-                {leaving ? (
-                  pick(joinDialog.leaveBody, locale)
+                {switchingBack ? (
+                  pick(
+                    switchingBack === "back" ? switchBackCopy.bodyBack : switchBackCopy.bodyLeave,
+                    locale,
+                  )
+                ) : leaving ? (
+                  pick(handoffLeave ? switchBackCopy.leaveBody : joinDialog.leaveBody, locale)
                 ) : (
                   <>
                     {stage === "done" ? (
@@ -601,7 +635,23 @@ export function JoinCaseDialog({
                 ) : null}
 
                 {/* ----------------------------------------------------- identity */}
-                {stage === "identity" && joinCase ? (
+                {switchingBack ? (
+                  /* The switch over, in reverse: the role chosen, to the advocate profile. */
+                  <div className={cn(JOIN_PANEL, "py-10 sm:py-12")}>
+                    <ProfileSwitchVisual
+                      from={kind === "poa" ? "poa" : "litigant"}
+                      to="advocate"
+                      fromLabel={pick(switchBackCopy.litigantProfile, locale)}
+                      toLabel={pick(switchBackCopy.advocateProfile, locale)}
+                      label={fill(switchBackCopy.pictureLabel, locale, {
+                        from: pick(switchBackCopy.litigantProfile, locale),
+                        to: pick(switchBackCopy.advocateProfile, locale),
+                      })}
+                    />
+                  </div>
+                ) : null}
+
+                {stage === "identity" && joinCase && !switchingBack ? (
                   <form
                     id="join-identity"
                     noValidate
@@ -907,13 +957,25 @@ export function JoinCaseDialog({
               stage === "done" && !leaving && "bg-surface-sunken",
             )}
           >
-            {leaving ? (
+            {switchingBack ? (
+              <p
+                role="status"
+                className="flex w-full items-center justify-center gap-2 text-body-compact font-medium text-muted-foreground"
+              >
+                <Spinner className="size-4 text-primary" />
+                {pick(switchBackCopy.status, locale)}
+              </p>
+            ) : leaving ? (
               <>
                 <Button type="button" variant="outline" onClick={() => setLeaving(false)}>
-                  {pick(joinDialog.leaveStay, locale)}
+                  {pick(handoffLeave ? switchBackCopy.leaveStay : joinDialog.leaveStay, locale)}
                 </Button>
-                <Button type="button" variant="destructive-solid" onClick={discard}>
-                  {pick(joinDialog.leaveGo, locale)}
+                <Button
+                  type="button"
+                  variant="destructive-solid"
+                  onClick={handoffLeave ? () => beginSwitchBack("leave") : discard}
+                >
+                  {pick(handoffLeave ? switchBackCopy.leaveGo : joinDialog.leaveGo, locale)}
                 </Button>
               </>
             ) : (
@@ -1025,7 +1087,20 @@ export function JoinCaseDialog({
 
                 {stage === "identity" ? (
                   <>
-                    {mode === "handoff" ? (
+                    {mode === "handoff" && onSwitchBack ? (
+                      /* Back undoes the switch: the advocate pop-up reopens on "How are
+                         you joining this case?" (row 164). Also the way out of a dead end,
+                         such as a party who has already joined. */
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => beginSwitchBack("back")}
+                        data-icon="inline-start"
+                      >
+                        <ArrowLeftIcon aria-hidden />
+                        {pick(joinDialog.back, locale)}
+                      </Button>
+                    ) : mode === "handoff" ? (
                       <Button
                         type="button"
                         variant="outline"

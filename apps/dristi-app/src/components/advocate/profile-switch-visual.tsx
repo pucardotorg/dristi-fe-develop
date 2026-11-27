@@ -24,13 +24,19 @@ const BODY =
   "A10 10 0 0 0 54.8 31.1 A63 63 0 1 1 54.8 -31.1 Z";
 /* Colour travelling, not a stripe: the shape rests in light teal, then a mid teal
    fills it from the ring to the tip behind a soft front edge, holds on arrival, and
-   fades back (owner, 2026-11-27). Close in tone to the base, so it reads as the
-   arrow changing colour rather than something sliding over it. */
-const EDGE = 60; // the soft front edge
-const FILL = { from: -63, to: 374 + EDGE };
-const FILL_WIDTH = FILL.to - FILL.from;
-/* 0 to 0.6 the colour travels, 0.6 to 0.8 it holds, 0.8 to 1 it fades back. */
-const LOOP = { seconds: 2.6, keyTimes: "0;0.6;0.8;1", ease: "0.45 0 0.55 1;0 0 1 1;0.4 0 0.6 1" };
+   leaves the same way, out through the tip, so it only ever moves toward the new
+   profile; it never fades or runs back, which read as progress undone (owner,
+   2026-11-27). Close in tone to the base, so it reads as the arrow changing colour. */
+const EDGE = 60; // soft edge, front and back
+const SPAN = { from: -63, to: 374 }; // ring's left edge to the head's tip
+const FILL_WIDTH = SPAN.to - SPAN.from + 2 * EDGE;
+const FILL_X = {
+  before: SPAN.from - FILL_WIDTH, // waiting behind the ring
+  full: SPAN.from - EDGE, // the whole shape coloured
+  after: SPAN.to, // gone past the tip
+};
+/* 0 to 0.5 the colour fills in, 0.5 to 0.65 it holds, 0.65 to 1 it leaves forward. */
+const LOOP = { seconds: 3, keyTimes: "0;0.5;0.65;1", ease: "0.45 0 0.55 1;0 0 1 1;0.45 0 0.55 1" };
 
 const VIEW = { x: -64, y: -64, width: 568, height: 128 };
 /** Where each circle's centre sits across the picture, for the label under it. */
@@ -73,7 +79,8 @@ export function ProfileSwitchVisual({
         >
           <defs>
             <linearGradient id={fill} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="var(--brand-7)" />
+              <stop offset="0" stopColor="var(--brand-7)" stopOpacity="0" />
+              <stop offset={EDGE / FILL_WIDTH} stopColor="var(--brand-7)" />
               <stop offset={1 - EDGE / FILL_WIDTH} stopColor="var(--brand-7)" />
               <stop offset="1" stopColor="var(--brand-7)" stopOpacity="0" />
             </linearGradient>
@@ -86,7 +93,7 @@ export function ProfileSwitchVisual({
           {still ? null : (
             <g clipPath={`url(#${clip})`}>
               <rect
-                x={FILL.from - FILL_WIDTH}
+                x={FILL_X.before}
                 y={VIEW.y}
                 width={FILL_WIDTH}
                 height={VIEW.height}
@@ -94,16 +101,7 @@ export function ProfileSwitchVisual({
               >
                 <animate
                   attributeName="x"
-                  values={`${FILL.from - FILL_WIDTH};${FILL.from};${FILL.from};${FILL.from}`}
-                  keyTimes={LOOP.keyTimes}
-                  keySplines={LOOP.ease}
-                  calcMode="spline"
-                  dur={`${LOOP.seconds}s`}
-                  repeatCount="indefinite"
-                />
-                <animate
-                  attributeName="opacity"
-                  values="1;1;1;0"
+                  values={`${FILL_X.before};${FILL_X.full};${FILL_X.full};${FILL_X.after}`}
                   keyTimes={LOOP.keyTimes}
                   keySplines={LOOP.ease}
                   calcMode="spline"
@@ -113,7 +111,23 @@ export function ProfileSwitchVisual({
               </rect>
             </g>
           )}
-          <circle cx="0" cy="0" r={RING_R - RING_STROKE} fill="var(--surface-sunken)" />
+          {/* A hairline round the whole shape, so it holds its form while it rests pale. */}
+          <path
+            d={BODY}
+            fill="none"
+            stroke="var(--brand-6)"
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
+          />
+          <circle
+            cx="0"
+            cy="0"
+            r={RING_R - RING_STROKE}
+            fill="var(--surface-sunken)"
+            stroke="var(--brand-6)"
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
+          />
           <ProfileGlyph
             kind={from}
             x={-GLYPH / 2}

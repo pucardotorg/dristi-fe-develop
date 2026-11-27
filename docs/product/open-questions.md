@@ -26,6 +26,22 @@ in orientation docs until PUCAR confirms them.
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
 
+- Process management (feature/process-management-edit, iteration 6). Choices made so the
+  screen could be built, each the smallest that fits; confirm or correct:
+  - **Errored processes that a resend cannot fix.** `DSP-11` allows resending any errored
+    process but does not separate a wrong number or unknown station from a timeout. The
+    sandbox lets both be resent; a wrong destination fails again. How it gets fixed (a
+    fresh order, an edit) is open.
+  - **The Post officer seat.** With e-Post gone at launch (A5, A13) it holds dispatcher and
+    reporter roles over nothing of its own. It now sees To send and Record returns for
+    every channel. Should the seat exist at launch?
+  - **Envelopes one at a time or in stacks** at the counter: the screen offers both
+    (type-and-Enter, and ticking rows).
+  - **Delivery words**: process.md says Delivered / Not delivered; warrants, proclamations
+    and attachments use Executed / Not executed. The screen uses both by type.
+  - **The process fee** column shows wherever a fee is recorded; states with no fee
+    (Gujarat, Punjab & Haryana) need the backend to say so before the column can hide.
+
 ## Evidence still needed
 
 - Confirmed product requirements / JTBD from PUCAR (not only statutory Requirements).

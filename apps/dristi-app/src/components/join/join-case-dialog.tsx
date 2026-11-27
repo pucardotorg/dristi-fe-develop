@@ -639,6 +639,7 @@ export function JoinCaseDialog({
                       from={kind === "poa" ? "poa" : "litigant"}
                       to="advocate"
                       fromLabel={pick(switchBackCopy.litigantProfile, locale)}
+                      fromNote={kind === "poa" ? pick(switchBackCopy.poaNote, locale) : undefined}
                       toLabel={pick(switchBackCopy.advocateProfile, locale)}
                       label={fill(switchBackCopy.pictureLabel, locale, {
                         from: pick(switchBackCopy.litigantProfile, locale),

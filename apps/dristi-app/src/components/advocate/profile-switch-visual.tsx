@@ -46,6 +46,7 @@ export function ProfileSwitchVisual({
   from,
   to,
   fromLabel,
+  fromNote,
   toLabel,
   toNote,
   label,
@@ -53,6 +54,9 @@ export function ProfileSwitchVisual({
   from: ProfileKind;
   to: ProfileKind;
   fromLabel: string;
+  /** A second line under the profile being left, for the role held there (the switch
+   *  back): "(Joining as PoA holder)". */
+  fromNote?: string;
   toLabel: string;
   /** A second line under the new profile, for the role kept across the switch:
    *  "(Joining as PoA holder)". */
@@ -128,9 +132,9 @@ export function ProfileSwitchVisual({
             color="var(--primary-foreground)"
           />
         </svg>
-        <div className={cn("relative mt-1.5", toNote ? "h-10" : "h-5")}>
+        <div className={cn("relative mt-1.5", toNote || fromNote ? "h-10" : "h-5")}>
           {[
-            { x: 0, text: fromLabel, note: undefined },
+            { x: 0, text: fromLabel, note: fromNote },
             { x: TARGET.cx, text: toLabel, note: toNote },
           ].map((entry) => (
             <span

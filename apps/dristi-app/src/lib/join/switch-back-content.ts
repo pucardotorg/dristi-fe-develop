@@ -21,6 +21,7 @@ export const switchBackCopy = {
   status: t("advocate_switchingProfile", "പ്രൊഫൈൽ മാറ്റുന്നു…"),
   advocateProfile: t("advocate_advocateProfile", "അഭിഭാഷക പ്രൊഫൈൽ"),
   litigantProfile: t("advocate_litigantProfile", "കക്ഷി പ്രൊഫൈൽ"),
+  poaNote: t("advocate_joiningAsPoaHolderBracketed", "(പവർ ഓഫ് അറ്റോർണി ഉടമയായി ചേരുന്നു)"),
   pictureLabel: t("advocate_fromProfileToProfile", "നിങ്ങളുടെ {from} നിന്ന് {to} ലേക്ക് മാറുന്നു"),
 
   /* Closing midway on the litigant side: not joined yet, and leaving switches back. */

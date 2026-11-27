@@ -762,12 +762,7 @@ export function AdvocateJoinCaseDialog({
                     }
                   : {
                       title: pick(advDialog.accountConfirmTitle, locale),
-                      body: pick(
-                        accountRole === "poa"
-                          ? advDialog.accountConfirmBodyPoa
-                          : advDialog.accountConfirmBodyLitigant,
-                        locale,
-                      ),
+                      body: pick(advDialog.accountConfirmBody, locale),
                     }
                 : stage === "role"
                   ? { title: pick(advDialog.title, locale), body: pick(advDialog.roleBody, locale) }
@@ -970,6 +965,11 @@ export function AdvocateJoinCaseDialog({
                         to={accountRole === "poa" ? "poa" : "litigant"}
                         fromLabel={pick(advDialog.accountConfirmAdvocateProfile, locale)}
                         toLabel={pick(advDialog.accountConfirmLitigantProfile, locale)}
+                        toNote={
+                          accountRole === "poa"
+                            ? pick(advDialog.accountConfirmPoaNote, locale)
+                            : undefined
+                        }
                         label={fill(advDialog.accountConfirmLabel, locale, {
                           from: pick(advDialog.accountConfirmAdvocateProfile, locale),
                           to: pick(advDialog.accountConfirmLitigantProfile, locale),

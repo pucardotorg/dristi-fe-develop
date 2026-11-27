@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { ProfileGlyph, type ProfileKind } from "@/components/advocate/profile-icons";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { cn } from "@/lib/utils";
 
 /*
  * Measured off the owner's drawing (2026-11-27), in its own pixels; the picture
@@ -46,12 +47,16 @@ export function ProfileSwitchVisual({
   to,
   fromLabel,
   toLabel,
+  toNote,
   label,
 }: {
   from: ProfileKind;
   to: ProfileKind;
   fromLabel: string;
   toLabel: string;
+  /** A second line under the new profile, for the role kept across the switch:
+   *  "(Joining as PoA holder)". */
+  toNote?: string;
   /** Read by screen readers in place of the picture, "Advocate profile to Litigant profile". */
   label: string;
 }) {
@@ -64,7 +69,7 @@ export function ProfileSwitchVisual({
   return (
     /* Side room for the labels, which run wider than the circles they sit under. */
     <div role="img" aria-label={label} className="flex justify-center px-8">
-      <div className="relative w-full max-w-68 pb-6">
+      <div className="w-full max-w-68">
         <svg
           aria-hidden
           viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`}
@@ -123,19 +128,26 @@ export function ProfileSwitchVisual({
             color="var(--primary-foreground)"
           />
         </svg>
-        {[
-          { x: 0, text: fromLabel },
-          { x: TARGET.cx, text: toLabel },
-        ].map((entry) => (
-          <span
-            key={entry.x}
-            aria-hidden
-            style={{ left: pct(entry.x) }}
-            className="absolute bottom-0 w-max max-w-32 -translate-x-1/2 text-center text-body-compact leading-tight font-semibold text-muted-foreground"
-          >
-            {entry.text}
-          </span>
-        ))}
+        <div className={cn("relative mt-1.5", toNote ? "h-9" : "h-5")}>
+          {[
+            { x: 0, text: fromLabel, note: undefined },
+            { x: TARGET.cx, text: toLabel, note: toNote },
+          ].map((entry) => (
+            <span
+              key={entry.x}
+              aria-hidden
+              style={{ left: pct(entry.x) }}
+              className="absolute top-0 flex w-max max-w-36 -translate-x-1/2 flex-col items-center text-center"
+            >
+              <span className="text-body-compact leading-tight font-semibold text-muted-foreground">
+                {entry.text}
+              </span>
+              {entry.note ? (
+                <span className="text-caption text-muted-foreground">{entry.note}</span>
+              ) : null}
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   );

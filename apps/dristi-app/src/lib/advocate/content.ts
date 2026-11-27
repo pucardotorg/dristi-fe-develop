@@ -618,7 +618,7 @@ export const advDialog = {
   accountPoa: t("advocate_poAHolder", "പവർ ഓഫ് അറ്റോർണി ഉടമ"),
   accountNote: t(
     "advocate_ifYouChooseLitigantOrPo",
-    "കക്ഷി അല്ലെങ്കിൽ പവർ ഓഫ് അറ്റോർണി ഉടമ തിരഞ്ഞെടുക്കുകയാണെങ്കിൽ, തുടരുന്നതിന് മുൻപ് നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറും. പ്രൊഫൈൽ മെനുവിൽ നിന്ന് എപ്പോൾ വേണമെങ്കിലും പ്രൊഫൈൽ മാറ്റാം.",
+    "കക്ഷി അല്ലെങ്കിൽ പവർ ഓഫ് അറ്റോർണി ഉടമ തിരഞ്ഞെടുക്കുകയാണെങ്കിൽ, തുടരുന്നതിന് മുൻപ് നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറും.",
   ),
   /* Asked in this window before the switch, never a second modal (field feedback row
      164: make it obvious it is switching). Malayalam drafted, needs review. */
@@ -626,13 +626,17 @@ export const advDialog = {
     "advocate_switchToYourLitigantProfileQuestion",
     "നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറണോ?",
   ),
-  accountConfirmBodyLitigant: t(
-    "advocate_youllJoinAsALitigantFromYour",
-    "നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിൽ നിന്ന് കക്ഷിയായി ഈ കേസിൽ ചേരും. പ്രൊഫൈൽ മെനുവിൽ നിന്ന് എപ്പോൾ വേണമെങ്കിലും തിരികെ മാറാം.",
+  /* One home for "switch back" (row 164, owner 2026-11-27): the step before only
+     says the switch will happen. */
+  accountConfirmBody: t(
+    "advocate_youCanSwitchBackAnyTimeFrom",
+    "പ്രൊഫൈൽ മെനുവിൽ നിന്ന് എപ്പോൾ വേണമെങ്കിലും തിരികെ മാറാം.",
   ),
-  accountConfirmBodyPoa: t(
-    "advocate_youllJoinAsAPoaHolderFromYour",
-    "നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിൽ നിന്ന് പവർ ഓഫ് അറ്റോർണി ഉടമയായി ഈ കേസിൽ ചേരും. പ്രൊഫൈൽ മെനുവിൽ നിന്ന് എപ്പോൾ വേണമെങ്കിലും തിരികെ മാറാം.",
+  /* Under "Litigant profile" in the switch picture: the profile changes, the role
+     chosen stays. */
+  accountConfirmPoaNote: t(
+    "advocate_joiningAsPoaHolderBracketed",
+    "(പവർ ഓഫ് അറ്റോർണി ഉടമയായി ചേരുന്നു)",
   ),
   accountConfirmGo: t("advocate_switchToLitigantProfile", "കക്ഷി പ്രൊഫൈലിലേക്ക് മാറുക"),
   accountConfirmLabel: t("advocate_fromProfileToProfile", "നിങ്ങളുടെ {from} നിന്ന് {to} ലേക്ക് മാറുന്നു"),

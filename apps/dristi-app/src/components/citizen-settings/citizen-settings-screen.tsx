@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils";
 import { AdvocateSettingsProfile } from "./advocate-settings-profile";
 import { CitizenSettingsAccountType } from "./citizen-settings-account-type";
 import { CITIZEN_SETTINGS_HEADING_ID } from "./citizen-settings-heading";
+import { CitizenSettingsLoadState } from "./citizen-settings-load-state";
 import { CitizenSettingsProfileSwitch } from "./citizen-settings-profile-switch";
 import { CitizenSettingsReport } from "./citizen-settings-report";
 import { CitizenSettingsPreferences } from "./citizen-settings-preferences";
@@ -265,7 +266,12 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
           >
             {t(SECTION_LABEL[current])}
           </h2>
-          {SECTION_BODY[current](profile)}
+          {/* Integrations reads its own data; every other section shows the account's. */}
+          {current === "integrations" ? (
+            SECTION_BODY[current](profile)
+          ) : (
+            <CitizenSettingsLoadState>{SECTION_BODY[current](profile)}</CitizenSettingsLoadState>
+          )}
         </section>
       </div>
     </main>

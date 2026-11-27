@@ -31,6 +31,9 @@ export const EMPTY_CITIZEN_ACCOUNT_SETTINGS: CitizenAccountSettings = Object.fre
   reports: [],
 });
 
+/** The account Settings are kept under when nobody signed in with a mobile number. */
+export const SANDBOX_ACCOUNT = "sandbox";
+
 /* ---------- Profile ---------- */
 
 export const OTP_LENGTH = 6;

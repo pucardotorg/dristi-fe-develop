@@ -40,7 +40,7 @@ import {
   litigantSections,
   settingsSectionFor,
 } from "./settings-sections";
-import { parseCitizenAccountSettings } from "./store";
+import { parseCitizenAccountSettings } from "./parse";
 
 const TODAY = "2026-11-20";
 const EMPTY = EMPTY_CITIZEN_ACCOUNT_SETTINGS;

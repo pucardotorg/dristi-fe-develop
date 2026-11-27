@@ -8,15 +8,17 @@ import { registeredUserByName, SELF } from "@/lib/access/content";
 import { toNationalMobile } from "@/lib/auth/mobile";
 import { SELF_BAR } from "@/lib/bulk/clients";
 import { VIEWER_CLERK_NAME } from "@/lib/cases/viewer";
-import { advocateBarNumber } from "@/lib/citizen-settings/account";
+import { advocateBarNumber, SANDBOX_ACCOUNT } from "@/lib/citizen-settings/account";
 import type { CitizenAccountSettings } from "@/lib/citizen-settings/types";
 import {
-  SANDBOX_ACCOUNT,
-  citizenAccountSettingsOf,
-  readCitizenAccountSettings,
-  serverCitizenAccountSettings,
-  subscribeToCitizenAccountSettings,
-  updateCitizenAccountSettings,
+  loadCitizenSettings,
+  readCitizenSettings,
+  reloadCitizenSettings,
+  retryCitizenSettingsSave,
+  serverCitizenSettings,
+  subscribeToCitizenSettings,
+  updateCitizenSettings,
+  type CitizenSettingsLoad,
 } from "@/lib/citizen-settings/store";
 import { SIGNED_IN_MOBILE_KEY } from "@/lib/filing/linked-complaints";
 
@@ -42,21 +44,40 @@ function useAccountKey(): string {
   return signedIn || SANDBOX_ACCOUNT;
 }
 
-/** The signed-in account's Settings, and how to change them. */
+/** The shared Settings, loaded for the account in use (again when it changes). */
+function useLoadedSettings() {
+  const account = useAccountKey();
+  const loaded = React.useSyncExternalStore(
+    subscribeToCitizenSettings,
+    readCitizenSettings,
+    serverCitizenSettings,
+  );
+  React.useEffect(() => loadCitizenSettings(account), [account]);
+  return loaded;
+}
+
+/**
+ * The signed-in account's Settings, and how to change them. The empty defaults until
+ * they load; a change before then is dropped (`useCitizenSettingsLoad` says when).
+ */
 export function useCitizenAccountSettings(): [
   CitizenAccountSettings,
   (change: (settings: CitizenAccountSettings) => CitizenAccountSettings) => void,
 ] {
-  const account = useAccountKey();
-  const all = React.useSyncExternalStore(
-    subscribeToCitizenAccountSettings,
-    readCitizenAccountSettings,
-    serverCitizenAccountSettings,
-  );
-  return [
-    citizenAccountSettingsOf(all, account),
-    (change) => updateCitizenAccountSettings(account, change),
-  ];
+  return [useLoadedSettings().settings, updateCitizenSettings];
+}
+
+export type CitizenSettingsLoadState = {
+  load: CitizenSettingsLoad;
+  saveFailed: boolean;
+  reload: () => void;
+  retrySave: () => void;
+};
+
+/** Whether the Settings have loaded, and whether the last change was saved. */
+export function useCitizenSettingsLoad(): CitizenSettingsLoadState {
+  const { load, saveFailed } = useLoadedSettings();
+  return { load, saveFailed, reload: reloadCitizenSettings, retrySave: retryCitizenSettingsSave };
 }
 
 export type CitizenProfile = {

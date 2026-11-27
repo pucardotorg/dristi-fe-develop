@@ -22,10 +22,15 @@ const BODY =
   "M54.8 -31.1 A10 10 0 0 0 63.5 -26 L333 -20.5 L333 -24.6 Q333 -33 339.5 -27.8 " +
   "L368.2 -4.7 Q374 0 368.2 4.7 L339.5 27.8 Q333 33 333 24.6 L333 20.5 L63.5 26 " +
   "A10 10 0 0 0 54.8 31.1 A63 63 0 1 1 54.8 -31.1 Z";
-/* The shape rests in light teal; one darker teal band travels through it, out of the
-   ring and into the head, to say "switching" (owner, 2026-11-27: nothing fancier). */
-const BAND = { width: 150, start: -63 - 150, travel: 63 + 374 + 150 };
-const FLOW_SECONDS = 1.8;
+/* Colour travelling, not a stripe: the shape rests in light teal, then a mid teal
+   fills it from the ring to the tip behind a soft front edge, holds on arrival, and
+   fades back (owner, 2026-11-27). Close in tone to the base, so it reads as the
+   arrow changing colour rather than something sliding over it. */
+const EDGE = 60; // the soft front edge
+const FILL = { from: -63, to: 374 + EDGE };
+const FILL_WIDTH = FILL.to - FILL.from;
+/* 0 to 0.6 the colour travels, 0.6 to 0.8 it holds, 0.8 to 1 it fades back. */
+const LOOP = { seconds: 2.6, keyTimes: "0;0.6;0.8;1", ease: "0.45 0 0.55 1;0 0 1 1;0.4 0 0.6 1" };
 
 const VIEW = { x: -64, y: -64, width: 568, height: 128 };
 /** Where each circle's centre sits across the picture, for the label under it. */
@@ -33,8 +38,8 @@ const pct = (x: number) => `${((x - VIEW.x) / VIEW.width) * 100}%`;
 const GLYPH = 50;
 
 /**
- * The profile now, a teal arrow with a darker band travelling toward the profile after switching, and
- * that profile. Works both ways: advocate to litigant, and back (field feedback
+ * The profile now, a teal arrow that fills with colour toward the profile after
+ * switching, and that profile. Works both ways: advocate to litigant, and back (field feedback
  * row 164).
  */
 export function ProfileSwitchVisual({
@@ -52,9 +57,9 @@ export function ProfileSwitchVisual({
   label: string;
 }) {
   const id = React.useId();
-  const band = `${id}-band`;
+  const fill = `${id}-fill`;
   const clip = `${id}-clip`;
-  /* SMIL ignores the reduced-motion setting, so the band is left out when it is on. */
+  /* SMIL ignores the reduced-motion setting, so the fill is left out when it is on. */
   const still = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   return (
@@ -67,33 +72,42 @@ export function ProfileSwitchVisual({
           className="block h-auto w-full"
         >
           <defs>
-            <linearGradient id={band} x1="0" x2="1" y1="0" y2="0">
-              <stop offset="0" stopColor="var(--primary)" stopOpacity="0" />
-              <stop offset="0.3" stopColor="var(--primary)" />
-              <stop offset="0.7" stopColor="var(--primary)" />
-              <stop offset="1" stopColor="var(--primary)" stopOpacity="0" />
+            <linearGradient id={fill} x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="var(--brand-7)" />
+              <stop offset={1 - EDGE / FILL_WIDTH} stopColor="var(--brand-7)" />
+              <stop offset="1" stopColor="var(--brand-7)" stopOpacity="0" />
             </linearGradient>
             <clipPath id={clip}>
               <path d={BODY} />
             </clipPath>
           </defs>
 
-          <path d={BODY} fill="var(--brand-4)" />
+          <path d={BODY} fill="var(--brand-3)" />
           {still ? null : (
             <g clipPath={`url(#${clip})`}>
               <rect
-                x={BAND.start}
+                x={FILL.from - FILL_WIDTH}
                 y={VIEW.y}
-                width={BAND.width}
+                width={FILL_WIDTH}
                 height={VIEW.height}
-                fill={`url(#${band})`}
+                fill={`url(#${fill})`}
               >
-                <animateTransform
-                  attributeName="transform"
-                  type="translate"
-                  from="0 0"
-                  to={`${BAND.travel} 0`}
-                  dur={`${FLOW_SECONDS}s`}
+                <animate
+                  attributeName="x"
+                  values={`${FILL.from - FILL_WIDTH};${FILL.from};${FILL.from};${FILL.from}`}
+                  keyTimes={LOOP.keyTimes}
+                  keySplines={LOOP.ease}
+                  calcMode="spline"
+                  dur={`${LOOP.seconds}s`}
+                  repeatCount="indefinite"
+                />
+                <animate
+                  attributeName="opacity"
+                  values="1;1;1;0"
+                  keyTimes={LOOP.keyTimes}
+                  keySplines={LOOP.ease}
+                  calcMode="spline"
+                  dur={`${LOOP.seconds}s`}
                   repeatCount="indefinite"
                 />
               </rect>
@@ -106,7 +120,7 @@ export function ProfileSwitchVisual({
             y={-GLYPH / 2}
             width={GLYPH}
             height={GLYPH}
-            color="var(--neutral-10)"
+            color="var(--primary)"
           />
 
           <circle cx={TARGET.cx} cy="0" r={TARGET.r} fill="var(--primary)" />

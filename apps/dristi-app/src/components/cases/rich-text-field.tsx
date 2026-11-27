@@ -224,6 +224,8 @@ export function RichTextField({
   footer,
   pageClassName,
   tables = false,
+  toolbarEnd,
+  placeholder,
 }: {
   value: RichTextValue;
   onChange: (value: RichTextValue) => void;
@@ -250,6 +252,12 @@ export function RichTextField({
    * that already holds a table renders it either way.
    */
   tables?: boolean;
+  /** Controls at the toolbar's right end, after the formatting tools (the order
+   *  screen's Shortcuts and Case file). */
+  toolbarEnd?: React.ReactNode;
+  /** Muted words at the first line's place, shown while the caller says the page is
+   *  empty — a translated string, unlike a CSS `content` (order screen, owner 2026-10-16). */
+  placeholder?: string;
 }) {
   const t = useTranslations();
   const editorRef = useRef<HTMLDivElement>(null);
@@ -854,8 +862,12 @@ export function RichTextField({
       aria-activedescendant={menuListed && menu.active >= 0 ? optionId(menu.active) : undefined}
       contentEditable
       suppressContentEditableWarning
+      data-placeholder={placeholder}
       className={cn(
         "w-full outline-none",
+        placeholder &&
+          /* Floated at no height: it sits where the first line starts and moves nothing. */
+          "before:pointer-events-none before:float-left before:h-0 before:text-muted-foreground before:content-[attr(data-placeholder)]",
         compact ? "min-h-24 px-3 py-2 text-body-compact" : "min-h-64 px-4 py-3 text-body",
         CONTENT_CLASSES,
       )}
@@ -1094,6 +1106,7 @@ export function RichTextField({
             ) : null}
           </div>
         ) : null}
+        {toolbarEnd ? <div className="ml-auto flex items-center gap-2">{toolbarEnd}</div> : null}
       </div>
 
       {header || footer ? (

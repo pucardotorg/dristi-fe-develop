@@ -41,7 +41,7 @@ import {
   initialApplicationOutcome,
   type ApplicationOutcome,
 } from "@/lib/employee/application-outcome";
-import { ItemDialog, ItemsCard } from "@/components/employee/order-items";
+import { ItemsCard } from "@/components/employee/order-items";
 import { OrderSaveIndicator } from "@/components/employee/order-save-indicator";
 import { useCourt } from "@/components/court/court-provider";
 import { useOrderSigning } from "@/components/employee/use-order-signing";
@@ -61,7 +61,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Kbd } from "@/components/ui/kbd";
+import { Field, FieldDescription } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { appendShortcut } from "@/lib/employee/order-shortcuts";
 import { derivedOrderTitle, orderTitle } from "@/lib/employee/order-title";
@@ -71,6 +73,7 @@ import { Separator } from "@/components/ui/separator";
 import type { ListingApplicationDecision } from "@/lib/employee/listing-applications";
 import {
   createItemBlock,
+  missingMandatory,
   type ComposerContext,
   type ItemBlock,
 } from "@/lib/employee/order-composer";
@@ -78,6 +81,7 @@ import {
   attendanceRecital,
   EMPTY_ORDER_DRAFT,
   nextListingRecital,
+  postingSettled,
   type Appearance,
   type OrderDraft,
   type OrderRecitalLine,
@@ -108,7 +112,7 @@ import { companionLabel, orderTypeLabel, orderTypeOf } from "@/lib/employee/orde
 import { linksForType } from "@/lib/employee/order-links";
 import type { OrderTypeRules } from "@/lib/court/profiles";
 import { cn } from "@/lib/utils";
-import { ConfirmMark, IrreversibleNote, notify } from "@/components/feedback";
+import { ConfirmMark, IrreversibleNote, notify, useRefusal } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -471,6 +475,7 @@ export function orderPaperFields({
   appearances,
   onChange,
   disabled = false,
+  nextRefusal = 0,
 }: {
   draft: OrderDraft;
   setDraft: (update: (current: OrderDraft) => OrderDraft) => void;
@@ -480,6 +485,8 @@ export function orderPaperFields({
   /** After any change — the order's content moved. */
   onChange?: () => void;
   disabled?: boolean;
+  /** Send for signing refused while the next hearing is unsettled (`useRefusal`). */
+  nextRefusal?: number;
 }): OrderPaperParts {
   function update(change: (current: OrderDraft) => OrderDraft) {
     setDraft(change);
@@ -527,6 +534,8 @@ export function orderPaperFields({
         }}
         today={today}
         disabled={disabled}
+        invalid={nextRefusal > 0}
+        attempt={nextRefusal}
       />
     ) : undefined,
   };
@@ -551,9 +560,18 @@ export function OrderWorkflowFields({
   titleLocked = false,
   applicationItem,
   orderKey,
+  refusal,
+  applicationRefusal = 0,
 }: {
+  /** Send for signing refused over the Application item's gaps: its questions open. */
+  applicationRefusal?: number;
   /** The order's draft key, which its type defaults from (`order-type.ts`). */
   orderKey: string;
+  /**
+   * Send for signing refused over an item's mandatory gaps: that item opens in place and
+   * says so (owner, 2026-11-27). A new `attempt` re-opens it if it was folded.
+   */
+  refusal?: { id: string; attempt: number };
   /** An order on an application: its Application item, first among the items. */
   applicationItem?: ApplicationOutcomeSubject;
   /** The order's typed text, which the A-Diary text starts from when unticked. */
@@ -575,12 +593,20 @@ export function OrderWorkflowFields({
   disabled?: boolean;
 }) {
   const t = useTranslations();
-  const [editing, setEditing] = React.useState<{
-    block: ItemBlock;
-    mode: "add" | "edit";
-  } | null>(null);
+  /* One item open at a time, in place in the Items card (owner, 2026-11-27). */
+  const [openId, setOpenId] = React.useState<string | null>(null);
+  const [seenAttempt, setSeenAttempt] = React.useState(refusal?.attempt ?? 0);
+  if (refusal && refusal.attempt !== seenAttempt) {
+    setSeenAttempt(refusal.attempt);
+    setOpenId(refusal.id);
+  }
   const items = draft.blocks.filter((block): block is ItemBlock => block.kind === "item");
   const [outcomeOpen, setOutcomeOpen] = React.useState(false);
+  const [seenApplicationRefusal, setSeenApplicationRefusal] = React.useState(applicationRefusal);
+  if (applicationRefusal !== seenApplicationRefusal) {
+    setSeenApplicationRefusal(applicationRefusal);
+    if (applicationRefusal > 0) setOutcomeOpen(true);
+  }
   const outcome = applicationItem
     ? withOnboarded(
         draft.applicationOutcome ?? initialApplicationOutcome(),
@@ -606,22 +632,21 @@ export function OrderWorkflowFields({
 
   /* Items are the order's workflow, as the catalogue defines them: each carries its own
      fields and what it sets moving once the order is signed. In E they are recorded here
-     and never written into the text — the words are the steno's (owner, 2026-10-14). */
-  function commit(block: ItemBlock, mode: "add" | "edit") {
-    setDraft((current) => ({
-      ...current,
-      blocks:
-        mode === "add"
-          ? [...current.blocks, block]
-          : current.blocks.map((entry) => (entry.id === block.id ? block : entry)),
-    }));
-  }
-
+     and never written into the text — the words are the steno's (owner, 2026-10-14). A
+     chosen item goes straight in and opens in place, so its answers reach the draft — and
+     the order beside it — as they are given (owner, 2026-11-27). */
   function choose(type: OrderTemplateId) {
     const block = createItemBlock(type, context);
+    setDraft((current) => ({ ...current, blocks: [...current.blocks, block] }));
     const asks = orderTemplate(type).fields.some((field) => !field.derived);
-    if (asks) setEditing({ block, mode: "add" });
-    else commit(block, "add");
+    setOpenId(asks ? block.id : null);
+  }
+
+  function change(block: ItemBlock) {
+    setDraft((current) => ({
+      ...current,
+      blocks: current.blocks.map((entry) => (entry.id === block.id ? block : entry)),
+    }));
   }
 
   const aDiarySame = draft.aDiarySame !== false;
@@ -634,41 +659,6 @@ export function OrderWorkflowFields({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      {/* The order's title (`TIT-01`, `TIT-02`): from its items until someone types one,
-          editable until the order is triggered. */}
-      <Card variant="raised" className="min-w-0 gap-0 p-0">
-        <div className={FRAMED_HEAD}>
-          <h2 className="text-body-compact font-semibold">
-            <label htmlFor="order-title">{t("orderEditor_title")}</label>
-          </h2>
-          {draft.title?.trim() && !titleLocked ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="-mr-3 text-body-compact"
-              onClick={() => setDraft((current) => ({ ...current, title: undefined }))}
-            >
-              {t("orderEditor_useTheItemsTitle")}
-            </Button>
-          ) : null}
-        </div>
-        <div className={cn(FRAMED_BODY, "flex min-w-0 flex-col gap-2")}>
-          <Input
-            id="order-title"
-            value={draft.title ?? ""}
-            placeholder={derivedOrderTitle(draft)}
-            disabled={titleLocked}
-            onChange={(event) => {
-              const title = event.target.value;
-              setDraft((current) => ({ ...current, title }));
-            }}
-          />
-          <p className="text-caption text-muted-foreground">
-            {t("orderEditor_listsOfOrdersShowThisTitle")}
-          </p>
-        </div>
-      </Card>
-
       <ItemsCard
         items={items}
         context={context}
@@ -677,7 +667,12 @@ export function OrderWorkflowFields({
         disabled={disabled}
         reasonFor={reasonFor}
         onChoose={choose}
-        onEdit={(block) => setEditing({ block, mode: "edit" })}
+        onEdit={(block) => setOpenId(block.id)}
+        openId={openId}
+        onOpen={setOpenId}
+        onChange={change}
+        today={today}
+        refusal={refusal}
         pinned={
           applicationItem && outcome
             ? {
@@ -757,6 +752,18 @@ export function OrderWorkflowFields({
         </Card>
       ) : null}
 
+      {/* The order's title, last (`TIT-01`, `TIT-02`; owner, 2026-11-27): it mostly
+          carries forward what the items above it say, so it comes after them. Their title
+          stands in the empty field as a suggestion — Tab takes it to edit from, typing
+          writes another. Editable until the order is triggered. */}
+      <OrderTitleCard
+        title={draft.title ?? ""}
+        suggestion={derivedOrderTitle(draft)}
+        locked={titleLocked}
+        onChange={(title) => setDraft((current) => ({ ...current, title }))}
+        onReset={() => setDraft((current) => ({ ...current, title: undefined }))}
+      />
+
       {applicationItem && outcome ? (
         <ApplicationOutcomeDialog
           open={outcomeOpen}
@@ -773,21 +780,78 @@ export function OrderWorkflowFields({
           }}
         />
       ) : null}
-
-      <ItemDialog
-        editing={editing}
-        context={context}
-        today={today}
-        onChange={(block) => setEditing((current) => (current ? { ...current, block } : current))}
-        onClose={() => setEditing(null)}
-        description={t("orderEditor_recordedInThisOrdersDataAnd")}
-        onConfirm={() => {
-          if (!editing) return;
-          commit(editing.block, editing.mode);
-          setEditing(null);
-        }}
-      />
     </div>
+  );
+}
+
+/**
+ * The order's title, with the items' title as a suggestion in the empty field: Tab takes
+ * it into the field to edit from, typing writes another (owner, 2026-11-27). Left empty,
+ * the order goes by the suggestion. Tab only takes it while the field is empty; a second
+ * Tab moves on as usual.
+ */
+function OrderTitleCard({
+  title,
+  suggestion,
+  locked,
+  onChange,
+  onReset,
+}: {
+  title: string;
+  suggestion: string;
+  locked: boolean;
+  onChange: (title: string) => void;
+  onReset: () => void;
+}) {
+  const t = useTranslations();
+  const offered = !locked && title.length === 0 && suggestion.length > 0;
+  return (
+    <Card variant="raised" className="min-w-0 gap-0 p-0">
+      <div className={FRAMED_HEAD}>
+        <h2 className="text-body-compact font-semibold">
+          <label htmlFor="order-title">{t("orderEditor_title")}</label>
+        </h2>
+        {title.trim() && !locked ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="-mr-3 text-body-compact"
+            onClick={onReset}
+          >
+            {t("orderEditor_useTheItemsTitle")}
+          </Button>
+        ) : null}
+      </div>
+      {/* In a `Field`: outside one the DS input drops its id and description. */}
+      <Field className={cn(FRAMED_BODY, "min-w-0 gap-2")}>
+        <InputGroup>
+          <InputGroupInput
+            id="order-title"
+            value={title}
+            placeholder={suggestion}
+            disabled={locked}
+            aria-describedby={offered ? "order-title-tab" : undefined}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Tab" || event.shiftKey || !offered) return;
+              event.preventDefault();
+              onChange(suggestion);
+            }}
+          />
+          {offered ? (
+            <InputGroupAddon align="inline-end">
+              <Kbd aria-hidden>Tab</Kbd>
+              <span id="order-title-tab" className="sr-only">
+                {t("orderEditor_pressTabToUseTheSuggestedTitle")}
+              </span>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+        <FieldDescription className="text-caption">
+          {t("orderEditor_listsOfOrdersShowThisTitle")}
+        </FieldDescription>
+      </Field>
+    </Card>
   );
 }
 
@@ -947,6 +1011,27 @@ export function OrderEditorComposer({
   /* What at this hearing its person has not signed yet, on the switch. */
   const recorded = useHearingEvidence(evidence?.hearingId ?? "");
   const unsigned = unsignedCount(recorded);
+
+  /* What holds up Send for signing (owner, 2026-11-27): an item's mandatory details, the
+     application's outcome, and — on a hearing's order — the next hearing, until it has a
+     date and purpose or is not listed again. Pressing Send with one left is refused in
+     place: the screen goes to it, rings it and says what is left; a repeat shakes it. */
+  const refusal = useRefusal();
+  const gapItem = draft.blocks.find(
+    (block): block is ItemBlock =>
+      block.kind === "item" && missingMandatory(block, context).length > 0,
+  );
+  const applicationGaps =
+    applicationItem !== undefined &&
+    applicationOutcomeGaps(
+      withOnboarded(
+        draft.applicationOutcome ?? initialApplicationOutcome(),
+        applicationItem.onboarded,
+      ),
+      Boolean(applicationItem.workflow),
+    ).length > 0;
+  const nextUnsettled = Boolean(appearances) && !postingSettled(draft);
+  const [refusedOn, setRefusedOn] = React.useState<"items" | "next" | null>(null);
   const preview = (
     <OrderPaperView
       frame={frame}
@@ -976,7 +1061,6 @@ export function OrderEditorComposer({
       notify.neutral(t("orderEditor_typeTheOrderBeforeSendingIt"), { icon: PencilLineIcon });
       return;
     }
-    /* The next hearing never holds up sending (order screen v6, owner 2026-11-23). */
     sendOrderForSigning({
       ...queue,
       title,
@@ -1074,6 +1158,14 @@ export function OrderEditorComposer({
                 titleLocked={stage === "triggered"}
                 applicationItem={applicationItem}
                 orderKey={queue.key}
+                refusal={
+                  refusedOn === "items" && gapItem
+                    ? { id: gapItem.id, attempt: refusal.attempt }
+                    : undefined
+                }
+                applicationRefusal={
+                  refusedOn === "items" && !gapItem && applicationGaps ? refusal.attempt : 0
+                }
               />
             </div>
           </div>
@@ -1103,6 +1195,8 @@ export function OrderEditorComposer({
                   today,
                   appearances,
                   onChange: () => noteOrderTextEdited(queue.key),
+                  /* Refused once, the strip stays marked until it is settled. */
+                  nextRefusal: refusedOn !== null && nextUnsettled ? refusal.attempt : 0,
                 })}
                 value={body}
                 revision={revision}
@@ -1221,6 +1315,21 @@ export function OrderEditorComposer({
                     finish();
                     return;
                   }
+                  /* The items first: they are what the order sets moving. */
+                  if (gapItem || applicationGaps) {
+                    setRefusedOn("items");
+                    setView("workflow");
+                    refusal.refuse();
+                    return;
+                  }
+                  if (nextUnsettled) {
+                    setRefusedOn("next");
+                    setView("order");
+                    refusal.refuse();
+                    return;
+                  }
+                  setRefusedOn(null);
+                  refusal.reset();
                   setAskOpen(true);
                 }}
               >

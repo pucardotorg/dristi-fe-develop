@@ -24,11 +24,16 @@ import { joinDot } from "@/lib/filing/format";
 import { CASE_TYPE, COURT } from "@/lib/filing/options";
 import { useProfile } from "@/lib/filing/profile";
 import { sectionComplete, signatories } from "@/lib/filing/selectors";
-import { caseFilingApi, caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
+import { getCaseFilingRepository } from "@/lib/filing/data";
+import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { getStep, neighbours, type StepId } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import type { FilingDraft } from "@/lib/filing/types";
-import { stepForValidationField, type ValidationError } from "@/lib/filing/validation";
+import {
+  participantSteps,
+  stepForValidationField,
+  type ValidationError,
+} from "@/lib/filing/validation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,18 +63,21 @@ import { FormCard } from "@/components/filing/form-card";
 import { SectionNotice } from "@/components/filing/notices";
 import { CourtDocument } from "@/components/filing/sections/preview/court-document";
 import {
-  INTERIM_RELIEF_SUMMARY,
   NOT_PROVIDED,
   accusedSummaries,
   adrLabel,
   advocateSummaries,
   amountClaimedText,
   chequeSummaries,
+  complainantSummaries,
   complainantSummary,
   documentSummary,
-  finalReliefSummary,
+  finalReliefText,
+  interimReliefText,
   jurisdictionSummary,
+  noticeSummaries,
   noticeSummary,
+  otherDetailsText,
   totalChequeText,
   witnessSummaries,
 } from "@/components/filing/sections/preview/derive";
@@ -315,8 +323,9 @@ function buildPanels(draft: FilingDraft): Record<PanelKey, EditPanel> {
       step: "adr-prayer",
       fields: entered([
         { label: "Open to settlement (ADR)", value: adrLabel(draft) },
-        { label: "Interim relief", value: INTERIM_RELIEF_SUMMARY },
-        { label: "Final relief", value: finalReliefSummary(draft) },
+        { label: "Other details", value: otherDetailsText(draft) },
+        { label: "Interim relief", value: interimReliefText(draft) },
+        { label: "Final relief", value: finalReliefText(draft) },
       ]),
     },
     witnesses: {
@@ -425,16 +434,19 @@ export function PreviewSection() {
   /** The check itself could not run (offline, session ended, draft expired). */
   const [validateError, setValidateError] = React.useState<string | null>(null);
 
-  const complainant = complainantSummary(draft.complainants[0]);
+  const complainants = complainantSummaries(draft);
   const advocates = advocateSummaries(draft);
   const accused = accusedSummaries(draft);
   const cheques = chequeSummaries(draft);
-  const notice = noticeSummary(draft.notices[0]);
+  const notices = noticeSummaries(draft);
   const jurisdiction = jurisdictionSummary(draft);
   const witnesses = witnessSummaries(draft);
   const documents = documentSummary(draft);
 
   const panels = React.useMemo(() => buildPanels(draft), [draft]);
+  // A per-participant validate error names its case_participant_id; the saved ids say which
+  // step it belongs to (`participants.<uuid>` → complainant / accused / witness).
+  const participantStepById = React.useMemo(() => participantSteps(draft), [draft]);
   const panel = editKey ? panels[editKey] : null;
 
   /**
@@ -500,7 +512,7 @@ export function PreviewSection() {
     setValidating(true);
     setValidateError(null);
     try {
-      const { isValid, errors } = await caseFilingApi.validateCase(caseId);
+      const { isValid, errors } = await getCaseFilingRepository().validateCase(caseId);
       if (isValid) {
         if (continueHref) router.push(continueHref);
         return;
@@ -577,26 +589,25 @@ export function PreviewSection() {
                 />
               }
             >
-              <KeyValues
-                rows={[
-                  { term: t("previewSection_name"), value: complainant.name },
-                  { term: t("previewSection_type"), value: complainant.type },
-                  ...(complainant.cinPan
-                    ? [{ term: t("previewSection_cinOrPan"), value: complainant.cinPan }]
-                    : []),
-                  { term: t("previewSection_mobile"), value: complainant.mobile },
-                  { term: t("previewSection_email"), value: complainant.email },
-                  {
-                    term: t("previewSection_presentAddress"),
-                    value: complainant.presentAddress,
-                  },
-                  {
-                    term: t("previewSection_permanentAddress"),
-                    value: complainant.permanentAddress,
-                  },
-                  { term: t("previewSection_powerOfAttorney"), value: complainant.poa },
-                ]}
-              />
+              {complainants.map((c) => (
+                <SubBlock
+                  key={c.key}
+                  title={c.label}
+                  rows={[
+                    { term: t("previewSection_name"), value: c.name },
+                    { term: t("previewSection_type"), value: c.type },
+                    ...(c.cinPan ? [{ term: t("previewSection_cinOrPan"), value: c.cinPan }] : []),
+                    { term: t("previewSection_mobile"), value: c.mobile },
+                    { term: t("previewSection_email"), value: c.email },
+                    { term: t("previewSection_presentAddress"), value: c.presentAddress },
+                    {
+                      term: t("previewSection_permanentAddress"),
+                      value: c.permanentAddress,
+                    },
+                    { term: t("previewSection_powerOfAttorney"), value: c.poa },
+                  ]}
+                />
+              ))}
             </FormCard>
 
             <FormCard
@@ -669,6 +680,7 @@ export function PreviewSection() {
                     { term: t("previewSection_amount"), value: c.amount },
                     { term: t("previewSection_chequeNoDate"), value: c.numberAndDate },
                     { term: t("previewSection_drawersBank"), value: c.drawerBank },
+                    { term: t("previewSection_drawersAccountNumber"), value: c.accountNumber },
                     { term: t("previewSection_returned"), value: c.returned },
                   ]}
                 />
@@ -685,15 +697,19 @@ export function PreviewSection() {
                 />
               }
             >
-              <KeyValues
-                rows={[
-                  { term: t("previewSection_natureOfDebt"), value: notice.nature },
-                  { term: t("previewSection_noticeDispatched"), value: notice.dispatched },
-                  { term: t("previewSection_delivered"), value: notice.delivered },
-                  { term: t("previewSection_replyReceived"), value: notice.replied },
-                  { term: t("previewSection_paymentReceived"), value: notice.payment },
-                ]}
-              />
+              {notices.map((n) => (
+                <SubBlock
+                  key={n.key}
+                  title={n.label}
+                  rows={[
+                    { term: t("previewSection_natureOfDebt"), value: n.nature },
+                    { term: t("previewSection_noticeDispatched"), value: n.dispatched },
+                    { term: t("previewSection_delivered"), value: n.delivered },
+                    { term: t("previewSection_replyReceived"), value: n.replied },
+                    { term: t("previewSection_paymentReceived"), value: n.payment },
+                  ]}
+                />
+              ))}
             </FormCard>
 
             <FormCard
@@ -749,8 +765,9 @@ export function PreviewSection() {
               <KeyValues
                 rows={[
                   { term: t("previewSection_openToSettlementAdr"), value: adrLabel(draft) },
-                  { term: t("previewSection_interimRelief"), value: INTERIM_RELIEF_SUMMARY },
-                  { term: t("previewSection_finalRelief"), value: finalReliefSummary(draft) },
+                  { term: t("previewSection_otherDetails"), value: otherDetailsText(draft) },
+                  { term: t("previewSection_interimRelief"), value: interimReliefText(draft) },
+                  { term: t("previewSection_finalRelief"), value: finalReliefText(draft) },
                 ]}
               />
             </FormCard>
@@ -888,7 +905,7 @@ export function PreviewSection() {
 
           <ul className="flex flex-col divide-y divide-hairline">
             {problems?.map((p, i) => {
-              const step = stepForValidationField(p.field, p.message);
+              const step = stepForValidationField(p.field, p.message, participantStepById);
               return (
                 <li key={`${p.field}-${i}`} className="flex items-start justify-between gap-3 py-3">
                   <span className="flex min-w-0 items-start gap-2 text-body-compact">

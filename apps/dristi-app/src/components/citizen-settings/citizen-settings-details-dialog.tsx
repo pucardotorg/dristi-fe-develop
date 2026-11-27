@@ -41,7 +41,9 @@ import type { OfficialIdType } from "@/lib/citizen-settings/types";
 import { todayIso } from "@/lib/filing/format";
 import { idUpload } from "@/lib/join/content";
 import { pick } from "@/lib/onboarding/content";
+import { cn } from "@/lib/utils";
 
+import { DIALOG_THIN_SCROLLBAR } from "./dialog-scrollbar";
 import { DocumentFileField } from "./document-file-field";
 import {
   saveAccountName,
@@ -154,7 +156,7 @@ function DetailsForm({ profile, onDone }: { profile: OwnDetailsProfile; onDone: 
 
   return (
     <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-      <DialogBody className="flex flex-col gap-6">
+      <DialogBody className={cn("flex flex-col gap-6", DIALOG_THIN_SCROLLBAR)}>
         <div className="flex flex-col gap-4">
           <Field data-invalid={problems.fields.includes("nameMissing")}>
             <FieldLabel>{t("citizenSettingsDetailsDialog_fullName")}</FieldLabel>

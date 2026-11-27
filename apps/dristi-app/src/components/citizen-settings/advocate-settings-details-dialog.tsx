@@ -25,7 +25,9 @@ import {
   sendDetailsChange,
 } from "@/lib/citizen-settings/account";
 import { todayIso } from "@/lib/filing/format";
+import { cn } from "@/lib/utils";
 
+import { DIALOG_THIN_SCROLLBAR } from "./dialog-scrollbar";
 import { DocumentFileField } from "./document-file-field";
 import {
   useAdvocateBarDetails,
@@ -110,7 +112,7 @@ function DetailsForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
-      <DialogBody className="flex flex-col gap-6">
+      <DialogBody className={cn("flex flex-col gap-6", DIALOG_THIN_SCROLLBAR)}>
         <FieldSet disabled={waiting} className="flex flex-col gap-4">
           <FieldLegend>{t("advocateSettingsDetailsDialog_sentToTheCourtTogether")}</FieldLegend>
           {waiting ? (

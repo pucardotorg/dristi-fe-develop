@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { SignProcessScreen } from "@/components/employee/sign-process-screen";
 
-export const metadata: Metadata = { title: "Sign process" };
+export const metadata: Metadata = { title: "Process management" };
 
 /**
  * The process this court has issued and has still to get out of the building — the

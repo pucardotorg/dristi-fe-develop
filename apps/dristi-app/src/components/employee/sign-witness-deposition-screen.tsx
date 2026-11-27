@@ -1,5 +1,6 @@
 "use client";
 
+import type { SignQueueScreenProps } from "@/components/employee/sign-queue-screen-props";
 import * as React from "react";
 import { SearchXIcon, UserCheckIcon } from "lucide-react";
 
@@ -110,7 +111,7 @@ function plural(count: number, one: string, many: string): string {
  * **Nothing on this screen signs or publishes anything.** Both paths drop their rows
  * from the demo queue and nothing else — see `lib/employee/sign-witness-deposition.ts`.
  */
-export function SignWitnessDepositionScreen() {
+export function SignWitnessDepositionScreen({ header }: SignQueueScreenProps = {}) {
   const t = useTranslations();
   /* One state, not a draft and an applied one: the list answers the controls as they
      are used, so there is never a moment where what the bench has asked for and what
@@ -226,21 +227,25 @@ export function SignWitnessDepositionScreen() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-8 p-6 md:p-8">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-title text-balance font-semibold">
-          {t("signWitnessDepositionScreen_signWitnessDeposition")}
-        </h1>
-        {/* The count is the whole point of the queue, so the supporting line carries it
-            rather than restating the title. Singular is spelled out because
-            "1 depositions" is the kind of thing a court notices. */}
-        <p className="text-body text-muted-foreground">
-          {remaining.length === 1
-            ? t("signWitnessDepositionScreen_1DepositionIsWaitingForYour")
-            : t("signWitnessDepositionScreen_lengthDepositionsAreWaitingForYour", {
-                length: String(remaining.length),
-              })}
-        </p>
-      </header>
+      {header ? (
+        header(remaining.length)
+      ) : (
+        <header className="flex flex-col gap-2">
+          <h1 className="text-title text-balance font-semibold">
+            {t("signWitnessDepositionScreen_signWitnessDeposition")}
+          </h1>
+          {/* The count is the whole point of the queue, so the supporting line carries it
+              rather than restating the title. Singular is spelled out because
+              "1 depositions" is the kind of thing a court notices. */}
+          <p className="text-body text-muted-foreground">
+            {remaining.length === 1
+              ? t("signWitnessDepositionScreen_1DepositionIsWaitingForYour")
+              : t("signWitnessDepositionScreen_lengthDepositionsAreWaitingForYour", {
+                  length: String(remaining.length),
+                })}
+          </p>
+        </header>
+      )}
 
       {/* One panel: filter, list and footer are one unit of work, so they share one
           lifted sheet — the same recipe every other court-side queue uses. Nothing

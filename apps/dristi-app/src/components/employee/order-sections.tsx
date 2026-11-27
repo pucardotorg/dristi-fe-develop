@@ -4,18 +4,16 @@ import * as React from "react";
 
 import { CheckIcon, EyeIcon, Redo2Icon, XIcon } from "lucide-react";
 
-import { CausePostingNote, useFromCauseList } from "@/components/employee/cause-posting";
+import { useCausePostingWriter } from "@/components/employee/cause-posting";
+import { StatusFieldControl, StatusFieldError } from "@/components/feedback";
 import { OrderDatePicker } from "@/components/employee/order-item-fields";
 import { PurposeField } from "@/components/employee/purpose-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
-import {
-  courtHearingPurposeLabel,
-  formatListingDate,
-  type CourtHearingPurposeId,
-} from "@/lib/employee/hearings";
+import { type CourtHearingPurposeId } from "@/lib/employee/hearings";
 import type { ListingApplicationDecision } from "@/lib/employee/listing-applications";
 import type { Appearance, AttendanceMark, NextListingChoice } from "@/lib/employee/order-draft";
 import { cn } from "@/lib/utils";
@@ -369,23 +367,39 @@ export function ApplicationsSection({
 /**
  * The next hearing as one strip pinned under the writing card (order screen v6, owner
  * 2026-11-23): its label, the date, the purpose and Not listed again, in view however long
- * the order runs. It never holds up Send for signing. Where the cause list sets the
- * posting (owner, 2026-10-15) the strip shows what it set, read only.
+ * the order runs. Always editable while drafting (owner, 2026-11-27): if the bench clerk
+ * hasn't set it, the typist or the magistrate can. Where the reader enters it on the cause
+ * list, the strip writes the same posting the cause list shows (`CausePostingProvider`).
+ *
+ * `invalid`: Send for signing was refused while it is unsettled; `attempt` replays the
+ * refusal (`useRefusal`).
  */
 export function NextHearingStrip({
   nextHearing,
   today,
   disabled,
+  invalid = false,
+  attempt = 0,
 }: {
   nextHearing: ComposerNextHearing;
   today: string;
   disabled: boolean;
+  invalid?: boolean;
+  attempt?: number;
 }) {
   const t = useTranslations();
   const id = "order-next";
-  const fromCauseList = useFromCauseList();
+  const shared = useCausePostingWriter();
   const listed = nextHearing.next !== "none";
   const off = disabled || !listed;
+  const change = (patch: Parameters<ComposerNextHearing["onChange"]>[0]) => {
+    if (!shared) return nextHearing.onChange(patch);
+    shared({
+      ...(patch.next !== undefined ? { next: patch.next } : {}),
+      ...(patch.date !== undefined ? { nextDate: patch.date } : {}),
+      ...(patch.purpose !== undefined ? { nextPurpose: patch.purpose } : {}),
+    });
+  };
   return (
     <section
       id="order-next-hearing"
@@ -396,64 +410,61 @@ export function NextHearingStrip({
       <h2 id={`${id}-heading`} className="mr-1 text-body-compact font-semibold whitespace-nowrap">
         {t("orderSections_nextHearing")}
       </h2>
-      {fromCauseList ? (
-        <>
-          {!listed || nextHearing.date ? (
-            <p className="min-w-0 text-body-compact tabular-nums">
-              {!listed
-                ? t("orderSections_notListedAgain")
-                : `${formatListingDate(nextHearing.date ?? "")}${
-                    nextHearing.purpose ? `, ${courtHearingPurposeLabel(nextHearing.purpose)}` : ""
-                  }`}
-            </p>
-          ) : null}
-          <CausePostingNote set={!listed || Boolean(nextHearing.date && nextHearing.purpose)} />
-        </>
-      ) : (
-        <>
-          <span id={`${id}-date-label`} className="sr-only">
-            {t("orderSections_date")}
-          </span>
-          <div className="w-40 shrink-0">
-            <OrderDatePicker
-              id={`${id}-date`}
-              label={null}
-              value={listed ? (nextHearing.date ?? "") : ""}
-              today={today}
-              disabled={off}
-              onChange={(date) => nextHearing.onChange({ date: date || null })}
-            />
-          </div>
-          <span id={`${id}-purpose-label`} className="sr-only">
-            {t("orderSections_purpose")}
-          </span>
-          <div className="min-w-40 flex-1 basis-40">
-            <PurposeField
-              value={listed ? nextHearing.purpose : ""}
-              disabled={off}
-              placeholder="orderSections_purpose"
-              onChange={(purpose) => nextHearing.onChange({ purpose })}
-              labelledBy={`${id}-purpose-label`}
-            />
-          </div>
-          <div className="flex min-h-10 shrink-0 items-center gap-2">
-            <Checkbox
-              id={`${id}-none`}
-              checked={!listed}
-              disabled={disabled}
-              onCheckedChange={(checked) =>
-                nextHearing.onChange({ next: checked === true ? "none" : "list" })
-              }
-            />
-            <Label
-              htmlFor={`${id}-none`}
-              className="cursor-pointer text-body-compact font-normal whitespace-nowrap"
-            >
-              {t("orderSections_notListedAgain")}
-            </Label>
-          </div>
-        </>
-      )}
+      <StatusFieldControl
+        attempt={invalid ? attempt : 0}
+        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2"
+      >
+        <span id={`${id}-date-label`} className="sr-only">
+          {t("orderSections_date")}
+        </span>
+        <div className="w-40 shrink-0">
+          <OrderDatePicker
+            id={`${id}-date`}
+            label={null}
+            value={listed ? (nextHearing.date ?? "") : ""}
+            today={today}
+            disabled={off}
+            invalid={invalid && listed && !nextHearing.date}
+            onChange={(date) => change({ date: date || null })}
+          />
+        </div>
+        <span id={`${id}-purpose-label`} className="sr-only">
+          {t("orderSections_purpose")}
+        </span>
+        {/* In a `Field`: outside one the DS input drops `aria-invalid`. */}
+        <Field className="min-w-40 flex-1 basis-40">
+          <PurposeField
+            value={listed ? nextHearing.purpose : ""}
+            disabled={off}
+            invalid={invalid && listed && !nextHearing.purpose}
+            placeholder="orderSections_purpose"
+            onChange={(purpose) => change({ purpose })}
+            labelledBy={`${id}-purpose-label`}
+          />
+        </Field>
+        <div className="flex min-h-10 shrink-0 items-center gap-2">
+          <Checkbox
+            id={`${id}-none`}
+            checked={!listed}
+            disabled={disabled}
+            onCheckedChange={(checked) => change({ next: checked === true ? "none" : "list" })}
+          />
+          <Label
+            htmlFor={`${id}-none`}
+            className="cursor-pointer text-body-compact font-normal whitespace-nowrap"
+          >
+            {t("orderSections_notListedAgain")}
+          </Label>
+        </div>
+      </StatusFieldControl>
+      {invalid ? (
+        /* Its own row under the strip: the line's reveal wrapper is the flex item. */
+        <div className="basis-full">
+          <StatusFieldError attempt={attempt}>
+            {t("orderSections_setTheNextHearingOrTick")}
+          </StatusFieldError>
+        </div>
+      ) : null}
     </section>
   );
 }

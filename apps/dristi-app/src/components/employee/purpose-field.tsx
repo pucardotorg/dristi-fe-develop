@@ -29,6 +29,7 @@ export function PurposeField({
   id,
   ariaLabel,
   labelledBy,
+  invalid = false,
 }: {
   value: CourtHearingPurposeId | "" | null | undefined;
   onChange: (value: CourtHearingPurposeId) => void;
@@ -37,6 +38,8 @@ export function PurposeField({
   id?: string;
   ariaLabel?: string;
   labelledBy?: string;
+  /** Refused while empty: the DS invalid ring. */
+  invalid?: boolean;
 }) {
   const t = useTranslations();
   const selected = COURT_HEARING_PURPOSES.find((entry) => entry.id === value) ?? null;
@@ -57,6 +60,7 @@ export function PurposeField({
         aria-labelledby={labelledBy}
         placeholder={translateText(t, placeholder)}
         disabled={disabled}
+        aria-invalid={invalid || undefined}
         className="w-full"
         autoComplete="off"
       />

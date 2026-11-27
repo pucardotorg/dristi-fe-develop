@@ -29,8 +29,7 @@ import {
 } from "@/components/employee/order-editor";
 import { useCourtRole } from "@/components/employee/use-court-role";
 import { OrderMissing, useHearingOrderDoor } from "@/components/employee/order-screen";
-import { CausePostingContext } from "@/components/employee/cause-posting";
-import { useReaderPostsNextHearing } from "@/components/employee/use-next-hearing-entry";
+import { CausePostingProvider } from "@/components/employee/cause-posting";
 import { useOrderDraft } from "@/components/employee/use-order-draft";
 import { useOrderSigning } from "@/components/employee/use-order-signing";
 import { usePendingOrders } from "@/components/employee/use-pending-orders";
@@ -153,12 +152,11 @@ function ApplicationWorkflowDoor({
 }
 
 function WorkflowDoorScreen({ door }: { door: OrderDoor }) {
-  const readerPosts = useReaderPostsNextHearing();
-  /* A hearing's order takes its next hearing from the cause list (owner, 2026-10-15). */
+  /* A hearing's order shares its next hearing with the cause list (owner, 2026-11-27). */
   return (
-    <CausePostingContext.Provider value={Boolean(door.hearing) && readerPosts}>
+    <CausePostingProvider postingKey={door.hearing ? door.draftKey : undefined}>
       <WorkflowDoorBody door={door} />
-    </CausePostingContext.Provider>
+    </CausePostingProvider>
   );
 }
 

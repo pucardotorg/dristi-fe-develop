@@ -363,6 +363,7 @@ export function OrderDatePicker({
   value,
   today,
   disabled,
+  invalid = false,
   onChange,
 }: {
   id: string;
@@ -370,6 +371,8 @@ export function OrderDatePicker({
   value: string;
   today: string;
   disabled: boolean;
+  /** Refused while empty: the DS invalid ring. */
+  invalid?: boolean;
   onChange: (value: string) => void;
 }) {
   const t = useTranslations();
@@ -384,6 +387,7 @@ export function OrderDatePicker({
             id={id}
             variant="outline"
             disabled={disabled}
+            aria-invalid={invalid || undefined}
             aria-labelledby={`${id}-label ${id}`}
             className={cn(
               "w-full justify-start gap-2 text-left font-normal tabular-nums",

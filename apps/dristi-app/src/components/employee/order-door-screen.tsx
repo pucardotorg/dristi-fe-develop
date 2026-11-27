@@ -9,7 +9,7 @@ import { OrderDataFlags } from "@/components/employee/order-data-flags";
 import { GroupedCaseHistory } from "@/components/employee/grouped-case-history";
 import { OrderEditorComposer } from "@/components/employee/order-editor";
 import type { ApplicationOutcomeSubject } from "@/components/employee/application-outcome-dialog";
-import { CausePostingContext } from "@/components/employee/cause-posting";
+import { CausePostingProvider } from "@/components/employee/cause-posting";
 import { useReaderPostsNextHearing } from "@/components/employee/use-next-hearing-entry";
 import { useHearingSession } from "@/components/employee/use-hearing-session";
 import { useOrderDraft } from "@/components/employee/use-order-draft";
@@ -83,14 +83,12 @@ export function applicationFiled(application: ListingApplication): string {
 
 /** The order screen behind every door. */
 export function OrderDoorScreen({ door }: { door: OrderDoor }) {
-  const readerPosts = useReaderPostsNextHearing();
-  /* When the reader enters the next hearing, a hearing's order takes it from the cause
-     list (owner, 2026-10-15). When the steno enters it, the order's own fields stay
-     editable. */
+  /* When the reader enters the next hearing, a hearing's order shares it with the cause
+     list (owner, 2026-11-27). When the steno enters it, the order keeps its own. */
   return (
-    <CausePostingContext.Provider value={Boolean(door.hearing) && readerPosts}>
+    <CausePostingProvider postingKey={door.hearing ? door.draftKey : undefined}>
       <OrderDoorBody door={door} />
-    </CausePostingContext.Provider>
+    </CausePostingProvider>
   );
 }
 
@@ -189,8 +187,8 @@ function OrderDoorBody({ door }: { door: OrderDoor }) {
 
 /**
  * A door's draft with the cause list's posting laid over it, when a hearing is behind the
- * door and the reader enters the next hearing — the posting is set on the cause list, and
- * the order only shows it.
+ * door and the reader enters the next hearing — the order and the cause list share one
+ * posting, so the order reads it from there (and writes it there, `CausePostingProvider`).
  */
 export function useCausePosting(door: OrderDoor, draft: OrderDraft): OrderDraft {
   const session = useHearingSession();

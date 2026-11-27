@@ -28,10 +28,11 @@ import { useTranslations } from "next-intl";
 /**
  * The next hearing's date and purpose, set on the cause list (owner, 2026-10-15).
  *
- * They used to be filled in the order. They are now two fields on the cause list — two
- * fields in the reader's Next hearing column, and the same two in the case overview —
- * and screen E's order shows them, disabled. End hearing only ends the hearing; the
- * posting is its own act, made here, at any point in the day.
+ * Two fields in the reader's Next hearing column, and the same two in the case overview.
+ * The order's Next hearing strip writes the same posting (owner, 2026-11-27: if the bench
+ * clerk hasn't set it, the typist or the magistrate can), so a change in either place
+ * shows in both. End hearing only ends the hearing; the posting is its own act, made here
+ * or in the order, at any point in the day.
  *
  * **The date opens on the court's load.** A large month in which every day carries how
  * many hearings are already listed on it, with the chosen day broken down by purpose

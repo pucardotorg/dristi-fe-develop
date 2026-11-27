@@ -1063,20 +1063,23 @@ function DemoSettingsDialog({
                 <RailTabsMenu id="settings-tabs-shown" className="w-full" />
               </div>
               {/* Stands in for the court approving this login's Settings requests: a
-                  staff record is changed by the establishment, never by the person. */}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="w-fit px-2"
-                disabled={!hasPendingRequests(accountSettings)}
-                onClick={() => {
-                  updateAccountSettings((current) => approveRequests(current, todayIsoDay()));
-                  notify.success(t("employeeNav_settingsRequestsApproved"));
-                }}
-              >
-                {t("employeeNav_approveSettingsRequests")}
-              </Button>
+                  staff record is changed by the establishment, never by the person.
+                  Sandbox only, like every demo control (AGENTS.md, Data). */}
+              {IS_SANDBOX ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="w-fit px-2"
+                  disabled={!hasPendingRequests(accountSettings)}
+                  onClick={() => {
+                    updateAccountSettings((current) => approveRequests(current, todayIsoDay()));
+                    notify.success(t("employeeNav_settingsRequestsApproved"));
+                  }}
+                >
+                  {t("employeeNav_approveSettingsRequests")}
+                </Button>
+              ) : null}
               {/* A demo control, last and apart: everything filed and drafted in this
                   browser goes, so it asks first (owner, 2026-10-14). Sandbox only: it also
                   clears the server's bulk batches for everyone. */}

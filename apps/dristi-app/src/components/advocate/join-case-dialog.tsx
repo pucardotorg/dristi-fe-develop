@@ -850,11 +850,14 @@ export function AdvocateJoinCaseDialog({
               body={pick(unpaidOutcome ? advDialog.unpaidBody : advDialog.joinedBody, locale)}
             />
           ) : (
-            <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 pr-16 text-left">
+            /* Only the title keeps clear of the close button; the lines under it run
+               the full width, and both wrap plainly, filling each line, as in the
+               litigant's pop-up (owner, 2026-10-27; row 164 phone breaks, 2026-11-27). */
+            <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 text-left">
               <DialogTitle
                 ref={titleRef}
                 tabIndex={-1}
-                className="text-title-s font-semibold text-balance outline-none"
+                className="pr-10 text-title-s font-semibold outline-none"
               >
                 {leaving
                   ? pick(advDialog.leaveTitle, locale)
@@ -862,7 +865,7 @@ export function AdvocateJoinCaseDialog({
                     ? pick(unpaidOutcome ? advDialog.unpaidTitle : advDialog.joinedTitle, locale)
                     : headerCopy.title}
               </DialogTitle>
-              <DialogDescription className="text-body-compact text-pretty text-muted-foreground">
+              <DialogDescription className="text-body-compact text-muted-foreground">
                 {leaving
                   ? pick(advDialog.leaveBody, locale)
                   : stage === "done"

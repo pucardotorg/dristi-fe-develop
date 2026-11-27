@@ -128,7 +128,7 @@ export function ProfileSwitchVisual({
             color="var(--primary-foreground)"
           />
         </svg>
-        <div className={cn("relative mt-1.5", toNote ? "h-9" : "h-5")}>
+        <div className={cn("relative mt-1.5", toNote ? "h-10" : "h-5")}>
           {[
             { x: 0, text: fromLabel, note: undefined },
             { x: TARGET.cx, text: toLabel, note: toNote },
@@ -137,7 +137,7 @@ export function ProfileSwitchVisual({
               key={entry.x}
               aria-hidden
               style={{ left: pct(entry.x) }}
-              className="absolute top-0 flex w-max max-w-36 -translate-x-1/2 flex-col items-center text-center"
+              className="absolute top-0 flex w-max max-w-36 -translate-x-1/2 flex-col items-center gap-1 text-center"
             >
               <span className="text-body-compact leading-tight font-semibold text-muted-foreground">
                 {entry.text}

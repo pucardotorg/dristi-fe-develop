@@ -46,6 +46,7 @@ export function CourtSettingsCourtrooms() {
   return (
     <>
       <SettingsCard
+        sectionTitle
         action={<CourtSettingsRequestAction kind="access" />}
         note={<CourtSettingsManagedNote />}
       >

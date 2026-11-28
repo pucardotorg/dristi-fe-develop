@@ -19,7 +19,7 @@ export function CourtSettingsReport() {
   const reports = settings.reports;
   return (
     <>
-      <SettingsCard action={<CourtSettingsHelpAction />} fill={reports.length === 0}>
+      <SettingsCard sectionTitle action={<CourtSettingsHelpAction />} fill={reports.length === 0}>
         {reports.length === 0 ? (
           <SettingsEmpty title={t("courtSettingsHelp_noReportsSent")} />
         ) : (

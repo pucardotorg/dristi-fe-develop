@@ -17,7 +17,7 @@ export function CourtSettingsSecurity() {
   const t = useTranslations();
   const [settings] = useCourtAccountSettings();
   return (
-    <SettingsCard action={<CourtSettingsSecurityAction />}>
+    <SettingsCard sectionTitle action={<CourtSettingsSecurityAction />}>
       <SettingsRow label={t("courtSettingsSecurity_signIn")}>
         {t("courtSettingsSecurity_usernameAndPassword")}
       </SettingsRow>

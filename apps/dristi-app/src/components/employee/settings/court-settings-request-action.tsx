@@ -22,7 +22,7 @@ export function CourtSettingsRequestAction({ kind }: { kind: SettingsRequestKind
   return (
     <>
       {waiting ? null : (
-        <Button type="button" variant="outline" onClick={() => setRequesting(true)}>
+        <Button type="button" onClick={() => setRequesting(true)}>
           {t("courtSettingsRequestAction_requestAChange")}
         </Button>
       )}

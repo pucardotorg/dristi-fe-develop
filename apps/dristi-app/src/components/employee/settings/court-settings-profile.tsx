@@ -16,7 +16,7 @@ export function CourtSettingsProfile() {
   const t = useTranslations();
   const profile = useCourtProfile();
   return (
-    <SettingsCard note={<CourtSettingsManagedNote />}>
+    <SettingsCard sectionTitle note={<CourtSettingsManagedNote />}>
       <SettingsRow label={t("courtSettingsProfile_name")}>{profile.name}</SettingsRow>
       <SettingsRow label={t("courtSettingsProfile_designation")}>{profile.designation}</SettingsRow>
       <SettingsRow label={t("courtSettingsProfile_username")}>{profile.username}</SettingsRow>

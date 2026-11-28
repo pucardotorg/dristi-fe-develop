@@ -15,7 +15,7 @@ export function CourtSettingsSecurityAction() {
   const [changing, setChanging] = React.useState(false);
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => setChanging(true)}>
+      <Button type="button" onClick={() => setChanging(true)}>
         {t("courtSettingsSecurityAction_changePassword")}
       </Button>
       <CourtSettingsPasswordDialog

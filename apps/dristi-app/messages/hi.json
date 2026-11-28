@@ -4105,6 +4105,7 @@
   "mobileConflict_witness": "गवाह {number} पहले से इस नंबर का उपयोग कर रहे हैं।",
   "mobileHearingCard_caseNumber": "मामला संख्या",
   "navigation_order": "आदेश",
+  "navigation_settings": "सेटिंग्स",
   "navShown_bulkRescheduleHearings": "सुनवाइयाँ एक साथ पुनर्निर्धारित करें",
   "navShown_configurations": "कॉन्फ़िगरेशन",
   "navShown_scheduleHearing": "सुनवाई निर्धारित करें",

@@ -4105,6 +4105,7 @@
   "mobileConflict_witness": "Witness {number} already uses this number.",
   "mobileHearingCard_caseNumber": "case number",
   "navigation_order": "Order",
+  "navigation_settings": "Settings",
   "navShown_bulkRescheduleHearings": "Bulk reschedule hearings",
   "navShown_configurations": "Configurations",
   "navShown_scheduleHearing": "Schedule hearing",

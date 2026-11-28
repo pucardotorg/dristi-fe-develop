@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsSectionTitleContext } from "@/components/settings/settings-card";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -24,7 +25,7 @@ import { useCourt } from "@/components/court/court-provider";
 import { useCourtRole } from "@/components/employee/use-court-role";
 
 import { SettingsIntegrations } from "@/components/settings/settings-integrations";
-import { PAGE_GUTTER, PAGE_TITLE } from "@/components/shell/page-frame";
+import { PAGE_GUTTER } from "@/components/shell/page-frame";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   COURT_SETTINGS_GROUP_LABEL,
@@ -129,8 +130,9 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
 
   return (
     <div className={cn("flex min-w-0 flex-1 flex-col gap-6", PAGE_GUTTER)}>
-      {/* No subtitle: the name is in the rail and the details are in Profile. */}
-      <h1 className={PAGE_TITLE}>{t("courtSettingsScreen_settings")}</h1>
+      {/* Hidden: the top bar's breadcrumb already says Settings (owner, 2026-11-28). Kept
+          for screen readers, so the page still has its one top-level heading. */}
+      <h1 className="sr-only">{t("courtSettingsScreen_settings")}</h1>
 
       {/* One hairline between the menu and the section and nothing else: the page keeps
           its one ground (fix list CL1b, D2). */}
@@ -226,16 +228,14 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
           aria-labelledby={COURT_SETTINGS_HEADING_ID}
           className="flex min-w-0 flex-1 flex-col gap-6"
         >
-          {/* Nothing beside the heading: each action sits in the header of the card it
-              changes (fix list C1, D6). */}
-          <h2
-            id={COURT_SETTINGS_HEADING_ID}
-            tabIndex={-1}
-            className="text-title-s font-semibold outline-none"
-          >
+          {/* The name shows in the first card's header, with that card's action (owner,
+              2026-11-28); this copy is for screen readers and for focus. */}
+          <h2 id={COURT_SETTINGS_HEADING_ID} tabIndex={-1} className="sr-only">
             {t(currentSection.label)}
           </h2>
-          {SECTION_BODY[current]()}
+          <SettingsSectionTitleContext.Provider value={t(currentSection.label)}>
+            {SECTION_BODY[current]()}
+          </SettingsSectionTitleContext.Provider>
         </section>
       </div>
     </div>

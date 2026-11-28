@@ -13,7 +13,7 @@ export function CourtSettingsHelpAction() {
   const [reporting, setReporting] = React.useState(false);
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => setReporting(true)}>
+      <Button type="button" onClick={() => setReporting(true)}>
         {t("courtSettingsHelpAction_reportAProblem")}
       </Button>
       <CourtSettingsReportDialog open={reporting} onOpenChange={setReporting} />

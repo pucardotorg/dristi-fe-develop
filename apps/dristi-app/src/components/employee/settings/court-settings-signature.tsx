@@ -22,7 +22,7 @@ export function CourtSettingsSignature() {
   const dsc = settings.dsc;
   if (!dsc) {
     return (
-      <SettingsCard action={<CourtSettingsSignatureAction />}>
+      <SettingsCard sectionTitle action={<CourtSettingsSignatureAction />}>
         <SettingsRow
           label={t("courtSettingsSignature_status")}
           description={t("courtSettingsSignature_neededToSignInBulk")}
@@ -34,7 +34,7 @@ export function CourtSettingsSignature() {
   }
   const expired = dscExpired(dsc, todayIsoDay());
   return (
-    <SettingsCard action={<CourtSettingsSignatureAction />}>
+    <SettingsCard sectionTitle action={<CourtSettingsSignatureAction />}>
       <SettingsRow label={t("courtSettingsSignature_status")}>
         <Badge variant={expired ? "destructive" : "success"}>
           {expired ? t("courtSettingsSignature_expired") : t("courtSettingsSignature_ready")}

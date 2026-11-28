@@ -14,7 +14,7 @@ import { SettingsLanguageControl } from "@/components/settings/settings-language
 export function CourtSettingsPreferences() {
   const t = useTranslations();
   return (
-    <SettingsCard>
+    <SettingsCard sectionTitle>
       <SettingsControlRow title={t("courtSettingsPreferences_language")}>
         <SettingsLanguageControl label={t("courtSettingsPreferences_language")} />
       </SettingsControlRow>

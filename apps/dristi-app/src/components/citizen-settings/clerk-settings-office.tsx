@@ -15,7 +15,7 @@ import { SELF } from "@/lib/access/content";
 export function ClerkSettingsOffice() {
   const t = useTranslations();
   return (
-    <SettingsCard>
+    <SettingsCard sectionTitle>
       <SettingsRow label={t("clerkSettingsOffice_clerkTo")}>{SELF.name}</SettingsRow>
       <SettingsRow label={t("clerkSettingsOffice_cases")}>
         {t("clerkSettingsOffice_everyCaseTheyHoldAVakalatnamaIn")}

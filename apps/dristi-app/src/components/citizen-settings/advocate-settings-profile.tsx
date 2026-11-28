@@ -37,6 +37,7 @@ export function AdvocateSettingsProfile() {
   return (
     <>
       <SettingsCard
+        sectionTitle
         note={
           <>
             <LockIcon aria-hidden className="size-3.5 shrink-0" />
@@ -44,7 +45,7 @@ export function AdvocateSettingsProfile() {
           </>
         }
         action={
-          <Button type="button" variant="outline" onClick={() => setEditing(true)}>
+          <Button type="button" onClick={() => setEditing(true)}>
             {t("advocateSettingsProfile_editAccountDetails")}
           </Button>
         }

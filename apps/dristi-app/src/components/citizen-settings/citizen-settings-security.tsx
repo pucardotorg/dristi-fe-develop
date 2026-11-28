@@ -23,7 +23,7 @@ export function CitizenSettingsSecurity() {
     ? t("citizenSettingsSecurity_otpToMobile", { mobile: mobileDisplayValue(profile.mobile) })
     : t("citizenSettingsSecurity_otpToYourMobile");
   return (
-    <SettingsCard action={<CitizenSettingsSecurityAction />}>
+    <SettingsCard sectionTitle action={<CitizenSettingsSecurityAction />}>
       <SettingsRow label={t("citizenSettingsSecurity_signIn")}>
         {settings.passwordSetOn ? t("citizenSettingsSecurity_otpOrPassword") : otpTo}
       </SettingsRow>

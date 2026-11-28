@@ -14,7 +14,9 @@
  * backend's to hold (MDMS, as for order templates).
  */
 
-import { DETAILS_FORMAT, detailField, type DetailField } from "./detail-fields";
+import { plainText } from "@/lib/rich-text/plain-text";
+
+import { DETAILS_FORMAT, bracketsIn, detailField, type DetailField } from "./detail-fields";
 
 /** The mapping that says: no field — the filer writes this one. */
 export const FILER_WRITES = "__filer";
@@ -61,6 +63,56 @@ export function formatForFiler(format: DetailsFormat): string {
         return field ? `[${field.name}]` : whole;
       }),
   );
+}
+
+/* ───────────────────────── The list and its editor ──────────────────────── */
+
+/** The first words of a format, for the list (fix list A8: one simple list). */
+export function formatPreview(format: DetailsFormat, max = 140): string {
+  const words = plainText(format.html);
+  return words.length > max ? `${words.slice(0, max).trimEnd()}…` : words;
+}
+
+/** The case details a format fills in, by field name, in the order they appear, once each. */
+export function formatFieldNames(format: DetailsFormat): string[] {
+  const names: string[] = [];
+  for (const variable of bracketsIn(format.html)) {
+    const field = mappedField(format, variable);
+    if (field && !names.includes(field.name)) names.push(field.name);
+  }
+  return names;
+}
+
+/** The formats whose name or words hold the query, ignoring case and extra spaces. */
+export function searchFormats(
+  list: readonly DetailsFormat[],
+  query: string,
+): readonly DetailsFormat[] {
+  const q = query.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q) return list;
+  return list.filter((f) => `${f.name} ${plainText(f.html)}`.toLowerCase().includes(q));
+}
+
+export type FormatProblem = "nameMissing" | "textMissing";
+
+/** What stops a format being saved from the editor panel. */
+export function formatProblems(format: DetailsFormat): FormatProblem[] {
+  const problems: FormatProblem[] = [];
+  if (!format.name.trim()) problems.push("nameMissing");
+  if (!plainText(format.html)) problems.push("textMissing");
+  return problems;
+}
+
+/**
+ * The list with this format saved into it: added, or put in place of its old self. Made
+ * the default, it takes that from any other; at most one format is the default.
+ */
+export function withFormat(list: readonly DetailsFormat[], format: DetailsFormat): DetailsFormat[] {
+  const saved = { ...format, name: format.name.trim() };
+  const next = list.some((f) => f.id === saved.id)
+    ? list.map((f) => (f.id === saved.id ? saved : f))
+    : [...list, saved];
+  return saved.isDefault ? next.map((f) => ({ ...f, isDefault: f.id === saved.id })) : next;
 }
 
 /* ───────────────────────────── Store ───────────────────────────────── */
@@ -142,12 +194,7 @@ export function serverDetailsFormats(): readonly DetailsFormat[] {
 }
 
 export function saveDetailsFormat(format: DetailsFormat): void {
-  const list = readDetailsFormats();
-  write(
-    list.some((f) => f.id === format.id)
-      ? list.map((f) => (f.id === format.id ? format : f))
-      : [...list, format],
-  );
+  write(withFormat(readDetailsFormats(), format));
 }
 
 /** The default format, if one is set. */

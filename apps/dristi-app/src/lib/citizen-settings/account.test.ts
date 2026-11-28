@@ -200,7 +200,6 @@ test("pages that leave Settings are menu links, each to its own page", () => {
   const where = (links: typeof ADVOCATE_LINKS) => links.map((link) => [link.id, link.href]);
   assert.deepEqual(where(ADVOCATE_LINKS), [
     ["office", "/people"],
-    ["filing", "/filings/formats"],
     ["support", "/support"],
     ["terms", "/terms"],
     ["privacy", "/privacy"],
@@ -390,4 +389,14 @@ test("Account type goes once the account holds an advocate profile: the picker s
   assert.equal(both.includes("profile"), true);
   /* An old link to it lands on Profile. */
   assert.equal(settingsSectionFor("account-type", litigantSections(true)), "profile");
+});
+
+test("templates are a Settings section for the advocate and the clerk, not a link out", () => {
+  assert.equal(settingsSectionFor("templates", ADVOCATE_SECTIONS), "templates");
+  assert.equal(settingsSectionFor("templates", CLERK_SECTIONS), "templates");
+  assert.equal(settingsSectionFor("templates", LITIGANT_SECTIONS), "profile");
+  assert.equal(
+    ADVOCATE_LINKS.some((link) => link.href.includes("formats")),
+    false,
+  );
 });

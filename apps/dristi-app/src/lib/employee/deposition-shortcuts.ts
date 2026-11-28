@@ -16,6 +16,8 @@
  * court's: a court replaces it with its own.
  */
 
+import { plainText } from "@/lib/rich-text/plain-text";
+
 export type DepositionShortcut = {
   id: string;
   name: string;
@@ -123,19 +125,8 @@ export const SAMPLE_DEPOSITION_SHORTCUTS: readonly DepositionShortcut[] = Object
   ),
 ]);
 
-/** The words of some markup, one space between blocks — for the list and for search. */
-export function plainText(html: string): string {
-  return html
-    .replace(/<\/(p|div|li|tr)>/gi, " ")
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+/* Shared with the filing side's templates (`lib/rich-text/plain-text.ts`). */
+export { plainText };
 
 /**
  * A question typed as "Q: …" and its answer as "A: …" become the paragraphs the samples

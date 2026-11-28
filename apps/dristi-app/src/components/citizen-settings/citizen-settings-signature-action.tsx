@@ -36,7 +36,7 @@ export function CitizenSettingsSignatureAction() {
     <div className="flex items-center gap-2">
       {hasDsc ? (
         <>
-          <Button type="button" variant="outline" onClick={() => setSettingUp(true)}>
+          <Button type="button" onClick={() => setSettingUp(true)}>
             {t("citizenSettingsSignatureAction_replace")}
           </Button>
           <Button
@@ -53,7 +53,7 @@ export function CitizenSettingsSignatureAction() {
           </Button>
         </>
       ) : (
-        <Button type="button" variant="outline" onClick={() => setSettingUp(true)}>
+        <Button type="button" onClick={() => setSettingUp(true)}>
           {t("citizenSettingsSignatureAction_setUpDsc")}
         </Button>
       )}

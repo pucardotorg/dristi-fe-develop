@@ -23,8 +23,9 @@ export function ClerkSettingsProfile() {
   return (
     <>
       <SettingsCard
+        sectionTitle
         action={
-          <Button type="button" variant="outline" onClick={() => setEditing(true)}>
+          <Button type="button" onClick={() => setEditing(true)}>
             {t("clerkSettingsProfile_editAccountDetails")}
           </Button>
         }

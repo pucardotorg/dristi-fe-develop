@@ -82,6 +82,7 @@ export function SettingsIntegrations() {
         : t("settingsIntegrations_allRunning");
   return (
     <SettingsCard
+      sectionTitle
       note={
         checked
           ? t("settingsIntegrations_checkedAt", { time: formatCheckedTime(checked) })

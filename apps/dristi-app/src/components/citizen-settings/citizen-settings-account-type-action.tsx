@@ -27,7 +27,7 @@ export function CitizenSettingsAccountTypeAction() {
   return (
     <>
       {advocate.state === "none" ? (
-        <Button type="button" variant="outline" onClick={() => setRequesting(true)}>
+        <Button type="button" onClick={() => setRequesting(true)}>
           {t("citizenSettingsAccountTypeAction_requestAdvocateProfile")}
         </Button>
       ) : null}

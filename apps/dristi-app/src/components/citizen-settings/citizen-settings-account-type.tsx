@@ -29,7 +29,7 @@ export function CitizenSettingsAccountType() {
   const advocate = advocateProfileState(settings, advocateProfileAvailable);
 
   return (
-    <SettingsCard action={<CitizenSettingsAccountTypeAction />}>
+    <SettingsCard sectionTitle action={<CitizenSettingsAccountTypeAction />}>
       <SettingsRow label={t("citizenSettingsAccountType_profileInUse")}>
         {t("citizenSettingsAccountType_litigant")}
       </SettingsRow>

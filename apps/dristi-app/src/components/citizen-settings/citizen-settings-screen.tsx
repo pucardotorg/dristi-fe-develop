@@ -1,5 +1,6 @@
 "use client";
 
+import { SettingsSectionTitleContext } from "@/components/settings/settings-card";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -21,8 +22,9 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { TemplatesSection } from "@/components/filing/details-format-config";
 import { SettingsIntegrations } from "@/components/settings/settings-integrations";
-import { PAGE_GROUND, PAGE_GUTTER, PAGE_TITLE } from "@/components/shell/page-frame";
+import { PAGE_GROUND, PAGE_GUTTER } from "@/components/shell/page-frame";
 import { useProfile } from "@/components/shell/profile";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
@@ -85,12 +87,12 @@ const SECTION_ICON: Record<CitizenSettingsSectionId, LucideIcon> = {
   "clerk-office": Building2Icon,
   report: MessageSquareWarningIcon,
   integrations: ActivityIcon,
+  templates: FileTextIcon,
 };
 
 const LINK_ICON: Record<CitizenSettingsLinkId, LucideIcon> = {
   support: LifeBuoyIcon,
   office: Building2Icon,
-  filing: FileTextIcon,
   terms: ScaleIcon,
   privacy: LockKeyholeIcon,
 };
@@ -117,6 +119,7 @@ const SECTION_BODY: Record<
   /* Free legal aid is for a party without a lawyer, not for the lawyer. */
   report: (profile) => <CitizenSettingsReport legalAid={profile === "litigant"} />,
   integrations: () => <SettingsIntegrations />,
+  templates: () => <TemplatesSection />,
 };
 
 type CitizenSettingsScreenProps = {
@@ -150,8 +153,9 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
   return (
     // The citizen shell leaves the `<main>` landmark to each screen.
     <main className={cn("flex min-w-0 flex-1 flex-col gap-6", PAGE_GROUND, PAGE_GUTTER)}>
-      {/* No subtitle: the name is in the rail and the details are in Profile. */}
-      <h1 className={PAGE_TITLE}>{t("citizenSettingsScreen_settings")}</h1>
+      {/* Hidden: the top bar's breadcrumb already says Settings (owner, 2026-11-28). Kept
+          for screen readers, so the page still has its one top-level heading. */}
+      <h1 className="sr-only">{t("citizenSettingsScreen_settings")}</h1>
 
       {/* One hairline between the menu and the section and nothing else: the page keeps
           its one ground (fix list AL1b, D2). */}
@@ -257,21 +261,19 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
           aria-labelledby={CITIZEN_SETTINGS_HEADING_ID}
           className="flex min-w-0 flex-1 flex-col gap-6"
         >
-          {/* Nothing beside the heading: each action sits in the header of the card it
-              changes (fix list A13, D6). */}
-          <h2
-            id={CITIZEN_SETTINGS_HEADING_ID}
-            tabIndex={-1}
-            className="text-title-s font-semibold outline-none"
-          >
+          {/* The name shows in the first card's header, with that card's action (owner,
+              2026-11-28); this copy is for screen readers and for focus. */}
+          <h2 id={CITIZEN_SETTINGS_HEADING_ID} tabIndex={-1} className="sr-only">
             {t(SECTION_LABEL[current])}
           </h2>
-          {/* Integrations reads its own data; every other section shows the account's. */}
-          {current === "integrations" ? (
-            SECTION_BODY[current](profile)
-          ) : (
-            <CitizenSettingsLoadState>{SECTION_BODY[current](profile)}</CitizenSettingsLoadState>
-          )}
+          <SettingsSectionTitleContext.Provider value={t(SECTION_LABEL[current])}>
+            {/* Integrations reads its own data; every other section shows the account's. */}
+            {current === "integrations" ? (
+              SECTION_BODY[current](profile)
+            ) : (
+              <CitizenSettingsLoadState>{SECTION_BODY[current](profile)}</CitizenSettingsLoadState>
+            )}
+          </SettingsSectionTitleContext.Provider>
         </section>
       </div>
     </main>

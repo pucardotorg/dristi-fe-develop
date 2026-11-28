@@ -23,7 +23,7 @@ export function CitizenSettingsPreferences() {
   const [settings, update] = useCitizenAccountSettings();
   const emailOn = settings.emailUpdates && Boolean(profile.email);
   return (
-    <SettingsCard>
+    <SettingsCard sectionTitle>
       <SettingsControlRow title={t("citizenSettingsPreferences_language")}>
         <SettingsLanguageControl label={t("citizenSettingsPreferences_language")} />
       </SettingsControlRow>

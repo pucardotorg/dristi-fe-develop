@@ -24,7 +24,8 @@ export type CitizenSettingsSectionId =
   | "preferences"
   | "clerk-office"
   | "report"
-  | "integrations";
+  | "integrations"
+  | "templates";
 
 export type CitizenSettingsGroup = "account" | "work" | "help";
 
@@ -33,7 +34,7 @@ export type CitizenSettingsSection = {
   group: CitizenSettingsGroup;
 };
 
-export type CitizenSettingsLinkId = "office" | "filing" | "support" | "terms" | "privacy";
+export type CitizenSettingsLinkId = "office" | "support" | "terms" | "privacy";
 
 export type CitizenSettingsLink = {
   id: CitizenSettingsLinkId;
@@ -51,11 +52,11 @@ export const SECTION_LABEL: Record<CitizenSettingsSectionId, MessageKey> = {
   "clerk-office": "settingsSections_office",
   report: "settingsSections_reportAProblem",
   integrations: "settingsSections_integrations",
+  templates: "settingsSections_templatesAndShortcuts",
 };
 
 export const LINK_LABEL: Record<CitizenSettingsLinkId, MessageKey> = {
   office: "settingsSections_officeAndAccess",
-  filing: "settingsSections_filingDefaults",
   support: "settingsSections_support",
   terms: "settingsSections_termsOfUse",
   privacy: "settingsSections_privacyPolicy",
@@ -114,16 +115,20 @@ export const ADVOCATE_SECTIONS: readonly CitizenSettingsSection[] = [
   /* Whether the outside services filing runs on are up (owner, 2026-11-25; Anshumanth:
      advocates too): work tools, not help. */
   { id: "integrations", group: "work" },
+  /* One list of saved text, edited here and nowhere else, so Settings is its only front end
+     (owner, 2026-11-28; fix list A8). The filing box links here. */
+  { id: "templates", group: "work" },
 ];
 
 /**
- * The advocate's office and filing formats each live on their own page (OFC-10,
- * BLK-10a), so Settings links there without a count: a count would need an API of its
- * own (design review, 2026-11-20).
+ * The advocate's office lives on its own page (OFC-10), so Settings links there without a
+ * count: a count would need an API of its own (design review, 2026-11-20).
  */
+/** Where the filing side sends someone to edit templates: the Settings section. */
+export const TEMPLATES_SETTINGS_HREF = "/settings?section=templates";
+
 export const ADVOCATE_LINKS: readonly CitizenSettingsLink[] = [
   { id: "office", group: "work", href: "/people" },
-  { id: "filing", group: "work", href: "/filings/formats" },
   ...HELP_LINKS,
 ];
 
@@ -137,6 +142,8 @@ export const CLERK_SECTIONS: readonly CitizenSettingsSection[] = [
   { id: "security", group: "account" },
   { id: "preferences", group: "account" },
   { id: "clerk-office", group: "work" },
+  /* The clerk drafts filings too, and starts their additional details from these. */
+  { id: "templates", group: "work" },
   { id: "report", group: "help" },
 ];
 

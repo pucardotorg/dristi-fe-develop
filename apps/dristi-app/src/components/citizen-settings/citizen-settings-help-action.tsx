@@ -13,7 +13,7 @@ export function CitizenSettingsHelpAction() {
   const [reporting, setReporting] = React.useState(false);
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => setReporting(true)}>
+      <Button type="button" onClick={() => setReporting(true)}>
         {t("citizenSettingsHelpAction_reportAProblem")}
       </Button>
       <CitizenSettingsReportDialog open={reporting} onOpenChange={setReporting} />

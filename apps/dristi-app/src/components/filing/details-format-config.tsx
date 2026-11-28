@@ -48,27 +48,13 @@ export function TemplatesSection() {
 
   return (
     <>
-      {/* New template sits in the card's header, level with the section name, so it stays
-          at the top as the list grows; search is the list's first row (owner, 2026-11-28). */}
-      <SettingsCard
-        sectionTitle
-        action={
-          <Button
-            type="button"
-            onClick={() =>
-              setEditing({
-                format: { id: newFormatId(), name: "", html: "", mappings: {} },
-                isNew: true,
-              })
-            }
-          >
-            {t("detailsFormatConfig_newTemplate")}
-          </Button>
-        }
-      >
-        {formats.length > 0 ? (
-          <div className="pb-4">
-            <InputGroup>
+      {/* New template sits beside the search, at the top of the list, so it stays in reach
+          as the list grows; every other Settings card keeps its action at the bottom right
+          (owner, 2026-11-28). */}
+      <SettingsCard sectionTitle>
+        <div className="flex flex-wrap items-center gap-3 pb-4">
+          {formats.length > 0 ? (
+            <InputGroup className="min-w-0 flex-1 basis-64">
               <InputGroupAddon>
                 <SearchIcon aria-hidden />
               </InputGroupAddon>
@@ -80,8 +66,21 @@ export function TemplatesSection() {
                 aria-label={t("detailsFormatConfig_searchTemplates")}
               />
             </InputGroup>
+          ) : null}
+          <div className="ml-auto">
+            <Button
+              type="button"
+              onClick={() =>
+                setEditing({
+                  format: { id: newFormatId(), name: "", html: "", mappings: {} },
+                  isNew: true,
+                })
+              }
+            >
+              {t("detailsFormatConfig_newTemplate")}
+            </Button>
           </div>
-        ) : null}
+        </div>
         {formats.length === 0 ? (
           <p className="py-2 text-body-compact text-muted-foreground">
             {t("detailsFormatConfig_noTemplatesYet")}

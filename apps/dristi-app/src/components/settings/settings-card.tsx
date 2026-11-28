@@ -20,7 +20,10 @@ type SettingsCardProps = {
    */
   sectionTitle?: boolean;
   children: React.ReactNode;
-  /** What acts on the whole card: in the header, on the right, level with the title. */
+  /**
+   * What acts on the whole card: in its bottom-right corner, under the last row, with no
+   * band of its own (owner, 2026-11-28). The title and any note stay in the header.
+   */
   action?: React.ReactNode;
   /** A fact about the whole card, such as who holds it: under the title. */
   note?: React.ReactNode;
@@ -42,7 +45,7 @@ export function SettingsCard({
 }: SettingsCardProps) {
   const sectionName = React.useContext(SettingsSectionTitleContext);
   const shownSection = sectionTitle ? sectionName : null;
-  const hasHeader = Boolean(shownSection || title || action || note);
+  const hasHeader = Boolean(shownSection || title || note);
   return (
     <Card variant="raised" className={fill ? "flex-1" : undefined}>
       {hasHeader ? (
@@ -61,14 +64,18 @@ export function SettingsCard({
               </span>
             ) : null}
           </div>
-          {/* `empty:hidden`: an action with nothing to offer right now (a request waiting)
-              renders only its closed dialog, which leaves no gap behind. */}
-          <div className="flex shrink-0 flex-wrap items-center gap-2 empty:hidden">{action}</div>
         </div>
       ) : null}
       <CardContent className={cn("flex flex-col divide-y divide-hairline", fill && "flex-1")}>
         {children}
       </CardContent>
+      {action ? (
+        /* `empty:hidden`: an action with nothing to offer right now (a request waiting)
+           renders only its closed dialog, which leaves no gap behind. */
+        <div className="flex flex-wrap items-center justify-end gap-2 px-(--card-spacing) empty:hidden">
+          {action}
+        </div>
+      ) : null}
     </Card>
   );
 }

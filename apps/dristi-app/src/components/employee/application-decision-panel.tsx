@@ -108,8 +108,8 @@ function dateOfDay(day: string | undefined): Date | undefined {
  *   (pre-filled with the next hearing, `ALC-10`; the other party asked to object by
  *   default, `ALC-11`, `ALC-25`) or taken up now (`ALC-08`). A deferred review reads the
  *   same, with the date it was deferred to.
- * - **Pending decision, due** — Accept · Reject · Move date, the first chosen to start
- *   with so the control never reads as disabled (owner, 2026-11-30). Taken up today, the third is List for a date instead —
+ * - **Pending decision, due** — Accept · Reject · Move date, nothing chosen: a judgment
+ *   is never answered in advance. Taken up today, the third is List for a date instead —
  *   onboarding stays done (product, 2026-10-08).
  * - **Listed ahead** — it waits for its date; only the date can change (`ALC-15`).
  * - **Closed** — the order that closed it, and what happened when.
@@ -542,15 +542,14 @@ export function ApplicationDecisionPanel({
         </Button>
       ) : null;
     } else {
-      /* The first act is chosen to start with, so the control never reads as disabled and
-         the primary always names the act it does (owner, 2026-11-30, replacing "nothing
-         chosen in advance", 2026-10-14). Picking another changes the primary. */
+      /* A judgment, so nothing is chosen in advance, and there is no primary until it is
+         (owner, 2026-10-14; kept 2026-11-30). Unchosen, the options are drawn in full so
+         the control reads as a question, not as disabled (`Choices`). */
       const choices: Choice[] = [
         ...(mayDraft ? (["accept", "reject"] as const) : []),
         ...(mayAct ? [takenNow ? ("list" as const) : ("move" as const)] : []),
       ];
-      const choice =
-        panel.choice && choices.includes(panel.choice) ? panel.choice : (choices[0] ?? null);
+      const choice = panel.choice && choices.includes(panel.choice) ? panel.choice : null;
       body = (
         <>
           <div className="flex flex-col gap-4">
@@ -754,7 +753,13 @@ function Choices({
       className="w-full [&>*]:flex-1 [&>*>span]:w-full"
     >
       {choices.map((choice) => (
-        <SegmentedControlItem key={choice} value={choice} className="flex-1">
+        <SegmentedControlItem
+          key={choice}
+          value={choice}
+          /* Nothing chosen yet: every option in full ink, so an open question never reads
+             as a disabled control (the DS mutes unselected segments beside a selected one). */
+          className={cn("flex-1", !value && "text-foreground")}
+        >
           {translateText(t, CHOICE_LABEL[choice])}
         </SegmentedControlItem>
       ))}

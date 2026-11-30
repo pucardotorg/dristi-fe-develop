@@ -122,6 +122,8 @@ type Props = {
 };
 
 const PAD_END_MIN = 24;
+/** Documents drawn at once on opening, before any is near the view. */
+const EAGER = 3;
 
 export function LinkedDocumentViewer({
   documents,
@@ -153,6 +155,20 @@ export function LinkedDocumentViewer({
   const [views, setViews] = React.useState<Record<string, "pdf" | "data">>({});
   /* Pages of each paged document, and the page being read in the current one. */
   const [pageCounts, setPageCounts] = React.useState<Record<string, number>>({});
+  /* Documents whose paper is drawn. A long run (a case file) draws a paper only as it
+     nears the view, each held at a sheet's shape until then, so opening it never fetches
+     every file at once. Once drawn, a paper stays. The first few and the one opened on are
+     drawn from the start. */
+  const [drawn, setDrawn] = React.useState<ReadonlySet<string>>(
+    () =>
+      new Set([
+        ...documents.slice(0, EAGER).map((doc) => doc.id),
+        ...(initialId ? [initialId] : []),
+      ]),
+  );
+  const draw = React.useCallback((ids: string[]) => {
+    setDrawn((old) => (ids.every((id) => old.has(id)) ? old : new Set([...old, ...ids])));
+  }, []);
   const [page, setPage] = React.useState(1);
 
   const runName = main ? fullName(main) : "";
@@ -282,9 +298,19 @@ export function LinkedDocumentViewer({
   }, [follow]);
 
   function releaseJump() {
-    if (jumpLock.current) {
-      window.clearTimeout(jumpLock.current.timer);
+    const lock = jumpLock.current;
+    if (lock) {
+      window.clearTimeout(lock.timer);
       jumpLock.current = null;
+      /* Papers drawn on the way may have changed heights above the target: land on it. */
+      const well = wellRef.current;
+      const section = well?.querySelector<HTMLElement>(
+        `[data-run-section="${CSS.escape(lock.id)}"]`,
+      );
+      if (well && section) {
+        const top = Math.min(well.scrollHeight - well.clientHeight, section.offsetTop);
+        if (Math.abs(well.scrollTop - top) > 2) well.scrollTop = top;
+      }
     }
     follow();
   }
@@ -295,6 +321,7 @@ export function LinkedDocumentViewer({
       const doc = documents.find((item) => item.id === id);
       const section = well?.querySelector<HTMLElement>(`[data-run-section="${CSS.escape(id)}"]`);
       if (!well || !doc || !section) return;
+      draw([id]);
       const top = Math.min(well.scrollHeight - well.clientHeight, section.offsetTop);
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const smooth = options.smooth !== false && !reduced && Math.abs(well.scrollTop - top) > 2;
@@ -317,6 +344,25 @@ export function LinkedDocumentViewer({
   );
 
   React.useImperativeHandle(ref, () => ({ jumpTo: (id: string) => jumpTo(id) }), [jumpTo]);
+
+  /* Draw papers as they near the view: within a screen and a half of it. */
+  React.useEffect(() => {
+    const well = wellRef.current;
+    if (!well) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const ids = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) =>
+            entry.target instanceof HTMLElement ? (entry.target.dataset.runSection ?? "") : "",
+          );
+        if (ids.length) draw(ids);
+      },
+      { root: well, rootMargin: "150% 0px" },
+    );
+    well.querySelectorAll("[data-run-section]").forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, [documents, draw]);
 
   /* Expand opens on the document that was being read — once the run is laid out far
      enough (its end padding in place) for that document to reach the top. */
@@ -648,6 +694,7 @@ export function LinkedDocumentViewer({
                   zoom={zoom}
                   view={doc.data ? (views[doc.id] ?? "pdf") : "pdf"}
                   pages={pageCounts[doc.id]}
+                  drawn={drawn.has(doc.id)}
                   linkedCount={documents.length - 1}
                   contentsOpen={contentsOpen}
                   onOpenContents={
@@ -739,6 +786,7 @@ function RunSection({
   zoom,
   view,
   pages,
+  drawn,
   linkedCount,
   contentsOpen,
   onOpenContents,
@@ -750,6 +798,8 @@ function RunSection({
   view: "pdf" | "data";
   /** A paged document's page count, once its pages are laid out. */
   pages?: number;
+  /** Near enough the view to draw its paper; until then a blank sheet holds its place. */
+  drawn: boolean;
   linkedCount: number;
   contentsOpen: boolean;
   onOpenContents?: () => void;
@@ -832,6 +882,12 @@ function RunSection({
       >
         {doc.missing ? (
           <MissingPaper />
+        ) : !drawn ? (
+          <div
+            aria-hidden
+            className="aspect-[1/1.414] w-full max-w-3xl shrink-0 rounded-md bg-paper ring-1 ring-hairline"
+            style={{ zoom }}
+          />
         ) : (
           /* One sheet resting on the well: a hairline edge, and the raised shadow with the
              overlay's soft fall under it, so it lifts off the well without floating like a

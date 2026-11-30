@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ActivityIcon,
   ArrowUpRightIcon,
+  FileTextIcon,
   KeyboardIcon,
   LandmarkIcon,
   LifeBuoyIcon,
@@ -45,6 +46,8 @@ import { CourtSettingsReport } from "./court-settings-report";
 import { CourtSettingsPreferences } from "./court-settings-preferences";
 import { CourtSettingsProfile } from "./court-settings-profile";
 import { CourtSettingsSecurity } from "./court-settings-security";
+import { TemplatesSettingsSection } from "@/components/templates/templates-settings-section";
+
 import { CourtSettingsShortcuts } from "./court-settings-shortcuts";
 import { CourtSettingsSignature } from "./court-settings-signature";
 
@@ -53,6 +56,7 @@ const SECTION_ICON: Record<CourtSettingsSectionId, LucideIcon> = {
   courtrooms: LandmarkIcon,
   security: ShieldCheckIcon,
   signature: PenLineIcon,
+  templates: FileTextIcon,
   preferences: SlidersHorizontalIcon,
   shortcuts: KeyboardIcon,
   report: MessageSquareWarningIcon,
@@ -84,6 +88,7 @@ const SECTION_BODY: Record<CourtSettingsSectionId, () => React.ReactNode> = {
     </CourtSettingsLoadState>
   ),
   preferences: () => <CourtSettingsPreferences />,
+  templates: () => <TemplatesSettingsSection places={["order", "statement"]} />,
   shortcuts: () => <CourtSettingsShortcuts />,
   report: () => (
     <CourtSettingsLoadState>

@@ -3,28 +3,18 @@
 import * as React from "react";
 
 import type { RichTextSuggestion } from "@/components/cases/rich-text-field";
-import { ShortcutsPanel } from "@/components/employee/shortcuts-panel";
-import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
+import { onOwnLayer } from "@/components/chrome/discard-guard";
+import { TemplatesPanel } from "@/components/templates/templates-panel";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  addOrderShortcut,
   matchOrderShortcuts,
   readOrderShortcuts,
-  removeOrderShortcut,
   serverOrderShortcuts,
-  shortcutHtml,
   shortcutInsertion,
-  shortcutNameTaken,
   subscribeToOrderShortcuts,
-  updateOrderShortcut,
   type OrderShortcut,
 } from "@/lib/employee/order-shortcuts";
+import type { Template, TemplatePlace } from "@/lib/templates/types";
 import { useTranslations } from "next-intl";
 
 export function useOrderShortcuts(): readonly OrderShortcut[] {
@@ -62,67 +52,63 @@ export function useShortcutSuggestion(): RichTextSuggestion {
 }
 
 /**
- * Shortcuts — a name and the text it stands for (owner, 2026-10-14) — in the panel
- * Recorded statements uses (owner, 2026-10-28): the list on the left with Insert, the
- * form beside it.
- *
- * The text is the order page's own rich text field, not a textarea (owner, 2026-10-16),
- * so a shortcut can carry paragraphs, bold, lists and tables — whole orders, not only
- * phrases — with the page's breath between paragraphs, so it reads here as it will there.
+ * The order screen's Templates window: the same templates list as Settings › Templates
+ * (one component, two doors; SHC-05), plus Insert for an order template. Editing opens
+ * the list's own side panel, which asks before discarding; the window itself is a view,
+ * so a click outside closes it.
  */
-export function OrderShortcutsDialog({
+export function OrderTemplatesDialog({
   open,
   onOpenChange,
   onInsert,
+  initialPlace = "order",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Put this one in the order and go back to it. Settings, with no order open, has none. */
-  onInsert?: (entry: OrderShortcut) => void;
+  /** Put this one in the text and go back to it. */
+  onInsert: (template: Template) => void;
+  /** The tab it opens on: Statements when opened from Record statements. */
+  initialPlace?: TemplatePlace;
 }) {
   const t = useTranslations();
-  const shortcuts = useOrderShortcuts();
-  /* A shortcut being written or changed and not saved: Escape or ✕ asks first. A click
-     outside closes it — the inventory lists Shortcuts as a view (stakeholders, 2–3 Nov
-     2026). The panel unmounts with the window, so it starts clean each time. */
-  const [entered, setEntered] = React.useState(false);
-  const guard = useDiscardGuard(open && entered, () => {
-    setEntered(false);
-    onOpenChange(false);
-  });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* Side by side from md, each pane scrolling on its own; stacked below, the
-          window scrolls. */}
       <DialogContent
-        className="flex max-h-[90svh] flex-col gap-6 overflow-y-auto sm:max-w-3xl md:max-w-5xl md:overflow-hidden"
-        {...guard.contentProps}
+        aria-describedby={undefined}
+        className="flex max-h-[90svh] flex-col gap-4 overflow-hidden sm:max-w-3xl md:max-w-5xl"
+        onInteractOutside={(event) => {
+          /* The editor and the delete question open over the window; working in them is
+             not a click outside it. */
+          if (onOwnLayer(event.target) || isOverlayOfList(event.target)) event.preventDefault();
+        }}
       >
-        <DialogHeader>
-          <DialogTitle>{t("orderShortcutsDialog_shortcuts")}</DialogTitle>
-          <DialogDescription>
-            {t.rich("orderShortcutsDialog_inTheOrderTypeToList", {
-              kbd: (chunks) => <kbd className="font-mono">{chunks}</kbd>,
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <ShortcutsPanel
-          shortcuts={shortcuts}
-          htmlOf={shortcutHtml}
-          nameTaken={(name, except) => shortcutNameTaken(shortcuts, name, except)}
-          onSave={(id, name, text) => {
-            const body = { text: text.text, html: text.html };
-            if (id) updateOrderShortcut(id, { name, ...body });
-            else addOrderShortcut(name, body);
-          }}
-          onRemove={removeOrderShortcut}
-          onInsert={onInsert}
-          tables
-          textClassName="[&_[data-slot=input-group-control]]:min-h-80 [&_[data-slot=input-group-control]>*+*]:mt-4"
-          onEntered={setEntered}
+        <TemplatesPanel
+          places={["order", "statement"]}
+          initialPlace={initialPlace}
+          insert={{ place: initialPlace, onInsert }}
+          frame={(body, newButton) => (
+            <>
+              {/* The title and “New … template” share the header, as in Settings; the
+                  close button keeps the corner. */}
+              <DialogHeader className="flex-row items-center justify-between gap-3 pr-10">
+                <DialogTitle>{t("orderShortcutsDialog_shortcuts")}</DialogTitle>
+                {newButton}
+              </DialogHeader>
+              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">{body}</div>
+            </>
+          )}
         />
-        <DiscardQuestion guard={guard} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A press inside the list's editor panel or its delete question. */
+function isOverlayOfList(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(
+      '[data-slot="sheet-content"], [data-slot="sheet-overlay"], [data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"]',
+    ) !== null
   );
 }

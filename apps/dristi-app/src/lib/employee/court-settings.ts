@@ -24,6 +24,7 @@ export type CourtSettingsSectionId =
   | "courtrooms"
   | "security"
   | "signature"
+  | "templates"
   | "shortcuts"
   | "preferences"
   | "report"
@@ -57,6 +58,9 @@ const SECTIONS: readonly CourtSettingsSection[] = [
   { id: "signature", group: "account", label: "courtSettings_digitalSignature" },
   /* Language and email updates: one setting each, so one section (owner, 2026-11-20). */
   { id: "preferences", group: "account", label: "courtSettings_preferences" },
+  /* Templates are managed here and in the order screen's window (one list, two doors;
+     templates PRD v2.8, SHC-05). Keyboard shortcuts stay a list of their own. */
+  { id: "templates", group: "work", label: "courtSettings_templates" },
   { id: "shortcuts", group: "work", label: "courtSettings_shortcuts" },
   /* Whether the outside services the day's work runs on are up (owner, 2026-11-25): work
      tools, not help, so beside Shortcuts. */
@@ -177,7 +181,7 @@ export function seatSigns(seat: CourtRole, court: CourtId): boolean {
   return holdsAny(seat, court, SIGNING_ROLES);
 }
 
-/** Whether this seat writes orders and statements, where text shortcuts are used. */
+/** Whether this seat writes orders and statements, where templates are used. */
 export function seatWritesOrders(seat: CourtRole, court: CourtId): boolean {
   return rolesOf(seat, court).includes("order-drafter");
 }
@@ -187,7 +191,11 @@ export function courtSettingsSections(
   seat: CourtRole,
   court: CourtId,
 ): readonly CourtSettingsSection[] {
-  return SECTIONS.filter((section) => section.id !== "signature" || seatSigns(seat, court));
+  return SECTIONS.filter(
+    (section) =>
+      (section.id !== "signature" || seatSigns(seat, court)) &&
+      (section.id !== "templates" || seatWritesOrders(seat, court)),
+  );
 }
 
 /**

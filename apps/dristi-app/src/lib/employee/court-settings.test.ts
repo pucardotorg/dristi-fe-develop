@@ -20,6 +20,14 @@ test("seats that sign get Digital signature; the rest do not", () => {
   }
 });
 
+test("only seats that write orders and statements get Templates", () => {
+  assert.ok(ids(courtSettingsSections("typist", "kerala")).includes("templates"));
+  assert.ok(ids(courtSettingsSections("bench-clerk", "kerala")).includes("templates"));
+  for (const seat of ["scrutiny-officer", "post-officer"] as const) {
+    assert.ok(!ids(courtSettingsSections(seat, "kerala")).includes("templates"), seat);
+  }
+});
+
 test("every seat keeps the other seven sections, in menu order", () => {
   assert.deepEqual(ids(courtSettingsSections("post-officer", "kerala")), [
     "profile",
@@ -67,6 +75,7 @@ test("what a seat is offered follows its state's roles, not its title", () => {
 test("an unknown or unavailable section falls back to the first", () => {
   const typist = courtSettingsSections("typist", "kerala");
   assert.equal(courtSettingsSectionFor("shortcuts", typist), "shortcuts");
+  assert.equal(courtSettingsSectionFor("templates", typist), "templates");
   assert.equal(courtSettingsSectionFor("signature", typist), "profile");
   assert.equal(courtSettingsSectionFor(undefined, typist), "profile");
   assert.equal(courtSettingsSectionFor("nonsense", typist), "profile");

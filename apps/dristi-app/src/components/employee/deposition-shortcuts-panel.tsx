@@ -3,20 +3,13 @@
 import * as React from "react";
 
 import type { RichTextSuggestion } from "@/components/cases/rich-text-field";
-import { ShortcutsPanel } from "@/components/employee/shortcuts-panel";
 import {
-  addDepositionShortcut,
-  depositionShortcutNameTaken,
-  isExaminationShortcut,
   matchDepositionShortcuts,
   readDepositionShortcuts,
-  removeDepositionShortcut,
   serverDepositionShortcuts,
   subscribeToDepositionShortcuts,
-  updateDepositionShortcut,
   type DepositionShortcut,
 } from "@/lib/employee/deposition-shortcuts";
-import { useTranslations } from "next-intl";
 
 export function useDepositionShortcuts(): readonly DepositionShortcut[] {
   return React.useSyncExternalStore(
@@ -49,40 +42,5 @@ export function useDepositionSuggestion(kind: "deposition" | "examination"): Ric
       },
     }),
     [shortcuts, kind],
-  );
-}
-
-/**
- * The statements' shortcuts in the shared panel. What is being recorded decides which
- * come first, the 351 questions in an examination.
- */
-export function DepositionShortcutsPanel({
-  kind,
-  onInsert,
-}: {
-  kind: "deposition" | "examination";
-  /** Put this one in the text and go back to it. Settings, with no statement open, has none. */
-  onInsert?: (entry: DepositionShortcut) => void;
-}) {
-  const t = useTranslations();
-  const shortcuts = useDepositionShortcuts();
-  const listed = [...shortcuts].sort(
-    (a, b) =>
-      Number(isExaminationShortcut(a) !== (kind === "examination")) -
-      Number(isExaminationShortcut(b) !== (kind === "examination")),
-  );
-  return (
-    <ShortcutsPanel
-      shortcuts={listed}
-      htmlOf={(entry) => entry.html}
-      nameTaken={(name, except) => depositionShortcutNameTaken(shortcuts, name, except)}
-      onSave={(id, name, text) => {
-        if (id) updateDepositionShortcut(id, name, text.html);
-        else addDepositionShortcut(name, text.html);
-      }}
-      onRemove={removeDepositionShortcut}
-      onInsert={onInsert}
-      textHint={<>{t("depositionShortcutsPanel_startALineWithQFor")}</>}
-    />
   );
 }

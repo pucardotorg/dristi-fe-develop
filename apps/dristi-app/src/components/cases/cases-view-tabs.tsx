@@ -53,7 +53,15 @@ export function CasesViewTabs({
       <div className={cn(STRIP_ROW, stripClassName)}>
         <TabsList variant="line" aria-label={t("casesViewTabs_whichCases")} className={STRIP_LIST}>
           {VIEWS.map((item) => (
-            <TabsTrigger key={item.value} value={item.value} className={STRIP_TRIGGER}>
+            <TabsTrigger
+              key={item.value}
+              value={item.value}
+              // Under `md` (phones, an iPad mini held upright at 744) the two tabs
+              // share the row, so neither sits small in a wide empty line; wider
+              // screens, upright iPad Air and Pro included, keep the case page's
+              // own widths (owner, Nov 30).
+              className={cn(STRIP_TRIGGER, "flex-1 md:flex-none")}
+            >
               {/* One message with the count in it (localization rule 4); the tag
                   keeps the count lighter than the name, as on the people tabs. */}
               {t.rich(item.label, {

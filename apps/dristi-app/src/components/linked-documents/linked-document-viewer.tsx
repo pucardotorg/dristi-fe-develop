@@ -16,15 +16,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Separator } from "@/components/ui/separator";
@@ -88,6 +80,12 @@ export type ViewerDocument = RunEntry & {
   /** Save this document; without it, Download is off while it is the one being read. */
   onDownload?: () => void;
   /**
+   * What this screen lets you do with this document — Link to order, Mark as evidence,
+   * Sign. Shown in the toolbar while it is the one being read, beside Download, so every
+   * surface keeps the same viewer and one place for acts on a document.
+   */
+  actions?: React.ReactNode;
+  /**
    * The content lays out its own page sheets, each marked `data-run-page` (a stored PDF,
    * `PdfPages`): the viewer then counts its pages and follows the one you are on. Without
    * it, the content is one sheet.
@@ -108,13 +106,17 @@ type Props = {
    * main then opens straight onto its paper, with no header card repeating that name.
    */
   mainNamed?: boolean;
-  /** Open on this document rather than the main (Expand opens where you were). */
+  /** Open on this document, and this page of it (a link straight to a page). */
   initialId?: string;
-  /** Inside Expand already: no Expand button of its own. */
-  expanded?: boolean;
+  initialPage?: number;
   /**
-   * The frame can give the viewer more room itself (fold a side column away): Expand
-   * becomes a toggle it answers. Without it, Expand opens the run in a dialog of its own.
+   * Where the reader is, each time the document or page changes — for a screen that keeps
+   * it in its URL, so a link opens on the same page.
+   */
+  onPositionChange?: (position: { id: string; page: number }) => void;
+  /**
+   * Expand gives the viewer the room beside it: the screen folds its side column away and
+   * answers the toggle. A screen with nothing beside the viewer has no Expand.
    */
   expand?: { expanded: boolean; onToggle: () => void };
   /** Scroll the viewer from outside it — a fact that names a linked document. */
@@ -130,7 +132,8 @@ export function LinkedDocumentViewer({
   className,
   mainNamed,
   initialId,
-  expanded,
+  initialPage,
+  onPositionChange,
   expand,
   ref,
 }: Props) {
@@ -364,21 +367,46 @@ export function LinkedDocumentViewer({
     return () => observer.disconnect();
   }, [documents, draw]);
 
-  /* Expand opens on the document that was being read — once the run is laid out far
-     enough (its end padding in place) for that document to reach the top. */
-  const pendingInitial = React.useRef(initialId && initialId !== main?.id ? initialId : null);
+  /* Open where a link says: on its document once the run is laid out far enough (its end
+     padding in place) for it to reach the top, then on its page once that page exists. */
+  const pendingInitial = React.useRef(
+    initialId && documents.some((doc) => doc.id === initialId)
+      ? { id: initialId, page: initialPage ?? 1, landed: initialId === main?.id }
+      : null,
+  );
   React.useLayoutEffect(() => {
-    const id = pendingInitial.current;
+    const pending = pendingInitial.current;
     const well = wellRef.current;
-    if (!id || !well) return;
-    const section = well.querySelector<HTMLElement>(`[data-run-section="${CSS.escape(id)}"]`);
-    if (!section || well.scrollHeight - well.clientHeight < section.offsetTop - 1) return;
+    if (!pending || !well) return;
+    const section = well.querySelector<HTMLElement>(
+      `[data-run-section="${CSS.escape(pending.id)}"]`,
+    );
+    if (!section) return;
+    if (!pending.landed) {
+      if (well.scrollHeight - well.clientHeight < section.offsetTop - 1) return;
+      pending.landed = true;
+      jumpTo(pending.id, { smooth: false, announce: false });
+    }
+    if (pending.page <= 1) {
+      pendingInitial.current = null;
+      return;
+    }
+    if (section.querySelectorAll("[data-run-page]").length < pending.page) return;
     pendingInitial.current = null;
-    jumpTo(id, { smooth: false, announce: false });
+    jumpToPage(pending.id, pending.page, false);
   });
 
+  /* Tell the screen where the reader is, once per change of document or page. */
+  const reportPosition = React.useEffectEvent((id: string, at: number) =>
+    onPositionChange?.({ id, page: at }),
+  );
+  React.useEffect(() => {
+    if (pendingInitial.current) return;
+    reportPosition(current, page);
+  }, [current, page]);
+
   /* A page of a paged document to the top of the well, under its stuck line. */
-  function jumpToPage(id: string, number: number) {
+  function jumpToPage(id: string, number: number, smooth = true) {
     const well = wellRef.current;
     const section = well?.querySelector<HTMLElement>(`[data-run-section="${CSS.escape(id)}"]`);
     const sheets = section?.querySelectorAll<HTMLElement>("[data-run-page]");
@@ -392,7 +420,7 @@ export function LinkedDocumentViewer({
       (divider?.offsetHeight ?? 0) -
       8;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    well.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
+    well.scrollTo({ top, behavior: smooth && !reduced ? "smooth" : "auto" });
     setPage(number);
   }
 
@@ -633,14 +661,10 @@ export function LinkedDocumentViewer({
             >
               {expand.expanded ? <Minimize2Icon aria-hidden /> : <Maximize2Icon aria-hidden />}
             </ToolButton>
-          ) : expanded ? null : (
-            <ExpandDialog
-              documents={documents}
-              current={current}
-              title={runName}
-              label={t("linkedDocuments_expand")}
-            />
-          )}
+          ) : null}
+          {reading?.actions ? (
+            <div className="flex shrink-0 items-center gap-1">{reading.actions}</div>
+          ) : null}
           <ToolButton
             label={t("linkedDocuments_downloadName", {
               name: reading ? fullName(reading) : "",
@@ -1208,59 +1232,6 @@ function ToolButton({
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
-  );
-}
-
-/**
- * The same run near the size of the window, opened where you were. A dialog over the
- * dialog, as Full view is elsewhere: Escape closes it and leaves the one behind open.
- */
-function ExpandDialog({
-  documents,
-  current,
-  title,
-  label,
-}: {
-  documents: ViewerDocument[];
-  current: string;
-  title: string;
-  label: string;
-}) {
-  return (
-    <Dialog>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DialogTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={label}
-              className="shrink-0"
-            >
-              <Maximize2Icon aria-hidden />
-            </Button>
-          </DialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
-      </Tooltip>
-      <FlowDialogContent
-        outsideCloses
-        className="flex h-[92svh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[calc(100%-4rem)]"
-      >
-        <DialogHeader className="shrink-0 border-b border-hairline px-6 py-4 pr-16">
-          <DialogTitle className="truncate text-body font-semibold">{title}</DialogTitle>
-          <DialogDescription className="sr-only">{label}</DialogDescription>
-        </DialogHeader>
-        <LinkedDocumentViewer
-          documents={documents}
-          mainNamed
-          expanded
-          initialId={current}
-          className="min-h-0 flex-1"
-        />
-      </FlowDialogContent>
-    </Dialog>
   );
 }
 

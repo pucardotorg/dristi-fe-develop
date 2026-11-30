@@ -210,7 +210,8 @@ export function currentAt(sections: SectionBox[], scrollTop: number): string | n
  */
 export const ZOOM_FIT = 1;
 export const ZOOM_MIN = 0.5;
-export const ZOOM_MAX = 2;
+/** The same range as the product's PDF viewer, so zoom means the same in both. */
+export const ZOOM_MAX = 3;
 export const ZOOM_STEP = 0.25;
 
 export function clampZoom(zoom: number): number {

@@ -240,7 +240,7 @@ export function CasesFiltersButton({
         <Button
           variant="outline"
           data-toolbar-action
-          className={"shrink-0 gap-0 duration-300 " + (compact ? "px-2.5" : "px-4")}
+          className={"shrink-0 gap-0 duration-300 " + (compact ? "min-w-10 px-2.5" : "px-4")}
           aria-label={`Filters${applied ? `, ${applied} applied` : ""}`}
         >
           <SlidersHorizontalIcon aria-hidden />

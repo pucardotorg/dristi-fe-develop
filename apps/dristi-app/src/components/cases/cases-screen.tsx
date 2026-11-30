@@ -508,9 +508,9 @@ function CasesToolbar({
   return (
     <div
       className={
-        // Three children: what the list is, its actions, its search. Phone: a
-        // column, search before actions. `sm` up: one line, heading left,
-        // actions then search right.
+        // What the list is, then its actions and search as one group. Phone: a
+        // column, search before actions. `sm` up: one line, heading left, the
+        // group right.
         "flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center " +
         (compact ? "sm:flex-nowrap " : "sm:flex-wrap ") +
         SIDE_PANEL_PUSH
@@ -524,87 +524,107 @@ function CasesToolbar({
           Showing {matched} of {total} {total === 1 ? "case" : "cases"}
         </p>
       </div>
+      {/* Share, Columns, Filters and the search are one group, 8px apart, so the
+          search sits as close to Filters as the buttons sit to each other, and the
+          count keeps the bar's 16px before it (owner, Nov 30). On a phone the group
+          dissolves (`contents`) so the search keeps its own line above the buttons. */}
       <div
         className={
-          "flex min-w-0 items-center gap-2 max-sm:order-3 sm:ml-auto sm:justify-end " +
-          (compact ? "flex-nowrap" : "flex-wrap") +
-          // Below `sm`: search on its own line first, then Share access and
-          // Filters splitting the next one. Wrapped left, they read as dropped.
-          " max-sm:[&>[data-toolbar-action]]:flex-1"
+          "contents sm:ml-auto sm:flex sm:min-w-0 sm:items-center sm:justify-end sm:gap-2 " +
+          (compact ? "sm:flex-nowrap" : "sm:flex-wrap")
         }
       >
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              disabled={selectedCount === 0}
-              onClick={onShare}
-              data-toolbar-action
-              className={"relative shrink-0 gap-0 duration-300 " + (compact ? "px-2.5" : "px-4")}
-              aria-label={`Share access${selectedCount ? `, ${selectedCount} selected` : ""}`}
-            >
-              <Share2Icon aria-hidden />
-              <CollapsibleLabel show={!compact}>
-                {t("casesCasesScreen_shareAccess")}
-              </CollapsibleLabel>
-              {selectedCount ? (
-                <span className="ms-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-caption font-medium tabular-nums text-primary-foreground">
-                  {selectedCount}
-                </span>
-              ) : null}
-            </Button>
-          </TooltipTrigger>
-          {/* The name only needs a tooltip while the label is collapsed. */}
-          {compact ? <TooltipContent>{t("casesCasesScreen_shareAccess")}</TooltipContent> : null}
-        </Tooltip>
-        {/* Columns belong to the table. The cards below `md` have one designed
+        <div
+          className={
+            "flex min-w-0 items-center gap-2 max-sm:order-3 sm:justify-end " +
+            // On one line the buttons keep their width and the search gives way;
+            // shrunk, this right-aligned row pushed its buttons over the count.
+            (compact ? "flex-nowrap sm:shrink-0" : "flex-wrap") +
+            // Below `sm`: search on its own line first, then Share access and
+            // Filters splitting the next one. Wrapped left, they read as dropped.
+            " max-sm:[&>[data-toolbar-action]]:flex-1"
+          }
+        >
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {/* Icon only, the button keeps the 40px touch floor (DS ACCESSIBILITY
+                  §8); px-2.5 alone made it 38 wide. A count badge widens it. */}
+              <Button
+                variant="outline"
+                disabled={selectedCount === 0}
+                onClick={onShare}
+                data-toolbar-action
+                className={
+                  "relative shrink-0 gap-0 duration-300 " + (compact ? "min-w-10 px-2.5" : "px-4")
+                }
+                aria-label={`Share access${selectedCount ? `, ${selectedCount} selected` : ""}`}
+              >
+                <Share2Icon aria-hidden />
+                <CollapsibleLabel show={!compact}>
+                  {t("casesCasesScreen_shareAccess")}
+                </CollapsibleLabel>
+                {selectedCount ? (
+                  <span className="ms-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-caption font-medium tabular-nums text-primary-foreground">
+                    {selectedCount}
+                  </span>
+                ) : null}
+              </Button>
+            </TooltipTrigger>
+            {/* The name only needs a tooltip while the label is collapsed. */}
+            {compact ? <TooltipContent>{t("casesCasesScreen_shareAccess")}</TooltipContent> : null}
+          </Tooltip>
+          {/* Columns belong to the table. The cards below `md` have one designed
             shape, so the control that would do nothing there is not offered. */}
-        <div className={TABLE_ONLY}>
-          <CasesTableColumnsMenu compact={compact} />
+          <div className={TABLE_ONLY}>
+            <CasesTableColumnsMenu compact={compact} />
+          </div>
+          <CasesFiltersButton
+            query={query}
+            cases={cases}
+            totals={totals}
+            onApply={onApply}
+            compact={compact}
+          />
         </div>
-        <CasesFiltersButton
-          query={query}
-          cases={cases}
-          totals={totals}
-          onApply={onApply}
-          compact={compact}
-        />
-      </div>
-      {/* Compact: the toolbar lives inside the card's p-6, so its right edge sits a
+        {/* Compact: the toolbar lives inside the card's p-6, so its right edge sits a
           padding-width in from Join a case (which is in the outer header). Pull the
           search out by that 6 so its right edge lands on the same vertical plane as
           Join (owner, Sept 11), and ease the width so it grows back with everything
           else. Only the search moves; the icons stay packed to its left. */}
-      <div
-        className={
-          "min-w-0 transition-[width,margin] duration-300 ease-out max-sm:order-2 " +
-          (squeezed
-            ? "-mr-6 w-44"
-            : upright
-              ? "w-48 min-w-28 shrink"
-              : "w-full sm:w-72 lg:w-52 xl:w-72")
-        }
-      >
-        <Label htmlFor="cases-search" className="sr-only">
-          {t("casesCasesScreen_searchCases")}
-        </Label>
-        <InputGroup>
-          <InputGroupAddon>
-            <SearchIcon aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            id="cases-search"
-            type="search"
-            autoComplete="off"
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            // Short enough to read whole in the narrower box the toolbar gets on a
-            // tablet on its side; the magnifier already says "search".
-            placeholder={
-              compact ? t("casesCasesScreen_search") : t("casesCasesScreen_caseNameOrNumber")
-            }
-          />
-        </InputGroup>
+        <div
+          className={
+            "min-w-0 transition-[width,margin] duration-300 ease-out max-sm:order-2 " +
+            (squeezed
+              ? "-mr-6 w-44"
+              : upright
+                ? // 160px, and down to 96px when a long count needs the room: with
+                  // the menu open on an upright iPad mini, "Showing 1,180 of 1,180
+                  // cases" still fits beside the buttons (owner, Nov 30).
+                  "w-40 min-w-24 shrink"
+                : "w-full sm:w-72 lg:w-52 xl:w-72")
+          }
+        >
+          <Label htmlFor="cases-search" className="sr-only">
+            {t("casesCasesScreen_searchCases")}
+          </Label>
+          <InputGroup>
+            <InputGroupAddon>
+              <SearchIcon aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
+              id="cases-search"
+              type="search"
+              autoComplete="off"
+              value={search}
+              onChange={(event) => onSearchChange(event.target.value)}
+              // Short enough to read whole in the narrower box the toolbar gets on a
+              // tablet on its side; the magnifier already says "search".
+              placeholder={
+                compact ? t("casesCasesScreen_search") : t("casesCasesScreen_caseNameOrNumber")
+              }
+            />
+          </InputGroup>
+        </div>
       </div>
     </div>
   );

@@ -96,9 +96,11 @@ export function SummonsDocument({ court, facts }: Props) {
               <td style={{ width: "98mm", verticalAlign: "middle" }}>
                 <div className="label">{tr("summonsDocument_caseNumber")}</div>
                 <div className="pt1 big">{caseNumber}</div>
-                <div className="t2 pt1 muted">
-                  {tr("summonsDocument_filedOnDate", { date: f.filingDate })}
-                </div>
+                {f.filingDate ? (
+                  <div className="t2 pt1 muted">
+                    {tr("summonsDocument_filedOnDate", { date: f.filingDate })}
+                  </div>
+                ) : null}
                 <div className="s4" />
                 <div className="label">{tr("summonsDocument_inTheMatterOf")}</div>
                 <div className="pt1 big" style={{ lineHeight: 1.3 }}>
@@ -106,7 +108,10 @@ export function SummonsDocument({ court, facts }: Props) {
                   <br />
                   {/* Every accused in the complaint, the person served first (row 95). */}
                   {tr("summonsDocument_versusT", {
-                    t: listNames([f.accused, ...f.otherAccused].map(t), tr("summonsDocument_and")),
+                    t: listNames(
+                      [f.accused, ...(f.otherAccused ?? [])].map(t),
+                      tr("summonsDocument_and"),
+                    ),
                   })}
                 </div>
               </td>
@@ -153,14 +158,24 @@ export function SummonsDocument({ court, facts }: Props) {
         <div className="s2" />
 
         <p className="last">
-          {tr.rich("summonsDocument_tHasFiledAComplaintAgainst", {
-            t: t(f.complainant),
-            chequeNumber: f.chequeNumber,
-            chequeDate: f.chequeDate,
-            amount: f.amount,
-            hearingDate: f.hearingDate,
-            b: (chunks) => <b>{chunks}</b>,
-          })}
+          {/* Without a cheque date (a backend that cannot say it yet), the sentence
+              main had before row 93, translations included. */}
+          {f.chequeDate
+            ? tr.rich("summonsDocument_tHasFiledAComplaintAgainst", {
+                t: t(f.complainant),
+                chequeNumber: f.chequeNumber,
+                chequeDate: f.chequeDate,
+                amount: f.amount,
+                hearingDate: f.hearingDate,
+                b: (chunks) => <b>{chunks}</b>,
+              })
+            : tr.rich("summonsDocument_tHasFiledAComplaintAgainstUndated", {
+                t: t(f.complainant),
+                chequeNumber: f.chequeNumber,
+                amount: f.amount,
+                hearingDate: f.hearingDate,
+                b: (chunks) => <b>{chunks}</b>,
+              })}
         </p>
 
         <div className="s2" />

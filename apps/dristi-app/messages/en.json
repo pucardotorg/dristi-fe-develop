@@ -6466,6 +6466,7 @@
   "summonsDocument_summonsPage2": "Summons, page 2",
   "summonsDocument_summonsToAnAccusedPerson": "Summons to an Accused Person",
   "summonsDocument_tHasFiledAComplaintAgainst": "{t} has filed a complaint against you under Section 138 of the Negotiable Instruments Act, 1881 (dishonour of a cheque, commonly called “cheque bounce”), in respect of Cheque No. {chequeNumber} dated {chequeDate} for {amount}. You are required to appear before this Court, in person or by pleader, on <b>{hearingDate}</b>.",
+  "summonsDocument_tHasFiledAComplaintAgainstUndated": "{t} has filed a complaint against you under Section 138 of the Negotiable Instruments Act, 1881 (dishonour of a cheque, commonly called “cheque bounce”), in respect of Cheque No. {chequeNumber} for {amount}. You are required to appear before this Court, in person or by pleader, on <b>{hearingDate}</b>.",
   "summonsDocument_tHelpline": "{t} · helpline",
   "summonsDocument_theStepsOpenToYouAre": "The steps open to you are set out overleaf",
   "summonsDocument_thisEndsTheCase": "This ends the case",

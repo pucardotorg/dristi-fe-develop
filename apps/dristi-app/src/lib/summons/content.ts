@@ -57,11 +57,19 @@ export const SUMMONS_FACTS = {
   helpInPerson: "e-Sewa Kendra, District Court Complex, Kollam",
 } as const;
 
+/** Facts added after the contract was first written (rows 93 and 95). Contracts only
+ *  grow with optional fields (data rule 3), so a backend that cannot say them yet still
+ *  answers; the summons leaves them out. */
+type LaterSummonsFact = "otherAccused" | "filingDate" | "chequeDate";
+
+type FactValue<K extends keyof typeof SUMMONS_FACTS> =
+  (typeof SUMMONS_FACTS)[K] extends readonly string[] ? readonly string[] : string;
+
 /** What a summons says about its case: the record the summons repository returns. */
 export type SummonsFacts = {
-  [K in keyof typeof SUMMONS_FACTS]: (typeof SUMMONS_FACTS)[K] extends readonly string[]
-    ? readonly string[]
-    : string;
+  [K in Exclude<keyof typeof SUMMONS_FACTS, LaterSummonsFact>]: FactValue<K>;
+} & {
+  [K in LaterSummonsFact]?: FactValue<K>;
 };
 
 type Phone = { display: string; tel: string | null };

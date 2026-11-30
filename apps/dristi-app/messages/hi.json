@@ -6466,6 +6466,7 @@
   "summonsDocument_summonsPage2": "समन, पृष्ठ 2",
   "summonsDocument_summonsToAnAccusedPerson": "अभियुक्त व्यक्ति को समन",
   "summonsDocument_tHasFiledAComplaintAgainst": "{t} ने आपके विरुद्ध परक्राम्य लिखत अधिनियम, 1881 की धारा 138 (चेक अनादरण, जिसे आमतौर पर “चेक बाउंस” कहा जाता है) के अंतर्गत {amount} के चेक संख्या {chequeNumber} दिनांक {chequeDate} के संबंध में परिवाद दायर किया है। आपको <b>{hearingDate}</b> को इस न्यायालय के समक्ष स्वयं या अधिवक्ता के माध्यम से उपस्थित होना है।",
+  "summonsDocument_tHasFiledAComplaintAgainstUndated": "{t} ने आपके विरुद्ध परक्राम्य लिखत अधिनियम, 1881 की धारा 138 (चेक अनादरण, जिसे आमतौर पर “चेक बाउंस” कहा जाता है) के अंतर्गत {amount} के चेक संख्या {chequeNumber} के संबंध में परिवाद दायर किया है। आपको <b>{hearingDate}</b> को इस न्यायालय के समक्ष स्वयं या अधिवक्ता के माध्यम से उपस्थित होना है।",
   "summonsDocument_tHelpline": "{t} · हेल्पलाइन",
   "summonsDocument_theStepsOpenToYouAre": "आपके लिए उपलब्ध कदम पीछे के पृष्ठ पर दिए गए हैं",
   "summonsDocument_thisEndsTheCase": "इससे मामला समाप्त होता है",

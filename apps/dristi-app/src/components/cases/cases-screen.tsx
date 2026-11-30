@@ -51,7 +51,16 @@ import { useProfile } from "@/components/shell/profile";
 
 import { CasesFiltersButton, CasesAppliedFilters } from "./cases-filters";
 import { CasePeekPushRegion } from "./case-peek";
-import { TABLE_FRAME, TABLE_ONLY, TABLE_QUERY } from "./cases-layout";
+import {
+  CASES_CARDS_ONLY,
+  CASES_FINE_TABLE_QUERY,
+  CASES_LANDSCAPE_QUERY,
+  CASES_LIST_CONTAINER,
+  CASES_TABLE_FRAME,
+  CASES_TABLE_ONLY,
+  CASES_TABLE_ROOM_REM,
+} from "./cases-layout";
+import { useElementWidth } from "@/hooks/use-element-width";
 import { CollapsibleLabel } from "./collapsible-label";
 import { CasesListResults } from "./cases-list-results";
 import { CasesResultsSkeleton } from "./cases-list-skeleton";
@@ -134,6 +143,14 @@ export function CasesScreen({
         })),
     [cases, selectedCases],
   );
+
+  /* Table or cards, for the parts CSS cannot reach (the peek's push, the toolbar's
+     squeeze). The list's own width is the same container CSS queries, so both agree. */
+  const [listRef, listSize] = useElementWidth<HTMLDivElement>();
+  const fineTable = useMediaQuery(CASES_FINE_TABLE_QUERY);
+  const landscape = useMediaQuery(CASES_LANDSCAPE_QUERY);
+  const roomForTable = listSize !== null && listSize.width >= CASES_TABLE_ROOM_REM * listSize.rem;
+  const tableShown = fineTable || (landscape && roomForTable);
 
   const totals = summariseCases(cases, bookmarks);
   const viewCounts = countCasesByView({ query: effective, bookmarks, now, source: cases });
@@ -311,6 +328,8 @@ export function CasesScreen({
         pageLink={pageLink}
         framed={false}
         hideLongPendingFlag={onlyLongPending}
+        tableOnly={CASES_TABLE_ONLY}
+        cardsOnly={CASES_CARDS_ONLY}
       />
     );
   }
@@ -334,13 +353,14 @@ export function CasesScreen({
           // The white frame is the table's. Below `md` every case is its own
           // card, and a framed card full of bordered cards was a box of boxes
           // with 24px lost on each side of a 375px screen (owner, Sept 21).
-          TABLE_FRAME,
+          CASES_TABLE_FRAME,
         )}
       >
         {/* What narrows the list sits with the list: the selection's action,
               the filters, the search. When the peek pushes the column, this row
               compresses in place rather than wrapping below the title. */}
         <CasesToolbar
+          tableShown={tableShown}
           matched={matched}
           total={viewTotal}
           selectedCount={selectedCases.size}
@@ -375,7 +395,7 @@ export function CasesScreen({
         {/* The Pending tasks ground, as on the case page, so the white panel and
           its edge stand off the page (owner, Sept 18). */}
         <CasePeekPushRegion
-          pushWhen={TABLE_QUERY}
+          pushNow={tableShown}
           className="flex min-w-0 flex-1 flex-col gap-6 bg-muted p-6 md:gap-8 md:p-8 dark:bg-background"
         >
           {/* One plane above the panel: the title, then on the right the Bookmarked
@@ -422,6 +442,8 @@ export function CasesScreen({
             counts={viewCounts}
             onChange={switchView}
             stripClassName={SIDE_PANEL_PUSH}
+            className={CASES_LIST_CONTAINER}
+            ref={listRef}
           >
             {panel}
           </CasesViewTabs>
@@ -468,6 +490,7 @@ const UPRIGHT_TABLET_QUERY = "(min-width: 640px) and (max-width: 1023.98px)";
  * and the search narrows. A tooltip carries each icon's name so nothing is lost.
  */
 function CasesToolbar({
+  tableShown,
   matched,
   total,
   selectedCount,
@@ -479,6 +502,8 @@ function CasesToolbar({
   search,
   onSearchChange,
 }: {
+  /** Whether the list is the table: the peek docks beside it and squeezes this row. */
+  tableShown: boolean;
   matched: number;
   total: number;
   selectedCount: number;
@@ -497,7 +522,7 @@ function CasesToolbar({
   // Only where the peek docks beside the table. On a phone it is a drawer and on an
   // upright tablet it lies over the cards, and the toolbar re-arranging itself
   // behind either was movement with no cause (owner, Sept 21).
-  const pushes = useMediaQuery(TABLE_QUERY);
+  const pushes = tableShown;
   const squeezed = pushes && Boolean(record) && !closing;
   // A tablet held upright (iPad Air, 820) has room for one line only if the two
   // actions give up their words (owner, Sept 21). Same icon form the docked
@@ -575,7 +600,7 @@ function CasesToolbar({
           </Tooltip>
           {/* Columns belong to the table. The cards below `md` have one designed
             shape, so the control that would do nothing there is not offered. */}
-          <div className={TABLE_ONLY}>
+          <div className={CASES_TABLE_ONLY}>
             <CasesTableColumnsMenu compact={compact} />
           </div>
           <CasesFiltersButton

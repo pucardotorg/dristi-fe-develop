@@ -16,6 +16,9 @@ type CasesViewTabsProps = {
   children: React.ReactNode;
   /** On the strip only, so a side panel can move it as it moves the header above. */
   stripClassName?: string;
+  /** On the whole tabs element: the Cases page makes it the list's measured container. */
+  className?: string;
+  ref?: React.Ref<HTMLDivElement>;
 };
 
 /* `as const` keeps each label a known message key, so the catalog types check it. */
@@ -40,6 +43,8 @@ export function CasesViewTabs({
   onChange,
   children,
   stripClassName,
+  className,
+  ref,
 }: CasesViewTabsProps) {
   const t = useTranslations();
   return (
@@ -48,7 +53,8 @@ export function CasesViewTabs({
       onValueChange={(value) => {
         if (isCasesView(value)) onChange(value);
       }}
-      className="flex min-w-0 flex-col gap-6"
+      ref={ref}
+      className={cn("flex min-w-0 flex-col gap-6", className)}
     >
       <div className={cn(STRIP_ROW, stripClassName)}>
         <TabsList variant="line" aria-label={t("casesViewTabs_whichCases")} className={STRIP_LIST}>

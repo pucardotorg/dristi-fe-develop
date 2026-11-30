@@ -84,9 +84,13 @@ export function CasePeekPushRegion({
   children,
   className,
   pushWhen = "(min-width: 640px)",
+  pushNow,
 }: {
   children: ReactNode;
   className?: string;
+  /** Decides it outright where a media query cannot say: the Cases page pushes only
+   *  while its table shows, which also weighs the list's own width. */
+  pushNow?: boolean;
   /** Where the docked panel makes room for itself. Elsewhere it lies over the
    *  page and nothing behind it moves. Defaults to `sm`, the panel's own width rule. */
   pushWhen?: string;
@@ -94,7 +98,8 @@ export function CasePeekPushRegion({
   const { record, closing } = useCasePeek();
   // Make room only while the panel is actually there. As soon as a close is asked for,
   // `closing` flips and the chrome eases back in step with the panel sliding out.
-  const pushes = useMediaQuery(pushWhen);
+  const mediaPushes = useMediaQuery(pushWhen);
+  const pushes = pushNow ?? mediaPushes;
   return (
     <>
       <SidePanelRegion

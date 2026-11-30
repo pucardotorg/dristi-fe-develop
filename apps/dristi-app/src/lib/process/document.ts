@@ -31,9 +31,9 @@ export type ProcessDocument = {
 /* The paper is written in English, the court's language for process in Kerala; the
    screen around it follows the reader's language. */
 const TITLE: Record<ProcessTypeId, string> = {
+  notice: "Notice",
+  custom: "Process",
   summons: "Summons",
-  "section-223-notice": "Section 223 notice",
-  "dca-notice": "DCA notice",
   warrant: "Warrant",
   proclamation: "Proclamation",
   attachment: "Attachment",
@@ -67,15 +67,16 @@ function paragraphsFor(process: CourtProcess): string[] {
         `Whereas your attendance is necessary to answer a charge under section 138 of the Negotiable Instruments Act, 1881, on the complaint of ${complainant}, you are required to appear in person before this court on ${returnable} at 11:00 AM.`,
         "If you do not appear on the date fixed, this court may issue a warrant for your arrest.",
       ];
-    case "section-223-notice":
+    case "notice":
+      if (process.noticeKind === "dca") {
+        return [
+          `The complainant, ${complainant}, has applied to this court to condone the delay in filing the complaint against you under section 138 of the Negotiable Instruments Act, 1881.`,
+          `You are required to appear before this court on ${returnable} to show cause why the delay should not be condoned.`,
+        ];
+      }
       return [
         `A complaint under section 138 of the Negotiable Instruments Act, 1881 has been filed against you by ${complainant}. Before taking cognizance of the offence, this court has to give you an opportunity of being heard.`,
         `You are given notice to appear before this court on ${returnable} and to state what you have to say on the complaint.`,
-      ];
-    case "dca-notice":
-      return [
-        `The complainant, ${complainant}, has applied to this court to condone the delay in filing the complaint against you under section 138 of the Negotiable Instruments Act, 1881.`,
-        `You are required to appear before this court on ${returnable} to show cause why the delay should not be condoned.`,
       ];
     case "warrant":
       return [
@@ -86,6 +87,10 @@ function paragraphsFor(process: CourtProcess): string[] {
       return [
         `Whereas a warrant issued by this court for the arrest of ${accused} has been returned unexecuted, and this court has reason to believe that the said ${accused} is absconding,`,
         `a proclamation is published requiring the said ${accused} to appear before this court on ${returnable}.`,
+      ];
+    case "custom":
+      return [
+        `In the matter of the complaint of ${complainant} under section 138 of the Negotiable Instruments Act, 1881, you are directed to do as this court's order requires and to appear before this court on ${returnable}.`,
       ];
     case "attachment":
       return [
@@ -101,7 +106,13 @@ export function buildProcessDocument(process: CourtProcess): ProcessDocument {
     caseNumber: process.caseNumber,
     caseLine: `Case no. ${process.caseNumber}`,
     caseName: process.caseName,
-    title: TITLE[process.type],
+    /* A notice's template is chosen by its kind (`TPL-01`). */
+    title:
+      process.noticeKind === "section-223"
+        ? "Section 223 notice"
+        : process.noticeKind === "dca"
+          ? "DCA notice"
+          : TITLE[process.type],
     addressee: addresseeFor(process),
     paragraphs: paragraphsFor(process),
     channel: `To be served through: ${CHANNEL[process.channel]}.`,

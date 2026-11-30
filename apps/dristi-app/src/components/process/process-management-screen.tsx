@@ -56,6 +56,9 @@ import {
   PROCESS_TYPES,
   processesElsewhere,
   processSeatFor,
+  PROCESS_STATUS_FILTERS,
+  seatActs,
+  type ProcessStatusFilter,
   processTypeInline,
   signGroups,
   sortProcesses,
@@ -70,7 +73,7 @@ import {
   type ProcessSort,
   type ProcessTabId,
 } from "@/lib/process/process";
-import type { CourtProcess, ProcessStatus } from "@/lib/process/types";
+import type { CourtProcess } from "@/lib/process/types";
 import { useProcesses, type ProcessActs, type ProcessLoad } from "@/lib/process/use-processes";
 
 /**
@@ -348,15 +351,6 @@ function ProcessLine({
 
   const typeOptions = [...new Set(viewRows.map((process) => process.type))];
   const channelOptions = [...new Set(viewRows.map((process) => process.channel))];
-  const statusOptions: ProcessStatus[] = [
-    "waiting",
-    "to-sign",
-    "signed",
-    "errored",
-    "sent",
-    "closed",
-    "expired",
-  ];
 
   return (
     <>
@@ -448,7 +442,7 @@ function ProcessLine({
                       value: filters.status,
                       all: "all",
                       allLabel: t("processScreen_allStatuses"),
-                      options: statusOptions.map((status) => ({
+                      options: PROCESS_STATUS_FILTERS.map((status) => ({
                         value: status,
                         label: t(STATUS_FILTER_LABEL[status]),
                       })),
@@ -503,7 +497,7 @@ function ProcessLine({
               where={
                 pill && pills.length > 1 ? t(PROCESS_PILL_LABEL[pill]) : t(PROCESS_TAB_LABEL[tab])
               }
-              emptyText={t(emptyKey(tab, pill))}
+              emptyText={seatActs(seat) ? t(emptyKey(tab, pill)) : t("processScreen_emptyNoScope")}
               filtered={filtered}
               elsewhere={elsewhere.map((entry) => ({
                 key: entry.kind === "pill" ? `pill-${entry.pill}` : `tab-${entry.tab}`,
@@ -610,9 +604,10 @@ const STATUS_FILTER_LABEL = {
   signed: "process_statusSigned",
   errored: "process_statusErrored",
   sent: "process_statusSent",
-  closed: "process_statusClosed",
+  delivered: "process_statusDeliveredOrExecuted",
+  "not-delivered": "process_statusNotDeliveredOrExecuted",
   expired: "process_statusExpired",
-} as const satisfies Record<ProcessStatus, string>;
+} as const satisfies Record<ProcessStatusFilter, string>;
 
 function emptyKey(tab: ProcessTabId, pill: ProcessPillId | null) {
   if (pill) return PILL_EMPTY[pill];

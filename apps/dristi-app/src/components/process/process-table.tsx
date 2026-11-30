@@ -28,6 +28,7 @@ import {
   expiresTonight,
   formatShortDay,
   needsEnvelope,
+  noticeKindLabel,
   processChannelLabel,
   processTypeInline,
   processTypeLabel,
@@ -78,12 +79,18 @@ export function ProcessTable(props: TableProps) {
 
 function useUnitFacts() {
   const t = useTranslations();
+  /* A notice's kind sits beside its type: "Notice · Section 223" (`TPL-04`). */
+  const typeText = (process: CourtProcess) => {
+    const kind = noticeKindLabel(process);
+    const type = t(processTypeLabel(process.type));
+    return kind ? `${type} · ${t(kind)}` : type;
+  };
   return (unit: CourtProcess[]) => {
     const first = unit[0];
     return {
       first,
       ids: unit.map((process) => process.id),
-      type: t(processTypeLabel(first.type)),
+      type: typeText(first),
       inline: t(processTypeInline(first.type)),
       channels: unit.map((process) => t(processChannelLabel(process.channel))).join(", "),
     };
@@ -110,7 +117,7 @@ function ProcessRowsTable({
   const all = pickable.length > 0 && pickedCount === pickable.length;
   const some = pickedCount > 0 && !all;
   const columnCount =
-    5 + (selectable ? 1 : 0) + (columns === "steps" ? 2 : columns === "plain" ? 0 : 1);
+    5 + (selectable ? 1 : 0) + (columns === "steps" ? 1 : columns === "plain" ? 0 : 1);
 
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
@@ -150,10 +157,7 @@ function ProcessRowsTable({
           {columns === "steps" ? (
             <>
               <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
-                {t("processTable_envelope")}
-              </TableHead>
-              <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
-                {t("processTable_fee")}
+                {t("processTable_steps")}
               </TableHead>
             </>
           ) : null}
@@ -240,14 +244,7 @@ function ProcessRowsTable({
               {columns === "steps" ? (
                 <>
                   <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
-                    <EnvelopeCell process={first} />
-                  </TableCell>
-                  <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
-                    {first.feeDue ? (
-                      t("processTable_feeNotPaid")
-                    ) : (
-                      <span className="text-muted-foreground">{t("processTable_feePaid")}</span>
-                    )}
+                    <StepsText process={first} />
                   </TableCell>
                 </>
               ) : null}
@@ -279,13 +276,33 @@ function ProcessRowsTable({
   );
 }
 
-function EnvelopeCell({ process }: { process: CourtProcess }) {
+/**
+ * What the process still waits on, envelope then fee, in either order (§10.1): what is
+ * due reads in the text colour, what is done steps back; then who takes them.
+ */
+function StepsText({ process }: { process: CourtProcess }) {
   const t = useTranslations();
-  if (!needsEnvelope(process)) {
-    return <span className="text-muted-foreground">{t("processTable_envelopeNotNeeded")}</span>;
-  }
-  if (process.envelopeDue) return <>{t("processTable_envelopeDue")}</>;
-  return <span className="text-muted-foreground">{t("processTable_envelopeReceived")}</span>;
+  const envelope = !needsEnvelope(process)
+    ? { key: "processTable_noEnvelope" as const, due: false }
+    : process.envelopeDue
+      ? { key: "processTable_envelopeDue" as const, due: true }
+      : { key: "processTable_envelopeReceived" as const, due: false };
+  const fee = process.feeDue
+    ? { key: "processTable_feeNotPaid" as const, due: true }
+    : { key: "processTable_feePaid" as const, due: false };
+  return (
+    <span className="flex flex-col">
+      {[envelope, fee].map((step) => (
+        <span key={step.key} className={step.due ? "text-foreground" : "text-muted-foreground"}>
+          {t(step.key)}
+        </span>
+      ))}
+      {/* Who the clerk tells: the party directed to take steps (process.md §3.1). */}
+      <span className="text-muted-foreground">
+        {t("processTable_stepsByParty", { party: process.stepsBy })}
+      </span>
+    </span>
+  );
 }
 
 /** The status word, and under it its day or reason. Red only for an error or a negative. */
@@ -404,11 +421,9 @@ function ProcessItems({
                 </p>
               ) : null}
               {columns === "steps" ? (
-                <p className="text-body-compact">
-                  {t("processTable_envelope")}: <EnvelopeCell process={first} /> ·{" "}
-                  {t("processTable_fee")}:{" "}
-                  {first.feeDue ? t("processTable_feeNotPaid") : t("processTable_feePaid")}
-                </p>
+                <div className="text-body-compact">
+                  <StepsText process={first} />
+                </div>
               ) : null}
               <div className="flex flex-wrap items-baseline gap-x-2 text-body-compact text-muted-foreground">
                 <Identifier value={first.caseNumber} label={t("processTable_caseNumberLabel")} />

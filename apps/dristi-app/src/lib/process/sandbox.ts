@@ -97,6 +97,7 @@ type SeedRow = {
   id: string;
   case: number;
   type: CourtProcess["type"];
+  noticeKind?: CourtProcess["noticeKind"];
   channel: CourtProcess["channel"];
   status: CourtProcess["status"];
   destination: string;
@@ -142,7 +143,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p3",
     case: 12,
-    type: "section-223-notice",
+    type: "notice",
+    noticeKind: "section-223",
     channel: "rpad",
     status: "waiting",
     destination: "Abraham Villa, Pallimukku, Kollam 691010",
@@ -154,7 +156,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p4",
     case: 6,
-    type: "dca-notice",
+    type: "notice",
+    noticeKind: "dca",
     channel: "rpad",
     status: "waiting",
     destination: "Thekkethil House, Thirumullavaram, Kollam 691012",
@@ -235,7 +238,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p11",
     case: 8,
-    type: "section-223-notice",
+    type: "notice",
+    noticeKind: "section-223",
     channel: "rpad",
     status: "waiting",
     destination: "Krishna Vihar, Kavanad, Kollam 691003",
@@ -259,7 +263,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p13",
     case: 11,
-    type: "dca-notice",
+    type: "notice",
+    noticeKind: "dca",
     channel: "rpad",
     status: "waiting",
     destination: "Kizhakkethil, Sakthikulangara, Kollam 691581",
@@ -315,7 +320,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p18",
     case: 5,
-    type: "dca-notice",
+    type: "notice",
+    noticeKind: "dca",
     channel: "rpad",
     status: "to-sign",
     destination: "Chinnakada Market Road, Kollam 691001",
@@ -326,7 +332,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p19",
     case: 11,
-    type: "section-223-notice",
+    type: "notice",
+    noticeKind: "section-223",
     channel: "rpad",
     status: "to-sign",
     destination: "Kizhakkethil, Sakthikulangara, Kollam 691581",
@@ -349,9 +356,9 @@ const ROWS: SeedRow[] = [
     id: "p21",
     case: 8,
     type: "summons",
-    channel: "by-hand",
+    channel: "sms",
     status: "to-sign",
-    destination: "Krishna Vihar, Kavanad, Kollam 691003",
+    destination: "97441 52098",
     hearing: 5,
     issued: -10,
     feePaid: -8,
@@ -445,6 +452,17 @@ const ROWS: SeedRow[] = [
     feePaid: -9,
   },
   {
+    id: "p60",
+    case: 12,
+    type: "custom",
+    channel: "rpad",
+    status: "to-sign",
+    destination: "Abraham Villa, Pallimukku, Kollam 691010",
+    hearing: 17,
+    issued: -6,
+    feePaid: -4,
+  },
+  {
     id: "p30",
     case: 6,
     type: "summons",
@@ -483,7 +501,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p33",
     case: 9,
-    type: "dca-notice",
+    type: "notice",
+    noticeKind: "dca",
     channel: "rpad",
     status: "signed",
     destination: "Railway Station Road, Kollam 691001",
@@ -495,7 +514,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p34",
     case: 5,
-    type: "section-223-notice",
+    type: "notice",
+    noticeKind: "section-223",
     channel: "rpad",
     status: "signed",
     destination: "Chinnakada Market Road, Kollam 691001",
@@ -507,7 +527,7 @@ const ROWS: SeedRow[] = [
   {
     id: "p35",
     case: 1,
-    type: "summons",
+    type: "warrant",
     channel: "by-hand",
     status: "signed",
     destination: "Door 12/418, Main Road, Kottiyam, Kollam 691571",
@@ -642,7 +662,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p46",
     case: 8,
-    type: "dca-notice",
+    type: "notice",
+    noticeKind: "dca",
     channel: "rpad",
     status: "sent",
     destination: "Krishna Vihar, Kavanad, Kollam 691003",
@@ -654,7 +675,7 @@ const ROWS: SeedRow[] = [
   {
     id: "p47",
     case: 10,
-    type: "summons",
+    type: "warrant",
     channel: "by-hand",
     status: "sent",
     destination: "Mangalathu, Eravipuram, Kollam 691011",
@@ -702,7 +723,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p51",
     case: 1,
-    type: "section-223-notice",
+    type: "notice",
+    noticeKind: "section-223",
     channel: "rpad",
     status: "sent",
     destination: "Door 12/418, Main Road, Kottiyam, Kollam 691571",
@@ -773,7 +795,8 @@ const ROWS: SeedRow[] = [
   {
     id: "p56",
     case: 11,
-    type: "dca-notice",
+    type: "notice",
+    noticeKind: "dca",
     channel: "rpad",
     status: "closed",
     destination: "Kizhakkethil, Sakthikulangara, Kollam 691581",
@@ -842,7 +865,7 @@ export const FAILS_ON_SEND: ReadonlyMap<string, string> = new Map(
 );
 
 /** Bump when the seed changes, so a browser holding an older one starts again. */
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 export function seedProcesses(today: string): CourtProcess[] {
   const day = (offset: number) => shiftDay(today, offset);
@@ -857,6 +880,9 @@ export function seedProcesses(today: string): CourtProcess[] {
       channel: row.channel,
       status: row.status,
       recipient: seedCase.recipient,
+      /* Every seeded process is to the accused, so the complainant takes the steps (`AUT-02`). */
+      stepsBy: seedCase.name.split(" vs. ")[0],
+      noticeKind: row.noticeKind,
       destination: row.destination,
       hearingDate: day(row.hearing),
       issuedOn: day(row.issued),

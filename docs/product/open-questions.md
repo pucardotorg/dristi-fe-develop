@@ -32,9 +32,9 @@ in orientation docs until PUCAR confirms them.
     process but does not separate a wrong number or unknown station from a timeout. The
     sandbox lets both be resent; a wrong destination fails again. How it gets fixed (a
     fresh order, an edit) is open.
-  - **The Post officer seat.** With e-Post gone at launch (A5, A13) it holds dispatcher and
-    reporter roles over nothing of its own. It now sees To send and Record returns for
-    every channel. Should the seat exist at launch?
+  - **The Post officer seat.** Its roles cover e-Post only (court-roles §3), which is
+    post-launch (process.md §13.1), so it holds nothing on this screen. The rail still
+    shows it the row; should the seat exist at launch?
   - **Envelopes one at a time or in stacks** at the counter: the screen offers both
     (type-and-Enter, and ticking rows).
   - **Delivery words**: process.md says Delivered / Not delivered; warrants, proclamations

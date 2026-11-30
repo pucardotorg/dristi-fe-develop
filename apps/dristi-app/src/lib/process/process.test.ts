@@ -13,6 +13,10 @@ import {
   pillRows,
   processesElsewhere,
   processSeatFor,
+  seatActs,
+  channelAllowed,
+  matchesFilters,
+  NO_PROCESS_FILTERS,
   processWorkCount,
   receiveEnvelopes,
   recordReturns,
@@ -52,14 +56,50 @@ describe("the seat", () => {
     assert.ok(tabRows(line, magistrate, "to-sign").every((p) => p.status === "to-sign"));
   });
 
-  it("gives the Post officer sending and returns, and no signing", () => {
-    assert.deepEqual(postOfficer.tabs, ["to-send", "returns", "all"]);
+  it("gives the Post officer nothing here: its roles cover e-Post only", () => {
+    assert.deepEqual(postOfficer.tabs, ["all"]);
+    assert.equal(seatActs(postOfficer), false);
+    assert.equal(tabRows(line, postOfficer, "all").length, 0);
   });
 
   it("keeps warrants out of the bench clerk's signing", () => {
     const ready = pillRows(line, bench, "to-sign", "ready");
     assert.ok(ready.length > 0);
     assert.ok(ready.every((process) => process.type !== "warrant"));
+  });
+});
+
+describe("channels and types", () => {
+  it("seeds only channels each type may take (process.md §6.3)", () => {
+    const wrong = line.filter((process) => !channelAllowed(process.type, process.channel));
+    assert.deepEqual(
+      wrong.map((process) => process.id),
+      [],
+    );
+  });
+
+  it("keeps a summons off By hand, and a notice off police channels", () => {
+    assert.equal(channelAllowed("summons", "by-hand"), false);
+    assert.equal(channelAllowed("notice", "police-icops"), false);
+    assert.equal(channelAllowed("custom", "by-hand"), true);
+  });
+
+  it("carries a notice's kind as a field, not a type", () => {
+    const notices = line.filter((process) => process.type === "notice");
+    assert.ok(notices.length > 0);
+    assert.ok(notices.every((process) => process.noticeKind));
+  });
+
+  it("names the party to take steps on every process", () => {
+    assert.ok(line.every((process) => process.stepsBy.length > 0));
+  });
+
+  it("filters closed processes by their outcome", () => {
+    const delivered = line.filter((p) =>
+      matchesFilters(p, { ...NO_PROCESS_FILTERS, status: "delivered" }),
+    );
+    assert.ok(delivered.length > 0);
+    assert.ok(delivered.every((p) => p.status === "closed" && p.outcome?.delivered));
   });
 });
 

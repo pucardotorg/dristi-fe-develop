@@ -28,6 +28,7 @@ import { seatHolds } from "@/lib/employee/seat-roles";
 
 import type {
   CourtProcess,
+  NoticeKind,
   ProcessChannelId,
   ProcessReturn,
   ProcessStatus,
@@ -39,7 +40,7 @@ import type {
 type ProcessTypeEntry = {
   id: ProcessTypeId;
   label: MessageKey;
-  /** How it is written mid-sentence: "View summons", but "View Section 223 notice". */
+  /** How it is written mid-sentence: "View summons". */
   inline: MessageKey;
   /** Executed by the police rather than delivered: the word its outcome is written in. */
   executed: boolean;
@@ -49,23 +50,16 @@ type ProcessTypeEntry = {
 
 export const PROCESS_TYPES: readonly ProcessTypeEntry[] = [
   {
+    id: "notice",
+    label: "process_typeNotice",
+    inline: "process_typeInlineNotice",
+    executed: false,
+    magistrateSigns: false,
+  },
+  {
     id: "summons",
     label: "process_typeSummons",
     inline: "process_typeInlineSummons",
-    executed: false,
-    magistrateSigns: false,
-  },
-  {
-    id: "section-223-notice",
-    label: "process_typeSection223Notice",
-    inline: "process_typeInlineSection223Notice",
-    executed: false,
-    magistrateSigns: false,
-  },
-  {
-    id: "dca-notice",
-    label: "process_typeDcaNotice",
-    inline: "process_typeInlineDcaNotice",
     executed: false,
     magistrateSigns: false,
   },
@@ -90,6 +84,13 @@ export const PROCESS_TYPES: readonly ProcessTypeEntry[] = [
     executed: true,
     magistrateSigns: true,
   },
+  {
+    id: "custom",
+    label: "process_typeCustom",
+    inline: "process_typeInlineCustom",
+    executed: false,
+    magistrateSigns: false,
+  },
 ];
 
 function typeEntry(id: ProcessTypeId): ProcessTypeEntry {
@@ -104,6 +105,16 @@ export function processTypeLabel(id: ProcessTypeId): MessageKey {
 
 export function processTypeInline(id: ProcessTypeId): MessageKey {
   return typeEntry(id).inline;
+}
+
+const NOTICE_KIND_LABEL: Record<NoticeKind, MessageKey> = {
+  "section-223": "process_noticeKindSection223",
+  dca: "process_noticeKindDca",
+};
+
+/** A notice's kind, shown beside its type ("Notice · Section 223"), or null. */
+export function noticeKindLabel(process: Pick<CourtProcess, "noticeKind">): MessageKey | null {
+  return process.noticeKind ? NOTICE_KIND_LABEL[process.noticeKind] : null;
 }
 
 /** Whether the process is executed (warrant, proclamation, attachment) rather than delivered. */
@@ -141,6 +152,24 @@ export function processChannelLabel(id: ProcessChannelId): MessageKey {
 
 export function channelDispatch(id: ProcessChannelId): ChannelDispatch {
   return channelEntry(id).dispatch;
+}
+
+/**
+ * Which channels each type may take (process.md §6.3), cut to the channels this court
+ * offers (§13.1, Kerala). By hand is for warrant, proclamation and custom process only;
+ * a notice takes no police channel; a proclamation goes By hand only.
+ */
+const ALLOWED_CHANNELS: Record<ProcessTypeId, readonly ProcessChannelId[]> = {
+  notice: ["sms", "rpad"],
+  summons: ["sms", "rpad", "police-rpad", "police-icops"],
+  warrant: ["police-rpad", "police-icops", "by-hand"],
+  proclamation: ["by-hand"],
+  attachment: ["police-rpad", "police-icops"],
+  custom: ["sms", "rpad", "police-rpad", "police-icops", "by-hand"],
+};
+
+export function channelAllowed(type: ProcessTypeId, channel: ProcessChannelId): boolean {
+  return ALLOWED_CHANNELS[type].includes(channel);
 }
 
 /** RPAD and Police (RPAD) need an envelope from the party before signing (`STP-02`). */
@@ -204,15 +233,29 @@ export type ProcessSeat = {
   signsMagistrateTypes: boolean;
   dispatches: boolean;
   records: boolean;
+  /** The channels the seat's process roles cover; null for every channel (`RLE-09`). */
+  channels: readonly ProcessChannelId[] | null;
   /** The tabs shown, in order. */
   tabs: ProcessTabId[];
 };
 
+/**
+ * Seats whose process roles are scoped to some channels (court-roles §3, `RLE-09`): the
+ * Post officer dispatches and reports e-Post only, which is post-launch (§13.1), so it
+ * covers no channel here.
+ */
+const SEAT_CHANNELS: Partial<Record<CourtRole, readonly ProcessChannelId[]>> = {
+  "post-officer": [],
+};
+
 export function processSeatFor(seat: CourtRole, court: CourtId): ProcessSeat {
-  const receivesEnvelopes = seatHolds(seat, court, "envelope-receiver");
-  const signs = seatHolds(seat, court, "process-signer");
-  const dispatches = seatHolds(seat, court, "process-dispatcher");
-  const records = seatHolds(seat, court, "process-reporter");
+  const channels = SEAT_CHANNELS[seat] ?? null;
+  /* A seat whose roles cover no channel this court offers holds nothing here. */
+  const covered = channels === null || channels.length > 0;
+  const receivesEnvelopes = covered && seatHolds(seat, court, "envelope-receiver");
+  const signs = covered && seatHolds(seat, court, "process-signer");
+  const dispatches = covered && seatHolds(seat, court, "process-dispatcher");
+  const records = covered && seatHolds(seat, court, "process-reporter");
   const tabs: ProcessTabId[] = [];
   if (signs || receivesEnvelopes) tabs.push("to-sign");
   if (dispatches) tabs.push("to-send");
@@ -224,8 +267,14 @@ export function processSeatFor(seat: CourtRole, court: CourtId): ProcessSeat {
     signsMagistrateTypes: seat === "magistrate",
     dispatches,
     records,
+    channels,
     tabs,
   };
+}
+
+/** Whether the seat holds any process role here. */
+export function seatActs(seat: ProcessSeat): boolean {
+  return seat.receivesEnvelopes || seat.signs || seat.dispatches || seat.records;
 }
 
 /**
@@ -233,6 +282,7 @@ export function processSeatFor(seat: CourtRole, court: CourtId): ProcessSeat {
  * seat that receives, sends or records sees every process.
  */
 export function inScope(seat: ProcessSeat, process: CourtProcess): boolean {
+  if (seat.channels && !seat.channels.includes(process.channel)) return false;
   if (seat.receivesEnvelopes || seat.dispatches || seat.records) return true;
   return seat.signs && signsType(seat, process.type);
 }
@@ -585,8 +635,35 @@ export type ProcessFilters = {
   type: ProcessTypeId | "all";
   channel: ProcessChannelId | "all";
   /** All tab only. */
-  status: ProcessStatus | "all";
+  status: ProcessStatusFilter | "all";
 };
+
+/**
+ * What the All tab's status filter offers: the statuses of process.md §10.1, with a
+ * closed process filtered by its outcome rather than one "closed".
+ */
+export type ProcessStatusFilter = Exclude<ProcessStatus, "closed"> | "delivered" | "not-delivered";
+
+export const PROCESS_STATUS_FILTERS: readonly ProcessStatusFilter[] = [
+  "waiting",
+  "to-sign",
+  "signed",
+  "errored",
+  "sent",
+  "delivered",
+  "not-delivered",
+  "expired",
+];
+
+function matchesStatus(process: CourtProcess, status: ProcessStatusFilter | "all"): boolean {
+  if (status === "all") return true;
+  if (status === "delivered")
+    return process.status === "closed" && process.outcome?.delivered === true;
+  if (status === "not-delivered") {
+    return process.status === "closed" && process.outcome?.delivered === false;
+  }
+  return process.status === status;
+}
 
 export const NO_PROCESS_FILTERS: ProcessFilters = {
   query: "",
@@ -606,7 +683,7 @@ export function matchesFilters(process: CourtProcess, filters: ProcessFilters): 
     matchesQuery(process, filters.query) &&
     (filters.type === "all" || process.type === filters.type) &&
     (filters.channel === "all" || process.channel === filters.channel) &&
-    (filters.status === "all" || process.status === filters.status)
+    matchesStatus(process, filters.status)
   );
 }
 

@@ -709,19 +709,12 @@ function CauseListBody({
   const sortControl = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        {/* Icon only on a phone, like the download button, so the two filters
-            beside it read in full; the group headings already name the order. */}
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label={`${copy(tr("causeListDialog_sortBy"), "ക്രമീകരണം")}: ${groupLabels[groupBy]}`}
-          className="cause-touch-control min-w-0 max-w-full shrink-0"
-        >
+        <Button variant="outline" size="sm" className="cause-touch-control min-w-0 max-w-full">
           <ArrowDownWideNarrow aria-hidden="true" />
-          <span className="hidden truncate md:inline">
+          <span className="truncate">
             {copy(tr("causeListDialog_sortBy"), "ക്രമീകരണം")}: {groupLabels[groupBy]}
           </span>
-          <ChevronDown aria-hidden="true" className="hidden md:block" />
+          <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" collisionPadding={16} className="w-56">
@@ -786,20 +779,35 @@ function CauseListBody({
 
         {asCards ? (
           // Phone and upright tablet: date and download share the search's line
-          // (search yields width), and the filter and sort take the next: two tidy
-          // rows, not three bands. The tablet has room to keep the scope line above
-          // and the refresh stamp at the end of the second row.
+          // (search yields width), then the filters, then the sort (see below). The
+          // tablet keeps the scope line above and the refresh stamp after the sort.
           <div className="flex flex-col gap-2 md:gap-3">
             <div className="flex items-center gap-2">
               {searchField}
               {dateDownload}
             </div>
-            <div className="flex items-center gap-2">
-              {scopeFilter}
-              {singleCourt ? null : courtFilter}
-              {sortControl}
-              {refreshStamp}
-            </div>
+            {/* The two filters and the sort don't fit one line here (about 400px
+                against 343px on a phone; on an upright tablet they push the
+                refresh stamp off the edge), so with a court filter the sort and
+                stamp take a line of their own, the sort at its own width. */}
+            {singleCourt ? (
+              <div className="flex items-center gap-2">
+                {scopeFilter}
+                {sortControl}
+                {refreshStamp}
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  {scopeFilter}
+                  {courtFilter}
+                </div>
+                <div className="flex items-center gap-2">
+                  {sortControl}
+                  {refreshStamp}
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3">

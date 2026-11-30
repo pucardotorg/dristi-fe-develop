@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { TemplatesSection } from "@/components/filing/details-format-config";
 import { SettingsIntegrations } from "@/components/settings/settings-integrations";
 import { PAGE_GROUND, PAGE_GUTTER } from "@/components/shell/page-frame";
 import { useProfile } from "@/components/shell/profile";
@@ -87,12 +86,12 @@ const SECTION_ICON: Record<CitizenSettingsSectionId, LucideIcon> = {
   "clerk-office": Building2Icon,
   report: MessageSquareWarningIcon,
   integrations: ActivityIcon,
-  templates: FileTextIcon,
 };
 
 const LINK_ICON: Record<CitizenSettingsLinkId, LucideIcon> = {
   support: LifeBuoyIcon,
   office: Building2Icon,
+  templates: FileTextIcon,
   terms: ScaleIcon,
   privacy: LockKeyholeIcon,
 };
@@ -119,7 +118,6 @@ const SECTION_BODY: Record<
   /* Free legal aid is for a party without a lawyer, not for the lawyer. */
   report: (profile) => <CitizenSettingsReport legalAid={profile === "litigant"} />,
   integrations: () => <SettingsIntegrations />,
-  templates: () => <TemplatesSection />,
 };
 
 type CitizenSettingsScreenProps = {

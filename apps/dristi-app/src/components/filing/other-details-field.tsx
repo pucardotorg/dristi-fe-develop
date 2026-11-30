@@ -12,7 +12,6 @@
  * Formats are set up on their own page (`/filings/formats`), linked from under the box.
  */
 
-import { TEMPLATES_SETTINGS_HREF } from "@/lib/citizen-settings/settings-sections";
 import * as React from "react";
 import Link from "next/link";
 import { ChevronDownIcon, ExternalLinkIcon, FileTextIcon, RefreshCwIcon } from "lucide-react";
@@ -52,7 +51,7 @@ import { RichTextEditor, type RichTextEditorHandle } from "@/components/filing/r
 import { useTranslations } from "next-intl";
 
 /** Where the formats this box starts from are set up. */
-const FORMATS_HREF = TEMPLATES_SETTINGS_HREF;
+const FORMATS_HREF = "/filings/formats";
 
 const isEmpty = (html: string) => !html.replace(/<[^>]*>|&nbsp;/g, "").trim();
 

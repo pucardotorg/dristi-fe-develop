@@ -1,6 +1,5 @@
 "use client";
 
-import { TEMPLATES_SETTINGS_HREF } from "@/lib/citizen-settings/settings-sections";
 import * as React from "react";
 import Link from "next/link";
 import { ExternalLinkIcon } from "lucide-react";
@@ -83,7 +82,7 @@ export function BatchParties({
         <FieldDescription>
           {t("batchParties_eachCaseGetsTheFormatsText")}
           <Link
-            href={TEMPLATES_SETTINGS_HREF}
+            href="/filings/formats"
             target="_blank"
             rel="noopener"
             className="inline-flex items-center gap-1 text-foreground underline underline-offset-3"

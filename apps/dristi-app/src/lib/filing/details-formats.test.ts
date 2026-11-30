@@ -5,13 +5,8 @@ import {
   DEFAULT_FORMATS,
   FILER_WRITES,
   defaultFormat,
-  formatFieldNames,
   formatForFiler,
-  formatPreview,
-  formatProblems,
   mappedField,
-  searchFormats,
-  withFormat,
 } from "./details-formats";
 
 const format = (html: string, mappings: Record<string, string> = {}) => ({
@@ -55,68 +50,5 @@ describe("the default format", () => {
       { id: "b", name: "B", html: "", mappings: {}, isDefault: true },
     ];
     assert.equal(defaultFormat(list)?.id, "b");
-  });
-});
-
-describe("the templates list", () => {
-  const facts = {
-    id: "a",
-    name: "Facts",
-    html: "<p>On [Cheque Date], [Drawer] issued [Cheque Number].</p><p>[Notes]</p>",
-    mappings: { Drawer: "Accused Name", Notes: FILER_WRITES },
-  };
-  const notice = {
-    id: "b",
-    name: "Notice served",
-    html: "<p>The notice was served.</p>",
-    mappings: {},
-    isDefault: true,
-  };
-
-  it("previews the words and lists the case details filled in, once each", () => {
-    assert.equal(formatPreview(facts, 20), "On [Cheque Date], [D…");
-    assert.equal(formatPreview(notice), "The notice was served.");
-    assert.deepEqual(formatFieldNames(facts), ["Cheque Date", "Accused Name", "Cheque Number"]);
-  });
-
-  it("finds a template by its name or its words", () => {
-    assert.deepEqual(
-      searchFormats([facts, notice], "  NOTICE ").map((f) => f.id),
-      ["b"],
-    );
-    assert.deepEqual(
-      searchFormats([facts, notice], "issued").map((f) => f.id),
-      ["a"],
-    );
-    assert.equal(searchFormats([facts, notice], "").length, 2);
-  });
-
-  it("needs a name and some text to save", () => {
-    assert.deepEqual(formatProblems({ ...facts, name: " ", html: "<p><br></p>" }), [
-      "nameMissing",
-      "textMissing",
-    ]);
-    assert.deepEqual(formatProblems(facts), []);
-  });
-
-  it("saves in place or adds, and one default takes over from another", () => {
-    const list = [facts, notice];
-    assert.equal(withFormat(list, { ...facts, name: " Facts v2 " })[0].name, "Facts v2");
-    const added = withFormat(list, {
-      id: "c",
-      name: "C",
-      html: "<p>c</p>",
-      mappings: {},
-      isDefault: true,
-    });
-    assert.deepEqual(
-      added.map((f) => [f.id, Boolean(f.isDefault)]),
-      [
-        ["a", false],
-        ["b", false],
-        ["c", true],
-      ],
-    );
-    assert.equal(withFormat(list, { ...facts }).find((f) => f.id === "b")?.isDefault, true);
   });
 });

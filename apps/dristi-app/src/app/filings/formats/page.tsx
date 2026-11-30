@@ -1,8 +1,14 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-import { TEMPLATES_SETTINGS_HREF } from "@/lib/citizen-settings/settings-sections";
+import { DetailsFormatsScreen } from "@/components/filing/details-format-config";
 
-/** Templates are edited in Settings now (fix list A8); old links and bookmarks land there. */
+export const metadata: Metadata = { title: "Additional details formats" };
+
 export default function DetailsFormatsPage() {
-  redirect(TEMPLATES_SETTINGS_HREF);
+  // The shell owns the header and nav landmarks, so the screen owns `main`.
+  return (
+    <main className="flex min-w-0 flex-1 flex-col">
+      <DetailsFormatsScreen />
+    </main>
+  );
 }

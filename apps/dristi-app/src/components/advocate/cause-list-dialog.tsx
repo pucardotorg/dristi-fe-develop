@@ -411,6 +411,10 @@ function CauseListBody({
     () => window.matchMedia(CARDS_QUERY).matches,
     () => false,
   );
+  // Wherever the header runs over more than one line (cards, and the two-row
+  // narrow desktop), the filters and sort stretch to fill their lines and their
+  // menus take the buttons' widths, so no line ends in a gap.
+  const stretch = asCards || !oneLine;
   const [date, setDate] = React.useState(day);
   const [query, setQuery] = React.useState("");
   const [selectedCourts, setSelectedCourts] = React.useState<string[]>([]);
@@ -708,14 +712,14 @@ function CauseListBody({
       courts={courtOptions}
       selected={selectedCourts}
       onChange={setSelectedCourts}
-      fill={asCards}
+      fill={stretch}
       locale={locale}
     />
   );
   // On a phone or an upright tablet the filters split their line half and half,
   // and the sort runs up to the refresh stamp, so no line ends in a gap.
   const scopeFilter = (
-    <ScopeFilter scope={scope} onChange={setScope} fill={asCards} locale={locale} />
+    <ScopeFilter scope={scope} onChange={setScope} fill={stretch} locale={locale} />
   );
   const searchField = (
     <div
@@ -744,10 +748,10 @@ function CauseListBody({
         <Button
           variant="outline"
           size="sm"
-          className={cn("cause-touch-control min-w-0 max-w-full", asCards && "flex-1")}
+          className={cn("cause-touch-control min-w-0 max-w-full", stretch && "flex-1")}
         >
           <ArrowDownWideNarrow aria-hidden="true" />
-          <span className={cn("truncate", asCards && "flex-1 text-left")}>
+          <span className={cn("truncate", stretch && "flex-1 text-left")}>
             {copy(tr("causeListDialog_sortBy"), "ക്രമീകരണം")}: {groupLabels[groupBy]}
           </span>
           <ChevronDown aria-hidden="true" />
@@ -755,9 +759,9 @@ function CauseListBody({
       </DropdownMenuTrigger>
       {/* Stretched on a phone or tablet, the menu matches the button below it. */}
       <DropdownMenuContent
-        align={asCards ? "start" : "end"}
+        align={stretch ? "start" : "end"}
         collisionPadding={16}
-        className={cn(!asCards && "w-56")}
+        className={cn(!stretch && "w-56")}
       >
         <DropdownMenuRadioGroup
           value={groupBy}

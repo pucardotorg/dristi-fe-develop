@@ -29,6 +29,7 @@ before the tab is opened.
 | 2026-11-30 | Disposed leaves the Status filter; Status keeps Ongoing and Long pending register, on Active only.                                                                                                    | Owner                  | Decided            |
 | 2026-11-30 | Tab counts follow search, Bookmarked, type, advocates and filed period, not one tab's status or stage.                                                                                                | Implementation choice  | Implemented        |
 | 2026-11-30 | Switching tab keeps search and Bookmarked, drops Active's status pick and the stage or outcome filter.                                                                                                | Implementation choice  | Implemented        |
+| 2026-11-30 | Under `md` (phones, iPad mini upright at 744) the two tabs split the row equally; wider screens, upright iPad Air and Pro included, keep the case page's widths.                                      | Owner                  | Implemented        |
 
 ## Changes and tradeoffs
 
@@ -50,3 +51,10 @@ before the tab is opened.
 - `query.test.ts` runs with `node --import tsx --test`; `test:app` does not list
   `src/lib/cases` yet (that fix is on `chore/run-every-test`).
 - Hindi carries the English text for the new keys until a reviewed translation exists.
+- Data: the cases list is not connected to the backend yet (`lib/cases/data/http.ts`
+  implements nothing), so every case, stage and outcome here is demo data. The five
+  outcomes (Convicted, Acquitted, Compounded, Withdrawn, Complaint dismissed) came in
+  with the Your-Cases flow on 2026-08-26 and are not traced to `docs/product/`. Which
+  outcomes the backend records is unconfirmed. Note `order-templates.md` row 14: a
+  withdrawal under Section 280 BNSS ends in acquittal, so "Withdrawn" may not be a
+  separate recorded outcome.

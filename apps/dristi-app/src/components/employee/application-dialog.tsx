@@ -281,7 +281,9 @@ function ApplicationDialogBody({
 
   return (
     <ChromeDialogContent
-      className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl md:h-[90dvh] xl:max-w-7xl"
+      /* As big as the page column allows (16px clear all round): a reading surface, not a
+         pop-up. */
+      className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-none md:h-[calc(100dvh-2rem)]"
       onCloseAutoFocus={(event) => {
         event.preventDefault();
         onReturnFocus();

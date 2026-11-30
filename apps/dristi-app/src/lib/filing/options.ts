@@ -7,9 +7,22 @@
 
 import type { CourtId } from "@/lib/court/profiles";
 
-import type { PaperFallbackReason } from "./types";
+import type { FilingDraft, PaperFallbackReason } from "./types";
 
 export type Option = { value: string; label: string };
+
+/** Which complaint a draft is: "s138" (cheque) or "pss25" (failed electronic debit). */
+export type CaseTypeCode = FilingDraft["caseType"];
+
+/** How a case type is named, from the column label to the full title. */
+export type CaseTypeNames = {
+  code: CaseTypeCode;
+  /** Screens: "S-138, NI Act" / "S-25, PSS Act" (PSS-02). */
+  short: string;
+  /** The filings queue's Case type column. */
+  label: string;
+  title: string;
+};
 
 export const CASE_TYPE = {
   code: "s138",
@@ -26,17 +39,30 @@ export const CASE_TYPE = {
 
 /**
  * Dishonour of an electronic funds transfer (Section 25, Payment and Settlement Systems
- * Act, 2007). Listed on Start a new filing, but there is no filing flow for it yet — the
- * row opens a placeholder page (owner, 2026-10-08).
+ * Act, 2007). Filed through the same form as Section 138; the screens that differ are
+ * being built one by one from the PSS Act brief (2026-11-23).
  */
 export const PSS_CASE_TYPE = {
   code: "pss25",
   short: "S-25, PSS Act",
   /** The case-type column's label (owner, 2026-10-08). */
   label: "S25 of PSA",
-  title: "Section 25 of Payment and Settlement Systems Act",
+  /** PSS-02's long title. */
+  title: "Section 25 of the Payment and Settlement Systems Act, 2007",
   offence: "options_section25PaymentAndSettlementSystems",
+  /** "Complaint under …" — the complaint document's heading (T11). */
+  proceedingTitleLong: "options_complaintUnderSection25OfThe",
 } as const;
+
+/** The names for a draft's case type. Anything that is not a PSS Act draft is Section 138. */
+export function caseTypeNames(code: CaseTypeCode): CaseTypeNames {
+  return code === PSS_CASE_TYPE.code ? PSS_CASE_TYPE : CASE_TYPE;
+}
+
+/** What the breadcrumb calls a filing before its parties are named. */
+export function caseFilingLabel(code: CaseTypeCode): string {
+  return `Case filing under ${caseTypeNames(code).short}`;
+}
 
 export const COURT = {
   name: "24×7 ON Court",
@@ -165,6 +191,30 @@ export const RETURN_REASONS: Option[] = [
 /** Reasons that squarely attract S-138 — anything else shows the check-applicability warning. */
 export const S138_SAFE_REASONS = new Set(["funds-insufficient", "exceeds-arrangement"]);
 
+/* ───────────────────────── Mandate & failed debit (PSS Act) ─────────────── */
+
+/** `MND-1`. */
+export const MANDATE_TYPES: Option[] = [
+  { value: "nach", label: "NACH" },
+  { value: "e-nach", label: "e-NACH" },
+  { value: "ecs", label: "ECS" },
+  { value: "upi-autopay", label: "UPI AutoPay" },
+  { value: "standing-instruction", label: "Standing instruction" },
+];
+
+/**
+ * `DBT-5`. Interim list: the brief names only the two reasons Section 25 squarely covers;
+ * the full return-reason list is still to be supplied (open question Q-5).
+ */
+export const DEBIT_RETURN_REASONS: Option[] = [
+  { value: "balance-insufficient", label: "Balance insufficient" },
+  { value: "exceeds-arrangement", label: "Exceeds arrangement" },
+  { value: "other", label: "Other" },
+];
+
+/** Any other reason gets a warning, never a block (`DBT-5`). */
+export const S25_SAFE_REASONS = new Set(["balance-insufficient", "exceeds-arrangement"]);
+
 /* ───────────────────────────── Demand notice & debt ────────────────── */
 
 export const NATURE_OF_DEBT: Option[] = [
@@ -228,6 +278,28 @@ export const FINAL_RELIEF_TEMPLATE = [
   "<p>(c) Upon trial, convict and sentence the Accused under Section 138 of the Negotiable Instruments Act, 1881, to imprisonment for a term which may extend to two years, or with fine which may extend to twice the amount of the cheque, or with both;</p>",
   "<p>(d) Direct the Accused to pay compensation to the Complainant under Section 395 of the Bharatiya Nagarik Suraksha Sanhita, 2023, equivalent to the cheque amount along with interest @ 6% per annum from the date of dishonour;</p>",
   "<p>(e) Grant such other and further relief(s) as this Hon'ble Court may deem fit and proper in the facts and circumstances of the case.</p>",
+].join("");
+
+/**
+ * PSS Act interim relief (brief §17, template 4 → `PRY-2`). The amount is left blank: which
+ * amount the 20% is counted from is still open (brief Q-4).
+ */
+export const PSS_INTERIM_RELIEF_TEMPLATE = [
+  "<p>It is, therefore, most respectfully prayed that this Hon'ble Court may be pleased to:</p>",
+  "<p>Direct the Accused to pay interim compensation to the Complainant under Section 143A of the Negotiable Instruments Act, 1881, read with Section 25(5) of the Payment and Settlement Systems Act, 2007, during the pendency of the trial, of a sum not exceeding 20% of the amount of the electronic funds transfer i.e. Rs. ______________, within 60 days of the order or such further period not exceeding 30 days as this Hon'ble Court may allow for sufficient cause shown.</p>",
+].join("");
+
+/**
+ * PSS Act final relief (brief §17, template 5 → `PRY-3`). The brief's "©" is "(c)"; the
+ * interest rate is left for the filer.
+ */
+export const PSS_FINAL_RELIEF_TEMPLATE = [
+  "<p>It is most respectfully prayed that this Hon'ble Court may be pleased to:</p>",
+  "<p>(a) Take cognizance of the offence committed by the Accused under Section 25 of the Payment and Settlement Systems Act, 2007;</p>",
+  "<p>(b) Issue process/summons against the Accused;</p>",
+  "<p>(c) Upon trial, convict and sentence the Accused under Section 25(1) of the said Act to imprisonment which may extend to two years, or with fine which may extend to twice the amount of the electronic funds transfer, or with both;</p>",
+  "<p>(d) Direct the Accused to pay compensation under Section 395 of the Bharatiya Nagarik Suraksha Sanhita, 2023, equal to the amount of the transfer with interest at ___% per annum from the date of dishonour;</p>",
+  "<p>(e) Grant such other relief as this Hon'ble Court deems fit.</p>",
 ].join("");
 
 /* ───────────────────────────── Sign & pay ──────────────────────────── */

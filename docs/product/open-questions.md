@@ -26,6 +26,34 @@ in orientation docs until PUCAR confirms them.
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
 
+## PSS Act (Section 25) filing
+
+The PSS Act brief lists these as open. The filing screens are built on the assumption
+given for each, to be revisited when the answer comes:
+
+- **Q-3. Which court:** is it always the complainant's crediting branch? Built that way:
+  a PSS Act draft is never asked where the money was deposited (`jurisdictionByPayee`).
+  To confirm with the courts.
+- **Q-5. Return reasons:** the full list of reasons a bank gives for a failed debit. Built
+  with an interim list: Balance insufficient, Exceeds arrangement, Other
+  (`DEBIT_RETURN_REASONS`).
+- **Q-8. Filing deadline:** does the one-month rule apply as it does to Section 138? Built
+  that way: the limitation card is unchanged for PSS Act drafts.
+- **Q-6 / Q-9. Representative's authority:** is it a document only, and does Section 138
+  need it too? Built as a document only, on PSS Act drafts only, asked of each
+  institution complainant (`DCM-P3`).
+- **The case's amount:** the brief does not say what a PSS Act case's total is. Built as
+  the sum of the failed debits: the preview's "Total transfer amount" and "Amount
+  claimed". "Amount claimed" names no interest rate, since the PSS Act prayer leaves it
+  blank (`caseAmountTotal`). The fee (Q-4) is not built on it yet.
+- **Jurisdiction in the complaint's synopsis:** a cheque case cites Section 142(2) of the
+  NI Act there. The brief gives no section for a PSS Act case, so its line reads
+  "Jurisdiction" with no section cited.
+- **Backend document types** (for engineering): the backend has no type for a debit
+  mandate or a representative's authority. Until it does, both upload as
+  `OTHER_SUPPORTING_DOCUMENT` under their own name; the loan statement and the loan
+  agreement upload as `PROOF_OF_DEBT` (`lib/filing/data/cases-api.ts`).
+
 ## Evidence still needed
 
 - Confirmed product requirements / JTBD from PUCAR (not only statutory Requirements).

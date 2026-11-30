@@ -20,12 +20,14 @@ import {
 } from "./lookups";
 import { KERALA_FEES, type FeeSchedule } from "@/lib/court/fees";
 import {
+  caseFilingLabel,
   CHANNEL_FEE,
   defaultProcessRounds,
   DELIVERY_MIN_ROUNDS,
   NATURE_OF_DEBT,
   PROCESS_OPTIONS,
 } from "./options";
+import { mandateSectionComplete, pssDispatchIssue, pssServiceInFuture } from "./mandate";
 import { WALK_ORDER } from "./steps";
 import type {
   Accused,
@@ -490,6 +492,15 @@ function richTextFilled(html: string): boolean {
 }
 
 /**
+ * Whether the complainant's (payee's) branch decides the court. On a Section 138 draft the
+ * filer answers it; a PSS Act draft is never asked, because the court is always the
+ * complainant's branch, where the transfer should have arrived (brief §6, open question Q-3).
+ */
+export function jurisdictionByPayee(draft: FilingDraft): boolean {
+  return draft.caseType === "pss25" || draft.jurisdiction.deposited === "yes";
+}
+
+/**
  * Whether the jurisdiction & limitation section would pass `validate`. Needs the effective
  * cause-of-action and complaint-filing dates (filing not before cause), a condonation reason
  * when filed late, and the branch that grounds jurisdiction — the payee's bank (IFSC, name,
@@ -501,7 +512,7 @@ export function jurisdictionComplete(draft: FilingDraft): boolean {
   const lim = limitationView(draft);
   if (!lim.causeDate || !lim.filingDate || lim.causeIssue || lim.filingIssue) return false;
   if (!lim.withinLimit && !j.condonationReason.trim()) return false;
-  if (j.deposited === "yes") {
+  if (jurisdictionByPayee(draft)) {
     if (
       !IFSC_PATTERN.test(j.ifsc.trim().toUpperCase()) ||
       !j.payeeBankName.trim() ||
@@ -542,8 +553,8 @@ export function witnessEntered(w: Witness): boolean {
   ].some((value) => !!value.trim());
 }
 
-/** Sum of cheque amounts typed so far (digits only), or 0. */
-export function totalChequeAmount(cheques: ChequeDetails[]): number {
+/** Sum of the amounts typed so far (digits only), or 0: cheques, or a PSS Act draft's failed debits. */
+export function totalChequeAmount(cheques: Array<Pick<ChequeDetails, "amount">>): number {
   return cheques.reduce((sum, c) => sum + (parseInt(c.amount.replace(/[^\d]/g, ""), 10) || 0), 0);
 }
 
@@ -851,7 +862,15 @@ export function draftTitle(draft: FilingDraft): string {
   if (cName && aName) return `${cName} vs ${aName}`;
   if (cName) return `${cName} vs …`;
   if (aName) return `… vs ${aName}`;
-  return "Untitled filing";
+  return UNTITLED_FILING;
+}
+
+export const UNTITLED_FILING = "Untitled filing";
+
+/** The breadcrumb's name for a draft: its parties, or which complaint it is until they are typed. */
+export function draftBreadcrumbLabel(draft: FilingDraft): string {
+  const title = draftTitle(draft);
+  return title === UNTITLED_FILING ? caseFilingLabel(draft.caseType) : title;
 }
 
 /** Whether a section has everything it needs — drives the sidebar progress. */
@@ -870,12 +889,20 @@ export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
     case "accused":
       return draft.accused.length > 0 && draft.accused.every(accusedComplete);
     case "cheque":
+      // A PSS Act draft fills the same step with its mandate and failed debits.
+      if (draft.caseType === "pss25") return mandateSectionComplete(draft);
       return draft.cheques.length > 0 && draft.cheques.every(chequeFullyComplete);
     case "demand-notice":
       return (
         draft.notices.length > 0 &&
         draft.notices.every(
-          (n, i) => noticeComplete(n) && !noticeDispatchIssue(draft, i) && !noticeServiceIssue(n),
+          (n, i) =>
+            noticeComplete(n) &&
+            // A PSS Act notice's dispatch date answers to the failed debits, not the cheques.
+            !(draft.caseType === "pss25"
+              ? pssDispatchIssue(draft, i) || pssServiceInFuture(n)
+              : noticeDispatchIssue(draft, i)) &&
+            !noticeServiceIssue(n),
         )
       );
     case "jurisdiction":
@@ -1316,8 +1343,27 @@ export function noticeCauseDate(n: DemandNotice): ISODate {
  * filing as comfortably in time while the earliest cheque was already barred.
  */
 export function derivedCauseDate(draft: FilingDraft): ISODate {
-  const dates = draft.notices.map(noticeCauseDate).filter(Boolean).sort();
+  // A notice served after the filing date is a typing mistake, not a cause of action: counting
+  // from it would blame the filing date, which the filer cannot change (`futureServedNotice`).
+  const filing = complaintFilingDate(draft);
+  const dates = draft.notices
+    .filter((n) => noticeServiceDate(n) <= filing)
+    .map(noticeCauseDate)
+    .filter(Boolean)
+    .sort();
   return dates[0] ?? "";
+}
+
+/**
+ * The first demand notice recorded as delivered, or returned unserved, after the filing date
+ * (today, for a draft). The limitation card names it and sends the filer to correct it.
+ */
+export function futureServedNotice(
+  draft: FilingDraft,
+): { index: number; served: ISODate } | undefined {
+  const filing = complaintFilingDate(draft);
+  const index = draft.notices.findIndex((n) => noticeServiceDate(n) > filing);
+  return index < 0 ? undefined : { index, served: noticeServiceDate(draft.notices[index]) };
 }
 
 /** What the form shows and the sheet prints: the filer's own date, else the derived one. */

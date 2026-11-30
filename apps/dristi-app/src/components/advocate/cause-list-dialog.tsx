@@ -211,7 +211,7 @@ function CourtMultiFilter({
 }
 
 /**
- * Whose matters the list shows: All matters (the court's whole list) or My cases.
+ * Whose matters the list shows: All matters (the court's whole list) or My matters.
  * Built like the court filter beside it, with the people icon the home's own
  * "All hearings" menu uses for the same question.
  */
@@ -502,7 +502,7 @@ function CauseListBody({
   );
   const filtered = React.useMemo(() => searchCauseList(rows, query), [rows, query]);
   const mineCount = React.useMemo(() => filtered.filter((r) => r.mine).length, [filtered]);
-  // My cases narrows after search and courts, so the footer's count still reads
+  // My matters narrows after search and courts, so the footer's count still reads
   // against everything those leave listed.
   const shown = React.useMemo(() => scopeCauseList(filtered, scope), [filtered, scope]);
   const groups = React.useMemo(
@@ -819,7 +819,7 @@ function CauseListBody({
         className="relative min-h-0 flex-1 overflow-auto overscroll-contain px-4 pb-4 md:px-6 [&>[data-slot=table-container]]:overflow-visible"
       >
         {shown.length === 0 && filtered.length > 0 ? (
-          // My cases is on and none of the advocate's matters is listed under the
+          // My matters is on and none of the advocate's matters is listed under the
           // current search and courts: say so, with the one step back.
           <div role="status" className="flex flex-col items-center gap-4 py-12 text-center">
             <Search aria-hidden="true" className="size-8 text-muted-foreground" />

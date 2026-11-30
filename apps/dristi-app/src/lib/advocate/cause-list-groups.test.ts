@@ -147,7 +147,7 @@ test("a matter passed over today groups as passed-over while still upcoming; one
   assert.equal(causeStatusKey(mk("carried", true, "2026-09-17T12:00:00.000Z")), "upcoming");
 });
 
-test("my cases keeps only the advocate's matters, after search", () => {
+test("my matters keeps only the advocate's matters, after search", () => {
   assert.deepEqual(
     scopeCauseList(rows, "mine").map((matter) => matter.id),
     ["a"],

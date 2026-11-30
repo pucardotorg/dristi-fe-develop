@@ -378,8 +378,8 @@ export const advHome = {
   causeListEmpty: t("advocate_noMattersListedForThisSearch", "ഈ തിരയലിന് കേസുകളൊന്നുമില്ല"),
   causeListMine: t("advocate_youAppear", "നിങ്ങൾ ഹാജരാകുന്നു"),
   causeListMineCount: t("advocate_nOfTheseMattersAreYours", "ഇവയിൽ {n} കേസുകൾ നിങ്ങളുടേതാണ്"),
-  /* The My cases / All matters toggle beside the court filter. */
-  causeListScopeMine: t("advocate_myCases", "എന്റെ കേസുകൾ"),
+  /* The All matters / My matters filter beside the court filter. */
+  causeListScopeMine: t("advocate_myMatters", "എന്റെ കേസുകൾ"),
   causeListScopeAll: t("advocate_allMatters", "എല്ലാ കേസുകളും"),
   causeListMineEmptyTitle: t(
     "advocate_noneOfYourMattersAreListed",

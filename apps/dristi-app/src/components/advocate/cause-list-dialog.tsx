@@ -6,6 +6,7 @@ import "./mobile-hearing.css";
 import { ItemChip } from "./home-bits";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useMinWidth } from "@/hooks/use-min-width";
 import {
   ArrowDownWideNarrow,
   CalendarDays,
@@ -395,6 +396,9 @@ function CauseListBody({
   const tr = useTranslations();
   const intl = locale === "ml" ? "ml-IN" : "en-IN";
   const isMobile = useIsMobile();
+  // From 1280px the whole header fits one line; below that, down to the card
+  // layout, it takes two (see the header).
+  const oneLine = useMinWidth(1280);
   // The docket reads as cards wherever the table would have to scroll sideways:
   // a phone, and a tablet held upright. The header keeps its desktop arrangement
   // on the tablet, which has the width for it.
@@ -714,7 +718,9 @@ function CauseListBody({
     <ScopeFilter scope={scope} onChange={setScope} fill={asCards} locale={locale} />
   );
   const searchField = (
-    <div className={cn("relative min-w-0 flex-1 md:min-w-56", !asCards && "md:max-w-96")}>
+    <div
+      className={cn("relative min-w-0 flex-1 md:min-w-56", !asCards && oneLine && "md:max-w-96")}
+    >
       <label htmlFor="cause-list-search" className="sr-only">
         {copy("Search", "തിരയുക")}
       </label>
@@ -844,7 +850,7 @@ function CauseListBody({
               </>
             )}
           </div>
-        ) : (
+        ) : oneLine ? (
           <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3">
             <div className="flex flex-1 flex-wrap items-center gap-2">
               {scopeFilter}
@@ -853,6 +859,22 @@ function CauseListBody({
               {sortControl}
             </div>
             {refreshStamp}
+          </div>
+        ) : (
+          // A narrow desktop or an upright iPad Pro (1024–1279px) can't hold the
+          // filters, search, sort and stamp on one line (a picked court or a long
+          // sort pushed the sort to a stray second line), so it gets two set ones:
+          // search and the stamp, then the filters and sort.
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              {searchField}
+              {refreshStamp}
+            </div>
+            <div className="flex items-center gap-2">
+              {scopeFilter}
+              {singleCourt ? null : courtFilter}
+              {sortControl}
+            </div>
           </div>
         )}
       </div>

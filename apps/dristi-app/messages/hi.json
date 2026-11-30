@@ -948,7 +948,6 @@
   "applicationDecisionPanel_order": "आदेश",
   "applicationDecisionPanel_orderAwaitingYourSignature": "आदेश आपके हस्ताक्षर की प्रतीक्षा में",
   "applicationDecisionPanel_orderInProgress": "आदेश प्रगति पर",
-  "applicationDecisionPanel_passADifferentOrderInstead": "इसके बजाय कोई अन्य आदेश पारित करें",
   "applicationDecisionPanel_reject": "अस्वीकार करें",
   "applicationDecisionPanel_rejectApplication": "आवेदन अस्वीकार करें",
   "applicationDecisionPanel_relist": "पुनः सूचीबद्ध करें",

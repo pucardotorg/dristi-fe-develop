@@ -948,7 +948,6 @@
   "applicationDecisionPanel_order": "Order",
   "applicationDecisionPanel_orderAwaitingYourSignature": "Order awaiting your signature",
   "applicationDecisionPanel_orderInProgress": "Order in progress",
-  "applicationDecisionPanel_passADifferentOrderInstead": "Pass a different order instead",
   "applicationDecisionPanel_reject": "Reject",
   "applicationDecisionPanel_rejectApplication": "Reject application",
   "applicationDecisionPanel_relist": "Relist",

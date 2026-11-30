@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Identifier } from "@/components/chrome/identifier";
 import {
   ApplicationQuickOrder,
+  type QuickOrderHandle,
   type QuickOrderRequest,
 } from "@/components/employee/application-quick-order";
 import { ListingDateField } from "@/components/employee/listing-date-field";
@@ -219,6 +220,7 @@ export function ApplicationDecisionPanel({
     }
     return (
       <ApplicationQuickOrder
+        ref={quickRef}
         /* A new answer or date starts again from the court's standard words. */
         key={`${request.title}|${request.text}`}
         application={app}
@@ -256,11 +258,20 @@ export function ApplicationDecisionPanel({
     router.push(applicationOrderHref(app.id, undefined, view));
   }
 
-  /* `ALC-18`: the order screen, for something else entirely. The application stays as
-     it is. Last in the footer, under the one primary. */
+  /* The one way to the order screen (`ALC-18`), last in the footer. With an order drafted
+     under the choice, it takes those words and answers there as a draft; with none, the
+     order screen opens for something else entirely and the application stays as it is.
+     (Owner, 2026-11-30: one button where "Open in order screen" and "Pass a different
+     order instead" both went to the same place.) */
+  const quickRef = React.useRef<QuickOrderHandle>(null);
   const differentOrder = mayDraft ? (
-    <Button type="button" variant="ghost" className="w-full" onClick={() => openOrder()}>
-      {t("applicationDecisionPanel_passADifferentOrderInstead")}
+    <Button
+      type="button"
+      variant="ghost"
+      className="w-full"
+      onClick={() => (quickRef.current ? quickRef.current.openInOrderScreen() : openOrder())}
+    >
+      {t("applicationQuickOrder_openInOrderScreen")}
     </Button>
   ) : null;
 
@@ -351,7 +362,7 @@ export function ApplicationDecisionPanel({
     const choice = panel.choice && choices.includes(panel.choice) ? panel.choice : null;
     body = (
       <>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           <PanelHeading
             title={t("applicationDecisionPanel_actionOnTheApplication")}
             lead={later ? `Review deferred to ${formatCaseDate(app.review.dueOn)}.` : undefined}
@@ -531,7 +542,7 @@ export function ApplicationDecisionPanel({
       const choice = panel.choice && choices.includes(panel.choice) ? panel.choice : null;
       body = (
         <>
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
             <PanelHeading
               title={t("applicationDecisionPanel_actionOnTheApplication")}
               lead={
@@ -640,7 +651,7 @@ export function ApplicationDecisionPanel({
           to do. White against the viewer's warm well is what parts the two. */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5">
         {lead}
-        <div className={cn("flex flex-col gap-5 py-5", lead && "border-t border-hairline")}>
+        <div className={cn("flex flex-col gap-4 py-5", lead && "border-t border-hairline")}>
           {body}
           {error ? <StatusLine tone="error">{error}</StatusLine> : null}
         </div>
@@ -694,9 +705,7 @@ function Choices({
 function PanelHeading({ title, lead }: { title: string; lead?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      {/* A 40px band, so the panel's first line sits level with the title and the back
-          link in the columns beside it. */}
-      <h2 className="flex min-h-10 items-center text-body font-semibold">{title}</h2>
+      <h2 className="text-body font-semibold">{title}</h2>
       {lead ? <p className="text-body-compact text-muted-foreground">{lead}</p> : null}
     </div>
   );

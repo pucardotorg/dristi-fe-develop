@@ -58,10 +58,17 @@ export type QuickOrderRequest = {
  * screen would: its words, the panel's answers as its Application item, its line in
  * Pending orders, sent for signing, its order data complete. The magistrate signs it
  * here, which triggers it, and `ApplicationOrderTriggers` moves the application. Anyone
- * else sends it to the magistrate. *Open in order screen* saves the same order as a
- * draft, not sent, and goes there.
+ * else sends it to the magistrate. The panel's one *Open in order screen* (its footer)
+ * saves the same order as a draft, not sent, and goes there (`QuickOrderHandle`).
  */
+/** What the panel can ask of the order under its choice. */
+export type QuickOrderHandle = {
+  /** Save these words and answers as a draft, not sent, and open the order screen. */
+  openInOrderScreen: () => void;
+};
+
 export function ApplicationQuickOrder({
+  ref,
   application,
   record,
   request,
@@ -71,6 +78,8 @@ export function ApplicationQuickOrder({
   view,
   onDone,
 }: {
+  /** The panel's one way to the order screen carries these words there. */
+  ref?: React.Ref<QuickOrderHandle>;
   application: LifecycleApplication;
   record: CaseRecord;
   request: QuickOrderRequest;
@@ -149,27 +158,18 @@ export function ApplicationQuickOrder({
     writeOrderDraft(orderDraftKey(key), draft());
     router.push(href);
   }
+  React.useImperativeHandle(ref, () => ({ openInOrderScreen }));
 
   return (
     <div className="flex flex-col gap-4">
       <Field>
-        <div className="flex items-center justify-between gap-2">
-          <FieldLabel htmlFor={textId}>{t("applicationQuickOrder_order")}</FieldLabel>
-          <Button
-            type="button"
-            variant="link"
-            className="h-auto p-0 text-body-compact"
-            onClick={openInOrderScreen}
-          >
-            {t("applicationQuickOrder_openInOrderScreen")}
-          </Button>
-        </div>
+        <FieldLabel htmlFor={textId}>{t("applicationQuickOrder_order")}</FieldLabel>
         <Textarea
           id={textId}
           value={text}
-          rows={6}
+          rows={4}
           onChange={(event) => setText(event.target.value)}
-          className="min-h-36"
+          className="min-h-24"
         />
       </Field>
       {request.needsHearingDate ? (

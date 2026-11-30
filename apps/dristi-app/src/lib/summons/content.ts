@@ -25,7 +25,9 @@
 
 import type { CourtId } from "@/lib/court/profiles";
 
-/** The demo case, in Kerala's terms. `localizeCourtText` voices it for the other states. */
+/** The demo case, in Kerala's terms. `localizeCourtText` voices it for the other states.
+ *  The summons screen reads it through `data/` (`getSummonsRepository()`); the join
+ *  dialog's demo access-code fallback still reads it here. */
 export const SUMMONS_FACTS = {
   court: "24×7 ON Court, Kollam",
   bench: "JMFC Court 1",
@@ -47,6 +49,13 @@ export const SUMMONS_FACTS = {
   barCouncil: "Bar Council of Kerala",
   helpInPerson: "e-Sewa Kendra, District Court Complex, Kollam",
 } as const;
+
+/** What a summons says about its case: the record the summons repository returns. */
+export type SummonsFacts = {
+  [K in keyof typeof SUMMONS_FACTS]: (typeof SUMMONS_FACTS)[K] extends readonly string[]
+    ? readonly string[]
+    : string;
+};
 
 type Phone = { display: string; tel: string | null };
 

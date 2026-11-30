@@ -75,12 +75,15 @@ export function OnboardingModal({
   open,
   onOpenChange,
   caseSummary,
+  caseNotConnected,
   locale,
   onLocaleChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   caseSummary?: CaseSummary;
+  /** The backend does not answer the summons case yet. */
+  caseNotConnected?: boolean;
   locale: Locale;
   onLocaleChange: (locale: Locale) => void;
 }) {
@@ -98,7 +101,7 @@ export function OnboardingModal({
     bodyRef.current?.scrollTo({ top: 0 });
   }, [index]);
 
-  const stepProps = { locale, caseSummary };
+  const stepProps = { locale, caseSummary, caseNotConnected };
 
   function resetFlow() {
     setIndex(0);

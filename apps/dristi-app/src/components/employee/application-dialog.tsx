@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 
 import { ReviewRow } from "@/components/cases/filing-form-shared";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
@@ -125,6 +126,19 @@ function ApplicationDialogBody({
   const court = courtText(t("applicationDialog_beforeTheCourt", { court: CURRENT_STAFF.court }));
   const matter = record ? partiesLabel(record) : causeTitleOf(app);
   const [expanded, setExpanded] = React.useState(false);
+  /* Where the reader is lives in the URL (`doc`, `page`), so a link opens on the same
+     document and page. Written with replaceState: reading is not navigation. */
+  const searchParams = useSearchParams();
+  const linkedDoc = searchParams.get("doc") ?? undefined;
+  const linkedPage = Number.parseInt(searchParams.get("page") ?? "", 10);
+  const keepPosition = React.useCallback(({ id, page }: { id: string; page: number }) => {
+    const url = new URL(window.location.href);
+    if (id === "application" && page <= 1) url.searchParams.delete("doc");
+    else url.searchParams.set("doc", id);
+    if (page > 1) url.searchParams.set("page", String(page));
+    else url.searchParams.delete("page");
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+  }, []);
 
   /* The application, then what is linked to it, read in one scroll (Linked documents,
      round 3c B; owner, 24 Nov 2026): the documents attached to it, the objection, and the
@@ -317,6 +331,9 @@ function ApplicationDialogBody({
         <LinkedDocumentViewer
           documents={documents}
           mainNamed
+          initialId={linkedDoc}
+          initialPage={Number.isFinite(linkedPage) ? linkedPage : undefined}
+          onPositionChange={keepPosition}
           expand={{ expanded, onToggle: () => setExpanded((value) => !value) }}
           className={cn("lg:h-auto", expanded ? "h-[80dvh]" : "h-[70dvh]")}
         />

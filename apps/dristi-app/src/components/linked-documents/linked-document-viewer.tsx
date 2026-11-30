@@ -136,6 +136,8 @@ function gesturePoint(event: Event): ZoomAim {
 }
 
 const PAD_END_MIN = 24;
+/** A paper's widest at Fit: 48rem, a comfortable reading width. */
+const PAPER_MAX = 768;
 /** Documents drawn at once on opening, before any is near the view. */
 const EAGER = 3;
 
@@ -163,6 +165,8 @@ export function LinkedDocumentViewer({
   const [segments, setSegments] = React.useState<Segment[]>([]);
   const [band, setBand] = React.useState<{ top: number; height: number } | null>(null);
   const [padEnd, setPadEnd] = React.useState(PAD_END_MIN);
+  /* The well's width, so each paper is laid out at a set width that zoom then scales. */
+  const [wellWidth, setWellWidth] = React.useState(0);
   const [contentsOpen, setContentsOpen] = React.useState(false);
   const [hover, setHover] = React.useState<{ id: string; y: number } | null>(null);
   const [announcement, setAnnouncement] = React.useState("");
@@ -255,6 +259,7 @@ export function LinkedDocumentViewer({
       const last = sections[sections.length - 1];
       setPadEnd(Math.max(PAD_END_MIN, well.clientHeight - last.height));
     }
+    if (well) setWellWidth(well.clientWidth);
     let next: Segment[] = [];
     if (inner && inner.clientHeight > 0 && sections.length === documents.length) {
       next = layoutSegments(
@@ -700,6 +705,11 @@ export function LinkedDocumentViewer({
 
   if (!main) return null;
 
+  const runStyle: React.CSSProperties & { "--run-well"?: string } = {
+    paddingBottom: padEnd,
+    ...(wellWidth ? { "--run-well": `${wellWidth}px` } : {}),
+  };
+
   return (
     <div
       data-slot="linked-document-viewer"
@@ -814,8 +824,10 @@ export function LinkedDocumentViewer({
             <RunScrollContext value={wellRef}>
               <div
                 ref={pagesRef}
-                className="relative flex flex-col"
-                style={{ paddingBottom: padEnd }}
+                /* As wide as the widest paper, so a zoomed run scrolls across as one;
+                   the dividers keep to the visible width (--run-well) and stay put. */
+                className="relative flex min-w-fit flex-col"
+                style={runStyle}
               >
                 {documents.map((doc, index) => (
                   <RunSection
@@ -824,6 +836,7 @@ export function LinkedDocumentViewer({
                     isMain={index === 0}
                     mainNamed={mainNamed}
                     zoom={zoom}
+                    wellWidth={wellWidth}
                     view={doc.data ? (views[doc.id] ?? "pdf") : "pdf"}
                     pages={pageCounts[doc.id]}
                     drawn={drawn.has(doc.id)}
@@ -928,6 +941,7 @@ function RunSection({
   isMain,
   mainNamed,
   zoom,
+  wellWidth,
   view,
   pages,
   drawn,
@@ -939,6 +953,8 @@ function RunSection({
   isMain: boolean;
   mainNamed?: boolean;
   zoom: number;
+  /** The well's inner width, once measured. */
+  wellWidth: number;
   view: "pdf" | "data";
   /** A paged document's page count, once its pages are laid out. */
   pages?: number;
@@ -950,6 +966,14 @@ function RunSection({
 }) {
   const t = useTranslations();
   const headingId = `run-h-${domId(doc.id)}`;
+  /* The paper is laid out at Fit's width in pixels — the room between its margins, up to
+     a reading width of 48rem — and zoom scales that. A width in percent would be
+     resolved again at every zoom and the paper would re-wrap its text larger inside the
+     same width (a phone never got wider than the screen); a set width magnifies it, and
+     the well scrolls across. */
+  const margins = isMain ? 48 : 56;
+  const paperWidth = wellWidth > margins ? Math.min(PAPER_MAX, wellWidth - margins) : undefined;
+  const paperStyle = paperWidth ? { zoom, width: paperWidth } : { zoom };
   const name = (
     <>
       {doc.number ? (
@@ -981,7 +1005,10 @@ function RunSection({
       className="relative"
     >
       {isMain && mainNamed ? null : isMain ? (
-        <div data-run-divider className="sticky top-0 z-3 bg-surface-sunken px-2 pt-2">
+        <div
+          data-run-divider
+          className="sticky top-0 left-0 z-3 w-(--run-well) bg-surface-sunken px-2 pt-2"
+        >
           <div className="flex min-h-14 min-w-0 flex-col justify-center rounded-lg border border-hairline bg-card px-3 py-2 shadow-raised">
             <h3 id={headingId} className="min-w-0 text-body font-semibold text-foreground">
               {nameControl}
@@ -1001,7 +1028,7 @@ function RunSection({
            corner arrow says it hangs under the main. */
         <div
           data-run-divider
-          className="group/divider sticky top-0 z-3 border-y border-hairline bg-surface-sunken ps-6 pe-2 data-[stuck=true]:border-t-transparent"
+          className="group/divider sticky top-0 left-0 z-3 w-(--run-well) border-y border-hairline bg-surface-sunken ps-6 pe-2 data-[stuck=true]:border-t-transparent"
         >
           <div className="flex min-h-9 min-w-0 items-center gap-2 py-1.5 text-body-compact whitespace-nowrap">
             <CornerDownRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -1029,8 +1056,11 @@ function RunSection({
         ) : !drawn ? (
           <div
             aria-hidden
-            className="aspect-[1/1.414] w-full max-w-3xl shrink-0 rounded-md bg-paper ring-1 ring-hairline"
-            style={{ zoom }}
+            className={cn(
+              "aspect-[1/1.414] shrink-0 rounded-md bg-paper ring-1 ring-hairline",
+              !paperWidth && "w-full max-w-3xl",
+            )}
+            style={paperStyle}
           />
         ) : (
           /* One sheet resting on the well: a hairline edge, and the raised shadow with the
@@ -1039,11 +1069,12 @@ function RunSection({
              scales the laid-out paper. */
           <div
             className={cn(
-              "w-full max-w-3xl shrink-0",
+              "shrink-0",
+              !paperWidth && "w-full max-w-3xl",
               !(doc.paged && view === "pdf") &&
                 "rounded-md shadow-[var(--shadow-raised),var(--shadow-overlay)] ring-1 ring-hairline",
             )}
-            style={{ zoom }}
+            style={paperStyle}
           >
             {view === "data" && doc.data ? doc.data : doc.content}
           </div>
@@ -1320,7 +1351,6 @@ function domId(id: string): string {
   return id.replace(/[^\w-]/g, "-");
 }
 
-/** An icon-only tool: its name on hover and focus, and for assistive tech. */
 /**
  * The run's zoom: out, the level (press for Fit), in. 40px targets on a touch screen.
  * The keys + - 0 do the same from anywhere in the viewer.
@@ -1414,6 +1444,7 @@ function IslandButton({
   );
 }
 
+/** An icon-only tool: its name on hover and focus, and for assistive tech. */
 function ToolButton({
   label,
   disabled,

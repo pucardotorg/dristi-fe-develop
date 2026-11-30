@@ -190,7 +190,12 @@ function CourtMultiFilter({
           <ChevronDown aria-hidden="true" className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-72 w-56 overflow-y-auto text-caption">
+      {/* Stretched, the menu takes the button's width (the primitive's default);
+          at its desktop width the fixed one leaves room for long court names. */}
+      <DropdownMenuContent
+        align="start"
+        className={cn("max-h-72 overflow-y-auto text-caption", !fill && "w-56")}
+      >
         <DropdownMenuCheckboxItem
           checked={selected.length === 0}
           onSelect={(e) => e.preventDefault()}
@@ -254,7 +259,11 @@ function ScopeFilter({
           <ChevronDown aria-hidden="true" className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" collisionPadding={16} className="w-48 text-caption">
+      <DropdownMenuContent
+        align="start"
+        collisionPadding={16}
+        className={cn("text-caption", !fill && "w-48")}
+      >
         <DropdownMenuRadioGroup
           value={scope}
           onValueChange={(value) => {
@@ -738,7 +747,12 @@ function CauseListBody({
           <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" collisionPadding={16} className="w-56">
+      {/* Stretched on a phone or tablet, the menu matches the button below it. */}
+      <DropdownMenuContent
+        align={asCards ? "start" : "end"}
+        collisionPadding={16}
+        className={cn(!asCards && "w-56")}
+      >
         <DropdownMenuRadioGroup
           value={groupBy}
           onValueChange={(value) => onGroupByChange(value as CauseListGroupBy)}

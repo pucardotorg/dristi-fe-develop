@@ -226,7 +226,6 @@ export function ApplicationDecisionPanel({
         application={app}
         record={record}
         request={request}
-        canSign={canSignOrder(seat)}
         on={on}
         hearing={hearing}
         view={view}

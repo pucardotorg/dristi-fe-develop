@@ -3,8 +3,17 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 
-import { quietTrigger } from "@/components/employee/application-order-triggers";
 import { ListingDateField } from "@/components/employee/listing-date-field";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +33,7 @@ import { orderDraftKey } from "@/lib/employee/order-door";
 import { EMPTY_ORDER_DRAFT, type OrderDraft } from "@/lib/employee/order-draft";
 import { readOrderDraft, writeOrderDraft } from "@/lib/employee/order-drafts";
 import { richTextFromPlain } from "@/lib/employee/order-text";
-import { markOrderReady, markOrdersSigned, readOrderSigning } from "@/lib/employee/order-signing";
+import { markOrderReady, readOrderSigning } from "@/lib/employee/order-signing";
 import {
   noteOrderDraft,
   sendOrderForSigning,
@@ -56,9 +65,12 @@ export type QuickOrderRequest = {
  *
  * The primary writes a real order under the application's next order key, as the order
  * screen would: its words, the panel's answers as its Application item, its line in
- * Pending orders, sent for signing, its order data complete. The magistrate signs it
- * here, which triggers it, and `ApplicationOrderTriggers` moves the application. Anyone
- * else sends it to the magistrate. The panel's one *Open in order screen* (its footer)
+ * Pending orders, sent for signing, its order data complete. It is **sent for signing**
+ * by everyone, the magistrate included, after the order screen's confirmation (SND-01):
+ * an order is signed from Pending orders, one at a time or several at once, with Aadhaar
+ * e-sign or a DSC (order-generation `SGN-02`, `SGN-03`, `SGN-05`; owner, 2026-11-30,
+ * replacing signing it here). Once signed there, `ApplicationOrderTriggers` moves the
+ * application. The panel's one *Open in order screen* (its footer)
  * saves the same order as a draft, not sent, and goes there (`QuickOrderHandle`).
  */
 /** What the panel can ask of the order under its choice. */
@@ -72,7 +84,6 @@ export function ApplicationQuickOrder({
   application,
   record,
   request,
-  canSign,
   on,
   hearing,
   view,
@@ -83,7 +94,6 @@ export function ApplicationQuickOrder({
   application: LifecycleApplication;
   record: CaseRecord;
   request: QuickOrderRequest;
-  canSign: boolean;
   /** Today, `YYYY-MM-DD`. */
   on: string;
   hearing: { day: string | undefined };
@@ -97,6 +107,7 @@ export function ApplicationQuickOrder({
   const dateId = React.useId();
   const [text, setText] = React.useState(request.text);
   const [nextHearing, setNextHearing] = React.useState<Date | undefined>(undefined);
+  const [asking, setAsking] = React.useState(false);
   const nextDay = nextHearing ? isoDay(nextHearing) : "";
   const key = nextApplicationOrderKey(application);
   const href = applicationOrderHref(application.id, undefined, view);
@@ -144,12 +155,6 @@ export function ApplicationQuickOrder({
     sendOrderForSigning(meta);
     markOrderReady(key);
     setOrderWorkflowComplete(key, true, readOrderSigning());
-    if (canSign) {
-      quietTrigger(key);
-      markOrdersSigned([key]);
-      onDone(t("applicationQuickOrder_orderSigned"));
-      return;
-    }
     onDone(t("applicationQuickOrder_sentToTheMagistrateForSigning"));
   }
 
@@ -182,9 +187,24 @@ export function ApplicationQuickOrder({
           onChange={setNextHearing}
         />
       ) : null}
-      <Button type="button" className="w-full" disabled={!ready} onClick={pass}>
-        {canSign ? t("applicationQuickOrder_signOrder") : t("applicationQuickOrder_sendForSigning")}
+      <Button type="button" className="w-full" disabled={!ready} onClick={() => setAsking(true)}>
+        {t("applicationQuickOrder_sendForSigning")}
       </Button>
+      {/* SND-01: sending asks first, in the order screen's own words. */}
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("orderEditor_sendThisOrderForSigning")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("orderEditor_itGoesToTheMagistrateIn")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common_back")}</AlertDialogCancel>
+            <AlertDialogAction onClick={pass}>{t("orderEditor_sendForSigning")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

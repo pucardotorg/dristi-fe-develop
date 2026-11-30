@@ -147,11 +147,14 @@ function CourtMultiFilter({
   courts,
   selected,
   onChange,
+  fill = false,
   locale,
 }: {
   courts: { court: string; label: string }[];
   selected: string[];
   onChange: (next: string[]) => void;
+  /** Share the line's width with its neighbour (phone and upright tablet). */
+  fill?: boolean;
   locale: Locale;
 }) {
   const labelOf = (c: string) => courts.find((o) => o.court === c)?.label ?? c;
@@ -164,7 +167,10 @@ function CourtMultiFilter({
         <Button
           variant="outline"
           size="sm"
-          className="cause-touch-control min-w-0 flex-1 gap-1.5 text-caption md:min-w-44 md:flex-none"
+          className={cn(
+            "cause-touch-control min-w-0 flex-1 gap-1.5 text-caption",
+            !fill && "md:min-w-44 md:flex-none",
+          )}
         >
           <ListFilter aria-hidden="true" className="text-muted-foreground" />
           {selected.length === 0 ? (
@@ -218,10 +224,13 @@ function CourtMultiFilter({
 function ScopeFilter({
   scope,
   onChange,
+  fill = false,
   locale,
 }: {
   scope: CauseListScope;
   onChange: (next: CauseListScope) => void;
+  /** Share the line's width with its neighbour (phone and upright tablet). */
+  fill?: boolean;
   locale: Locale;
 }) {
   const labels: Record<CauseListScope, string> = {
@@ -235,7 +244,10 @@ function ScopeFilter({
           variant="outline"
           size="sm"
           aria-label={`${pick(advHome.whoseMatters, locale)}: ${labels[scope]}`}
-          className="cause-touch-control min-w-0 flex-1 gap-1.5 text-caption md:min-w-36 md:flex-none"
+          className={cn(
+            "cause-touch-control min-w-0 flex-1 gap-1.5 text-caption",
+            !fill && "md:min-w-36 md:flex-none",
+          )}
         >
           <Users aria-hidden="true" className="text-muted-foreground" />
           <span className="flex-1 truncate text-left">{labels[scope]}</span>
@@ -683,10 +695,15 @@ function CauseListBody({
       courts={courtOptions}
       selected={selectedCourts}
       onChange={setSelectedCourts}
+      fill={asCards}
       locale={locale}
     />
   );
-  const scopeFilter = <ScopeFilter scope={scope} onChange={setScope} locale={locale} />;
+  // On a phone or an upright tablet the filters split their line half and half,
+  // and the sort runs up to the refresh stamp, so no line ends in a gap.
+  const scopeFilter = (
+    <ScopeFilter scope={scope} onChange={setScope} fill={asCards} locale={locale} />
+  );
   const searchField = (
     <div className={cn("relative min-w-0 flex-1 md:min-w-56", !asCards && "md:max-w-96")}>
       <label htmlFor="cause-list-search" className="sr-only">
@@ -709,9 +726,13 @@ function CauseListBody({
   const sortControl = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="cause-touch-control min-w-0 max-w-full">
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn("cause-touch-control min-w-0 max-w-full", asCards && "flex-1")}
+        >
           <ArrowDownWideNarrow aria-hidden="true" />
-          <span className="truncate">
+          <span className={cn("truncate", asCards && "flex-1 text-left")}>
             {copy(tr("causeListDialog_sortBy"), "ക്രമീകരണം")}: {groupLabels[groupBy]}
           </span>
           <ChevronDown aria-hidden="true" />

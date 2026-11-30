@@ -191,7 +191,7 @@ test("a link opens the section asked for when this profile has it, else Profile"
 test("the litigant has no Work group; the advocate and the clerk do", () => {
   assert.deepEqual(groupsOf(LITIGANT_SECTIONS, LITIGANT_LINKS), ["account", "help"]);
   assert.deepEqual(groupsOf(ADVOCATE_SECTIONS, ADVOCATE_LINKS), ["account", "work", "help"]);
-  /* Integrations is the Work group's one section; the rest of it is links. */
+  /* Integrations and Templates are the Work group's sections; Office is a link. */
   assert.deepEqual(groupsOf(ADVOCATE_SECTIONS), ["account", "work", "help"]);
   assert.deepEqual(groupsOf(CLERK_SECTIONS, CLERK_LINKS), ["account", "work", "help"]);
 });
@@ -200,7 +200,6 @@ test("pages that leave Settings are menu links, each to its own page", () => {
   const where = (links: typeof ADVOCATE_LINKS) => links.map((link) => [link.id, link.href]);
   assert.deepEqual(where(ADVOCATE_LINKS), [
     ["office", "/people"],
-    ["templates", "/filings/formats"],
     ["support", "/support"],
     ["terms", "/terms"],
     ["privacy", "/privacy"],

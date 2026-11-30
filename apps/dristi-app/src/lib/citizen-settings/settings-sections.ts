@@ -23,6 +23,7 @@ export type CitizenSettingsSectionId =
   | "signature"
   | "preferences"
   | "clerk-office"
+  | "templates"
   | "report"
   | "integrations";
 
@@ -33,7 +34,7 @@ export type CitizenSettingsSection = {
   group: CitizenSettingsGroup;
 };
 
-export type CitizenSettingsLinkId = "office" | "templates" | "support" | "terms" | "privacy";
+export type CitizenSettingsLinkId = "office" | "support" | "terms" | "privacy";
 
 export type CitizenSettingsLink = {
   id: CitizenSettingsLinkId;
@@ -51,11 +52,11 @@ export const SECTION_LABEL: Record<CitizenSettingsSectionId, MessageKey> = {
   "clerk-office": "settingsSections_office",
   report: "settingsSections_reportAProblem",
   integrations: "settingsSections_integrations",
+  templates: "settingsSections_templates",
 };
 
 export const LINK_LABEL: Record<CitizenSettingsLinkId, MessageKey> = {
   office: "settingsSections_officeAndAccess",
-  templates: "settingsSections_templates",
   support: "settingsSections_support",
   terms: "settingsSections_termsOfUse",
   privacy: "settingsSections_privacyPolicy",
@@ -114,17 +115,17 @@ export const ADVOCATE_SECTIONS: readonly CitizenSettingsSection[] = [
   /* Whether the outside services filing runs on are up (owner, 2026-11-25; Anshumanth:
      advocates too): work tools, not help. */
   { id: "integrations", group: "work" },
+  /* Managed here, not on a page of their own (stakeholder, 30 Nov 2026: "settings page
+     is a place where you manage all this"; templates PRD v2.8). */
+  { id: "templates", group: "work" },
 ];
 
 /**
- * The advocate's office and their templates each live on their own page (OFC-10,
- * BLK-10a; templates stay on one page with Settings only linking to it, as agreed in the
- * 20 Nov design review), so Settings links there without a count: a count would need an
- * API of its own.
+ * The advocate's office lives on its own page (OFC-10), so Settings links there without a
+ * count: a count would need an API of its own.
  */
 export const ADVOCATE_LINKS: readonly CitizenSettingsLink[] = [
   { id: "office", group: "work", href: "/people" },
-  { id: "templates", group: "work", href: "/filings/formats" },
   ...HELP_LINKS,
 ];
 
@@ -138,6 +139,8 @@ export const CLERK_SECTIONS: readonly CitizenSettingsSection[] = [
   { id: "security", group: "account" },
   { id: "preferences", group: "account" },
   { id: "clerk-office", group: "work" },
+  /* A clerk files for their advocate, so they keep Additional details templates too. */
+  { id: "templates", group: "work" },
   { id: "report", group: "help" },
 ];
 

@@ -9,10 +9,20 @@
  * their text as its field (`[Drawer]` mapped to Accused Name becomes `[Accused Name]`),
  * so the filing side only ever deals in field names, and the rest stay blanks to write.
  *
- * Formats are kept in this browser (`localStorage`), like the order shortcuts — not
- * shared with the court, and lost with the browser's site data. A shared list is the
- * backend's to hold (MDMS, as for order templates).
+ * Formats are the person's Additional details templates (`lib/templates`), read and
+ * written through its store, so Settings › Templates, the filing box and bulk filing
+ * share one list.
  */
+
+import {
+  deleteTemplate,
+  readTemplates,
+  saveTemplate,
+  saveTemplates,
+  subscribeToTemplates,
+} from "@/lib/templates/store";
+import { templateText, templatesIn } from "@/lib/templates/templates";
+import type { Template, TemplateCaseType } from "@/lib/templates/types";
 
 import { DETAILS_FORMAT, detailField, type DetailField } from "./detail-fields";
 
@@ -31,6 +41,8 @@ export type DetailsFormat = {
    * one format is the default; with none, the filer chooses.
    */
   isDefault?: boolean;
+  /** The case types it is offered in (TMP-12); absent on a format made before templates had one. */
+  caseType?: TemplateCaseType;
 };
 
 export const DEFAULT_FORMATS: readonly DetailsFormat[] = Object.freeze([
@@ -63,91 +75,57 @@ export function formatForFiler(format: DetailsFormat): string {
   );
 }
 
-/* ───────────────────────────── Store ───────────────────────────────── */
+/* ─────────────── Store: the Additional details templates (lib/templates) ─────────────── */
 
-const KEY = "dristi.filing.details-formats";
+const NO_FORMATS: readonly DetailsFormat[] = Object.freeze([]);
+let cachedFrom: readonly Template[] | null = null;
+let cached: readonly DetailsFormat[] = NO_FORMATS;
 
-let formats: readonly DetailsFormat[] = DEFAULT_FORMATS;
-let restored = false;
-const listeners = new Set<() => void>();
+const toFormat = (template: Template): DetailsFormat => ({
+  id: template.id,
+  name: template.name,
+  html: template.html,
+  mappings: template.mappings ?? {},
+  isDefault: template.isDefault,
+  caseType: template.caseType,
+});
 
-function isFormatList(value: unknown): value is DetailsFormat[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (f) =>
-        f &&
-        typeof f.id === "string" &&
-        typeof f.name === "string" &&
-        typeof f.html === "string" &&
-        f.mappings &&
-        typeof f.mappings === "object",
-    )
-  );
-}
-
-function restore(): void {
-  if (restored || typeof window === "undefined") return;
-  restored = true;
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(KEY) ?? "null");
-    if (isFormatList(stored)) formats = stored;
-  } catch {
-    // Private mode, cleared storage or a damaged value. The defaults stand.
-  }
-}
-
-function write(next: readonly DetailsFormat[]): void {
-  formats = next;
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      // Blocked storage loses persistence, not the change — listeners still fire.
-    }
-  }
-  for (const listener of listeners) listener();
-}
-
-/** A change made on Configurations in another tab: read it again and tell this tab. */
-function onStorage(event: StorageEvent): void {
-  if (event.key !== KEY) return;
-  restored = false;
-  formats = DEFAULT_FORMATS;
-  restore();
-  for (const listener of listeners) listener();
-}
-
-export function subscribeToDetailsFormats(listener: () => void): () => void {
-  if (!listeners.size && typeof window !== "undefined") {
-    window.addEventListener("storage", onStorage);
-  }
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-    if (!listeners.size && typeof window !== "undefined") {
-      window.removeEventListener("storage", onStorage);
-    }
+function toTemplate(format: DetailsFormat, existing: Template | undefined): Template {
+  return {
+    ...existing,
+    id: format.id,
+    place: "additional-details",
+    name: format.name,
+    html: format.html,
+    text: templateText(format.html),
+    caseType: format.caseType ?? existing?.caseType ?? "s138",
+    mappings: format.mappings,
+    isDefault: format.isDefault,
   };
 }
 
-export function readDetailsFormats(): readonly DetailsFormat[] {
-  restore();
-  return formats;
+export function subscribeToDetailsFormats(listener: () => void): () => void {
+  return subscribeToTemplates(listener);
 }
 
-/** What the server rendered, and what hydration must agree with. */
+/** The person's Additional details templates, as formats; the same array until one changes. */
+export function readDetailsFormats(): readonly DetailsFormat[] {
+  const { templates } = readTemplates();
+  if (templates !== cachedFrom) {
+    cachedFrom = templates;
+    cached = templatesIn(templates, "additional-details").map(toFormat);
+  }
+  return cached;
+}
+
+/** What the server rendered, and what hydration must agree with: nothing until loaded. */
 export function serverDetailsFormats(): readonly DetailsFormat[] {
-  return DEFAULT_FORMATS;
+  return NO_FORMATS;
 }
 
 export function saveDetailsFormat(format: DetailsFormat): void {
-  const list = readDetailsFormats();
-  write(
-    list.some((f) => f.id === format.id)
-      ? list.map((f) => (f.id === format.id ? format : f))
-      : [...list, format],
-  );
+  const existing = readTemplates().templates.find((template) => template.id === format.id);
+  void saveTemplate(toTemplate(format, existing));
 }
 
 /** The default format, if one is set. */
@@ -157,13 +135,14 @@ export function defaultFormat(list: readonly DetailsFormat[]): DetailsFormat | u
 
 /** Make one format the default, or none (`null`). */
 export function setDefaultFormat(id: string | null): void {
-  write(readDetailsFormats().map((f) => ({ ...f, isDefault: f.id === id })));
+  void saveTemplates(
+    templatesIn(readTemplates().templates, "additional-details").map((template) => ({
+      ...template,
+      isDefault: template.id === id,
+    })),
+  );
 }
 
 export function removeDetailsFormat(id: string): void {
-  write(readDetailsFormats().filter((f) => f.id !== id));
-}
-
-export function newFormatId(): string {
-  return `format-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  void deleteTemplate(id);
 }

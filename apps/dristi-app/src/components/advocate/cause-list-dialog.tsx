@@ -13,6 +13,7 @@ import {
   Download,
   ListFilter,
   Search,
+  Users,
   Video,
   X,
 } from "lucide-react";
@@ -57,7 +58,6 @@ import {
   type CauseListGroupBy,
   type CauseListScope,
 } from "@/lib/advocate/cause-list-groups";
-import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import type { World } from "@/lib/tasks/selectors";
 import { advHome, fillCopy } from "@/lib/advocate/content";
 import type { Locale } from "@/lib/onboarding/content";
@@ -205,6 +205,60 @@ function CourtMultiFilter({
             {option.label}
           </DropdownMenuCheckboxItem>
         ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Whose matters the list shows: All matters (the court's whole list) or My cases.
+ * Built like the court filter beside it, with the people icon the home's own
+ * "All hearings" menu uses for the same question.
+ */
+function ScopeFilter({
+  scope,
+  onChange,
+  locale,
+}: {
+  scope: CauseListScope;
+  onChange: (next: CauseListScope) => void;
+  locale: Locale;
+}) {
+  const labels: Record<CauseListScope, string> = {
+    all: pick(advHome.causeListScopeAll, locale),
+    mine: pick(advHome.causeListScopeMine, locale),
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`${pick(advHome.whoseMatters, locale)}: ${labels[scope]}`}
+          className="cause-touch-control min-w-0 flex-1 gap-1.5 text-caption md:min-w-36 md:flex-none"
+        >
+          <Users aria-hidden="true" className="text-muted-foreground" />
+          <span className="flex-1 truncate text-left">{labels[scope]}</span>
+          <ChevronDown aria-hidden="true" className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" collisionPadding={16} className="w-48 text-caption">
+        <DropdownMenuRadioGroup
+          value={scope}
+          onValueChange={(value) => {
+            if (value === "all" || value === "mine") onChange(value);
+          }}
+        >
+          {(["all", "mine"] as const).map((value) => (
+            <DropdownMenuRadioItem
+              key={value}
+              value={value}
+              className="cause-touch-control text-caption"
+            >
+              {labels[value]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -632,29 +686,7 @@ function CauseListBody({
       locale={locale}
     />
   );
-  // The home's own My hearings / All toggle (ScopeSwitch), here over the docket.
-  // A toggle rather than a menu: two choices, both always in view, one tap.
-  // On a phone it takes a line of its own, split half and half: beside the court
-  // filter and sort it pushed both off the edge at 375px.
-  const scopeToggle = (fill: boolean) => (
-    // The 40px well, so it lines up with the 40px buttons either side of it.
-    <SegmentedControl
-      type="single"
-      value={scope}
-      onValueChange={(value) => {
-        if (value === "mine" || value === "all") setScope(value);
-      }}
-      aria-label={pick(advHome.whoseMatters, locale)}
-      className={fill ? "w-full" : "shrink-0"}
-    >
-      <SegmentedControlItem value="mine" className={cn(fill && "flex-1")}>
-        <span className="px-2.5">{pick(advHome.causeListScopeMine, locale)}</span>
-      </SegmentedControlItem>
-      <SegmentedControlItem value="all" className={cn(fill && "flex-1")}>
-        <span className="px-2.5">{pick(advHome.causeListScopeAll, locale)}</span>
-      </SegmentedControlItem>
-    </SegmentedControl>
-  );
+  const scopeFilter = <ScopeFilter scope={scope} onChange={setScope} locale={locale} />;
   const searchField = (
     <div className={cn("relative min-w-0 flex-1 md:min-w-56", !asCards && "md:max-w-96")}>
       <label htmlFor="cause-list-search" className="sr-only">
@@ -677,12 +709,19 @@ function CauseListBody({
   const sortControl = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="cause-touch-control min-w-0 max-w-full">
+        {/* Icon only on a phone, like the download button, so the two filters
+            beside it read in full; the group headings already name the order. */}
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`${copy(tr("causeListDialog_sortBy"), "ക്രമീകരണം")}: ${groupLabels[groupBy]}`}
+          className="cause-touch-control min-w-0 max-w-full shrink-0"
+        >
           <ArrowDownWideNarrow aria-hidden="true" />
-          <span className="truncate">
+          <span className="hidden truncate md:inline">
             {copy(tr("causeListDialog_sortBy"), "ക്രമീകരണം")}: {groupLabels[groupBy]}
           </span>
-          <ChevronDown aria-hidden="true" />
+          <ChevronDown aria-hidden="true" className="hidden md:block" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" collisionPadding={16} className="w-56">
@@ -755,10 +794,9 @@ function CauseListBody({
               {searchField}
               {dateDownload}
             </div>
-            {isMobile ? scopeToggle(true) : null}
             <div className="flex items-center gap-2">
+              {scopeFilter}
               {singleCourt ? null : courtFilter}
-              {isMobile ? null : scopeToggle(false)}
               {sortControl}
               {refreshStamp}
             </div>
@@ -766,8 +804,8 @@ function CauseListBody({
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3">
             <div className="flex flex-1 flex-wrap items-center gap-2">
+              {scopeFilter}
               {singleCourt ? null : courtFilter}
-              {scopeToggle(false)}
               {searchField}
               {sortControl}
             </div>

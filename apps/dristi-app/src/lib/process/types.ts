@@ -9,7 +9,13 @@
 
 /** The instrument. The words are the case register's own. */
 export type ProcessTypeId =
-  "summons" | "section-223-notice" | "dca-notice" | "warrant" | "proclamation" | "attachment";
+  "notice" | "summons" | "warrant" | "proclamation" | "attachment" | "custom";
+
+/**
+ * A notice's kind: a field of the order item that issued it (process.md §3.1), shown
+ * where processes are listed (`TPL-04`) and choosing its template (`TPL-01`).
+ */
+export type NoticeKind = "section-223" | "dca";
 
 /**
  * How the process goes out. Kerala at launch (process.md §13.1): Email, e-Post and NSTEP
@@ -56,6 +62,13 @@ export type CourtProcess = {
   status: ProcessStatus;
   /** The person the process is addressed to or executed against. */
   recipient: string;
+  /**
+   * The party directed to take steps: pays the fee and hands in the envelope (§3.1,
+   * `PRC-07`). Worked out from the recipient: for the accused, the complainant (`AUT-02`).
+   */
+  stepsBy: string;
+  /** Notices only: which notice (an order item field). */
+  noticeKind?: NoticeKind;
   /** Where the channel takes it: an address, a mobile number or a police station. */
   destination: string;
   /** ISO day of the hearing the process is returnable for. */

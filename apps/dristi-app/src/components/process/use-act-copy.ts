@@ -15,9 +15,9 @@ import type { CourtProcess, ProcessSendResult, ProcessTypeId } from "@/lib/proce
 
 /** "2 summonses", "1 warrant": each type counts in its own plural. */
 const TYPE_COUNT: Record<ProcessTypeId, MessageKey> = {
+  notice: "process_countNotice",
   summons: "process_countSummons",
-  "section-223-notice": "process_countSection223Notice",
-  "dca-notice": "process_countDcaNotice",
+  custom: "process_countCustom",
   warrant: "process_countWarrant",
   proclamation: "process_countProclamation",
   attachment: "process_countAttachment",
@@ -52,6 +52,8 @@ export function useActQuestion(): (
         return {
           title: t("processAct_signTitle", { count }),
           line: [
+            /* Bulk signing is DSC, batch signing or mobile OTP only (signing-methods
+               `SGM-15`); in Kerala only DSC is switched on (§5). */
             count > 1 ? t("processAct_dscNote") : "",
             seat.dispatches
               ? t(count === 1 ? "processAct_signLineOne" : "processAct_signLineMany")

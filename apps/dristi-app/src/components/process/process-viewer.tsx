@@ -28,6 +28,7 @@ import {
   expiryDay,
   formatShortDay,
   isUnsent,
+  noticeKindLabel,
   processChannelLabel,
 } from "@/lib/process/process";
 import type { CourtProcess } from "@/lib/process/types";
@@ -181,6 +182,7 @@ function ProcessSheet({ process, zoom }: { process: CourtProcess; zoom: number }
 export function ProcessFactsRail({ process, today }: { process: CourtProcess; today: string }) {
   const t = useTranslations();
   const outcome = process.outcome;
+  const kind = noticeKindLabel(process);
   return (
     <aside aria-label={t("processViewer_details")} className="flex min-w-0 flex-col gap-6">
       <DescriptionList>
@@ -202,9 +204,19 @@ export function ProcessFactsRail({ process, today }: { process: CourtProcess; to
             ) : null}
           </DescriptionDetails>
         </DescriptionRow>
+        {kind ? (
+          <DescriptionRow>
+            <DescriptionTerm>{t("processViewer_noticeType")}</DescriptionTerm>
+            <DescriptionDetails>{t(kind)}</DescriptionDetails>
+          </DescriptionRow>
+        ) : null}
         <DescriptionRow>
           <DescriptionTerm>{t("processViewer_recipient")}</DescriptionTerm>
           <DescriptionDetails>{process.recipient}</DescriptionDetails>
+        </DescriptionRow>
+        <DescriptionRow>
+          <DescriptionTerm>{t("processViewer_stepsBy")}</DescriptionTerm>
+          <DescriptionDetails>{process.stepsBy}</DescriptionDetails>
         </DescriptionRow>
         <DescriptionRow>
           <DescriptionTerm>{t("processViewer_destination")}</DescriptionTerm>

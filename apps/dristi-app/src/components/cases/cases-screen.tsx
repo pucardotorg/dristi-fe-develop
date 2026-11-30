@@ -1,7 +1,6 @@
 "use client";
 
 import { PAGE_TITLE } from "@/components/shell/page-frame";
-import { Separator } from "@/components/ui/separator";
 import { SIDE_PANEL_PUSH } from "@/components/ui/side-panel";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -33,11 +32,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   buildCasesHref,
   clearedFilters,
+  countCasesByView,
   isNarrowed,
   selectCases,
   summariseCases,
   type CaseStatus,
   type CasesQuery,
+  type CasesView,
 } from "@/lib/cases/query";
 import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { ShareDialog } from "@/components/access/share-dialog";
@@ -50,11 +51,12 @@ import { useProfile } from "@/components/shell/profile";
 
 import { CasesFiltersButton, CasesAppliedFilters } from "./cases-filters";
 import { CasePeekPushRegion } from "./case-peek";
-import { CARDS_ONLY, TABLE_FRAME, TABLE_ONLY, TABLE_QUERY } from "./cases-layout";
+import { TABLE_FRAME, TABLE_ONLY, TABLE_QUERY } from "./cases-layout";
 import { CollapsibleLabel } from "./collapsible-label";
 import { CasesListResults } from "./cases-list-results";
 import { CasesResultsSkeleton } from "./cases-list-skeleton";
 import { CasesTableColumnsMenu } from "./cases-table-columns-menu";
+import { CasesViewTabs } from "./cases-view-tabs";
 import { useCasesNavigation } from "./use-cases-navigation";
 import { CasePeekProvider, useCasePeek } from "./use-case-peek";
 import { CasesSelectionProvider } from "./use-cases-selection";
@@ -67,9 +69,11 @@ import { useTranslations } from "next-intl";
  * journey is a dialog, so it needs a button, not a page); the Bookmarked lens beside
  * it as an on/off switch; and the panel, whose header carries what narrows the list —
  * Share access for the selection, Columns, Filters, search — over the count of what
- * matched out of the whole book. The old tab strip is gone: status is one group in
- * the Filters sheet, since Ongoing, Long pending register and Disposed were only
- * ever filters wearing tabs. The Folders / List presentation toggle is gone too — its
+ * matched out of the whole book. Above the panel, two tabs: Active and Disposed. A
+ * disposed case is all but archived and cases often share party names, so the page
+ * opens on the live ones and keeps the disposed a tab away (tracker row 300, owner
+ * Nov 30). Inside Active, Ongoing and Long pending register stay one group in the
+ * Filters sheet. The Folders / List presentation toggle is gone too — its
  * folders were case stages, which the Filters sheet already carries as one group, so
  * the view was a second door to the same room. The list is the one view now.
  * Bookmarked stays outside the sheet because it is not a filter on the case; it is a
@@ -132,6 +136,10 @@ export function CasesScreen({
   );
 
   const totals = summariseCases(cases, bookmarks);
+  const viewCounts = countCasesByView({ query: effective, bookmarks, now, source: cases });
+  /* "Showing 10 of 80": out of everything in this tab, not the whole book. */
+  const viewTotal =
+    effective.view === "disposed" ? totals.disposed : totals.ongoing + totals["long-pending"];
   const selection = selectCases({
     query: effective,
     bookmarks,
@@ -220,6 +228,13 @@ export function CasesScreen({
     go(clearedFilters());
   }
 
+  /* A tab is a different list, so it gets the same short hold as applied filters.
+     Search, Bookmarked, type and advocates carry over; Active's status pick and the
+     stage or outcome filter belong to one view, so they are left behind. */
+  function switchView(view: CasesView) {
+    applyFilters({ view, status: [], stage: [], bucket: null });
+  }
+
   let body: React.ReactNode;
   if (filtersPending) {
     body = <CasesResultsSkeleton />;
@@ -235,6 +250,27 @@ export function CasesScreen({
           </EmptyTitle>
           <EmptyDescription className="text-body">
             {t("casesCasesScreen_aCaseAppearsHereOnceIts")}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  } else if (viewTotal === 0) {
+    /* Nothing in this tab at all, before any search or filter: say which list is
+       empty and where the cases are, rather than "nothing matches". */
+    const disposedView = effective.view === "disposed";
+    body = (
+      <Empty className="border-0 p-0">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <FolderOpenIcon aria-hidden />
+          </EmptyMedia>
+          <EmptyTitle className="text-title-s font-semibold">
+            {disposedView ? t("casesViewTabs_noDisposedCases") : t("casesViewTabs_noActiveCases")}
+          </EmptyTitle>
+          <EmptyDescription className="text-body">
+            {disposedView
+              ? t("casesViewTabs_aCaseMovesHereOnceDisposed")
+              : t("casesViewTabs_everyCaseOnYourListIsDisposed")}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -306,7 +342,7 @@ export function CasesScreen({
               compresses in place rather than wrapping below the title. */}
         <CasesToolbar
           matched={matched}
-          total={cases.length}
+          total={viewTotal}
           selectedCount={selectedCases.size}
           onShare={() => setShareOpen(true)}
           query={effective}
@@ -378,12 +414,17 @@ export function CasesScreen({
             </div>
           </header>
 
-          {/* Cards only: without the table's white frame, "Cases" and its actions
-            ran straight into "Your cases". A hairline parts the page's header
-            from the list's (owner, Sept 21). */}
-          <Separator className={cn("bg-hairline", CARDS_ONLY)} />
-
-          {panel}
+          {/* The tab strip's own rule also parts the page's header from the list
+            on a phone, where the table's white frame is gone (the hairline that
+            did this before, owner Sept 21). */}
+          <CasesViewTabs
+            view={effective.view}
+            counts={viewCounts}
+            onChange={switchView}
+            stripClassName={SIDE_PANEL_PUSH}
+          >
+            {panel}
+          </CasesViewTabs>
         </CasePeekPushRegion>
       </CasePeekProvider>
       <ShareDialog

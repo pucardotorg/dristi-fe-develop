@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { DownloadIcon, EyeOffIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { PdfPage, pdfjs } from "@/components/cases/pdf-viewer";
+import { PageOutcome } from "@/components/feedback";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { RunScrollContext } from "./run-scroll";
 
@@ -13,8 +16,20 @@ import { RunScrollContext } from "./run-scroll";
  * a sheet of its own, a gap between them, nothing that scrolls on its own. Each page is
  * marked `data-run-page`, which is how the viewer counts pages and knows the one you are
  * on. Pages draw only as they near the view, so a long file opens as fast as a short one.
+ *
+ * A file the browser cannot draw is a neutral dead end on the paper's sheet, with the way
+ * out: Download, to open it on the device (the DS DocumentViewer's failure state).
  */
-export function PdfPages({ src, title }: { src: string; title: string }) {
+export function PdfPages({
+  src,
+  title,
+  onDownload,
+}: {
+  src: string;
+  title: string;
+  /** Save the file; without it, the failure says so and offers nothing. */
+  onDownload?: () => void;
+}) {
   const t = useTranslations();
   const scrollRef = React.useContext(RunScrollContext);
   const fallbackRef = React.useRef<HTMLDivElement | null>(null);
@@ -64,9 +79,24 @@ export function PdfPages({ src, title }: { src: string; title: string }) {
   return (
     <div ref={holderRef} role="document" aria-label={title} className="flex w-full flex-col gap-4">
       {failed ? (
-        <p className="rounded-md bg-card p-6 text-body-compact text-muted-foreground ring-1 ring-hairline">
-          {t("pdfViewer_thisDocumentCouldNotBeShown")}
-        </p>
+        <div className="flex aspect-[1/1.414] w-full items-center justify-center rounded-md bg-paper ring-1 ring-hairline">
+          <PageOutcome
+            tone="neutral"
+            icon={EyeOffIcon}
+            as="p"
+            still
+            title={t("linkedDocuments_cannotShow")}
+            body={onDownload ? t("linkedDocuments_downloadToOpen") : undefined}
+            action={
+              onDownload ? (
+                <Button type="button" variant="outline" onClick={onDownload}>
+                  <DownloadIcon data-icon="inline-start" aria-hidden />
+                  {t("linkedDocuments_download")}
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
       ) : !doc ? (
         <div
           role="status"

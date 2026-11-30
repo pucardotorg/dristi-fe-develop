@@ -33,8 +33,10 @@ import {
   needsFind,
   segmentAt,
   stepFrom,
+  settleZoom,
   stepZoom,
   trackPointAt,
+  wheelZoomFactor,
   type RunEntry,
   type Segment,
   type SectionBox,
@@ -122,6 +124,16 @@ type Props = {
   /** Scroll the viewer from outside it — a fact that names a linked document. */
   ref?: React.Ref<LinkedDocumentViewerHandle>;
 };
+
+/** Where a zoom was aimed, in client pixels; null aims at the middle of the well. */
+type ZoomAim = { clientX: number; clientY: number } | null;
+
+/** Where a Safari gesture event happened, when it says. */
+function gesturePoint(event: Event): ZoomAim {
+  if (!("clientX" in event) || !("clientY" in event)) return null;
+  const { clientX, clientY } = event;
+  return typeof clientX === "number" && typeof clientY === "number" ? { clientX, clientY } : null;
+}
 
 const PAD_END_MIN = 24;
 /** Documents drawn at once on opening, before any is near the view. */
@@ -426,23 +438,49 @@ export function LinkedDocumentViewer({
 
   /* ------------------------------------------------------------------------ zoom */
 
-  /* Zoom keeps your place: the same fraction of the way through the same document. */
-  const zoomAnchor = React.useRef<{ id: string; through: number } | null>(null);
+  /* Zoom keeps the aimed point still: the spot under the cursor, between the fingers or
+     at the tap stays where it was on screen (the DS DocumentViewer's rule). The island
+     and the keys aim at the middle of the well. The point is held as a fraction of the
+     way through its document, since papers scale and their dividers do not. */
+  const zoomRef = React.useRef(zoom);
+  const zoomAnchor = React.useRef<{
+    id: string;
+    through: number;
+    offsetY: number;
+    offsetX: number;
+    x: number;
+    width: number;
+  } | null>(null);
   const changeZoom = React.useCallback(
-    (next: (zoom: number) => number) => {
+    (next: (zoom: number) => number, aim: ZoomAim = null) => {
+      const to = clampZoom(next(zoomRef.current));
+      if (to === zoomRef.current) return;
+      zoomRef.current = to;
       const well = wellRef.current;
+      /* Several changes in one frame keep the first anchor: it was read before any moved. */
       if (well && !zoomAnchor.current) {
+        const box = well.getBoundingClientRect();
+        const offsetY = aim
+          ? Math.min(well.clientHeight, Math.max(0, aim.clientY - box.top))
+          : well.clientHeight / 2;
+        const offsetX = aim
+          ? Math.min(well.clientWidth, Math.max(0, aim.clientX - box.left))
+          : well.clientWidth / 2;
         const sections = readSections();
-        const id = currentAt(sections, well.scrollTop);
-        const section = sections.find((item) => item.id === id);
+        const y = well.scrollTop + offsetY;
+        const section = sections.find((item) => item.id === currentAt(sections, y));
         if (section) {
           zoomAnchor.current = {
             id: section.id,
-            through: section.height > 0 ? (well.scrollTop - section.top) / section.height : 0,
+            through: section.height > 0 ? (y - section.top) / section.height : 0,
+            offsetY,
+            offsetX,
+            x: well.scrollLeft + offsetX,
+            width: well.scrollWidth,
           };
         }
       }
-      setZoom((zoom) => clampZoom(next(zoom)));
+      setZoom(to);
     },
     [readSections],
   );
@@ -452,20 +490,116 @@ export function LinkedDocumentViewer({
     zoomAnchor.current = null;
     if (!anchor || !well) return;
     const section = readSections().find((item) => item.id === anchor.id);
-    if (section) well.scrollTop = section.top + anchor.through * section.height;
+    if (section) {
+      well.scrollTop = section.top + anchor.through * section.height - anchor.offsetY;
+    }
+    if (anchor.width > 0) {
+      well.scrollLeft = (anchor.x * well.scrollWidth) / anchor.width - anchor.offsetX;
+    }
   }, [zoom, readSections]);
 
-  /* Pinch and ctrl/cmd + scroll zoom the run, as on a PDF. */
+  /* Every way to zoom with a hand: ctrl/cmd + scroll and a trackpad pinch (wheel events
+     with ctrl set), Safari's own gesture events, two fingers on a touch screen, and a
+     double tap there to go between Fit and 2×. Caught by hand, not through React, whose
+     listeners are passive and cannot stop the browser zooming the whole page. */
   React.useEffect(() => {
     const well = wellRef.current;
     if (!well) return;
+    let pinch: { distance: number; zoom: number } | null = null;
+    let gestureZoom = ZOOM_FIT;
+    let tap: { x: number; y: number; time: number } | null = null;
+    let lastTap: { x: number; y: number; time: number } | null = null;
+
     function onWheel(event: WheelEvent) {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      changeZoom((zoom) => zoom * Math.exp(-event.deltaY / 300));
+      const factor = wheelZoomFactor(event.deltaY);
+      changeZoom((zoom) => settleZoom(zoom, zoom * factor), event);
     }
+    /* Safari (a Mac trackpad, and iOS alongside touch events: there the touch pinch
+       below drives the zoom, and these only stop the page zooming). */
+    function onGestureStart(event: Event) {
+      event.preventDefault();
+      gestureZoom = zoomRef.current;
+    }
+    function onGestureChange(event: Event) {
+      event.preventDefault();
+      if (pinch || !("scale" in event) || typeof event.scale !== "number") return;
+      const scale = event.scale;
+      changeZoom((zoom) => settleZoom(zoom, gestureZoom * scale), gesturePoint(event));
+    }
+    function onTouchStart(event: TouchEvent) {
+      if (event.touches.length === 2) {
+        const [a, b] = [event.touches[0], event.touches[1]];
+        pinch = {
+          distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+          zoom: zoomRef.current,
+        };
+        tap = null;
+      } else if (event.touches.length === 1) {
+        const touch = event.touches[0];
+        tap = { x: touch.clientX, y: touch.clientY, time: event.timeStamp };
+      } else {
+        tap = null;
+      }
+    }
+    function onTouchMove(event: TouchEvent) {
+      if (pinch && event.touches.length === 2) {
+        if (event.cancelable) event.preventDefault();
+        const [a, b] = [event.touches[0], event.touches[1]];
+        const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        const from = pinch;
+        if (from.distance > 0) {
+          changeZoom((zoom) => settleZoom(zoom, (from.zoom * distance) / from.distance), {
+            clientX: (a.clientX + b.clientX) / 2,
+            clientY: (a.clientY + b.clientY) / 2,
+          });
+        }
+      } else if (tap) {
+        const touch = event.touches[0];
+        if (Math.hypot(touch.clientX - tap.x, touch.clientY - tap.y) > 10) tap = null;
+      }
+    }
+    function onTouchEnd(event: TouchEvent) {
+      if (event.touches.length < 2) pinch = null;
+      const down = tap;
+      tap = null;
+      if (!down || event.touches.length > 0 || event.timeStamp - down.time > 300) return;
+      const at = { x: down.x, y: down.y, time: event.timeStamp };
+      if (
+        lastTap &&
+        at.time - lastTap.time < 300 &&
+        Math.hypot(at.x - lastTap.x, at.y - lastTap.y) < 30
+      ) {
+        if (event.cancelable) event.preventDefault();
+        lastTap = null;
+        changeZoom((zoom) => (zoom === ZOOM_FIT ? 2 : ZOOM_FIT), {
+          clientX: at.x,
+          clientY: at.y,
+        });
+      } else {
+        lastTap = at;
+      }
+    }
+
     well.addEventListener("wheel", onWheel, { passive: false });
-    return () => well.removeEventListener("wheel", onWheel);
+    well.addEventListener("gesturestart", onGestureStart);
+    well.addEventListener("gesturechange", onGestureChange);
+    well.addEventListener("gestureend", onGestureChange);
+    well.addEventListener("touchstart", onTouchStart, { passive: true });
+    well.addEventListener("touchmove", onTouchMove, { passive: false });
+    well.addEventListener("touchend", onTouchEnd, { passive: false });
+    well.addEventListener("touchcancel", onTouchEnd);
+    return () => {
+      well.removeEventListener("wheel", onWheel);
+      well.removeEventListener("gesturestart", onGestureStart);
+      well.removeEventListener("gesturechange", onGestureChange);
+      well.removeEventListener("gestureend", onGestureChange);
+      well.removeEventListener("touchstart", onTouchStart);
+      well.removeEventListener("touchmove", onTouchMove);
+      well.removeEventListener("touchend", onTouchEnd);
+      well.removeEventListener("touchcancel", onTouchEnd);
+    };
   }, [changeZoom]);
 
   const reading = byId(current) ?? main;
@@ -496,6 +630,15 @@ export function LinkedDocumentViewer({
       event.preventDefault();
       if (contentsOpen) closeContents(true);
       else setContentsOpen(true);
+    } else if (event.key === "+" || event.key === "=") {
+      event.preventDefault();
+      changeZoom((value) => stepZoom(value, 1));
+    } else if (event.key === "-") {
+      event.preventDefault();
+      changeZoom((value) => stepZoom(value, -1));
+    } else if (event.key === "0") {
+      event.preventDefault();
+      changeZoom(() => ZOOM_FIT);
     }
   }
 
@@ -588,40 +731,6 @@ export function LinkedDocumentViewer({
             </>
           ) : null}
 
-          <div
-            role="group"
-            aria-label={t("linkedDocuments_zoom")}
-            className="flex shrink-0 items-center max-sm:hidden"
-          >
-            <ToolButton
-              label={t("linkedDocuments_zoomOut")}
-              disabled={zoom <= ZOOM_MIN}
-              onClick={() => changeZoom((value) => stepZoom(value, -1))}
-            >
-              <MinusIcon aria-hidden />
-            </ToolButton>
-            <Button
-              type="button"
-              variant="ghost"
-              className="w-16 shrink-0 px-0 tabular-nums"
-              aria-label={
-                zoom === ZOOM_FIT
-                  ? t("linkedDocuments_fitToWidth")
-                  : t("linkedDocuments_zoomLevelReset", { percent: Math.round(zoom * 100) })
-              }
-              onClick={() => changeZoom(() => ZOOM_FIT)}
-            >
-              {zoom === ZOOM_FIT ? t("linkedDocuments_fit") : `${Math.round(zoom * 100)}%`}
-            </Button>
-            <ToolButton
-              label={t("linkedDocuments_zoomIn")}
-              disabled={zoom >= ZOOM_MAX}
-              onClick={() => changeZoom((value) => stepZoom(value, 1))}
-            >
-              <PlusIcon aria-hidden />
-            </ToolButton>
-          </div>
-
           {/* PDF or Data, for the document being read; off for one with no form behind it. */}
           <SegmentedControl
             type="single"
@@ -634,7 +743,7 @@ export function LinkedDocumentViewer({
               }
             }}
             aria-label={t("linkedDocuments_viewAs", { name: reading ? fullName(reading) : "" })}
-            className="ms-1 shrink-0"
+            className="shrink-0"
           >
             <SegmentedControlItem value="pdf">{t("linkedDocuments_pdf")}</SegmentedControlItem>
             <SegmentedControlItem value="data">{t("linkedDocuments_data")}</SegmentedControlItem>
@@ -675,130 +784,141 @@ export function LinkedDocumentViewer({
             <DownloadIcon aria-hidden />
           </ToolButton>
         </div>
-      </TooltipProvider>
 
-      <div className="relative flex min-h-0 min-w-0 flex-1">
-        {contentsOpen ? (
-          <ContentsPanel
-            documents={documents}
-            current={current}
-            runName={runName}
-            onChoose={(id) => {
-              setContentsOpen(false);
-              jumpTo(id);
-              wellRef.current?.focus({ preventScroll: true });
-            }}
-            onClose={closeContents}
-            ignore={contentsButtonRef}
-          />
-        ) : null}
+        <div className="relative flex min-h-0 min-w-0 flex-1">
+          {contentsOpen ? (
+            <ContentsPanel
+              documents={documents}
+              current={current}
+              runName={runName}
+              onChoose={(id) => {
+                setContentsOpen(false);
+                jumpTo(id);
+                wellRef.current?.focus({ preventScroll: true });
+              }}
+              onClose={closeContents}
+              ignore={contentsButtonRef}
+            />
+          ) : null}
 
-        <div
-          ref={wellRef}
-          role="region"
-          aria-label={hasLinked ? t("linkedDocuments_runLabel", { name: runName }) : runName}
-          tabIndex={0}
-          className={cn(
-            "min-h-0 min-w-0 flex-1 overflow-auto bg-surface-sunken outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-            hasLinked && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-          )}
-        >
-          <RunScrollContext value={wellRef}>
-            <div
-              ref={pagesRef}
-              className="relative flex flex-col"
-              style={{ paddingBottom: padEnd }}
-            >
-              {documents.map((doc, index) => (
-                <RunSection
-                  key={doc.id}
-                  doc={doc}
-                  isMain={index === 0}
-                  mainNamed={mainNamed}
-                  zoom={zoom}
-                  view={doc.data ? (views[doc.id] ?? "pdf") : "pdf"}
-                  pages={pageCounts[doc.id]}
-                  drawn={drawn.has(doc.id)}
-                  linkedCount={documents.length - 1}
-                  contentsOpen={contentsOpen}
-                  onOpenContents={
-                    hasLinked
-                      ? () => {
-                          setContentsOpen(true);
-                        }
-                      : undefined
-                  }
-                />
-              ))}
-            </div>
-          </RunScrollContext>
-        </div>
-
-        {hasLinked ? (
           <div
-            ref={trackRef}
-            role="listbox"
+            ref={wellRef}
+            role="region"
+            aria-label={hasLinked ? t("linkedDocuments_runLabel", { name: runName }) : runName}
             tabIndex={0}
-            aria-label={t("linkedDocuments_position", { name: runName })}
-            aria-activedescendant={`run-seg-${domId(current)}`}
-            onKeyDown={onTrackKeyDown}
-            onBlur={() => setTrackKeyed(false)}
-            onPointerDown={onTrackPointerDown}
-            onPointerMove={onTrackPointerMove}
-            onPointerUp={onTrackPointerUp}
-            onPointerLeave={() => setHover(null)}
-            className="relative w-6 shrink-0 cursor-pointer touch-none border-l border-hairline bg-surface-sunken py-3 outline-none before:absolute before:inset-y-0 before:-left-4 before:w-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            className={cn(
+              "min-h-0 min-w-0 flex-1 touch-pan-x touch-pan-y overflow-auto bg-surface-sunken outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+              hasLinked && "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+            )}
           >
-            <div ref={trackInnerRef} className="relative h-full">
-              {band ? (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-x-0.5 rounded-sm bg-accent-strong ring-1 ring-hairline"
-                  style={{ top: band.top, height: band.height }}
-                />
-              ) : null}
-              {documents.map((doc, index) => {
-                const segment = segments.find((item) => item.id === doc.id);
-                const selected = doc.id === current;
-                const hovered = hover?.id === doc.id;
-                return (
-                  <div
+            <RunScrollContext value={wellRef}>
+              <div
+                ref={pagesRef}
+                className="relative flex flex-col"
+                style={{ paddingBottom: padEnd }}
+              >
+                {documents.map((doc, index) => (
+                  <RunSection
                     key={doc.id}
-                    id={`run-seg-${domId(doc.id)}`}
-                    role="option"
-                    aria-selected={selected}
-                    aria-label={fullName(doc) + (doc.missing ? t("linkedDocuments_notOnFile") : "")}
-                    className={cn(
-                      "absolute rounded-xs",
-                      index === 0 ? "left-1.5 w-3 bg-input" : "left-2 w-2 bg-border",
-                      hovered && (index === 0 ? "bg-foreground" : "bg-muted-foreground"),
-                      selected && "bg-foreground",
-                    )}
-                    style={
-                      segment ? { top: segment.top, height: segment.height } : { display: "none" }
+                    doc={doc}
+                    isMain={index === 0}
+                    mainNamed={mainNamed}
+                    zoom={zoom}
+                    view={doc.data ? (views[doc.id] ?? "pdf") : "pdf"}
+                    pages={pageCounts[doc.id]}
+                    drawn={drawn.has(doc.id)}
+                    linkedCount={documents.length - 1}
+                    contentsOpen={contentsOpen}
+                    onOpenContents={
+                      hasLinked
+                        ? () => {
+                            setContentsOpen(true);
+                          }
+                        : undefined
                     }
                   />
-                );
-              })}
+                ))}
+              </div>
+            </RunScrollContext>
+          </div>
+
+          {/* Zoom floats on the document, bottom right and clear of the position map, as
+            on the product's PDF viewer: the bar above keeps to moving around the run and
+            acting on a document, and zoom reaches a phone too. */}
+          <ZoomIsland
+            zoom={zoom}
+            onZoom={(next) => changeZoom(next)}
+            className={hasLinked ? "end-9" : "end-3"}
+          />
+
+          {hasLinked ? (
+            <div
+              ref={trackRef}
+              role="listbox"
+              tabIndex={0}
+              aria-label={t("linkedDocuments_position", { name: runName })}
+              aria-activedescendant={`run-seg-${domId(current)}`}
+              onKeyDown={onTrackKeyDown}
+              onBlur={() => setTrackKeyed(false)}
+              onPointerDown={onTrackPointerDown}
+              onPointerMove={onTrackPointerMove}
+              onPointerUp={onTrackPointerUp}
+              onPointerLeave={() => setHover(null)}
+              className="relative w-6 shrink-0 cursor-pointer touch-none border-l border-hairline bg-surface-sunken py-3 outline-none before:absolute before:inset-y-0 before:-left-4 before:w-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              <div ref={trackInnerRef} className="relative h-full">
+                {band ? (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0.5 rounded-sm bg-accent-strong ring-1 ring-hairline"
+                    style={{ top: band.top, height: band.height }}
+                  />
+                ) : null}
+                {documents.map((doc, index) => {
+                  const segment = segments.find((item) => item.id === doc.id);
+                  const selected = doc.id === current;
+                  const hovered = hover?.id === doc.id;
+                  return (
+                    <div
+                      key={doc.id}
+                      id={`run-seg-${domId(doc.id)}`}
+                      role="option"
+                      aria-selected={selected}
+                      aria-label={
+                        fullName(doc) + (doc.missing ? t("linkedDocuments_notOnFile") : "")
+                      }
+                      className={cn(
+                        "absolute rounded-xs",
+                        index === 0 ? "left-1.5 w-3 bg-input" : "left-2 w-2 bg-border",
+                        hovered && (index === 0 ? "bg-foreground" : "bg-muted-foreground"),
+                        selected && "bg-foreground",
+                      )}
+                      style={
+                        segment ? { top: segment.top, height: segment.height } : { display: "none" }
+                      }
+                    />
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {tipDoc && tipSegment ? (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute right-10 z-20 max-w-80 -translate-y-1/2 rounded-md bg-foreground px-3 py-1 text-body-compact text-background shadow-overlay"
-            /* 12px: the track's own top padding, so the tip centres on its segment. */
-            style={{ top: tipSegment.top + tipSegment.height / 2 + 12 }}
-          >
-            {fullName(tipDoc)}
-          </div>
-        ) : null}
-      </div>
+          {tipDoc && tipSegment ? (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute right-10 z-20 max-w-80 -translate-y-1/2 rounded-md bg-foreground px-3 py-1 text-body-compact text-background shadow-overlay"
+              /* 12px: the track's own top padding, so the tip centres on its segment. */
+              style={{ top: tipSegment.top + tipSegment.height / 2 + 12 }}
+            >
+              {fullName(tipDoc)}
+            </div>
+          ) : null}
+        </div>
 
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
+        <p aria-live="polite" className="sr-only">
+          {announcement}
+        </p>
+      </TooltipProvider>
     </div>
   );
 }
@@ -1201,6 +1321,99 @@ function domId(id: string): string {
 }
 
 /** An icon-only tool: its name on hover and focus, and for assistive tech. */
+/**
+ * The run's zoom: out, the level (press for Fit), in. 40px targets on a touch screen.
+ * The keys + - 0 do the same from anywhere in the viewer.
+ */
+function ZoomIsland({
+  zoom,
+  onZoom,
+  className,
+}: {
+  zoom: number;
+  onZoom: (next: (zoom: number) => number) => void;
+  className?: string;
+}) {
+  const t = useTranslations();
+  const percent = Math.round(zoom * 100);
+  return (
+    <div
+      role="toolbar"
+      aria-label={t("linkedDocuments_zoom")}
+      className={cn(
+        "absolute bottom-3 z-10 flex items-center gap-0.5 rounded-lg border border-hairline bg-card p-0.5 shadow-raised",
+        className,
+      )}
+    >
+      <IslandButton
+        label={t("linkedDocuments_zoomOut")}
+        keys="-"
+        disabled={zoom <= ZOOM_MIN}
+        onClick={() => onZoom((value) => stepZoom(value, -1))}
+      >
+        <MinusIcon aria-hidden />
+      </IslandButton>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        aria-keyshortcuts="0"
+        className="w-12 tabular-nums pointer-coarse:h-10 pointer-coarse:w-14"
+        aria-label={
+          zoom === ZOOM_FIT
+            ? t("linkedDocuments_fitToWidth")
+            : t("linkedDocuments_zoomLevelReset", { percent })
+        }
+        onClick={() => onZoom(() => ZOOM_FIT)}
+      >
+        {zoom === ZOOM_FIT ? t("linkedDocuments_fit") : `${percent}%`}
+      </Button>
+      <IslandButton
+        label={t("linkedDocuments_zoomIn")}
+        keys="+"
+        disabled={zoom >= ZOOM_MAX}
+        onClick={() => onZoom((value) => stepZoom(value, 1))}
+      >
+        <PlusIcon aria-hidden />
+      </IslandButton>
+    </div>
+  );
+}
+
+function IslandButton({
+  label,
+  keys,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  keys: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={label}
+          aria-keyshortcuts={keys}
+          disabled={disabled}
+          onClick={onClick}
+          className="pointer-coarse:size-10"
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function ToolButton({
   label,
   disabled,

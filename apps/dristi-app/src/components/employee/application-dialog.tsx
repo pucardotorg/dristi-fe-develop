@@ -389,7 +389,9 @@ function AttachedFile({ file }: { file: File }) {
       />
     );
   }
-  if (file.type === "application/pdf") return <PdfPages src={url} title={file.name} />;
+  if (file.type === "application/pdf") {
+    return <PdfPages src={url} title={file.name} onDownload={() => saveBlob(file, file.name)} />;
+  }
   return (
     <iframe
       src={url}

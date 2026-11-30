@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   KIND_GAP,
   MIN_SEGMENT,
+  ZOOM_FIT,
   ZOOM_MAX,
   ZOOM_MIN,
   allocate,
@@ -15,7 +16,9 @@ import {
   needsFind,
   segmentAt,
   stepFrom,
+  settleZoom,
   stepZoom,
+  wheelZoomFactor,
   trackPointAt,
   type RunEntry,
 } from "./run";
@@ -149,5 +152,24 @@ describe("linked documents: zoom", () => {
     assert.equal(stepZoom(ZOOM_MAX, 1), ZOOM_MAX);
     assert.equal(stepZoom(ZOOM_MIN, -1), ZOOM_MIN);
     assert.equal(clampZoom(9), ZOOM_MAX);
+  });
+});
+
+describe("linked documents: pinch and wheel zoom", () => {
+  it("catches Fit only on the way back to it", () => {
+    assert.equal(settleZoom(1.2, 1.02), ZOOM_FIT);
+    assert.equal(settleZoom(0.8, 0.98), ZOOM_FIT);
+    /* A slow pinch out from Fit moves, not held. */
+    assert.equal(settleZoom(1, 1.02), 1.02);
+    assert.equal(settleZoom(1, 0.98), 0.98);
+  });
+  it("stays in range", () => {
+    assert.equal(settleZoom(2, 9), ZOOM_MAX);
+    assert.equal(settleZoom(0.6, 0.1), ZOOM_MIN);
+  });
+  it("caps one wheel notch to a step", () => {
+    assert.equal(wheelZoomFactor(-1000), 1.25);
+    assert.equal(wheelZoomFactor(1000), 0.8);
+    assert.ok(wheelZoomFactor(-4) > 1 && wheelZoomFactor(-4) < 1.05);
   });
 });

@@ -226,3 +226,22 @@ export function stepZoom(zoom: number, direction: -1 | 1): number {
       : Math.ceil(zoom / ZOOM_STEP - 1e-6) * ZOOM_STEP;
   return clampZoom(snapped + direction * ZOOM_STEP);
 }
+
+/**
+ * A pinch or a trackpad zoom, from where it was to where the fingers put it: clamped,
+ * and caught at Fit only on the way back to it. Catching it on the way out held a slow
+ * pinch at Fit, each small step pulled back (the DS DocumentViewer's finding).
+ */
+export function settleZoom(from: number, to: number): number {
+  const zoom = clampZoom(to);
+  const homing = (from > ZOOM_FIT && zoom < from) || (from < ZOOM_FIT && zoom > from);
+  return homing && Math.abs(zoom - ZOOM_FIT) < 0.04 ? ZOOM_FIT : zoom;
+}
+
+/**
+ * How far one wheel event with ctrl or cmd zooms. A trackpad pinch sends many small
+ * deltas, a mouse wheel notch one big one: capped, so a notch is a step and not a leap.
+ */
+export function wheelZoomFactor(deltaY: number): number {
+  return Math.min(1.25, Math.max(0.8, Math.exp(-deltaY / 120)));
+}

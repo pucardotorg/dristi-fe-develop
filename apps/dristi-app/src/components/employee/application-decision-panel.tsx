@@ -49,6 +49,7 @@ import {
   pendingOrderStageLabel,
 } from "@/lib/employee/pending-orders";
 import { StatusLine, notify } from "@/components/feedback";
+import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -107,8 +108,8 @@ function dateOfDay(day: string | undefined): Date | undefined {
  *   (pre-filled with the next hearing, `ALC-10`; the other party asked to object by
  *   default, `ALC-11`, `ALC-25`) or taken up now (`ALC-08`). A deferred review reads the
  *   same, with the date it was deferred to.
- * - **Pending decision, due** — Accept · Reject · Move date, nothing chosen: a judgment
- *   is never answered in advance. Taken up today, the third is List for a date instead —
+ * - **Pending decision, due** — Accept · Reject · Move date, the first chosen to start
+ *   with so the control never reads as disabled (owner, 2026-11-30). Taken up today, the third is List for a date instead —
  *   onboarding stays done (product, 2026-10-08).
  * - **Listed ahead** — it waits for its date; only the date can change (`ALC-15`).
  * - **Closed** — the order that closed it, and what happened when.
@@ -129,10 +130,13 @@ export function ApplicationDecisionPanel({
   app,
   on,
   view,
+  lead,
   onDone,
 }: {
   app: LifecycleApplication;
   on: string;
+  /** Shown above the action, in the same scroll: the facts the bench checks first. */
+  lead?: React.ReactNode;
   /** The list being worked, carried to the order screen for the way back. */
   view: string;
   /** An order passed from the quick order: say so, and move on to the next. */
@@ -538,13 +542,15 @@ export function ApplicationDecisionPanel({
         </Button>
       ) : null;
     } else {
-      /* A judgment, so nothing is chosen in advance, and there is no primary until it is
-         (owner, 2026-10-14). */
+      /* The first act is chosen to start with, so the control never reads as disabled and
+         the primary always names the act it does (owner, 2026-11-30, replacing "nothing
+         chosen in advance", 2026-10-14). Picking another changes the primary. */
       const choices: Choice[] = [
         ...(mayDraft ? (["accept", "reject"] as const) : []),
         ...(mayAct ? [takenNow ? ("list" as const) : ("move" as const)] : []),
       ];
-      const choice = panel.choice && choices.includes(panel.choice) ? panel.choice : null;
+      const choice =
+        panel.choice && choices.includes(panel.choice) ? panel.choice : (choices[0] ?? null);
       body = (
         <>
           <div className="flex flex-col gap-4">
@@ -689,12 +695,17 @@ export function ApplicationDecisionPanel({
       aria-label={t("applicationDecisionPanel_actionOnTheApplication")}
       className="flex min-h-0 flex-col border-t border-hairline bg-card lg:border-t-0 lg:border-l"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
-        {body}
-        {error ? <StatusLine tone="error">{error}</StatusLine> : null}
+      {/* One flat column, no boxes: what the bench checks first, then, under a rule, what
+          to do. White against the viewer's warm well is what parts the two. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5">
+        {lead}
+        <div className={cn("flex flex-col gap-5 py-5", lead && "border-t border-hairline")}>
+          {body}
+          {error ? <StatusLine tone="error">{error}</StatusLine> : null}
+        </div>
       </div>
       {footer ? (
-        <div className="flex shrink-0 flex-col gap-2 border-t border-hairline px-6 py-4">
+        <div className="flex shrink-0 flex-col gap-1 border-t border-hairline px-5 py-3">
           {footer}
         </div>
       ) : null}

@@ -2,21 +2,31 @@
 
 import * as React from "react";
 
-import { DocumentPreview } from "@/components/cases/document-preview";
 import { ReviewRow } from "@/components/cases/filing-form-shared";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { Identifier } from "@/components/chrome/identifier";
+import { useObjectUrl } from "@/components/document-preview";
+import {
+  LinkedDocumentViewer,
+  type ViewerDocument,
+} from "@/components/linked-documents/linked-document-viewer";
 import { useCourtText } from "@/components/court/court-provider";
+import { PdfPages } from "@/components/linked-documents/pdf-pages";
 import { ApplicationDecisionPanel } from "@/components/employee/application-decision-panel";
 import { ApplicationFacsimile } from "@/components/employee/application-review-dialog";
 import { Badge } from "@/components/ui/badge";
 import { DescriptionList } from "@/components/ui/description-list";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Separator } from "@/components/ui/separator";
-import { decodeDraft } from "@/lib/applications/form-codec";
+import { cn } from "@/lib/utils";
+import { decodeDraft, liveFiles, storedFileNames } from "@/lib/applications/form-codec";
+import {
+  applicationEntries,
+  buildGeneratedApplication,
+  downloadApplicationText,
+} from "@/lib/cases/application-document";
 import type { LifecycleApplication } from "@/lib/applications/lifecycle";
-import { today, useLifecycleApplications } from "@/lib/applications/store";
+import { liveFormOf, today, useLifecycleApplications } from "@/lib/applications/store";
 import { formatCaseDate, partiesLabel } from "@/lib/cases/types";
 import { CURRENT_STAFF } from "@/lib/employee/content";
 import { objectionLine, queueOf, shortDate, statusLine } from "@/lib/employee/application-queue";
@@ -26,6 +36,12 @@ import {
   courtDocumentOf,
   nextHearingOf,
 } from "@/lib/employee/application-tasks";
+import {
+  applicationRun,
+  groupOfPart,
+  type ApplicationGroup,
+} from "@/lib/linked-documents/application-run";
+import { saveBlob, saveText } from "@/lib/linked-documents/save";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 import type { MessageKey } from "@/i18n/messages";
@@ -88,15 +104,6 @@ export function ApplicationDialog({
   );
 }
 
-type Paper = {
-  id: string;
-  /** The switch's word for it. */
-  label: string;
-  /** The preview's title. */
-  title: string;
-  content: React.ReactNode;
-};
-
 function ApplicationDialogBody({
   app,
   all,
@@ -115,99 +122,162 @@ function ApplicationDialogBody({
   const on = today();
   const record = caseOf(app);
   const document = React.useMemo(() => courtDocumentOf(app), [app]);
-  const objection = app.objectionId ? all.find((item) => item.id === app.objectionId) : undefined;
+  const court = courtText(t("applicationDialog_beforeTheCourt", { court: CURRENT_STAFF.court }));
+  const matter = record ? partiesLabel(record) : causeTitleOf(app);
+  const [expanded, setExpanded] = React.useState(false);
 
-  /* The application first, then what is linked to it: its objection, and the orders
-     passed on it, latest last — the order the case file reads them in. */
-  const papers = React.useMemo<Paper[]>(() => {
-    const list: Paper[] = [];
-    list.push({
-      id: "application",
-      label: "Application",
-      title: document?.title ?? app.typeLabel,
-      content: document ? (
-        <ApplicationFacsimile document={document} />
-      ) : (
-        <p className="p-6 text-body text-muted-foreground">
-          {t("applicationDialog_theApplicationsTextCouldNotBe")}
-        </p>
-      ),
+  /* The application, then what is linked to it, read in one scroll (Linked documents,
+     round 3c B; owner, 24 Nov 2026): the documents attached to it, the objection, and the
+     orders passed on it, oldest first — the order the case file reads them in. The bytes
+     of an attached file are only kept for the visit it was attached in. */
+  const documents = React.useMemo<ViewerDocument[]>(() => {
+    const live = liveFiles(liveFormOf(app.id));
+    const names = live.length > 0 ? live.map((file) => file.name) : storedFileNames(app.form);
+    const groups: Record<ApplicationGroup, string> = {
+      attached: t("applicationDialog_groupAttached"),
+      objection: t("applicationDialog_groupObjection"),
+      orders: t("applicationDialog_groupOrders"),
+    };
+    /* What was entered and the paper's text, for a document generated from a form. */
+    const formOf = (filed: LifecycleApplication) => {
+      if (!record) return {};
+      const draft = decodeDraft(filed.form);
+      const generated = buildGeneratedApplication(draft, record, filed.side);
+      const rows = applicationEntries(draft, record);
+      return {
+        data: rows.length > 0 ? <FormData rows={rows} /> : undefined,
+        onDownload: generated ? () => downloadApplicationText(generated, record) : undefined,
+      };
+    };
+    const orderDownload = (name: string, lines: (string | undefined)[]) => () =>
+      saveText(lines.filter((line) => line !== undefined).join("\n\n"), name);
+    const orderLines = (id: string, signedOn: string, text: string, title?: string) => [
+      court,
+      record
+        ? t("applicationDialog_caseNoCaseNumber", { caseNumber: record.caseNumber })
+        : undefined,
+      matter,
+      t("applicationDialog_orderIdFormatCaseDate", {
+        id,
+        formatCaseDate: formatCaseDate(signedOn),
+      }),
+      title,
+      text.trim() || t("applicationDialog_theOrdersWordsWereNotRecorded"),
+      t("applicationDialog_signedByTheJudicialMagistrateOf", {
+        formatCaseDate: formatCaseDate(signedOn),
+      }),
+    ];
+    return applicationRun(app, all, names).map(({ id, part }): ViewerDocument => {
+      const groupKey = groupOfPart(part);
+      const group = groupKey ? groups[groupKey] : undefined;
+      switch (part.kind) {
+        case "application":
+          return {
+            id,
+            name: document?.title ?? app.typeLabel,
+            kindLabel: t("applicationDialog_kindApplication"),
+            ...formOf(app),
+            content: document ? (
+              <ApplicationFacsimile document={document} />
+            ) : (
+              <p className="p-6 text-body text-muted-foreground">
+                {t("applicationDialog_theApplicationsTextCouldNotBe")}
+              </p>
+            ),
+          };
+        case "attachment": {
+          const file = live[part.index];
+          return {
+            id,
+            group,
+            name: part.fileName,
+            kindLabel: t("applicationDialog_kindAttached"),
+            missing: !file,
+            /* A PDF reads as its pages in the run; a picture is one sheet. */
+            paged: file?.type === "application/pdf",
+            content: file ? <AttachedFile file={file} /> : null,
+            onDownload: file ? () => saveBlob(file, file.name) : undefined,
+          };
+        }
+        case "objection": {
+          const objectionDocument = courtDocumentOf(part.objection);
+          return {
+            id,
+            group,
+            name: `Objection from the ${part.objection.side}`,
+            kindLabel: t("applicationDialog_kindObjection"),
+            ...formOf(part.objection),
+            content:
+              objectionDocument && objectionDocument.paragraphs.length > 0 ? (
+                <ApplicationFacsimile document={objectionDocument} />
+              ) : (
+                <ObjectionPaper objection={part.objection} court={court} />
+              ),
+          };
+        }
+        case "no-objection":
+          return {
+            id,
+            group,
+            name: t("applicationDialog_objectionNotFiled"),
+            kindLabel: t("applicationDialog_kindObjection"),
+            content: <NoObjection app={app} on={on} />,
+          };
+        case "order": {
+          const name = `${translateText(t, part.order.title)} - ${formatCaseDate(part.order.signedOn)}`;
+          return {
+            id,
+            group,
+            name,
+            kindLabel: t("applicationDialog_kindOrder"),
+            onDownload: orderDownload(
+              name,
+              orderLines(
+                part.order.id,
+                part.order.signedOn,
+                part.order.text,
+                translateText(t, part.order.title),
+              ),
+            ),
+            content: (
+              <OrderPaper
+                court={court}
+                caseNumber={record?.caseNumber}
+                matter={matter}
+                id={part.order.id}
+                title={translateText(t, part.order.title)}
+                text={part.order.text}
+                signedOn={part.order.signedOn}
+              />
+            ),
+          };
+        }
+        case "linked-order": {
+          const name = `Order ${part.order.id} - ${formatCaseDate(part.order.signedOn)}`;
+          return {
+            id,
+            group,
+            name,
+            kindLabel: t("applicationDialog_kindOrder"),
+            onDownload: orderDownload(
+              name,
+              orderLines(part.order.id, part.order.signedOn, part.order.text),
+            ),
+            content: (
+              <OrderPaper
+                court={court}
+                caseNumber={record?.caseNumber}
+                matter={matter}
+                id={part.order.id}
+                text={part.order.text}
+                signedOn={part.order.signedOn}
+              />
+            ),
+          };
+        }
+      }
     });
-    if (objection) {
-      const objectionDocument = courtDocumentOf(objection);
-      list.push({
-        id: "objection",
-        label: "Objection",
-        title: `Objection from the ${objection.side}`,
-        content:
-          objectionDocument && objectionDocument.paragraphs.length > 0 ? (
-            <ApplicationFacsimile document={objectionDocument} />
-          ) : (
-            <ObjectionPaper
-              objection={objection}
-              court={courtText(
-                t("applicationDialog_beforeTheCourt", { court: CURRENT_STAFF.court }),
-              )}
-            />
-          ),
-      });
-    }
-    /* Once onboarded the other side may object, so the objection always has its place —
-       saying where it stands when there is none to read (owner, 2026-10-22). */
-    if (!objection && app.onboardedOn) {
-      list.push({
-        id: "objection",
-        label: "Objection",
-        title: "Objection",
-        content: <NoObjection app={app} on={on} />,
-      });
-    }
-    const passed = app.orders ?? [];
-    passed.forEach((order, index) => {
-      list.push({
-        id: `order-${order.key}`,
-        label:
-          passed.length === 1
-            ? "Previous order"
-            : `Order ${index + 1} · ${shortDate(order.signedOn)}`,
-        title: `Order ${order.id}`,
-        content: (
-          <OrderPaper
-            court={courtText(t("applicationDialog_beforeTheCourt", { court: CURRENT_STAFF.court }))}
-            caseNumber={record?.caseNumber}
-            matter={record ? partiesLabel(record) : causeTitleOf(app)}
-            id={order.id}
-            title={translateText(t, order.title)}
-            text={order.text}
-            signedOn={order.signedOn}
-          />
-        ),
-      });
-    });
-    /* An order signed before orders were recorded on the application: the one that
-       closed it. */
-    if (passed.length === 0 && app.linkedOrder) {
-      const order = app.linkedOrder;
-      list.push({
-        id: "order-linked",
-        label: "Previous order",
-        title: `Order ${order.id}`,
-        content: (
-          <OrderPaper
-            court={courtText(t("applicationDialog_beforeTheCourt", { court: CURRENT_STAFF.court }))}
-            caseNumber={record?.caseNumber}
-            matter={record ? partiesLabel(record) : causeTitleOf(app)}
-            id={order.id}
-            text={order.text}
-            signedOn={order.signedOn}
-          />
-        ),
-      });
-    }
-    return list;
-  }, [app, document, objection, record, courtText, on, t]);
-  const [paperId, setPaperId] = React.useState("application");
-  const paper = papers.find((item) => item.id === paperId) ?? papers[0];
+  }, [app, all, document, record, court, matter, on, t]);
 
   return (
     <ChromeDialogContent
@@ -217,7 +287,7 @@ function ApplicationDialogBody({
         onReturnFocus();
       }}
     >
-      <DialogHeader className="shrink-0 gap-2 p-6 pr-16">
+      <DialogHeader className="shrink-0 gap-1 px-6 py-4 pr-16">
         <div className="flex flex-wrap items-center gap-2">
           <DialogTitle className="text-title-s font-semibold">{app.typeLabel}</DialogTitle>
           <StageBadge app={app} on={on} />
@@ -234,54 +304,80 @@ function ApplicationDialogBody({
       </DialogHeader>
       <Separator />
 
-      {/* As the workstation on main had it, less its list (owner, 2026-10-21): the
-          application in the middle, the action panel beside it. */}
-      <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="flex min-w-0 flex-col gap-4 p-6 lg:min-h-0 lg:overflow-y-auto [&>*]:shrink-0">
-          <div className="rounded-lg bg-surface-sunken p-4">
-            <DescriptionList>
-              <Facts app={app} on={on} />
-            </DescriptionList>
-          </div>
-          {/* The linked papers, read in place of the application (owner, 2026-10-21). */}
-          {papers.length > 1 ? (
-            <SegmentedControl
-              type="single"
-              size="compact"
-              value={paper.id}
-              onValueChange={(next) => {
-                if (next) setPaperId(next);
-              }}
-              aria-label={t("applicationDialog_whichPaperToRead")}
-              className="w-full overflow-x-auto sm:w-fit"
-            >
-              {papers.map((item) => (
-                <SegmentedControlItem key={item.id} value={item.id}>
-                  {item.label}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-          ) : null}
-          <DocumentPreview
-            key={paper.id}
-            variant="quiet"
-            surface="card"
-            height="auto"
-            title={paper.title}
-            source={{ kind: "composed", content: paper.content }}
+      {/* The run on the left owns the width; the facts and what can be done sit beside
+          it. Under lg they stack, the viewer first at a reading height. */}
+      <div
+        className={cn(
+          "grid min-h-0 flex-1 overflow-y-auto lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden",
+          !expanded && "lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]",
+        )}
+      >
+        <LinkedDocumentViewer
+          documents={documents}
+          mainNamed
+          expand={{ expanded, onToggle: () => setExpanded((value) => !value) }}
+          className={cn("lg:h-auto", expanded ? "h-[80dvh]" : "h-[70dvh]")}
+        />
+
+        {/* Expand folds this column away for the paper; kept mounted, so a half-made
+            choice is still there when it comes back. Keyed by application: a half-made
+            choice never carries onto the next one. */}
+        <div className={expanded ? "hidden" : "contents"}>
+          <ApplicationDecisionPanel
+            key={app.id}
+            app={app}
+            on={on}
+            view={view}
+            lead={
+              <DescriptionList className="py-2">
+                <Facts app={app} on={on} />
+              </DescriptionList>
+            }
+            onDone={(message) => onDone(app.id, message)}
           />
         </div>
-
-        {/* Keyed by application: a half-made choice never carries onto the next one. */}
-        <ApplicationDecisionPanel
-          key={app.id}
-          app={app}
-          on={on}
-          view={view}
-          onDone={(message) => onDone(app.id, message)}
-        />
       </div>
     </ChromeDialogContent>
+  );
+}
+
+/** What was entered on the form, as the form names each field (CFL-21's data view). */
+function FormData({ rows }: { rows: { term: string; value: string }[] }) {
+  return (
+    <div className="rounded-md bg-card px-6 py-2 ring-1 ring-hairline">
+      <DescriptionList>
+        {rows.map((row, index) => (
+          <ReviewRow key={`${index}-${row.term}`} term={row.term}>
+            <span className="whitespace-pre-wrap">{row.value}</span>
+          </ReviewRow>
+        ))}
+      </DescriptionList>
+    </div>
+  );
+}
+
+/** A file attached to the application, held for this visit: a picture, or a PDF page. */
+function AttachedFile({ file }: { file: File }) {
+  const url = useObjectUrl(file);
+  if (!url) return null;
+  if (file.type.startsWith("image/")) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element -- an object URL for a file in memory */
+      <img
+        src={url}
+        alt={file.name}
+        className="block h-auto w-full rounded-md bg-paper ring-1 ring-hairline"
+      />
+    );
+  }
+  if (file.type === "application/pdf") return <PdfPages src={url} title={file.name} />;
+  return (
+    <iframe
+      src={url}
+      title={file.name}
+      className="block w-full rounded-md bg-paper ring-1 ring-hairline"
+      style={{ aspectRatio: "1 / 1.414" }}
+    />
   );
 }
 
@@ -313,6 +409,8 @@ function StageBadge({ app, on }: { app: LifecycleApplication; on: string }) {
  * the next hearing, its number, and who filed it when.
  */
 function Facts({ app, on }: { app: LifecycleApplication; on: string }) {
+  /* Beside the paper the column is narrow: each term sits over its value. */
+  const row = "gap-y-1 sm:grid-cols-1";
   const t = useTranslations();
   const queue = queueOf(app, on);
   const closed = queue === "closed" || queue === "archive";
@@ -328,7 +426,10 @@ function Facts({ app, on }: { app: LifecycleApplication; on: string }) {
         : "—";
   return (
     <>
-      <ReviewRow term={closed ? t("applicationDialog_outcome") : t("applicationDialog_due")}>
+      <ReviewRow
+        className={row}
+        term={closed ? t("applicationDialog_outcome") : t("applicationDialog_due")}
+      >
         <span className="flex flex-wrap items-center gap-2">
           {due}
           {!closed && line.due === "overdue" ? (
@@ -339,11 +440,14 @@ function Facts({ app, on }: { app: LifecycleApplication; on: string }) {
           ) : null}
         </span>
       </ReviewRow>
-      <ReviewRow term={t("applicationDialog_objection")}>{objectionLine(app, on)}</ReviewRow>
-      <ReviewRow term={t("applicationDialog_nextHearing")}>
+      <ReviewRow className={row} term={t("applicationDialog_objection")}>
+        {objectionLine(app, on)}
+      </ReviewRow>
+      <ReviewRow className={row} term={t("applicationDialog_nextHearing")}>
         {hearing ? shortDate(hearing) : t("applicationDialog_noneListed")}
       </ReviewRow>
       <ReviewRow
+        className={row}
         term={
           app.applicationNumber
             ? t("applicationDialog_applicationNo")
@@ -363,7 +467,7 @@ function Facts({ app, on }: { app: LifecycleApplication; on: string }) {
           "—"
         )}
       </ReviewRow>
-      <ReviewRow term={t("applicationDialog_filed")}>
+      <ReviewRow className={row} term={t("applicationDialog_filed")}>
         {t("applicationDialog_formatCaseDateByValueFor", {
           formatCaseDate: formatCaseDate(app.submittedOn ?? app.createdOn),
           value: app.raisedBy ?? app.createdByName,

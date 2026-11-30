@@ -52,9 +52,12 @@ import { causeListOn, dayKeyOf, type CauseListRow, type HearingStatus } from "@/
 import {
   causeStatusKey,
   groupCauseList,
+  scopeCauseList,
   searchCauseList,
   type CauseListGroupBy,
+  type CauseListScope,
 } from "@/lib/advocate/cause-list-groups";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import type { World } from "@/lib/tasks/selectors";
 import { advHome, fillCopy } from "@/lib/advocate/content";
 import type { Locale } from "@/lib/onboarding/content";
@@ -332,6 +335,9 @@ function CauseListBody({
   const [date, setDate] = React.useState(day);
   const [query, setQuery] = React.useState("");
   const [selectedCourts, setSelectedCourts] = React.useState<string[]>([]);
+  // All matters by default: the cause list is the court's whole published list.
+  // Resets on each open, like the court filter.
+  const [scope, setScope] = React.useState<CauseListScope>("all");
   const groupRefs = React.useRef(new Map<string, HTMLButtonElement>());
   const jumpTarget = React.useRef<string | null>(null);
   const copy = (en: string, ml: string) => (locale === "ml" ? ml : en);
@@ -442,9 +448,12 @@ function CauseListBody({
   );
   const filtered = React.useMemo(() => searchCauseList(rows, query), [rows, query]);
   const mineCount = React.useMemo(() => filtered.filter((r) => r.mine).length, [filtered]);
+  // My cases narrows after search and courts, so the footer's count still reads
+  // against everything those leave listed.
+  const shown = React.useMemo(() => scopeCauseList(filtered, scope), [filtered, scope]);
   const groups = React.useMemo(
     () =>
-      groupCauseList(filtered, groupBy, intl).map(({ key, rows: items }) => ({
+      groupCauseList(shown, groupBy, intl).map(({ key, rows: items }) => ({
         key,
         // Item groups read "Item 3"; court groups name the court with its number
         // ("SARAS Court 2") — one cause list per court; status groups read as the status
@@ -459,7 +468,7 @@ function CauseListBody({
                 : key,
         rows: items,
       })),
-    [filtered, groupBy, intl, locale],
+    [shown, groupBy, intl, locale],
   );
   const groupLabels = {
     item: pick(advHome.colItem, locale),
@@ -470,6 +479,7 @@ function CauseListBody({
   const reset = () => {
     setQuery("");
     setSelectedCourts([]);
+    setScope("all");
     onGroupByChange("status");
   };
   const jump = (key: string) => {
@@ -622,6 +632,29 @@ function CauseListBody({
       locale={locale}
     />
   );
+  // The home's own My hearings / All toggle (ScopeSwitch), here over the docket.
+  // A toggle rather than a menu: two choices, both always in view, one tap.
+  // On a phone it takes a line of its own, split half and half: beside the court
+  // filter and sort it pushed both off the edge at 375px.
+  const scopeToggle = (fill: boolean) => (
+    // The 40px well, so it lines up with the 40px buttons either side of it.
+    <SegmentedControl
+      type="single"
+      value={scope}
+      onValueChange={(value) => {
+        if (value === "mine" || value === "all") setScope(value);
+      }}
+      aria-label={pick(advHome.whoseMatters, locale)}
+      className={fill ? "w-full" : "shrink-0"}
+    >
+      <SegmentedControlItem value="mine" className={cn(fill && "flex-1")}>
+        <span className="px-2.5">{pick(advHome.causeListScopeMine, locale)}</span>
+      </SegmentedControlItem>
+      <SegmentedControlItem value="all" className={cn(fill && "flex-1")}>
+        <span className="px-2.5">{pick(advHome.causeListScopeAll, locale)}</span>
+      </SegmentedControlItem>
+    </SegmentedControl>
+  );
   const searchField = (
     <div className={cn("relative min-w-0 flex-1 md:min-w-56", !asCards && "md:max-w-96")}>
       <label htmlFor="cause-list-search" className="sr-only">
@@ -722,8 +755,10 @@ function CauseListBody({
               {searchField}
               {dateDownload}
             </div>
+            {isMobile ? scopeToggle(true) : null}
             <div className="flex items-center gap-2">
               {singleCourt ? null : courtFilter}
+              {isMobile ? null : scopeToggle(false)}
               {sortControl}
               {refreshStamp}
             </div>
@@ -732,6 +767,7 @@ function CauseListBody({
           <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3">
             <div className="flex flex-1 flex-wrap items-center gap-2">
               {singleCourt ? null : courtFilter}
+              {scopeToggle(false)}
               {searchField}
               {sortControl}
             </div>
@@ -744,7 +780,24 @@ function CauseListBody({
         ref={scrollRef}
         className="relative min-h-0 flex-1 overflow-auto overscroll-contain px-4 pb-4 md:px-6 [&>[data-slot=table-container]]:overflow-visible"
       >
-        {filtered.length === 0 ? (
+        {shown.length === 0 && filtered.length > 0 ? (
+          // My cases is on and none of the advocate's matters is listed under the
+          // current search and courts: say so, with the one step back.
+          <div role="status" className="flex flex-col items-center gap-4 py-12 text-center">
+            <Search aria-hidden="true" className="size-8 text-muted-foreground" />
+            <div className="flex flex-col gap-2">
+              <h3 className="text-title-s font-semibold">
+                {pick(advHome.causeListMineEmptyTitle, locale)}
+              </h3>
+              <p className="text-body-compact text-muted-foreground">
+                {pick(advHome.causeListMineEmptyBody, locale)}
+              </p>
+            </div>
+            <Button variant="outline" onClick={() => setScope("all")}>
+              {pick(advHome.causeListShowAll, locale)}
+            </Button>
+          </div>
+        ) : shown.length === 0 ? (
           <div role="status" className="flex flex-col items-center gap-4 py-12 text-center">
             <Search aria-hidden="true" className="size-8 text-muted-foreground" />
             <div className="flex flex-col gap-2">

@@ -378,6 +378,18 @@ export const advHome = {
   causeListEmpty: t("advocate_noMattersListedForThisSearch", "ഈ തിരയലിന് കേസുകളൊന്നുമില്ല"),
   causeListMine: t("advocate_youAppear", "നിങ്ങൾ ഹാജരാകുന്നു"),
   causeListMineCount: t("advocate_nOfTheseMattersAreYours", "ഇവയിൽ {n} കേസുകൾ നിങ്ങളുടേതാണ്"),
+  /* The My cases / All matters toggle beside the court filter. */
+  causeListScopeMine: t("advocate_myCases", "എന്റെ കേസുകൾ"),
+  causeListScopeAll: t("advocate_allMatters", "എല്ലാ കേസുകളും"),
+  causeListMineEmptyTitle: t(
+    "advocate_noneOfYourMattersAreListed",
+    "നിങ്ങളുടെ കേസുകളൊന്നും ലിസ്റ്റ് ചെയ്തിട്ടില്ല",
+  ),
+  causeListMineEmptyBody: t(
+    "advocate_switchToAllMattersToSee",
+    "ബാക്കി ലിസ്റ്റ് കാണാൻ എല്ലാ കേസുകളും തിരഞ്ഞെടുക്കുക.",
+  ),
+  causeListShowAll: t("advocate_showAllMatters", "എല്ലാ കേസുകളും കാണിക്കുക"),
   colItem: t("advocate_item", "ഇനം"),
   colCase: t("advocate_case", "കേസ്"),
   colCourt: t("advocate_court", "കോടതി"),

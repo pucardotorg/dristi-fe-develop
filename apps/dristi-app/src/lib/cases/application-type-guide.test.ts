@@ -10,10 +10,10 @@ import {
 
 /** What a filer types, in their own words, and the type they mean. */
 const ASKS: [string, string][] = [
-  ["my client is sick and cannot come to court", "absent-application"],
-  ["i cant attend the hearing", "absent-application"],
-  ["accused will be abroad on the hearing day", "absent-application"],
-  ["exemption from appearance", "absent-application"],
+  ["my client is sick and cannot come to court", "exemption-application"],
+  ["i cant attend the hearing", "exemption-application"],
+  ["accused will be abroad on the hearing day", "exemption-application"],
+  ["exemption from appearance", "exemption-application"],
   ["need the hearing earlier", "advancement-reschedule"],
   ["hearing date is too far, want it sooner", "advancement-reschedule"],
   ["move the date later", "postpone"],

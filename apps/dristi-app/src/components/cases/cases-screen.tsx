@@ -479,6 +479,68 @@ export function CasesScreen({
   );
 }
 
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
+/**
+ * Whether the toolbar's labelled buttons would push past "Your cases" onto a second
+ * line. Measures the group while its labels show and keeps that width, since a folded
+ * group cannot say how wide it would be; the count beside it is re-read on every
+ * resize. Measured before paint, so the wrong form does not flash. Phones never ask:
+ * their group has no box (`contents`) and the toolbar is a column anyway.
+ */
+function useLabelsTight(forced: boolean) {
+  const barRef = React.useRef<HTMLDivElement>(null);
+  const headingRef = React.useRef<HTMLDivElement>(null);
+  const groupRef = React.useRef<HTMLDivElement>(null);
+  /* The labelled group's natural width, read only while it had room to spare: with
+     no spare room it may already be squeezed (its search shrinks first), so that
+     reading would understate it. */
+  const labelledWidth = React.useRef<number | null>(null);
+  /* The bar's width when the labels last gave way, so a folded group with no reading
+     yet tries its labels again only once the bar has grown. */
+  const foldedAt = React.useRef(0);
+  const [on, setOn] = React.useState(false);
+
+  useIsomorphicLayoutEffect(() => {
+    const bar = barRef.current;
+    const heading = headingRef.current;
+    const group = groupRef.current;
+    if (!bar || !heading || !group) return;
+    const measure = () => {
+      const groupWidth = group.getBoundingClientRect().width;
+      if (groupWidth === 0) return;
+      const gap = Number.parseFloat(getComputedStyle(bar).columnGap) || 0;
+      const room = bar.clientWidth;
+      const headingWidth = heading.getBoundingClientRect().width;
+      if (forced) return;
+      if (!on) {
+        const spare = room - (headingWidth + gap + groupWidth);
+        if (spare > 1) {
+          labelledWidth.current = groupWidth;
+          return;
+        }
+        foldedAt.current = room;
+        setOn(true);
+        return;
+      }
+      if (labelledWidth.current !== null) {
+        setOn(room < headingWidth + gap + labelledWidth.current);
+      } else if (room > foldedAt.current) {
+        setOn(false);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    observer.observe(heading);
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, [forced, on]);
+
+  return { on, barRef, headingRef, groupRef };
+}
+
 /** `sm` up to `lg`: a tablet held upright, or a small window. */
 const UPRIGHT_TABLET_QUERY = "(min-width: 640px) and (max-width: 1023.98px)";
 
@@ -528,10 +590,16 @@ function CasesToolbar({
   // actions give up their words (owner, Sept 21). Same icon form the docked
   // peek already uses, so it is one compact state, reached two ways.
   const upright = useMediaQuery(UPRIGHT_TABLET_QUERY);
-  const compact = squeezed || upright;
+  // And wherever the labelled buttons would not fit beside "Your cases" (the side
+  // menu open on a 1024 screen, say), the same icon form rather than a second line
+  // (owner, Nov 30). The labelled group's width is measured while it shows, then kept,
+  // so the choice does not flip back and forth as the labels fold.
+  const { on: tight, barRef, headingRef, groupRef } = useLabelsTight(squeezed || upright);
+  const compact = squeezed || upright || tight;
 
   return (
     <div
+      ref={barRef}
       className={
         // What the list is, then its actions and search as one group. Phone: a
         // column, search before actions. `sm` up: one line, heading left, the
@@ -541,7 +609,7 @@ function CasesToolbar({
         SIDE_PANEL_PUSH
       }
     >
-      <div className="flex min-w-0 flex-col gap-1 max-sm:order-1 sm:shrink-0">
+      <div ref={headingRef} className="flex min-w-0 flex-col gap-1 max-sm:order-1 sm:shrink-0">
         <h2 className="text-title-s font-semibold">{t("casesCasesScreen_yourCases")}</h2>
         {/* Says how many matched out of everything, so a filtered list is never
             mistaken for the whole book. */}
@@ -554,6 +622,7 @@ function CasesToolbar({
           count keeps the bar's 16px before it (owner, Nov 30). On a phone the group
           dissolves (`contents`) so the search keeps its own line above the buttons. */}
       <div
+        ref={groupRef}
         className={
           "contents sm:ml-auto sm:flex sm:min-w-0 sm:items-center sm:justify-end sm:gap-2 " +
           (compact ? "sm:flex-nowrap" : "sm:flex-wrap")

@@ -28,6 +28,11 @@ type SettingsCardProps = {
   /** A fact about the whole card, such as who holds it: under the title. */
   note?: React.ReactNode;
   /**
+   * The primary action of a card that holds a list (“New template”), on the right of its
+   * header beside the name (owner, 30 Nov 2026). Cards of facts or settings keep `action`.
+   */
+  headerAction?: React.ReactNode;
+  /**
    * Grow to the section's full height, for a card whose list is empty: the empty state
    * fills the space instead of leaving a short card over blank page (owner, 2026-11-25).
    */
@@ -41,11 +46,12 @@ export function SettingsCard({
   children,
   action,
   note,
+  headerAction,
   fill,
 }: SettingsCardProps) {
   const sectionName = React.useContext(SettingsSectionTitleContext);
   const shownSection = sectionTitle ? sectionName : null;
-  const hasHeader = Boolean(shownSection || title || note);
+  const hasHeader = Boolean(shownSection || title || note || headerAction);
   return (
     <Card variant="raised" className={fill ? "flex-1" : undefined}>
       {hasHeader ? (
@@ -64,6 +70,9 @@ export function SettingsCard({
               </span>
             ) : null}
           </div>
+          {headerAction ? (
+            <div className="flex shrink-0 items-center gap-2">{headerAction}</div>
+          ) : null}
         </div>
       ) : null}
       <CardContent className={cn("flex flex-col divide-y divide-hairline", fill && "flex-1")}>

@@ -5616,6 +5616,7 @@
   "seed_onboardingOfApplication": "आवेदन का ऑनबोर्डिंग",
   "settingsIntegrations_allRunning": "All services running",
   "settingsIntegrations_checkedAt": "Checked {time} IST",
+  "settingsIntegrations_contactSupport": "सहायता से संपर्क करें",
   "settingsIntegrations_countDegraded": "{count, plural, one {# service degraded} other {# services degraded}}",
   "settingsIntegrations_countDown": "{count, plural, one {# service down} other {# services down}}",
   "settingsIntegrations_degraded": "Degraded",

@@ -8,14 +8,6 @@ import { Identifier } from "@/components/chrome/identifier";
 import { StatusLine } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import {
-  Attachment,
-  AttachmentAction,
-  AttachmentActions,
-  AttachmentContent,
-  AttachmentMedia,
-  AttachmentTitle,
-} from "@/components/ui/attachment";
-import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
@@ -115,7 +107,7 @@ const MARK_ALL: Record<"delivered" | "executed" | "either", MessageKey> = {
  * in a new tab), case number and channel. The outcome is a two-way switch, the same at
  * one row or forty, so a run of answers reads down one column. Not delivered opens a
  * well under the row with the reasons laid out (`DSP-09`); every row has its comment box,
- * with the file attached inside it (`DSP-08`). The bulk act sits in the footer, beside what is
+ * with the attached file just under it (`DSP-08`). The bulk act sits in the footer, beside what is
  * left to mark (`markAllAct`).
  */
 export function ProcessReturnsForm({
@@ -282,46 +274,43 @@ function ReturnRow({
         </div>
       ) : null}
 
-      {/* A comment is a normal part of a return, so its box is always there; the file
-          rides in the same box, as in a message composer: the paperclip at its end, and
-          once a file is attached it sits under the text with its own remove. */}
-      <InputGroup>
-        <InputGroupTextarea
-          rows={1}
-          value={mark.comment}
-          placeholder={t("processReturns_addComment")}
-          aria-label={t("processReturns_commentFor", { caseNumber: process.caseNumber })}
-          onChange={(event) => onMark({ comment: event.target.value })}
-          className="max-h-32 min-h-10 text-body-compact"
-        />
+      {/* A comment is a normal part of a return, so its box is always there, two lines
+          tall so it reads as a comment and growing as it is typed into, with the
+          paperclip in its bottom corner. The box keeps
+          its shape whether or not a file is attached: the file sits just under it, a
+          quiet chip with its own remove, so nothing moves when one is added. */}
+      <div className="flex flex-col gap-2">
+        {/* h-auto: the DS textarea sits in a wrapper, so the group's own
+            textarea rule doesn't see it and would hold the box at one line. */}
+        <InputGroup className="h-auto">
+          <InputGroupTextarea
+            rows={2}
+            value={mark.comment}
+            placeholder={t("processReturns_addComment")}
+            aria-label={t("processReturns_commentFor", { caseNumber: process.caseNumber })}
+            onChange={(event) => onMark({ comment: event.target.value })}
+            className="max-h-40 min-h-18 px-3 text-body-compact"
+          />
+          <InputGroupAddon align="inline-end" className="cursor-default self-end pb-1.5">
+            {attach}
+          </InputGroupAddon>
+        </InputGroup>
         {mark.fileName ? (
-          <InputGroupAddon align="block-end" className="cursor-default justify-between gap-3">
-            <Attachment className="min-w-0 shrink">
-              <AttachmentMedia>
-                <FileIcon aria-hidden />
-              </AttachmentMedia>
-              <AttachmentContent>
-                <AttachmentTitle className="font-normal text-foreground">
-                  {mark.fileName}
-                </AttachmentTitle>
-              </AttachmentContent>
-              <AttachmentActions>
-                <AttachmentAction
-                  aria-label={t("processReturns_removeFile", { name: mark.fileName })}
-                  onClick={() => onMark({ fileName: "" })}
-                >
-                  <XIcon aria-hidden />
-                </AttachmentAction>
-              </AttachmentActions>
-            </Attachment>
-            {attach}
-          </InputGroupAddon>
-        ) : (
-          <InputGroupAddon align="inline-end" className="cursor-default">
-            {attach}
-          </InputGroupAddon>
-        )}
-      </InputGroup>
+          <span className="flex max-w-full min-w-0 items-center gap-2 self-start rounded-md border border-hairline bg-surface-sunken py-1 pr-1 pl-2.5 text-body-compact">
+            <FileIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 truncate">{mark.fileName}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("processReturns_removeFile", { name: mark.fileName })}
+              onClick={() => onMark({ fileName: "" })}
+            >
+              <XIcon aria-hidden />
+            </Button>
+          </span>
+        ) : null}
+      </div>
       <input
         ref={fileRef}
         type="file"

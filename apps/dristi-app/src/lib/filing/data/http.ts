@@ -477,7 +477,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
      * The caller's own cases in these statuses, every page. `created_by=me` is the only
      * filter the backend takes, so a party who did not start the case is not listed yet.
      */
-    async listCases(statuses: CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]> {
+    async listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]> {
       const query = new URLSearchParams({ created_by: "me" });
       if (statuses.length) query.set("status", statuses.join(","));
       const cases: CaseSummary[] = [];

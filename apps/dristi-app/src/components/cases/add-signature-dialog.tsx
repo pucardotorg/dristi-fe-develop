@@ -1,5 +1,7 @@
 "use client";
 
+import { caseTypeIn } from "@/lib/cases/case-type";
+import { useCourt } from "@/components/court/court-provider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClockIcon, DownloadIcon, SignatureIcon } from "lucide-react";
 
@@ -128,6 +130,7 @@ export function AddSignatureDialog({
   done?: { label: string; onClick: () => void };
 }) {
   const t = useTranslations();
+  const caseType = caseTypeIn(record, useCourt().profile.caseTypes);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const firstStep: SignatureStep = handoffTo ? "pending" : "method";
   const [step, setStep] = useState<SignatureStep>(firstStep);
@@ -469,7 +472,9 @@ export function AddSignatureDialog({
                           type="button"
                           variant="link"
                           className="h-auto p-0 underline"
-                          onClick={() => downloadGeneratedApplication(draft, record)}
+                          onClick={() =>
+                            downloadGeneratedApplication(draft, record, undefined, caseType)
+                          }
                         >
                           {chunks}
                         </Button>
@@ -656,7 +661,7 @@ export function AddSignatureDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => downloadGeneratedApplication(draft, record)}
+              onClick={() => downloadGeneratedApplication(draft, record, undefined, caseType)}
             >
               <DownloadIcon data-icon="inline-start" aria-hidden />
               {t("addSignatureDialog_downloadSubmission")}

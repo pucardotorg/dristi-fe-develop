@@ -1,5 +1,7 @@
 "use client";
 
+import { caseTypeIn } from "@/lib/cases/case-type";
+import { useCourt } from "@/components/court/court-provider";
 import { useMemo, useState } from "react";
 import { FileTextIcon, FileXIcon, XIcon } from "lucide-react";
 
@@ -93,7 +95,11 @@ function ReviewBody({
   const count = applications.length;
   const [openId, setOpenId] = useState(applications[0].id);
   const open = applications.find((item) => item.id === openId) ?? applications[0];
-  const composed = useMemo(() => composedApplication(open, record), [open, record]);
+  const caseType = caseTypeIn(record, useCourt().profile.caseTypes);
+  const composed = useMemo(
+    () => composedApplication(open, record, caseType),
+    [open, record, caseType],
+  );
   /* A document (an affidavit, a memo) has no page set out from its details:
      its own file shows, as in its record. Nor has it a form to reopen. */
   const file = composed

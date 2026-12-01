@@ -570,6 +570,8 @@ export const advDialog = {
 
   /* summons auto-modal (unique URL, advocate account) */
   summonsHeading: t("advocate_reviewThisChequeBounceCase", "ഈ ചെക്ക് മടക്ക കേസ് പരിശോധിക്കുക"),
+  /** The same for a PSS case, named by its short title (PSS-02). */
+  summonsHeadingPss: t("advocate_reviewThisPssCase", "ഈ S-25, PSS Act കേസ് പരിശോധിക്കുക"),
   summonsBody: t(
     "advocate_thisSummonsWasSentToA",
     "ഈ കേസിലെ ഒരു കക്ഷിക്കാണ് ഈ സമൻസ് അയച്ചത്. വിവരങ്ങൾ പരിശോധിച്ച്, അവർക്ക് വേണ്ടി ഓൺലൈനായി പ്രവർത്തിക്കാൻ കേസിൽ ചേരുക.",

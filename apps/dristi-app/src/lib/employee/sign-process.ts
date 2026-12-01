@@ -46,6 +46,7 @@
  * cognizance (a §223 notice on a complaint still numbered CMP) or after it.
  */
 
+import { caseTypeWording, type CaseTypeCode } from "@/lib/cases/case-type";
 import { CURRENT_STAFF, type CourtRole } from "./content";
 import { matchesQuery } from "./filter-state";
 import { causeTitle, formatListingDate, parseIsoDay } from "./hearings";
@@ -2081,24 +2082,25 @@ function addresseeFor(process: CourtProcess): string | undefined {
  * none and an invented particular in a facsimile is the kind of detail that gets
  * screenshot and quoted back.
  */
-function paragraphsFor(process: CourtProcess): string[] {
+function paragraphsFor(process: CourtProcess, caseType: CaseTypeCode): string[] {
+  const statute = caseTypeWording(caseType, "section 138 of the Negotiable Instruments Act, 1881");
   const { complainant, accused } = process.parties;
   const returnable = formatProcessLongDate(process.hearingDate);
 
   switch (process.type) {
     case "summons":
       return [
-        `Whereas your attendance is necessary to answer a charge under section 138 of the Negotiable Instruments Act, 1881, on the complaint of ${complainant}, you are required to appear in person before this court on ${returnable}.`,
+        `Whereas your attendance is necessary to answer a charge under ${statute}, on the complaint of ${complainant}, you are required to appear in person before this court on ${returnable}.`,
         "A summons sent by registered post is treated as duly served even if you refuse to take delivery of it. If you do not appear on the date fixed, this court may issue a warrant for your arrest.",
       ];
     case "section-223-notice":
       return [
-        `A complaint under section 138 of the Negotiable Instruments Act, 1881 has been filed against you by ${complainant}. Before taking cognizance of the offence, this court has to give you an opportunity of being heard.`,
+        `A complaint under ${statute} has been filed against you by ${complainant}. Before taking cognizance of the offence, this court has to give you an opportunity of being heard.`,
         `You are therefore given notice to appear before this court on ${returnable} and to state what you have to say on the complaint. The court will take cognizance after hearing you, or after the time allowed by this notice has passed.`,
       ];
     case "dca-notice":
       return [
-        `The complainant, ${complainant}, has applied to this court to condone the delay in filing the complaint against you under section 138 of the Negotiable Instruments Act, 1881.`,
+        `The complainant, ${complainant}, has applied to this court to condone the delay in filing the complaint against you under ${statute}.`,
         `You are given notice of that application and are required to appear before this court on ${returnable} to show cause why the delay should not be condoned. The application will be heard and decided on that date.`,
       ];
     case "warrant":
@@ -2119,7 +2121,10 @@ function paragraphsFor(process: CourtProcess): string[] {
   }
 }
 
-export function buildProcessDocument(process: CourtProcess): ProcessDocument {
+export function buildProcessDocument(
+  process: CourtProcess,
+  caseType: CaseTypeCode = "s138",
+): ProcessDocument {
   const drawnUp = process.issuedOn ?? process.paidOn;
   return {
     court: `Before the ${COURT}`,
@@ -2127,7 +2132,7 @@ export function buildProcessDocument(process: CourtProcess): ProcessDocument {
     matter: causeTitle(process),
     title: courtProcessTypeLabel(process.type),
     addressee: addresseeFor(process),
-    paragraphs: paragraphsFor(process),
+    paragraphs: paragraphsFor(process, caseType),
     dated: formatProcessLongDate(drawnUp),
     channel: `To be served through: ${processChannelLabel(process.channel)}.`,
     /* The signature block is the one part of the facsimile that is not the same on every

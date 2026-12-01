@@ -108,6 +108,11 @@ export const summaryFields: {
 
 export const papers = {
   heading: t("onboarding_youHaveReceivedASummonsIn", "ചെക്ക് മടങ്ങിയ കേസിൽ നിങ്ങൾക്ക് സമൻസ് ലഭിച്ചു"),
+  /** The same for a PSS case, named by its short title (PSS-02). */
+  headingPss: t(
+    "onboarding_youHaveReceivedASummonsInAPssCase",
+    "S-25, PSS Act കേസിൽ നിങ്ങൾക്ക് സമൻസ് ലഭിച്ചു",
+  ),
   body: t(
     "onboarding_theComplainantSaysYourChequeWas",
     "നിങ്ങളുടെ ചെക്ക് പണമില്ലാതെ മടങ്ങിയെന്നും നോട്ടീസിന് ശേഷവും പണം നൽകിയില്ലെന്നും പരാതിക്കാരൻ പറയുന്നു. കോടതി കേസ് കേൾക്കും.",

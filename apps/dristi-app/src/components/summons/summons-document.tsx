@@ -20,17 +20,22 @@
  * both themes, sized in pt and mm.
  */
 
+import { caseTypeIn, type CaseTypeCode } from "@/lib/cases/case-type";
 import * as React from "react";
 import { ArrowRightIcon } from "lucide-react";
 
 import { localizeCourtText } from "@/lib/court/localize";
-import type { CourtId } from "@/lib/court/profiles";
+import { COURT_PROFILES, type CourtId } from "@/lib/court/profiles";
 import { SUMMONS_COURT, SUMMONS_FACTS } from "@/lib/summons/content";
 import { useTranslations } from "next-intl";
 
-type Props = { court: CourtId };
+type Props = {
+  court: CourtId;
+  /** The case's type; absent is a Section 138 case. */
+  caseType?: CaseTypeCode;
+};
 
-export function SummonsDocument({ court }: Props) {
+export function SummonsDocument({ court, caseType = "s138" }: Props) {
   const tr = useTranslations();
   const t = (text: string) => localizeCourtText(text, court);
   const f = SUMMONS_FACTS;
@@ -139,6 +144,13 @@ export function SummonsDocument({ court }: Props) {
         <p className="last">
           {tr.rich("summonsDocument_tHasFiledAComplaintAgainst", {
             t: t(f.complainant),
+            /* The statute by the case's type (PSS-02). What a PSS summons says in place of
+               the cheque number is still open, so that part is unchanged. */
+            statute: tr(
+              caseTypeIn({ caseType }, COURT_PROFILES[court].caseTypes) === "pss25"
+                ? "summonsDocument_statutePss25"
+                : "summonsDocument_statuteS138",
+            ),
             chequeNumber: f.chequeNumber,
             amount: f.amount,
             hearingDate: f.hearingDate,

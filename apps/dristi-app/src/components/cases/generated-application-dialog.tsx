@@ -1,5 +1,6 @@
 "use client";
 
+import { caseTypeIn } from "@/lib/cases/case-type";
 import { Fragment, useMemo } from "react";
 import { DownloadIcon, XIcon } from "lucide-react";
 
@@ -22,7 +23,7 @@ import {
 import { type ApplicationDraft } from "@/lib/cases/application-draft";
 import { submissionTypeLabel } from "@/lib/cases/applications";
 import { formatCaseDate, type CaseRecord } from "@/lib/cases/types";
-import { useCourtLocalized } from "@/components/court/court-provider";
+import { useCourt, useCourtLocalized } from "@/components/court/court-provider";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -57,9 +58,10 @@ export function GeneratedApplicationDialog({
   signLabel?: string;
 }) {
   const t = useTranslations();
+  const caseType = caseTypeIn(record, useCourt().profile.caseTypes);
   const document = useMemo(
-    () => buildGeneratedApplication(draft, record, side),
-    [draft, record, side],
+    () => buildGeneratedApplication(draft, record, side, caseType),
+    [draft, record, side, caseType],
   );
   // Day precision, so recomputing per render never changes the text.
   const generatedOn = formatCaseDate(new Date().toISOString());
@@ -100,7 +102,7 @@ export function GeneratedApplicationDialog({
                   variant="ghost"
                   size="icon-sm"
                   aria-label={t("generatedApplicationDialog_download")}
-                  onClick={() => downloadGeneratedApplication(draft, record, side)}
+                  onClick={() => downloadGeneratedApplication(draft, record, side, caseType)}
                 >
                   <DownloadIcon aria-hidden />
                 </Button>

@@ -6,6 +6,8 @@
  * the matter is not yet filed, exactly as the executed form carries "C.C. No. ___".
  */
 
+import { caseTypeLong } from "@/lib/cases/case-type";
+import { useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
@@ -41,6 +43,13 @@ export function VakalatnamaDocument({ vak, className }: { vak: Vakalatnama; clas
       : vak.scope.caseState === "filed"
         ? vak.scope.caseNumber.trim() || "—"
         : vak.boundCaseNumber?.trim() || "______ of " + new Date().getFullYear();
+  /* A filed case is named by its own type's long title (PSS-02); a standing appointment
+     and a case not yet filed keep the Section 138 heading. */
+  const caseType = useCaseTypeCode(
+    vak.scope.type !== "standing" && vak.scope.caseState === "filed"
+      ? vak.scope.caseNumber.trim()
+      : "",
+  );
 
   return (
     <Card variant="raised" className={cn("gap-8 p-8 md:p-12", className)}>
@@ -51,7 +60,9 @@ export function VakalatnamaDocument({ vak, className }: { vak: Vakalatnama; clas
         </p>
         <h2 className="text-title-s font-semibold">{vak.scope.court || config.court}</h2>
         <p className="text-body-compact text-muted-foreground">
-          {t("document_chequeBounceSection138NegotiableInstruments")}
+          {caseType === "pss25"
+            ? caseTypeLong(caseType)
+            : t("document_chequeBounceSection138NegotiableInstruments")}
         </p>
         <p className="mt-2 text-body-compact tabular-nums">
           {t("document_caseNoCaseNo", { caseNo })}

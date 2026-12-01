@@ -26,6 +26,7 @@
  * or the register queue.
  */
 
+import { caseTypeWording, type CaseTypeCode } from "@/lib/cases/case-type";
 import { CURRENT_STAFF } from "./content";
 import {
   causeTitle,
@@ -411,7 +412,10 @@ export type ReschedulingDocument = {
  * case number, cause title, a facts table, numbered operative paragraphs and
  * a prayer. Restated here so the employee area does not read `lib/cases`.
  */
-export function buildReschedulingDocument(request: ReschedulingRequest): ReschedulingDocument {
+export function buildReschedulingDocument(
+  request: ReschedulingRequest,
+  caseType: CaseTypeCode = "s138",
+): ReschedulingDocument {
   const filedFor = filedForName(request);
   const facts: { term: string; value: string }[] = [
     { term: "Complainant", value: request.parties.complainant },
@@ -437,7 +441,7 @@ export function buildReschedulingDocument(request: ReschedulingRequest): Resched
   }
   facts.push({
     term: "Offence",
-    value: "S. 138 of the Negotiable Instruments Act, 1881",
+    value: caseTypeWording(caseType, "S. 138 of the Negotiable Instruments Act, 1881"),
   });
 
   const paragraphs = [

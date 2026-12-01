@@ -1,5 +1,6 @@
 "use client";
 
+import { caseTypeFromText } from "@/lib/cases/case-type";
 import { SUMMONS_FACTS } from "@/lib/summons/content";
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -403,7 +404,12 @@ export function JoinCaseDialog({
                     {stage === "done"
                       ? pick(joinDialog.joinedTitle, locale)
                       : isSummonsIntro
-                        ? pick(summonsModal.heading, locale)
+                        ? pick(
+                            caseTypeFromText(joinCase?.caseType) === "pss25"
+                              ? summonsModal.headingPss
+                              : summonsModal.heading,
+                            locale,
+                          )
                         : pick(joinDialog.title, locale)}
                   </>
                 )}

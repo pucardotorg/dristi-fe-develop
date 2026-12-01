@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import { useMemo } from "react";
 
 import { ReviewRow } from "@/components/cases/filing-form-shared";
@@ -90,9 +91,10 @@ function ApplicationBody({
   onReturnFocus: () => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeCode(hearing.caseNumber);
   const document = useMemo(
-    () => buildListingApplicationDocument(hearing, application),
-    [hearing, application],
+    () => buildListingApplicationDocument(hearing, application, caseType),
+    [hearing, application, caseType],
   );
 
   return (

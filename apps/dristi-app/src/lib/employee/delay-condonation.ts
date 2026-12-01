@@ -30,6 +30,7 @@
  * register queue, or the rescheduling queue.
  */
 
+import { caseTypeWording, type CaseTypeCode } from "@/lib/cases/case-type";
 import { CURRENT_STAFF } from "./content";
 import {
   applicationFiler,
@@ -695,6 +696,7 @@ export type DelayCondonationDocument = {
  */
 export function buildDelayCondonationDocument(
   matter: DelayCondonationCase,
+  caseType: CaseTypeCode = "s138",
 ): DelayCondonationDocument {
   const side = partySideLabel(matter.filedFor);
   const facts: { term: string; value: string }[] = [
@@ -717,7 +719,7 @@ export function buildDelayCondonationDocument(
     { term: "Delay to be condoned", value: delayLine(matter) },
     {
       term: "Offence",
-      value: "S. 138 of the Negotiable Instruments Act, 1881",
+      value: caseTypeWording(caseType, "S. 138 of the Negotiable Instruments Act, 1881"),
     },
   );
 

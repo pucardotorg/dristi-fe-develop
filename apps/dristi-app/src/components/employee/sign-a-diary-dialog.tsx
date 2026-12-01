@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import * as React from "react";
 
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
@@ -99,7 +100,8 @@ function SignADiaryBody({
 }) {
   const t = useTranslations();
   const courtText = useCourtText();
-  const document = React.useMemo(() => buildADiaryDocument(entry), [entry]);
+  const caseType = useCaseTypeCode(entry.caseNumber);
+  const document = React.useMemo(() => buildADiaryDocument(entry, caseType), [entry, caseType]);
   /* The draft. It starts as what is recorded and is compared against the entry rather
      than against its own first value, so a Save leaves the editor clean without a second
      piece of state to keep in step. */

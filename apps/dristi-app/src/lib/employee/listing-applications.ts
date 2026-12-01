@@ -26,6 +26,7 @@
  * `order-draft.ts` and `hearing-session.ts` already make.
  */
 
+import { caseTypeWording, type CaseTypeCode } from "@/lib/cases/case-type";
 import type { CourtApplicationDocument } from "@/components/employee/application-review-dialog";
 
 import { CURRENT_STAFF } from "./content";
@@ -123,6 +124,7 @@ export function listingApplicationFiler(
 export function buildListingApplicationDocument(
   hearing: CourtHearing,
   application: ListingApplication,
+  caseType: CaseTypeCode = "s138",
 ): CourtApplicationDocument {
   const side = partySideLabel(application.filedFor);
   const facts: { term: string; value: string }[] = [
@@ -148,7 +150,7 @@ export function buildListingApplicationDocument(
     },
     {
       term: "Offence",
-      value: "S. 138 of the Negotiable Instruments Act, 1881",
+      value: caseTypeWording(caseType, "S. 138 of the Negotiable Instruments Act, 1881"),
     },
   );
 

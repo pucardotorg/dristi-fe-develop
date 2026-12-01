@@ -1,12 +1,13 @@
 "use client";
 
+import { caseTypeIn } from "@/lib/cases/case-type";
 import * as React from "react";
 
 import { DocumentPreview } from "@/components/cases/document-preview";
 import { ReviewRow } from "@/components/cases/filing-form-shared";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { Identifier } from "@/components/chrome/identifier";
-import { useCourtText } from "@/components/court/court-provider";
+import { useCourt, useCourtText } from "@/components/court/court-provider";
 import { ApplicationDecisionPanel } from "@/components/employee/application-decision-panel";
 import { ApplicationFacsimile } from "@/components/employee/application-review-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -114,7 +115,8 @@ function ApplicationDialogBody({
   const courtText = useCourtText();
   const on = today();
   const record = caseOf(app);
-  const document = React.useMemo(() => courtDocumentOf(app), [app]);
+  const caseType = caseTypeIn(record ?? {}, useCourt().profile.caseTypes);
+  const document = React.useMemo(() => courtDocumentOf(app, caseType), [app, caseType]);
   const objection = app.objectionId ? all.find((item) => item.id === app.objectionId) : undefined;
 
   /* The application first, then what is linked to it: its objection, and the orders
@@ -134,7 +136,7 @@ function ApplicationDialogBody({
       ),
     });
     if (objection) {
-      const objectionDocument = courtDocumentOf(objection);
+      const objectionDocument = courtDocumentOf(objection, caseType);
       list.push({
         id: "objection",
         label: "Objection",
@@ -205,7 +207,7 @@ function ApplicationDialogBody({
       });
     }
     return list;
-  }, [app, document, objection, record, courtText, on, t]);
+  }, [app, document, objection, record, courtText, on, t, caseType]);
   const [paperId, setPaperId] = React.useState("application");
   const paper = papers.find((item) => item.id === paperId) ?? papers[0];
 

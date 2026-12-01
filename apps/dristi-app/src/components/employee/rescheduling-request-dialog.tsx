@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import { useMemo } from "react";
 
 import { ReviewRow } from "@/components/cases/filing-form-shared";
@@ -74,7 +75,8 @@ function RequestBody({
   onReturnFocus: () => void;
 }) {
   const t = useTranslations();
-  const document = useMemo(() => buildReschedulingDocument(request), [request]);
+  const caseType = useCaseTypeCode(request.caseNumber);
+  const document = useMemo(() => buildReschedulingDocument(request, caseType), [request, caseType]);
   const listedOn = formatRequestLongDate(request.listedOn);
   const purpose = courtHearingPurposeLabel(request.purpose);
   const currentHearing = `${listedOn} · ${purpose}`;

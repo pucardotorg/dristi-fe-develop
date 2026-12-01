@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import * as React from "react";
 import { CircleCheckIcon, TriangleAlertIcon } from "lucide-react";
 
@@ -155,7 +156,11 @@ function SignProcessBody({
   const courtText = useCourtText();
   const flow = useStagedFlow<Stage>({ order: STAGES, scene: SCENES });
   const choice = useSignatureChoice(NOUN);
-  const document = React.useMemo(() => buildProcessDocument(process), [process]);
+  const caseType = useCaseTypeCode(process.caseNumber);
+  const document = React.useMemo(
+    () => buildProcessDocument(process, caseType),
+    [process, caseType],
+  );
   const [mode, setMode] = React.useState<Mode>("read");
   /* The quick act being asked about in the footer, and the act that has just run. */
   const [asking, setAsking] = React.useState<ProcessAct | null>(null);

@@ -50,6 +50,7 @@
  * either review queue, or the two signing queues above it.
  */
 
+import { caseTypeWording, type CaseTypeCode } from "@/lib/cases/case-type";
 import { addDays } from "./bulk-reschedule";
 import { CURRENT_STAFF, PRESIDING_MAGISTRATE } from "./content";
 import {
@@ -563,13 +564,16 @@ function appearanceFor(entry: ADiaryEntry, side: "complainant" | "accused"): str
   return names.length > 0 ? names.join(", ") : "No advocate on record";
 }
 
-export function buildADiaryDocument(entry: ADiaryEntry): ADiaryDocument {
+export function buildADiaryDocument(
+  entry: ADiaryEntry,
+  caseType: CaseTypeCode = "s138",
+): ADiaryDocument {
   return {
     court: `Before the ${COURT}`,
     caseNumber: entry.caseNumber,
     matter: causeTitle(entry),
     dated: formatCourtDay(entry.dated),
-    offence: "Offence under S. 138 of the Negotiable Instruments Act, 1881",
+    offence: `Offence under ${caseTypeWording(caseType, "S. 138 of the Negotiable Instruments Act, 1881")}`,
     title: entry.orderTitle,
     attendance: entry.attendance,
     /* The reference's own four rows, in its own order: each side, then who appeared for

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import { useMemo } from "react";
 
 import { ReviewRow } from "@/components/cases/filing-form-shared";
@@ -80,7 +81,11 @@ function MatterBody({
   onReturnFocus: () => void;
 }) {
   const t = useTranslations();
-  const document = useMemo(() => buildDelayCondonationDocument(matter), [matter]);
+  const caseType = useCaseTypeCode(matter.caseNumber);
+  const document = useMemo(
+    () => buildDelayCondonationDocument(matter, caseType),
+    [matter, caseType],
+  );
 
   return (
     <ApplicationReviewOverlay

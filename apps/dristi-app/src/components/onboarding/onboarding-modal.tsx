@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import * as React from "react";
 import { ArrowLeftIcon, ArrowRightIcon, GlobeIcon, XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -99,6 +100,8 @@ export function OnboardingModal({
   }, [index]);
 
   const stepProps = { locale, caseSummary };
+  /* The walkthrough names a PSS case by its short title (PSS-02). */
+  const caseType = useCaseTypeCode(caseSummary?.caseNumber ?? "");
 
   function resetFlow() {
     setIndex(0);
@@ -201,7 +204,12 @@ export function OnboardingModal({
             <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-8 p-6 md:max-w-6xl md:grid-cols-12 md:items-start md:gap-12 md:p-8 lg:p-12">
               <section className="flex min-w-0 flex-col gap-6 md:col-span-7 lg:col-span-8">
                 <DialogTitle className="max-w-3xl text-title font-semibold text-pretty text-foreground md:text-title-l">
-                  {pick(stepHeadings[step], locale)}
+                  {pick(
+                    step === "papers" && caseType === "pss25"
+                      ? papers.headingPss
+                      : stepHeadings[step],
+                    locale,
+                  )}
                 </DialogTitle>
 
                 {step === "papers" && <PapersStep {...stepProps} />}

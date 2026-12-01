@@ -8,6 +8,7 @@
  * this browser is what the bench sees here. Nothing is seeded: the queue holds only
  * what has actually been filed.
  */
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { decodeDraft } from "@/lib/applications/form-codec";
 import { formatCaseDate, partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { buildGeneratedApplication } from "@/lib/cases/application-document";
@@ -70,10 +71,14 @@ export function nextHearingOf(app: LifecycleApplication, on: string): string | u
 }
 
 /** The application as paper, from what the filer entered. */
-export function courtDocumentOf(app: LifecycleApplication): CourtApplicationDocument | null {
+export function courtDocumentOf(
+  app: LifecycleApplication,
+  /** The case's type as this court files it (`caseTypeIn`); the record's own by default. */
+  caseType?: CaseTypeCode,
+): CourtApplicationDocument | null {
   const record = caseOf(app);
   if (!record) return null;
-  const generated = buildGeneratedApplication(decodeDraft(app.form), record, app.side);
+  const generated = buildGeneratedApplication(decodeDraft(app.form), record, app.side, caseType);
   if (!generated) return null;
   return {
     ...generated,

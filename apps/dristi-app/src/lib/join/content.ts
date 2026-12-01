@@ -144,6 +144,8 @@ export const home = {
 
 export const summonsModal = {
   heading: t("join_reviewThisChequeBounceCase", "ഈ ചെക്ക് മടക്ക കേസ് പരിശോധിക്കുക"),
+  /** The same for a PSS case, named by its short title (PSS-02). */
+  headingPss: t("join_reviewThisPssCase", "ഈ S-25, PSS Act കേസ് പരിശോധിക്കുക"),
   body: t(
     "join_yourNameAppearsInThisCase",
     "ഈ കേസിൽ നിങ്ങളുടെ പേര് ഉണ്ട്. വിവരങ്ങൾ പരിശോധിച്ച്, പരാതി വായിക്കാനും ഓൺലൈനായി മറുപടി നൽകാനും കേസിൽ ചേരുക.",
@@ -462,7 +464,6 @@ export const idUpload = {
 /* ------------------------------------------------------------------ case details */
 
 export const caseDetails = {
-  caseTypeBadge: t("join_chequeBounceNiaS138", "ചെക്ക് മടക്കം · NIA S138"),
   court: t("join_court", "കോടതി"),
   /* Malayalam drafted (Oct 6) — needs review. */
   courtroom: t("join_courtroom", "കോടതി മുറി"),

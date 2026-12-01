@@ -29,6 +29,7 @@
  * rescheduling queue or the delay-condonation queue.
  */
 
+import { caseTypeWording, type CaseTypeCode } from "@/lib/cases/case-type";
 import { CURRENT_STAFF } from "./content";
 import { DELAY_CONDONATION_STAGES, type DelayCondonationStage } from "./delay-condonation";
 import {
@@ -958,6 +959,7 @@ export type OtherApplicationDocument = {
  */
 export function buildOtherApplicationDocument(
   application: OtherApplication,
+  caseType: CaseTypeCode = "s138",
 ): OtherApplicationDocument {
   const side = partySideLabel(application.filedFor);
   const ask = ASKS[application.type];
@@ -984,7 +986,7 @@ export function buildOtherApplicationDocument(
     },
     {
       term: "Offence",
-      value: "S. 138 of the Negotiable Instruments Act, 1881",
+      value: caseTypeWording(caseType, "S. 138 of the Negotiable Instruments Act, 1881"),
     },
   );
 

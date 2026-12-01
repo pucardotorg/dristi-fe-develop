@@ -1,5 +1,6 @@
 "use client";
 
+import { caseTypeFromText } from "@/lib/cases/case-type";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
@@ -727,7 +728,12 @@ export function AdvocateJoinCaseDialog({
         : stage === "details"
           ? isSummonsIntro
             ? {
-                title: pick(advDialog.summonsHeading, locale),
+                title: pick(
+                  caseTypeFromText(joinCase?.caseType) === "pss25"
+                    ? advDialog.summonsHeadingPss
+                    : advDialog.summonsHeading,
+                  locale,
+                ),
                 body: pick(advDialog.summonsBody, locale),
               }
             : { title: pick(advDialog.title, locale), body: pick(advDialog.detailsBody, locale) }

@@ -17,6 +17,7 @@
  * per type; until it is, the document states exactly what was entered and
  * nothing it was not.
  */
+import { caseTypeCode, caseTypeWording, type CaseTypeCode } from "./case-type";
 import type { RichTextValue } from "@/components/cases/rich-text-field";
 import { type ApplicationDraft, type LitigantDetailsDraft } from "./application-draft";
 import { applicationsFile, submissionTypeLabel } from "./applications";
@@ -352,6 +353,8 @@ export function buildGeneratedApplication(
   /** The side filing it, where the draft does not say (the court's task
    *  screens pass it). The draft's own side wins. */
   side?: "complainant" | "accused",
+  /** The case's type as this court files it (`caseTypeIn`); the record's own by default. */
+  caseType: CaseTypeCode = caseTypeCode(record),
 ): GeneratedApplication | null {
   const draft = side && !given.filedForSide ? { ...given, filedForSide: side } : given;
   if (!draft.type) return null;
@@ -399,7 +402,7 @@ export function buildGeneratedApplication(
         },
       ]),
   );
-  parties.push([{ term: "Offence", value: APPLICATION_OFFENCE }]);
+  parties.push([{ term: "Offence", value: caseTypeWording(caseType, APPLICATION_OFFENCE) }]);
 
   const title =
     draft.type === "application-others"
@@ -522,8 +525,9 @@ export function downloadGeneratedApplication(
   draft: ApplicationDraft,
   record: CaseRecord,
   side?: "complainant" | "accused",
+  caseType?: CaseTypeCode,
 ): void {
-  const generated = buildGeneratedApplication(draft, record, side);
+  const generated = buildGeneratedApplication(draft, record, side, caseType);
   if (generated) downloadApplicationText(generated, record);
 }
 

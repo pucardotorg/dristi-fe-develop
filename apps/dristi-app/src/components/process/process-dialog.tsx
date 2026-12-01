@@ -16,6 +16,7 @@ import {
 import { useActQuestion, type ProcessSay } from "@/components/process/use-act-copy";
 import { ProcessFactsRail, ProcessPaperPane } from "@/components/process/process-viewer";
 import {
+  markAllAct,
   ProcessReturnsForm,
   returnsToRecord,
   startReturns,
@@ -142,7 +143,7 @@ export function ProcessDialog({
             stage.mode === "confirm" || stage.mode === "outcome"
               ? "sm:max-w-md"
               : stage.mode === "returns"
-                ? "sm:max-w-2xl"
+                ? "sm:max-w-3xl"
                 : stage.full
                   ? "sm:max-w-7xl"
                   : "sm:max-w-5xl",
@@ -163,7 +164,6 @@ export function ProcessDialog({
               stage={stage}
               rows={rows}
               reasons={reasons}
-              today={today}
               onStage={setStage}
               onClose={onClose}
               onRecord={async (entries) => {
@@ -294,7 +294,6 @@ function ReturnsBody({
   stage,
   rows,
   reasons,
-  today,
   onStage,
   onClose,
   onRecord,
@@ -302,7 +301,6 @@ function ReturnsBody({
   stage: { mode: "returns"; state: ReturnsState; failed: boolean };
   rows: CourtProcess[];
   reasons: ReturnReasonsLoad;
-  today: string;
   onStage: (stage: Stage) => void;
   onClose: () => void;
   onRecord: (entries: ProcessReturn[]) => Promise<void>;
@@ -316,6 +314,7 @@ function ReturnsBody({
   const entries = returnsToRecord(stage.state);
   const count = list.length;
   const summary = tally(list, stage.state);
+  const markAll = markAllAct(list, stage.state);
 
   return (
     <>
@@ -330,19 +329,28 @@ function ReturnsBody({
           list={list}
           reasons={reasons}
           state={stage.state}
-          today={today}
           onChange={(state) => onStage({ ...stage, state, failed: false })}
         />
       </DialogBody>
       <DialogFooter className="sm:items-center">
         {summary ? (
-          /* Read before the buttons on a phone, where the footer stacks in reverse. */
-          <p
-            aria-live="polite"
-            className="order-last text-body-compact text-muted-foreground tabular-nums sm:order-first sm:mr-auto"
-          >
-            {summary}
-          </p>
+          /* What is left, and the one act that clears it, side by side. Read before the
+             buttons on a phone, where the footer stacks in reverse. */
+          <div className="order-last flex flex-wrap items-center gap-x-2 sm:order-first sm:mr-auto">
+            <p aria-live="polite" className="text-body-compact text-muted-foreground tabular-nums">
+              {summary}
+            </p>
+            {markAll ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="max-sm:-ml-4"
+                onClick={() => onStage({ ...stage, state: markAll.apply(), failed: false })}
+              >
+                {t(markAll.label)}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
         <Button variant="outline" onClick={onClose}>
           {t("processReturns_cancel")}

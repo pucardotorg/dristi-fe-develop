@@ -3,7 +3,7 @@
  * it, how rows group, what expires, and what each act does to a record.
  *
  * **Tabs by the act, pills by the kind of work** (iteration 6, owner 26 Nov). To sign has
- * Envelope or fee due and Ready to sign; To send has one pill per way paper leaves the
+ * Envelope due, Fee due and Ready to sign; To send has one pill per way paper leaves the
  * court (Post, Hand over, Publish, Send electronically), then Errored and Expired; Record
  * returns holds what the court records; All is every process, newest activity first.
  * Each pill has one act, so the footer carries one button.
@@ -307,10 +307,11 @@ export function dispatchGroupOf(process: Pick<CourtProcess, "channel" | "type">)
   return "post";
 }
 
-export type ProcessPillId = "due" | "ready" | DispatchGroup | "errored" | "expired";
+export type ProcessPillId = "envelope" | "fee" | "ready" | DispatchGroup | "errored" | "expired";
 
 export const PROCESS_PILL_LABEL: Record<ProcessPillId, MessageKey> = {
-  due: "process_pillEnvelopeOrFeeDue",
+  envelope: "process_pillEnvelopeDue",
+  fee: "process_pillFeeDue",
   ready: "process_pillReadyToSign",
   post: "process_pillPost",
   hand: "process_pillHandOver",
@@ -322,7 +323,7 @@ export const PROCESS_PILL_LABEL: Record<ProcessPillId, MessageKey> = {
 
 /** Each tab's pills, in the order the work happens. Record returns and All have none. */
 export const PROCESS_PILLS: Partial<Record<ProcessTabId, readonly ProcessPillId[]>> = {
-  "to-sign": ["due", "ready"],
+  "to-sign": ["envelope", "fee", "ready"],
   "to-send": ["post", "hand", "publish", "send", "errored", "expired"],
 };
 
@@ -363,7 +364,12 @@ export function inTab(seat: ProcessSeat, tab: ProcessTabId, process: CourtProces
 
 /** The pill a row sits under in its tab, or null where the tab has no pills. */
 export function pillOf(tab: ProcessTabId, process: CourtProcess): ProcessPillId | null {
-  if (tab === "to-sign") return process.status === "waiting" ? "due" : "ready";
+  /* A process owing both sits under Envelope due: the envelope is the court's act, and
+     the fee shows on the row (owner, 1 Dec: the two apart). */
+  if (tab === "to-sign") {
+    if (process.status !== "waiting") return "ready";
+    return process.envelopeDue ? "envelope" : "fee";
+  }
   if (tab === "to-send") {
     if (process.status === "expired") return "expired";
     if (process.status === "errored") return "errored";
@@ -436,8 +442,8 @@ export function visiblePills(
 }
 
 /**
- * The pill a tab opens on. To sign opens on Envelope or fee due while anything is due,
- * since receiving comes before signing. To send opens on the pill holding the process
+ * The pill a tab opens on. To sign opens on Envelope due while any envelope is due,
+ * since receiving comes before signing; Fee due asks nothing of the court. To send opens on the pill holding the process
  * whose hearing is nearest — the act that cannot wait — paper first on a tie.
  */
 export function defaultPill(
@@ -447,7 +453,7 @@ export function defaultPill(
 ): ProcessPillId | null {
   if (tab === "to-sign") {
     if (!seat.receivesEnvelopes) return "ready";
-    return pillRows(rows, seat, tab, "due").length > 0 ? "due" : "ready";
+    return pillRows(rows, seat, tab, "envelope").length > 0 ? "envelope" : "ready";
   }
   if (tab === "to-send") {
     const order = PROCESS_PILLS["to-send"] ?? [];
@@ -469,10 +475,13 @@ export function defaultPill(
 export type ProcessActKind =
   "receive" | "sign" | "post" | "hand" | "publish" | "send" | "resend" | "record";
 
-/** The one act a tab and pill offer, or null where they offer none (Expired, All). */
+/** The one act a tab and pill offer, or null where they offer none (Fee due, Expired, All). */
 export function actFor(tab: ProcessTabId, pill: ProcessPillId | null): ProcessActKind | null {
   if (tab === "returns") return "record";
-  if (tab === "to-sign") return pill === "due" ? "receive" : "sign";
+  if (tab === "to-sign") {
+    if (pill === "fee") return null;
+    return pill === "envelope" ? "receive" : "sign";
+  }
   if (tab === "to-send") {
     if (pill === "errored") return "resend";
     if (pill === "post" || pill === "hand" || pill === "publish" || pill === "send") return pill;

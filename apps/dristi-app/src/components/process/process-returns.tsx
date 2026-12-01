@@ -11,6 +11,8 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
+import type { MessageKey } from "@/i18n/messages";
+import { translateText } from "@/i18n/translate-text";
 import { isoDay, parseIsoDay } from "@/lib/employee/hearings";
 import {
   formatShortDay,
@@ -23,6 +25,7 @@ import {
   returnProblem,
 } from "@/lib/process/process";
 import type { CourtProcess, ProcessReturn } from "@/lib/process/types";
+import type { ReturnReasonsLoad } from "@/lib/process/use-processes";
 
 /** One cover's answer while the form is open. */
 export type ReturnMark = {
@@ -75,12 +78,14 @@ export function returnsToRecord(state: ReturnsState): ProcessReturn[] | null {
  */
 export function ProcessReturnsForm({
   list,
+  reasons,
   state,
   today,
   onChange,
   onView,
 }: {
   list: CourtProcess[];
+  reasons: ReturnReasonsLoad;
   state: ReturnsState;
   today: string;
   onChange: (state: ReturnsState) => void;
@@ -129,6 +134,7 @@ export function ProcessReturnsForm({
           <ReturnRow
             key={process.id}
             process={process}
+            reasons={reasons}
             mark={state.marks[process.id]}
             formOn={state.on}
             one={one}
@@ -142,8 +148,17 @@ export function ProcessReturnsForm({
   );
 }
 
+/** The reason list's first line: the choice, or why there is nothing to choose yet. */
+const REASONS_PLACEHOLDER: Record<ReturnReasonsLoad["state"], MessageKey> = {
+  ready: "processReturns_chooseReason",
+  loading: "processReturns_reasonsLoading",
+  "not-connected": "processReturns_reasonsNotConnected",
+  failed: "processReturns_reasonsFailed",
+};
+
 function ReturnRow({
   process,
+  reasons,
   mark,
   formOn,
   one,
@@ -152,6 +167,7 @@ function ReturnRow({
   onView,
 }: {
   process: CourtProcess;
+  reasons: ReturnReasonsLoad;
   mark: ReturnMark;
   formOn: string;
   one: boolean;
@@ -217,13 +233,18 @@ function ReturnRow({
                 onChange={(event) => onMark({ reason: event.target.value })}
                 aria-label={t("processReturns_reasonFor", { caseNumber: process.caseNumber })}
                 aria-invalid={mark.reason ? undefined : true}
+                disabled={reasons.state !== "ready"}
               >
-                <NativeSelectOption value="">{t("processReturns_chooseReason")}</NativeSelectOption>
-                {reasonsFor(process).map((reason) => (
-                  <NativeSelectOption key={reason} value={reason}>
-                    {t(reason)}
-                  </NativeSelectOption>
-                ))}
+                <NativeSelectOption value="">
+                  {t(REASONS_PLACEHOLDER[reasons.state])}
+                </NativeSelectOption>
+                {reasons.state === "ready"
+                  ? reasonsFor(process, reasons.lists).map((reason) => (
+                      <NativeSelectOption key={reason} value={reason}>
+                        {translateText(t, reason)}
+                      </NativeSelectOption>
+                    ))
+                  : null}
               </NativeSelect>
             </Field>
           ) : null}

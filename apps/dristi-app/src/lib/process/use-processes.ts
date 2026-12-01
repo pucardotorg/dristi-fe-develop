@@ -5,7 +5,7 @@ import * as React from "react";
 import { isNotIntegratedError } from "@/lib/data/source";
 
 import { getRepository } from "./data";
-import type { CourtProcess, ProcessReturn, ProcessSendResult } from "./types";
+import type { CourtProcess, ProcessReturn, ProcessReturnReasons, ProcessSendResult } from "./types";
 
 /**
  * The court's process line, through the repository.
@@ -19,6 +19,13 @@ export type ProcessLoad =
   | { state: "ready" }
   | { state: "not-connected" }
   | { state: "failed"; error: unknown };
+
+/** The return form's reasons, loaded apart so the line never waits on them. */
+export type ReturnReasonsLoad =
+  | { state: "loading" }
+  | { state: "ready"; lists: ProcessReturnReasons }
+  | { state: "not-connected" }
+  | { state: "failed" };
 
 /** Each act rejects when the repository does; the screen says so and keeps the selection. */
 export type ProcessActs = {
@@ -34,11 +41,13 @@ export function useProcesses(): {
   rows: CourtProcess[];
   load: ProcessLoad;
   reload: () => void;
+  reasons: ReturnReasonsLoad;
   acts: ProcessActs;
 } {
   const [rows, setRows] = React.useState<CourtProcess[]>([]);
   const [load, setLoad] = React.useState<ProcessLoad>({ state: "loading" });
   const [attempt, setAttempt] = React.useState(0);
+  const [reasons, setReasons] = React.useState<ReturnReasonsLoad>({ state: "loading" });
 
   React.useEffect(() => {
     let live = true;
@@ -54,6 +63,24 @@ export function useProcesses(): {
         setLoad(
           isNotIntegratedError(error) ? { state: "not-connected" } : { state: "failed", error },
         );
+      });
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+
+  React.useEffect(() => {
+    let live = true;
+    Promise.resolve()
+      .then(() => getRepository().listReturnReasons())
+      .then((lists) => {
+        if (live) setReasons({ state: "ready", lists });
+      })
+      .catch((error: unknown) => {
+        if (live)
+          setReasons(
+            isNotIntegratedError(error) ? { state: "not-connected" } : { state: "failed" },
+          );
       });
     return () => {
       live = false;
@@ -88,5 +115,5 @@ export function useProcesses(): {
     [merge],
   );
 
-  return { rows, load, reload, acts };
+  return { rows, load, reload, reasons, acts };
 }

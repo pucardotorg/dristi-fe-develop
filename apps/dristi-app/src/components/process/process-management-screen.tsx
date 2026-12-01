@@ -74,7 +74,12 @@ import {
   type ProcessTabId,
 } from "@/lib/process/process";
 import type { CourtProcess } from "@/lib/process/types";
-import { useProcesses, type ProcessActs, type ProcessLoad } from "@/lib/process/use-processes";
+import {
+  useProcesses,
+  type ProcessActs,
+  type ProcessLoad,
+  type ReturnReasonsLoad,
+} from "@/lib/process/use-processes";
 
 /**
  * Process management — every summons, notice, warrant, proclamation and attachment this
@@ -90,7 +95,7 @@ export function ProcessManagementScreen() {
   const role = useCourtRole();
   const { court } = useCourt();
   const today = useCourtToday();
-  const { rows, load, reload, acts } = useProcesses();
+  const { rows, load, reload, reasons, acts } = useProcesses();
   const seat = processSeatFor(role, court);
 
   /* Expiring tonight, among what this seat still has to get out of the building. */
@@ -120,7 +125,14 @@ export function ProcessManagementScreen() {
       {load.state === "ready" ? (
         /* Keyed on the seat and court: a different person at the screen starts again
            from their own tabs, pill and selection. */
-        <ProcessLine key={`${role}-${court}`} rows={rows} seat={seat} acts={acts} today={today} />
+        <ProcessLine
+          key={`${role}-${court}`}
+          rows={rows}
+          reasons={reasons}
+          seat={seat}
+          acts={acts}
+          today={today}
+        />
       ) : (
         <ProcessLoadState load={load} onRetry={reload} />
       )}
@@ -182,11 +194,13 @@ type Pending = { kind: ProcessActKind; rows: CourtProcess[] } | null;
 
 function ProcessLine({
   rows,
+  reasons,
   seat,
   acts,
   today,
 }: {
   rows: CourtProcess[];
+  reasons: ReturnReasonsLoad;
   seat: ProcessSeat;
   acts: ProcessActs;
   today: string;
@@ -568,6 +582,7 @@ function ProcessLine({
       <ProcessDialog
         start={dialog}
         rows={rows}
+        reasons={reasons}
         seat={seat}
         today={today}
         onClose={() => setDialog(null)}

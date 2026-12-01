@@ -9,7 +9,7 @@
 
 import { shiftDay } from "@/lib/employee/hearings";
 
-import type { CourtProcess, ProcessOutcome } from "./types";
+import type { CourtProcess, ProcessOutcome, ProcessReturnReasons } from "./types";
 
 type SeedCase = { name: string; number: string; recipient: string };
 
@@ -866,6 +866,23 @@ export const FAILS_ON_SEND: ReadonlyMap<string, string> = new Map(
 
 /** Bump when the seed changes, so a browser holding an older one starts again. */
 export const SEED_VERSION = 2;
+
+/** Kerala's lists from today's system, which every state uses for now (process.md §13.2). */
+export const SANDBOX_RETURN_REASONS: ProcessReturnReasons = {
+  warrant: [
+    "process_reasonAccusedNotFound",
+    "process_reasonShoSoughtTime",
+    "process_reasonAccusedAbsconding",
+    "process_reasonOther",
+  ],
+  other: [
+    "process_reasonAddressNotFound",
+    "process_reasonDoorLocked",
+    "process_reasonPersonNotPresent",
+    "process_reasonDeliveryRefused",
+    "process_reasonOther",
+  ],
+};
 
 export function seedProcesses(today: string): CourtProcess[] {
   const day = (offset: number) => shiftDay(today, offset);

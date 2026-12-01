@@ -20,6 +20,10 @@ sends, A5/A13 Kerala launch channels).
 | `data/`            | Contract, IndexedDB sandbox (reseeds on every page load), empty `http.ts`         |
 | `use-processes.ts` | The hook the screen reads through                                                 |
 
+Non-delivery reasons are master data (`DSP-09`, §13.2): the screen reads them with
+`listReturnReasons()`; the sandbox answers Kerala's two lists, and against the backend the
+reason picker says "not connected yet" until engineering maps it.
+
 ## Reads from
 
 - `lib/employee/seat-roles.ts`: which seat holds envelope receiver, process signer,

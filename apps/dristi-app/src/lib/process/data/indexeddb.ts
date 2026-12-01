@@ -17,13 +17,24 @@ import {
   markPublished,
   markSent,
   receiveEnvelopes,
+  reasonsFor,
   recordReturns,
   returnProblem,
   sendElectronically,
   signProcesses,
 } from "../process";
-import { FAILS_ON_SEND, LASTING_SEND_ERRORS, seedProcesses } from "../sandbox";
-import type { CourtProcess, ProcessReturn, ProcessSendResult } from "../types";
+import {
+  FAILS_ON_SEND,
+  LASTING_SEND_ERRORS,
+  SANDBOX_RETURN_REASONS,
+  seedProcesses,
+} from "../sandbox";
+import type {
+  CourtProcess,
+  ProcessReturn,
+  ProcessReturnReasons,
+  ProcessSendResult,
+} from "../types";
 import type { ProcessRepository } from "./repository";
 
 interface Schema extends DBSchema {
@@ -123,6 +134,10 @@ export class IndexedDbProcessRepository implements ProcessRepository {
     return (await ready()).getAll("processes");
   }
 
+  async listReturnReasons(): Promise<ProcessReturnReasons> {
+    return structuredClone(SANDBOX_RETURN_REASONS);
+  }
+
   async receiveEnvelopes(ids: string[]): Promise<CourtProcess[]> {
     const wanted = checkIds(ids);
     return apply(wanted, (rows) => receiveEnvelopes(rows, wanted));
@@ -173,6 +188,17 @@ export class IndexedDbProcessRepository implements ProcessRepository {
       if (returnProblem(entry))
         throw new Error("Every return needs an outcome, and a reason when negative.");
       if (entry.returnedOn > today()) throw new Error("A return cannot be dated in the future.");
+    }
+    /* A negative return's reason must come from its type's list, as the backend checks. */
+    const byId = new Map((await this.listProcesses()).map((process) => [process.id, process]));
+    for (const entry of entries) {
+      const process = byId.get(entry.id);
+      if (
+        entry.reason &&
+        process &&
+        !reasonsFor(process, SANDBOX_RETURN_REASONS).includes(entry.reason)
+      )
+        throw new Error("That reason is not on this process type's list.");
     }
     const wanted = new Set(entries.map((entry) => entry.id));
     return apply(wanted, (rows) => recordReturns(rows, entries, CURRENT_STAFF.name));

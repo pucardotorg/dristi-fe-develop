@@ -101,6 +101,15 @@ export type ProcessReturn = {
   fileName?: string;
 };
 
+/**
+ * Reasons a return can be negative (`DSP-09`, process.md §13.2): one list for warrants,
+ * one for every other type. Each is a message key in the sandbox, or the backend's text.
+ */
+export type ProcessReturnReasons = {
+  warrant: string[];
+  other: string[];
+};
+
 /** What an electronic send did: which went out and which failed again. */
 export type ProcessSendResult = {
   sent: string[];

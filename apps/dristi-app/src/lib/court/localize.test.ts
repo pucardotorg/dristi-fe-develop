@@ -306,3 +306,9 @@ test("Punjab & Haryana's typist is the Steno, but its seat title stays Typist / 
   assert.equal(localizeCourtText("Typist", "punjab-haryana"), "Steno");
   assert.equal(localizeCourtText("Typist / Steno", "punjab-haryana"), "Typist / Steno");
 });
+
+test("a plain word before a name does not make it a surname", () => {
+  const alone = localizeCourtText("Sajeev Traders & Co.", "gujarat");
+  const inSentence = localizeCourtText("To Sajeev Traders & Co.", "gujarat");
+  assert.equal(inSentence, `To ${alone}`);
+});

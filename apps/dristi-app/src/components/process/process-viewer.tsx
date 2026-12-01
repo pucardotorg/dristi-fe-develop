@@ -80,7 +80,7 @@ export function ProcessPaperPane({
             aria-label={t("processViewer_paperForEachChannel")}
           >
             {group.map((entry) => (
-              <SegmentedControlItem key={entry.id} value={entry.id} className="px-3">
+              <SegmentedControlItem key={entry.id} value={entry.id}>
                 {t(processChannelLabel(entry.channel))}
               </SegmentedControlItem>
             ))}

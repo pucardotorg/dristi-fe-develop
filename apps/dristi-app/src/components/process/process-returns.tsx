@@ -238,10 +238,10 @@ function ReturnRow({
               caseNumber: process.caseNumber,
             })}
           >
-            <SegmentedControlItem value="yes" className="flex-1 px-3">
+            <SegmentedControlItem value="yes" className="flex-1">
               {t(outcomeLabel(process, true))}
             </SegmentedControlItem>
-            <SegmentedControlItem value="no" className="flex-1 px-3">
+            <SegmentedControlItem value="no" className="flex-1">
               {t(outcomeLabel(process, false))}
             </SegmentedControlItem>
           </SegmentedControl>

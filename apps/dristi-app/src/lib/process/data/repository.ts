@@ -33,6 +33,8 @@ export interface ProcessRepository {
   publishProcesses(ids: string[]): Promise<CourtProcess[]>;
   /** Send or resend by SMS or iCOPS (`DSP-11`). Returns which went out and which failed. */
   sendProcesses(ids: string[]): Promise<ProcessSendResult>;
+  /** A process's document, the PDF users see (`TPL-01`): signed where it has been signed. */
+  getProcessDocument(id: string): Promise<Blob>;
   /** Record the returns of paper the court holds (`DSP-08`, `DSP-09`). Returns them as stored. */
   recordReturns(entries: ProcessReturn[]): Promise<CourtProcess[]>;
   /**

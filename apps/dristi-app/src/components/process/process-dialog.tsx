@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { ArrowLeftIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
@@ -56,8 +55,6 @@ type ViewStage = {
   current: string;
   zoom: number;
   full: boolean;
-  /** The return form this paper was opened from, to go back to. */
-  back?: ReturnsState;
 };
 
 type Stage =
@@ -280,33 +277,14 @@ function ViewBody({
         <ProcessFactsRail process={process} today={today} />
       </DialogBody>
       <DialogFooter>
-        {stage.back ? (
-          <Button
-            autoFocus
-            onClick={() =>
-              /* `back` is set exactly when this paper was opened from a return form. */
-              stage.back && onStage({ mode: "returns", state: stage.back, failed: false })
-            }
-          >
-            <ArrowLeftIcon aria-hidden />
-            {t(
-              stage.back.ids.length === 1
-                ? "processViewer_backToReturnOne"
-                : "processViewer_backToReturnsMany",
-            )}
+        <Button variant="outline" autoFocus={act === null} onClick={onClose}>
+          {t("processViewer_close")}
+        </Button>
+        {act ? (
+          <Button autoFocus onClick={takeAct}>
+            {actLabel}
           </Button>
-        ) : (
-          <>
-            <Button variant="outline" autoFocus={act === null} onClick={onClose}>
-              {t("processViewer_close")}
-            </Button>
-            {act ? (
-              <Button autoFocus onClick={takeAct}>
-                {actLabel}
-              </Button>
-            ) : null}
-          </>
-        )}
+        ) : null}
       </DialogFooter>
     </>
   );
@@ -354,16 +332,6 @@ function ReturnsBody({
           state={stage.state}
           today={today}
           onChange={(state) => onStage({ ...stage, state, failed: false })}
-          onView={(id) =>
-            onStage({
-              mode: "view",
-              ids: [id],
-              current: id,
-              zoom: 1,
-              full: false,
-              back: stage.state,
-            })
-          }
         />
       </DialogBody>
       <DialogFooter className="sm:items-center">

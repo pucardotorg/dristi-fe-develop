@@ -1,15 +1,31 @@
 "use client";
 
 import * as React from "react";
-import { FileIcon, UploadIcon, XIcon } from "lucide-react";
+import {
+  CheckCheckIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  FileIcon,
+  PlusIcon,
+  UploadIcon,
+  XIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Identifier } from "@/components/chrome/identifier";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { MessageKey } from "@/i18n/messages";
 import { translateText } from "@/i18n/translate-text";
@@ -69,12 +85,27 @@ export function returnsToRecord(state: ReturnsState): ProcessReturn[] | null {
   return entries.map((entry) => ({ ...entry, delivered: entry.delivered === true }));
 }
 
+type OutcomeWord = "delivered" | "executed" | "either";
+
+const MARK_ALL: Record<OutcomeWord, MessageKey> = {
+  delivered: "processReturns_markAllDelivered",
+  executed: "processReturns_markAllExecuted",
+  either: "processReturns_markAllDeliveredOrExecuted",
+};
+
+const MARK_OTHERS: Record<OutcomeWord, MessageKey> = {
+  delivered: "processReturns_markOthersDelivered",
+  executed: "processReturns_markOthersExecuted",
+  either: "processReturns_markOthersDeliveredOrExecuted",
+};
+
 /**
- * Record returns: one row per cover — who and what on the left, the outcome as a two-way
- * switch on the right, the reason right under a negative outcome (`DSP-09`). Comment, file
- * and a different date per cover sit behind one link (`DSP-08`). "Mark the rest
- * delivered" fills only the covers not yet answered; the tally in the footer says what it
- * did. The same rows serve one return or forty.
+ * Record returns: one row per cover. Whose case on top, then the paper (which opens in a
+ * tab of its own, so the form stays put), its case number and channel. The outcome is
+ * one choice on the right: delivered, or not delivered for a stated reason (`DSP-09`),
+ * so a negative outcome can never be left without its reason. Comment, file and a
+ * different date per cover sit behind one quiet button (`DSP-08`). Above the rows, one
+ * act fills every cover still unmarked; it names how many it will touch.
  */
 export function ProcessReturnsForm({
   list,
@@ -82,81 +113,94 @@ export function ProcessReturnsForm({
   state,
   today,
   onChange,
-  onView,
 }: {
   list: CourtProcess[];
   reasons: ReturnReasonsLoad;
   state: ReturnsState;
   today: string;
   onChange: (state: ReturnsState) => void;
-  onView: (id: string) => void;
 }) {
   const t = useTranslations();
   const one = list.length === 1;
   const unanswered = list.filter((process) => state.marks[process.id].delivered === undefined);
-  const restWord = list.every(isExecuted)
-    ? "processReturns_markRestExecuted"
+  const word: OutcomeWord = list.every(isExecuted)
+    ? "executed"
     : list.some(isExecuted)
-      ? "processReturns_markRestDeliveredOrExecuted"
-      : "processReturns_markRestDelivered";
+      ? "either"
+      : "delivered";
+  /* Shown only when it saves a click: two or more covers still unmarked. */
+  const fill =
+    unanswered.length < 2
+      ? null
+      : unanswered.length === list.length
+        ? t(MARK_ALL[word])
+        : t(MARK_OTHERS[word], { count: unanswered.length });
 
   const mark = (id: string, patch: Partial<ReturnMark>) =>
     onChange({ ...state, marks: { ...state.marks, [id]: { ...state.marks[id], ...patch } } });
 
   return (
-    <div className="flex flex-col">
-      {/* The shared date and the fill-the-rest act set every cover below, so a hairline
-          keeps them apart from the first cover's own facts. */}
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-hairline pb-4">
-        <ReturnedOn
-          id="returns-on"
-          label={t("processReturns_returnedOn")}
-          value={state.on}
-          today={today}
-          onChange={(on) => onChange({ ...state, on })}
-        />
-        {one ? null : (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={unanswered.length === 0}
-            onClick={() => {
-              const marks = { ...state.marks };
-              for (const process of unanswered)
-                marks[process.id] = { ...marks[process.id], delivered: true };
-              onChange({ ...state, marks });
-            }}
-          >
-            {t(restWord)}
-          </Button>
-        )}
-      </div>
-      <ul className="flex flex-col">
-        {list.map((process) => (
-          <ReturnRow
-            key={process.id}
-            process={process}
-            reasons={reasons}
-            mark={state.marks[process.id]}
-            formOn={state.on}
-            one={one}
-            today={today}
-            onMark={(patch) => mark(process.id, patch)}
-            onView={() => onView(process.id)}
-          />
-        ))}
-      </ul>
+    <div className="flex flex-col gap-6">
+      <ReturnedOn
+        id="returns-on"
+        label={t("processReturns_returnedOn")}
+        value={state.on}
+        today={today}
+        onChange={(on) => onChange({ ...state, on })}
+      />
+      <section aria-labelledby="returns-list" className="flex flex-col">
+        <div className="flex min-h-9 items-center justify-between gap-3 border-b border-hairline pb-2">
+          <h3 id="returns-list" className="text-body-compact font-medium text-muted-foreground">
+            {one
+              ? t("processReturns_listOne")
+              : t("processReturns_listMany", { count: list.length })}
+          </h3>
+          {fill ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-mr-3"
+              onClick={() => {
+                const marks = { ...state.marks };
+                for (const process of unanswered)
+                  marks[process.id] = { ...marks[process.id], delivered: true, reason: "" };
+                onChange({ ...state, marks });
+              }}
+            >
+              <CheckCheckIcon aria-hidden />
+              {fill}
+            </Button>
+          ) : null}
+        </div>
+        <ul className="flex flex-col">
+          {list.map((process) => (
+            <ReturnRow
+              key={process.id}
+              process={process}
+              reasons={reasons}
+              mark={state.marks[process.id]}
+              formOn={state.on}
+              one={one}
+              today={today}
+              onMark={(patch) => mark(process.id, patch)}
+            />
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
 
-/** The reason list's first line: the choice, or why there is nothing to choose yet. */
-const REASONS_PLACEHOLDER: Record<ReturnReasonsLoad["state"], MessageKey> = {
-  ready: "processReturns_chooseReason",
+/** The outcome list's line while the reasons can't be chosen yet. */
+const REASONS_UNAVAILABLE: Record<Exclude<ReturnReasonsLoad["state"], "ready">, MessageKey> = {
   loading: "processReturns_reasonsLoading",
   "not-connected": "processReturns_reasonsNotConnected",
   failed: "processReturns_reasonsFailed",
 };
+
+const DELIVERED = "delivered";
+const REASON = "reason:";
 
 function ReturnRow({
   process,
@@ -166,7 +210,6 @@ function ReturnRow({
   one,
   today,
   onMark,
-  onView,
 }: {
   process: CourtProcess;
   reasons: ReturnReasonsLoad;
@@ -175,108 +218,110 @@ function ReturnRow({
   one: boolean;
   today: string;
   onMark: (patch: Partial<ReturnMark>) => void;
-  onView: () => void;
 }) {
   const t = useTranslations();
   const type = t(processTypeLabel(process.type));
   const inline = t(processTypeInline(process.type));
-  const reasonId = React.useId();
   const commentId = React.useId();
   const fileRef = React.useRef<HTMLInputElement>(null);
-  const value = mark.delivered === true ? "yes" : mark.delivered === false ? "no" : "";
+  const yes = t(outcomeLabel(process, true));
+  const no = t(outcomeLabel(process, false));
+  const value =
+    mark.delivered === true
+      ? DELIVERED
+      : mark.delivered === false && mark.reason
+        ? `${REASON}${mark.reason}`
+        : "";
+  const shown =
+    mark.delivered === true
+      ? yes
+      : mark.delivered === false && mark.reason
+        ? `${no} · ${translateText(t, mark.reason)}`
+        : null;
+  const ownDay = !one && mark.on && mark.on !== formOn;
 
   return (
     <li className="flex flex-col gap-3 border-b border-hairline py-4 last:border-b-0 last:pb-0">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-0.5 text-body-compact">
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            <strong className="font-semibold">{type}</strong>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center sm:gap-6">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-body-compact font-medium text-pretty">{process.caseName}</span>
+          {/* The paper's name opens it in a new tab, so the form keeps every answer. */}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-body-compact text-muted-foreground tabular-nums">
+            <a
+              href={`/employee/sign-process/${encodeURIComponent(process.id)}`}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              {type}
+              <ExternalLinkIcon aria-hidden className="size-3.5" />
+              <span className="sr-only">{t("processReturns_opensInNewTab")}</span>
+            </a>
+            <span aria-hidden>·</span>
             <Identifier value={process.caseNumber} label={t("processReturns_caseNumber")} />
+            <span aria-hidden>·</span>
+            <span>{t(processChannelLabel(process.channel))}</span>
+            {ownDay ? (
+              <>
+                <span aria-hidden>·</span>
+                <span>{t("processReturns_returnedOnDay", { day: formatShortDay(mark.on) })}</span>
+              </>
+            ) : null}
           </span>
-          {/* Two lines: which paper, then whose case and how it went. The day it was
-              sent is left out: every cover here was sent, and the clerk matches the
-              envelope by case number. */}
-          <span className="text-muted-foreground tabular-nums">
-            {process.caseName} · {t(processChannelLabel(process.channel))}
-            {!one && mark.on && mark.on !== formOn
-              ? ` · ${t("processReturns_returnedOnDay", { day: formatShortDay(mark.on) })}`
-              : ""}
-          </span>
-          {/* Under the facts they act on, not under the taller answer column. */}
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-            {mark.more ? null : (
-              <Button
-                type="button"
-                variant="link"
-                className="h-auto px-0"
-                onClick={() => onMark({ more: true })}
-              >
-                {one
-                  ? t("processReturns_addCommentOrFile")
-                  : t("processReturns_addCommentFileOrDate")}
-              </Button>
-            )}
-            <Button type="button" variant="link" className="h-auto px-0" onClick={onView}>
-              {t("processReturns_view", { type: inline })}
-              <span className="sr-only"> {process.caseNumber}</span>
-            </Button>
-          </div>
         </div>
-        {/* One width for the switch and the reason under it, so their edges line up
-            from cover to cover. */}
-        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-64">
-          <SegmentedControl
-            type="single"
-            value={value}
-            onValueChange={(next) => {
-              if (next === "yes") onMark({ delivered: true, reason: "" });
-              if (next === "no") onMark({ delivered: false });
-            }}
+        <Select
+          value={value}
+          onValueChange={(next) => {
+            if (next === DELIVERED) onMark({ delivered: true, reason: "" });
+            else if (next.startsWith(REASON))
+              onMark({ delivered: false, reason: next.slice(REASON.length) });
+          }}
+        >
+          <SelectTrigger
             className="w-full"
             aria-label={t("processReturns_outcomeFor", {
               type: inline,
               caseNumber: process.caseNumber,
             })}
           >
-            <SegmentedControlItem value="yes" className="flex-1">
-              {t(outcomeLabel(process, true))}
-            </SegmentedControlItem>
-            <SegmentedControlItem value="no" className="flex-1">
-              {t(outcomeLabel(process, false))}
-            </SegmentedControlItem>
-          </SegmentedControl>
-          {mark.delivered === false ? (
-            <Field className="w-full">
-              <FieldLabel htmlFor={reasonId} className="sr-only">
-                {t("processReturns_reasonFor", { caseNumber: process.caseNumber })}
-              </FieldLabel>
-              <NativeSelect
-                id={reasonId}
-                value={mark.reason}
-                onChange={(event) => onMark({ reason: event.target.value })}
-                className="w-full"
-                aria-label={t("processReturns_reasonFor", { caseNumber: process.caseNumber })}
-                disabled={reasons.state !== "ready"}
-              >
-                <NativeSelectOption value="">
-                  {t(REASONS_PLACEHOLDER[reasons.state])}
-                </NativeSelectOption>
-                {reasons.state === "ready"
-                  ? reasonsFor(process, reasons.lists).map((reason) => (
-                      <NativeSelectOption key={reason} value={reason}>
-                        {translateText(t, reason)}
-                      </NativeSelectOption>
-                    ))
-                  : null}
-              </NativeSelect>
-            </Field>
-          ) : null}
-        </div>
+            <SelectValue placeholder={t("processReturns_chooseOutcome")}>
+              {shown ? (
+                <span className="flex min-w-0 items-center gap-2">
+                  {mark.delivered ? (
+                    <CheckIcon aria-hidden className="size-4 text-success-ink" />
+                  ) : (
+                    <XIcon aria-hidden className="size-4 text-destructive-ink" />
+                  )}
+                  <span className="truncate">{shown}</span>
+                </span>
+              ) : null}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent position="popper" align="end">
+            <SelectGroup>
+              <SelectItem value={DELIVERED}>{yes}</SelectItem>
+            </SelectGroup>
+            <SelectSeparator />
+            <SelectGroup>
+              <SelectLabel>{no}</SelectLabel>
+              {reasons.state === "ready" ? (
+                reasonsFor(process, reasons.lists).map((reason) => (
+                  <SelectItem key={reason} value={`${REASON}${reason}`}>
+                    {translateText(t, reason)}
+                  </SelectItem>
+                ))
+              ) : (
+                <SelectItem value="unavailable" disabled>
+                  {t(REASONS_UNAVAILABLE[reasons.state])}
+                </SelectItem>
+              )}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
       </div>
 
-      {/* Opened only by choice, so nothing in it is marked optional. The date and the
-          file share a line; the note takes the width under them. */}
       {mark.more ? (
+        /* Opened only by choice, so nothing in it is marked optional. */
         <div className="grid gap-4 rounded-lg bg-surface-sunken p-4 sm:grid-cols-2">
           {one ? null : (
             <ReturnedOn
@@ -337,7 +382,19 @@ function ReturnRow({
             />
           </Field>
         </div>
-      ) : null}
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-3 w-fit text-muted-foreground"
+          onClick={() => onMark({ more: true })}
+        >
+          <PlusIcon aria-hidden />
+          {one ? t("processReturns_addCommentOrFile") : t("processReturns_addCommentFileOrDate")}
+          <span className="sr-only"> · {process.caseNumber}</span>
+        </Button>
+      )}
     </li>
   );
 }
@@ -373,35 +430,28 @@ function ReturnedOn({
   );
 }
 
-/** The footer tally: "6 delivered · 1 needs a reason · 2 to answer". */
+/** The footer tally: "6 delivered · 1 executed · 1 not delivered · 2 not yet marked". */
 export function useReturnsTally(): (list: CourtProcess[], state: ReturnsState) => string {
   const t = useTranslations();
   return (list, state) => {
     if (list.length < 2) return "";
-    const marks = list.map((process) => state.marks[process.id]);
-    const yes = marks.filter((mark) => mark.delivered === true).length;
-    const no = marks.filter((mark) => mark.delivered === false && mark.reason).length;
-    const needsReason = marks.filter((mark) => mark.delivered === false && !mark.reason).length;
-    const open = marks.filter((mark) => mark.delivered === undefined).length;
-    const allExecuted = list.every(isExecuted);
-    const anyExecuted = list.some(isExecuted);
-    const yesKey = allExecuted
-      ? "processReturns_tallyExecuted"
-      : anyExecuted
-        ? "processReturns_tallyDeliveredOrExecuted"
-        : "processReturns_tallyDelivered";
-    const noKey = allExecuted
-      ? "processReturns_tallyNotExecuted"
-      : anyExecuted
-        ? "processReturns_tallyNegative"
-        : "processReturns_tallyNotDelivered";
-    return [
-      yes ? t(yesKey, { count: yes }) : "",
-      no ? t(noKey, { count: no }) : "",
-      needsReason ? t("processReturns_tallyNeedsReason", { count: needsReason }) : "",
-      open ? t("processReturns_tallyOpen", { count: open }) : "",
-    ]
-      .filter(Boolean)
+    /* Each count uses its own word: a summons is delivered, a warrant executed. */
+    const count = (executed: boolean, delivered: boolean | undefined) =>
+      list.filter(
+        (process) =>
+          isExecuted(process) === executed && state.marks[process.id].delivered === delivered,
+      ).length;
+    const open = list.filter((process) => state.marks[process.id].delivered === undefined).length;
+    const parts: [MessageKey, number][] = [
+      ["processReturns_tallyDelivered", count(false, true)],
+      ["processReturns_tallyExecuted", count(true, true)],
+      ["processReturns_tallyNotDelivered", count(false, false)],
+      ["processReturns_tallyNotExecuted", count(true, false)],
+      ["processReturns_tallyOpen", open],
+    ];
+    return parts
+      .filter(([, n]) => n > 0)
+      .map(([key, n]) => t(key, { count: n }))
       .join(" · ");
   };
 }

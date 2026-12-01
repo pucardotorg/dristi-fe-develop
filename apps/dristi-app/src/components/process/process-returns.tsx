@@ -1,17 +1,30 @@
 "use client";
 
 import * as React from "react";
-import { ExternalLinkIcon, FileIcon, PaperclipIcon, UploadIcon, XIcon } from "lucide-react";
+import { ExternalLinkIcon, FileIcon, PaperclipIcon, XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Identifier } from "@/components/chrome/identifier";
 import { StatusLine } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  Attachment,
+  AttachmentAction,
+  AttachmentActions,
+  AttachmentContent,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@/components/ui/attachment";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
-import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { MessageKey } from "@/i18n/messages";
 import { translateText } from "@/i18n/translate-text";
 import {
@@ -26,7 +39,6 @@ import {
 import type { CourtProcess, ProcessReturn } from "@/lib/process/types";
 import { useOpenProcessDocument } from "@/lib/process/use-open-process-document";
 import type { ReturnReasonsLoad } from "@/lib/process/use-processes";
-import { cn } from "@/lib/utils";
 
 /** One cover's answer while the form is open. */
 export type ReturnMark = {
@@ -34,8 +46,6 @@ export type ReturnMark = {
   reason: string;
   comment: string;
   fileName: string;
-  /** Comment and file shown. */
-  more: boolean;
 };
 
 /**
@@ -49,9 +59,7 @@ export function startReturns(ids: string[], today: string): ReturnsState {
   return {
     ids,
     on: today,
-    marks: Object.fromEntries(
-      ids.map((id) => [id, { reason: "", comment: "", fileName: "", more: false }]),
-    ),
+    marks: Object.fromEntries(ids.map((id) => [id, { reason: "", comment: "", fileName: "" }])),
   };
 }
 
@@ -106,8 +114,8 @@ const MARK_ALL: Record<"delivered" | "executed" | "either", MessageKey> = {
  * Record returns: one row per cover. Whose case, then the paper (its name opens the PDF
  * in a new tab), case number and channel. The outcome is a two-way switch, the same at
  * one row or forty, so a run of answers reads down one column. Not delivered opens a
- * well under the row with the reasons laid out (`DSP-09`); the paperclip adds a comment
- * and file to any outcome (`DSP-08`). The bulk act sits in the footer, beside what is
+ * well under the row with the reasons laid out (`DSP-09`); every row has its comment box,
+ * with the file attached inside it (`DSP-08`). The bulk act sits in the footer, beside what is
  * left to mark (`markAllAct`).
  */
 export function ProcessReturnsForm({
@@ -128,27 +136,29 @@ export function ProcessReturnsForm({
     onChange({ ...state, marks: { ...state.marks, [id]: { ...state.marks[id], ...patch } } });
 
   return (
-    <div className="flex flex-col gap-4">
-      {document.problem ? (
-        <StatusLine tone={document.problem === "failed" ? "error" : "neutral"}>
-          {document.problem === "failed"
-            ? t("processReturns_documentFailed")
-            : t("processReturns_documentNotConnected")}
-        </StatusLine>
-      ) : null}
-      <ul className="flex flex-col">
-        {list.map((process) => (
-          <ReturnRow
-            key={process.id}
-            process={process}
-            reasons={reasons}
-            mark={state.marks[process.id]}
-            onMark={(patch) => mark(process.id, patch)}
-            onOpen={() => document.open(process.id)}
-          />
-        ))}
-      </ul>
-    </div>
+    <TooltipProvider>
+      <div className="flex flex-col gap-4">
+        {document.problem ? (
+          <StatusLine tone={document.problem === "failed" ? "error" : "neutral"}>
+            {document.problem === "failed"
+              ? t("processReturns_documentFailed")
+              : t("processReturns_documentNotConnected")}
+          </StatusLine>
+        ) : null}
+        <ul className="flex flex-col">
+          {list.map((process) => (
+            <ReturnRow
+              key={process.id}
+              process={process}
+              reasons={reasons}
+              mark={state.marks[process.id]}
+              onMark={(patch) => mark(process.id, patch)}
+              onOpen={() => document.open(process.id)}
+            />
+          ))}
+        </ul>
+      </div>
+    </TooltipProvider>
   );
 }
 
@@ -175,12 +185,26 @@ function ReturnRow({
   const t = useTranslations();
   const inline = t(processTypeInline(process.type));
   const reasonId = React.useId();
-  const commentId = React.useId();
-  const wellId = React.useId();
   const fileRef = React.useRef<HTMLInputElement>(null);
   const value = mark.delivered === true ? "yes" : mark.delivered === false ? "no" : "";
   const negative = mark.delivered === false;
-  const open = negative || mark.more;
+
+  const attach = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <InputGroupButton
+          size="icon-sm"
+          aria-label={t("processReturns_attachFileFor", { caseNumber: process.caseNumber })}
+          onClick={() => fileRef.current?.click()}
+        >
+          <PaperclipIcon aria-hidden />
+        </InputGroupButton>
+      </TooltipTrigger>
+      <TooltipContent>
+        {mark.fileName ? t("processReturns_replaceFile") : t("processReturns_attachFile")}
+      </TooltipContent>
+    </Tooltip>
+  );
 
   return (
     <li className="flex flex-col gap-3 border-b border-hairline py-4 first:pt-0 last:border-b-0 last:pb-0">
@@ -204,129 +228,111 @@ function ReturnRow({
             <span>{t(processChannelLabel(process.channel))}</span>
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <SegmentedControl
-            type="single"
-            value={value}
-            onValueChange={(next) => {
-              if (next === "yes") onMark({ delivered: true, reason: "" });
-              if (next === "no") onMark({ delivered: false });
-            }}
-            className="flex-1 sm:w-64 sm:flex-none"
-            aria-label={t("processReturns_outcomeFor", {
-              type: inline,
-              caseNumber: process.caseNumber,
-            })}
-          >
-            <SegmentedControlItem value="yes" className="flex-1">
-              {t(outcomeLabel(process, true))}
-            </SegmentedControlItem>
-            <SegmentedControlItem value="no" className="flex-1">
-              {t(outcomeLabel(process, false))}
-            </SegmentedControlItem>
-          </SegmentedControl>
-          <Button
-            type="button"
-            variant={mark.more ? "secondary" : "ghost"}
-            size="icon"
-            aria-expanded={mark.more}
-            aria-controls={open ? wellId : undefined}
-            aria-label={t("processReturns_commentOrFileFor", { caseNumber: process.caseNumber })}
-            onClick={() => onMark({ more: !mark.more })}
-          >
-            <PaperclipIcon aria-hidden />
-          </Button>
-        </div>
+        <SegmentedControl
+          type="single"
+          value={value}
+          onValueChange={(next) => {
+            if (next === "yes") onMark({ delivered: true, reason: "" });
+            if (next === "no") onMark({ delivered: false });
+          }}
+          className="w-full shrink-0 sm:w-64"
+          aria-label={t("processReturns_outcomeFor", {
+            type: inline,
+            caseNumber: process.caseNumber,
+          })}
+        >
+          <SegmentedControlItem value="yes" className="flex-1">
+            {t(outcomeLabel(process, true))}
+          </SegmentedControlItem>
+          <SegmentedControlItem value="no" className="flex-1">
+            {t(outcomeLabel(process, false))}
+          </SegmentedControlItem>
+        </SegmentedControl>
       </div>
 
-      {open ? (
-        <div id={wellId} className="flex flex-col gap-4 rounded-lg bg-surface-sunken p-4">
-          {negative ? (
-            <div className="flex flex-col gap-3">
-              <span id={reasonId} className="text-body-compact font-medium">
-                {t("processReturns_reason")}
-              </span>
-              {reasons.state === "ready" ? (
-                <RadioGroup
-                  aria-labelledby={reasonId}
-                  value={mark.reason}
-                  onValueChange={(reason) => onMark({ reason })}
-                  className="grid gap-x-6 gap-y-3 sm:grid-cols-2"
-                >
-                  {reasonsFor(process, reasons.lists).map((reason) => {
-                    const id = `${reasonId}-${reason}`;
-                    return (
-                      <div key={reason} className="flex items-center gap-3">
-                        <RadioGroupItem id={id} value={reason} />
-                        <Label htmlFor={id} className="text-body-compact font-normal">
-                          {translateText(t, reason)}
-                        </Label>
-                      </div>
-                    );
-                  })}
-                </RadioGroup>
-              ) : (
-                <StatusLine tone={reasons.state === "failed" ? "error" : "neutral"} still>
-                  {t(REASONS_UNAVAILABLE[reasons.state])}
-                </StatusLine>
-              )}
-            </div>
-          ) : null}
-          {mark.more ? (
-            <div
-              className={cn(
-                "grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end",
-                negative && "border-t border-hairline pt-4",
-              )}
+      {negative ? (
+        <div className="flex flex-col gap-3 rounded-lg bg-surface-sunken p-4">
+          <span id={reasonId} className="text-body-compact font-medium">
+            {t("processReturns_reason")}
+          </span>
+          {reasons.state === "ready" ? (
+            <RadioGroup
+              aria-labelledby={reasonId}
+              value={mark.reason}
+              onValueChange={(reason) => onMark({ reason })}
+              className="grid gap-x-6 gap-y-3 sm:grid-cols-2"
             >
-              <Field>
-                <FieldLabel htmlFor={commentId}>{t("processReturns_comment")}</FieldLabel>
-                <Textarea
-                  id={commentId}
-                  rows={2}
-                  value={mark.comment}
-                  onChange={(event) => onMark({ comment: event.target.value })}
-                />
-              </Field>
-              {mark.fileName ? (
-                <span className="flex min-w-0 items-center gap-2 text-body-compact">
-                  <FileIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 break-all">{mark.fileName}</span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={t("processReturns_removeFile", { name: mark.fileName })}
-                    onClick={() => onMark({ fileName: "" })}
-                  >
-                    <XIcon aria-hidden />
-                  </Button>
-                </span>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="max-sm:w-full"
-                  onClick={() => fileRef.current?.click()}
-                >
-                  <UploadIcon aria-hidden />
-                  {t("processReturns_uploadFile")}
-                </Button>
-              )}
-              <input
-                ref={fileRef}
-                type="file"
-                hidden
-                accept=".pdf,image/*"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) onMark({ fileName: file.name });
-                }}
-              />
-            </div>
-          ) : null}
+              {reasonsFor(process, reasons.lists).map((reason) => {
+                const id = `${reasonId}-${reason}`;
+                return (
+                  <div key={reason} className="flex items-center gap-3">
+                    <RadioGroupItem id={id} value={reason} />
+                    <Label htmlFor={id} className="text-body-compact font-normal">
+                      {translateText(t, reason)}
+                    </Label>
+                  </div>
+                );
+              })}
+            </RadioGroup>
+          ) : (
+            <StatusLine tone={reasons.state === "failed" ? "error" : "neutral"} still>
+              {t(REASONS_UNAVAILABLE[reasons.state])}
+            </StatusLine>
+          )}
         </div>
       ) : null}
+
+      {/* A comment is a normal part of a return, so its box is always there; the file
+          rides in the same box, as in a message composer: the paperclip at its end, and
+          once a file is attached it sits under the text with its own remove. */}
+      <InputGroup>
+        <InputGroupTextarea
+          rows={1}
+          value={mark.comment}
+          placeholder={t("processReturns_addComment")}
+          aria-label={t("processReturns_commentFor", { caseNumber: process.caseNumber })}
+          onChange={(event) => onMark({ comment: event.target.value })}
+          className="max-h-32 min-h-10 text-body-compact"
+        />
+        {mark.fileName ? (
+          <InputGroupAddon align="block-end" className="cursor-default justify-between gap-3">
+            <Attachment className="min-w-0 shrink">
+              <AttachmentMedia>
+                <FileIcon aria-hidden />
+              </AttachmentMedia>
+              <AttachmentContent>
+                <AttachmentTitle className="font-normal text-foreground">
+                  {mark.fileName}
+                </AttachmentTitle>
+              </AttachmentContent>
+              <AttachmentActions>
+                <AttachmentAction
+                  aria-label={t("processReturns_removeFile", { name: mark.fileName })}
+                  onClick={() => onMark({ fileName: "" })}
+                >
+                  <XIcon aria-hidden />
+                </AttachmentAction>
+              </AttachmentActions>
+            </Attachment>
+            {attach}
+          </InputGroupAddon>
+        ) : (
+          <InputGroupAddon align="inline-end" className="cursor-default">
+            {attach}
+          </InputGroupAddon>
+        )}
+      </InputGroup>
+      <input
+        ref={fileRef}
+        type="file"
+        hidden
+        accept=".pdf,image/*"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file) onMark({ fileName: file.name });
+          event.target.value = "";
+        }}
+      />
     </li>
   );
 }

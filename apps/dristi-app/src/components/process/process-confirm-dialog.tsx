@@ -6,6 +6,12 @@ import { useTranslations } from "next-intl";
 import { ChromeAlertDialogContent } from "@/components/chrome/app-chrome";
 import { ProcessOutcome } from "@/components/process/process-outcome";
 import {
+  SignStepBody,
+  useSignGo,
+  useSignStepCopy,
+  useSignSteps,
+} from "@/components/process/process-sign-steps";
+import {
   useActQuestion,
   type ActQuestion,
   type ProcessSay,
@@ -21,6 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import type { ProcessActKind, ProcessSeat } from "@/lib/process/process";
 import type { CourtProcess } from "@/lib/process/types";
+import { cn } from "@/lib/utils";
 
 /**
  * The confirmation for a footer act, and then its result in the same window: the plain
@@ -54,6 +61,8 @@ export function ProcessConfirmDialog({
   } | null>(null);
   const [working, setWorking] = React.useState(false);
   const [result, setResult] = React.useState<ProcessSay | null>(null);
+  /* Signing goes on from the question to the e-sign itself before the act runs. */
+  const [signing, setSigning] = React.useState(false);
 
   if (pending && pending.kind !== "record" && shown?.rows !== pending.rows) {
     setShown({
@@ -63,6 +72,7 @@ export function ProcessConfirmDialog({
     });
     setWorking(false);
     setResult(null);
+    setSigning(false);
   }
 
   async function go() {
@@ -83,6 +93,9 @@ export function ProcessConfirmDialog({
     >
       {shown ? (
         <ChromeAlertDialogContent
+          /* The OTP's six boxes and the instrument cards need more than the alert's
+             narrow default. */
+          className={cn(signing && !result && "data-[size=default]:sm:max-w-md")}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const trigger = triggerRef.current;
@@ -92,6 +105,16 @@ export function ProcessConfirmDialog({
             else onReturnFocus();
           }}
         >
+          {!result && signing && shown.kind === "sign" ? (
+            <SignStage
+              key={shown.rows.map((process) => process.id).join(",")}
+              count={shown.rows.length}
+              question={shown.question.title}
+              working={working}
+              onBack={() => setSigning(false)}
+              onSign={() => void go()}
+            />
+          ) : null}
           {result ? (
             <>
               <ProcessOutcome
@@ -105,7 +128,7 @@ export function ProcessConfirmDialog({
                 </Button>
               </AlertDialogFooter>
             </>
-          ) : (
+          ) : signing ? null : (
             <>
               <AlertDialogHeader>
                 <AlertDialogTitle>{shown.question.title}</AlertDialogTitle>
@@ -115,7 +138,11 @@ export function ProcessConfirmDialog({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={working}>{t("processConfirm_back")}</AlertDialogCancel>
-                <Button autoFocus disabled={working} onClick={() => void go()}>
+                <Button
+                  autoFocus
+                  disabled={working}
+                  onClick={() => (shown.kind === "sign" ? setSigning(true) : void go())}
+                >
                   {shown.question.go}
                 </Button>
               </AlertDialogFooter>
@@ -124,5 +151,56 @@ export function ProcessConfirmDialog({
         </ChromeAlertDialogContent>
       ) : null}
     </AlertDialog>
+  );
+}
+
+/** The e-sign inside the alert: DSC for a selection, a choice for one process. */
+function SignStage({
+  count,
+  question,
+  working,
+  onBack,
+  onSign,
+}: {
+  count: number;
+  question: string;
+  working: boolean;
+  onBack: () => void;
+  onSign: () => void;
+}) {
+  const t = useTranslations();
+  const steps = useSignSteps(count);
+  const copyOf = useSignStepCopy();
+  const goOf = useSignGo();
+  const copy = copyOf(steps.step, question);
+  const go = goOf(steps.step);
+  const id = React.useId();
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{copy.title}</AlertDialogTitle>
+        {copy.line ? (
+          <AlertDialogDescription className="text-body">{copy.line}</AlertDialogDescription>
+        ) : null}
+      </AlertDialogHeader>
+      <SignStepBody steps={steps} id={id} />
+      <AlertDialogFooter>
+        <Button
+          variant="outline"
+          disabled={working}
+          onClick={() =>
+            /* Back steps out of an instrument to the choice, where there was one. */
+            steps.step !== "method" && count === 1 ? steps.setStep("method") : onBack()
+          }
+        >
+          {t("processConfirm_back")}
+        </Button>
+        {go ? (
+          <Button autoFocus disabled={!steps.ready || working} onClick={onSign}>
+            {go}
+          </Button>
+        ) : null}
+      </AlertDialogFooter>
+    </>
   );
 }

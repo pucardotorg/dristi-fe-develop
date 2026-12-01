@@ -6,6 +6,9 @@ apps/dristi-app/.next/
 apps/dristi-app/out/
 apps/dristi-app/.tmp/
 
+# files uploaded to the dev server's bulk store (lib/bulk/store.server.ts)
+apps/dristi-app/.data/
+
 # env
 .env
 .env*.local

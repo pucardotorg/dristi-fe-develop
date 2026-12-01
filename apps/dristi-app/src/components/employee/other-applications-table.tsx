@@ -25,6 +25,7 @@ import {
 } from "@/lib/employee/other-applications";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -53,6 +54,7 @@ export function OtherApplicationsTable({
   onOpen: (application: OtherApplication) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((application) => application.caseNumber));
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -63,6 +65,11 @@ export function OtherApplicationsTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("otherApplicationsTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("otherApplicationsTable_stage")}
           </TableHead>
@@ -80,7 +87,7 @@ export function OtherApplicationsTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held out
             of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={5} className="h-2 p-0" />
+          <td colSpan={caseType.shown ? 6 : 5} className="h-2 p-0" />
         </tr>
         {rows.map((application) => (
           <TableRow key={application.id} {...rowActivation(tableRowClass())}>
@@ -106,6 +113,11 @@ export function OtherApplicationsTable({
                 label={t("otherApplicationsTable_caseNumberLabel")}
               />
             </TableCell>
+            {caseType.shown ? (
+              <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                {caseType.cell(application.caseNumber)}
+              </TableCell>
+            ) : null}
             <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
               {otherApplicationStageLabel(application.stage)}
             </TableCell>

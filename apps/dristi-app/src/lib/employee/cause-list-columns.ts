@@ -23,7 +23,8 @@
  * record or a permission.
  */
 
-import type { CourtId } from "@/lib/court/profiles";
+import { showsCaseType } from "@/lib/cases/case-type";
+import { courtProfile, type CourtId } from "@/lib/court/profiles";
 import type { CourtRole } from "./content";
 import { seatHasBenchControls, seatPostsNextHearing } from "./court-role";
 
@@ -31,6 +32,7 @@ export type CauseListColumnId =
   | "item"
   | "caseName"
   | "caseNumber"
+  | "caseType"
   | "advocates"
   | "purpose"
   | "stage"
@@ -50,6 +52,9 @@ export const CAUSE_LIST_COLUMNS: readonly CauseListColumn[] = [
   { id: "item", label: "causeListColumns_sNo", locked: true },
   { id: "caseName", label: "causeListColumns_caseName", locked: true },
   { id: "caseNumber", label: "causeListColumns_caseNumber", locked: false },
+  /* S-138, NI Act or S-25, PSS Act: every list of cases gets the column (impact tracker
+     §3). On by default; only a court that hears more than one type offers it. */
+  { id: "caseType", label: "causeListColumns_caseType", locked: false },
   { id: "advocates", label: "causeListColumns_advocates", locked: false },
   { id: "purpose", label: "causeListColumns_purpose", locked: false },
   /* The case's stage — on the listing, never shown on the board before. Off by default
@@ -88,6 +93,7 @@ export function availableColumns(
 ): CauseListColumnId[] {
   return CAUSE_LIST_COLUMNS.map((column) => column.id).filter((id) => {
     if (id === "action") return seatHasBenchControls(seat, court);
+    if (id === "caseType") return showsCaseType(courtProfile(court).caseTypes);
     if (id === "nextHearing") return readerPosts && seatPostsNextHearing(seat, court);
     return true;
   });
@@ -104,15 +110,17 @@ export function defaultColumns(
      (court-roles §3: the Kerala magistrate and typist, for one) is offered the column
      but opens on the board as it was, and adds it from Edit columns. */
   if (seat === "bench-clerk" && available.includes("nextHearing")) {
-    const shown: CauseListColumnId[] = [
+    const board: CauseListColumnId[] = [
       "item",
       "caseName",
       "caseNumber",
+      "caseType",
       "advocates",
       "purpose",
       "action",
       "nextHearing",
     ];
+    const shown = board.filter((id) => available.includes(id));
     return {
       order: [...shown, ...available.filter((id) => !shown.includes(id))],
       visible: shown,
@@ -151,9 +159,21 @@ export function normaliseColumns(
       order.push(value);
     }
   }
+  /* Case type came after people had saved their boards. A board saved before it existed
+     never named it, so it is shown, beside the case number, rather than hidden. */
+  const adopt = available.includes("caseType") && !stored.order.includes("caseType");
+  if (adopt)
+    order.splice(
+      order.includes("caseNumber") ? order.indexOf("caseNumber") + 1 : order.length,
+      0,
+      "caseType",
+    );
   for (const id of available) if (!order.includes(id)) order.push(id);
   const visible = order.filter(
-    (id) => causeListColumn(id).locked || (stored.visible as unknown[]).includes(id),
+    (id) =>
+      causeListColumn(id).locked ||
+      (stored.visible as unknown[]).includes(id) ||
+      (adopt && id === "caseType"),
   );
   return { order, visible };
 }

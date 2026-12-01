@@ -59,6 +59,7 @@ import { pendingOrderStage, pendingOrderStageLabel } from "@/lib/employee/pendin
 import { rowActivation, rowOpener, rowOpenerClass } from "@/lib/employee/row-activation";
 import { cn } from "@/lib/utils";
 import { notify } from "@/components/feedback";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -452,7 +453,8 @@ function ApplicationsTable({
   orderOf: (app: LifecycleApplication) => string | undefined;
 }) {
   const t = useTranslations();
-  const columns = 5;
+  const caseType = useCaseTypeColumn(rows.map((app) => caseOf(app)?.caseNumber ?? ""));
+  const columns = 5 + (caseType.shown ? 1 : 0);
   const bands = banded ? bandsOf(rows, on) : [{ id: "rows", label: "", rows }];
 
   return (
@@ -465,6 +467,11 @@ function ApplicationsTable({
           <TableHead className={cn(TABLE_HEAD, "min-w-40 whitespace-normal")}>
             {t("applicationsScreen_case")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           {/* The two short columns take their content's width; what is left goes to the
               columns that carry words, so Status never wraps a badge onto its own line. */}
           <TableHead className={cn(TABLE_HEAD, "w-px whitespace-nowrap")}>
@@ -533,6 +540,11 @@ function ApplicationsTable({
                     ) : null}
                   </span>
                 </TableCell>
+                {caseType.shown ? (
+                  <TableCell className={cn(TABLE_CELL, "align-top", "whitespace-nowrap")}>
+                    {record ? caseType.cell(record.caseNumber) : null}
+                  </TableCell>
+                ) : null}
                 <TableCell className={cn(TABLE_CELL, "align-top", "whitespace-nowrap")}>
                   <span className="flex flex-col gap-1">
                     <Identifier

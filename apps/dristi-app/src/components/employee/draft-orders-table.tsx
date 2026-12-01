@@ -24,6 +24,7 @@ import type { HearingOrder } from "@/lib/employee/hearing-orders";
 import { causeTitle, courtHearingPurposeLabel } from "@/lib/employee/hearings";
 import { rowActivation, rowOpener } from "@/lib/employee/row-activation";
 import { cn } from "@/lib/utils";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -46,6 +47,7 @@ import { useTranslations } from "next-intl";
  */
 export function DraftOrdersTable({ rows }: { rows: HearingOrder[] }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((order) => order.hearing.caseNumber));
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -56,6 +58,11 @@ export function DraftOrdersTable({ rows }: { rows: HearingOrder[] }) {
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("draftOrdersTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "min-w-40 whitespace-normal")}>
             {t("draftOrdersTable_drawnUpAt")}
           </TableHead>
@@ -74,7 +81,7 @@ export function DraftOrdersTable({ rows }: { rows: HearingOrder[] }) {
         {/* The header is a well, not a band welded to the rows; `border-separate` has no
             per-edge row gap, so the gap is one inert row held out of the tree. */}
         <tr aria-hidden="true">
-          <td colSpan={6} className="h-2 p-0" />
+          <td colSpan={caseType.shown ? 7 : 6} className="h-2 p-0" />
         </tr>
         {rows.map((order) => {
           const { hearing } = order;
@@ -89,6 +96,11 @@ export function DraftOrdersTable({ rows }: { rows: HearingOrder[] }) {
                   label={t("draftOrdersTable_caseNumberLabel")}
                 />
               </TableCell>
+              {caseType.shown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  {caseType.cell(hearing.caseNumber)}
+                </TableCell>
+              ) : null}
               <TableCell className={cn(TABLE_CELL, "min-w-40 whitespace-normal")}>
                 <DrawnUpAt order={order} />
               </TableCell>

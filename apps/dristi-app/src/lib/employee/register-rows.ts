@@ -177,6 +177,11 @@ type Definition = {
   /** Extra text search matches beyond the cells — case titles and every number. */
   haystack?: (row: unknown) => string;
   unit: [string, string];
+  /**
+   * A register that lists cases: each row's case, and the column the Case type column
+   * follows (impact tracker §3). Shown only when the screen passes `caseTypeOf`.
+   */
+  caseType?: { of: (row: unknown) => DocketCase; after: string };
 };
 
 export type RegisterOptions = {
@@ -187,6 +192,12 @@ export type RegisterOptions = {
   longPendingOnly?: boolean;
   /** Pending only: the year whose cases are listed. */
   year?: number;
+  /**
+   * The case type's name for a case number, where the court hears more than one type
+   * (`showsCaseType`). Absent: the registers carry no Case type column, and the calendar
+   * keeps its one type's words.
+   */
+  caseTypeOf?: (caseNumber: string) => string;
 };
 
 export type RegisterResult = {
@@ -211,7 +222,11 @@ export type RegisterResult = {
 const desc = <T>(list: T[], key: (row: T) => number | null) =>
   list.slice().sort((a, b) => (key(b) ?? 0) - (key(a) ?? 0));
 
-function calendarDefinition(docket: CourtDocket, longPendingOnly: boolean): Definition {
+function calendarDefinition(
+  docket: CourtDocket,
+  longPendingOnly: boolean,
+  caseTypeOf: RegisterOptions["caseTypeOf"],
+): Definition {
   const rows = desc(docket.cases, (c) => c.filed).filter(
     (c) => !longPendingOnly || c.longPendingAt !== null,
   );
@@ -227,7 +242,9 @@ function calendarDefinition(docket: CourtDocket, longPendingOnly: boolean): Defi
       column<DocketCase>("Registered", (c) => date(c.registeredAt)),
       column<DocketCase>("Stage", (c) => text(stageLabel(c))),
       column<DocketCase>("Status", caseStatus),
-      column<DocketCase>("Case type", () => text("Complaint, NI Act §138")),
+      column<DocketCase>("Case type", (c) =>
+        text(caseTypeOf ? caseTypeOf(c.caseNumber) : "Complaint, NI Act §138"),
+      ),
       column<DocketCase>("CMP no.", (c) => id(c.cmpNumber)),
       column<DocketCase>("ST no.", (c) => id(c.stNumber)),
       column<DocketCase>("LPR no.", (c) => id(c.lpNumber)),
@@ -250,6 +267,7 @@ function hearingBookDefinition(docket: CourtDocket): Definition {
     rows,
     date: (row) => (row as DocketCase).previousPosting,
     haystack: (row) => caseHaystack(row as DocketCase),
+    caseType: { of: (row) => row as DocketCase, after: "Filing no." },
     columns: [
       column<DocketCase>("Filing no.", (c) => id(c.filingNumber, "filing number")),
       column<DocketCase>("CMP no.", (c) => id(c.cmpNumber)),
@@ -279,6 +297,7 @@ function applicationsDefinition(docket: CourtDocket): Definition {
     rows,
     date: (row) => (row as ApplicationRow).submitted,
     haystack: (row) => caseHaystack((row as ApplicationRow).case),
+    caseType: { of: (row) => (row as ApplicationRow).case, after: "Filing no." },
     columns: [
       column<ApplicationRow>("Filing no.", (a) => id(a.case.filingNumber, "filing number")),
       column<ApplicationRow>("Case CMP no.", (a) => id(a.case.cmpNumber)),
@@ -305,6 +324,7 @@ function disposedDefinition(docket: CourtDocket, view: string): Definition {
     rows,
     date: (row) => (row as DocketCase).disposal!.date,
     haystack: (row) => caseHaystack(row as DocketCase),
+    caseType: { of: (row) => row as DocketCase, after: "ST no." },
     columns: [
       column<DocketCase>("ST no.", (c) => id(c.stNumber)),
       column<DocketCase>("CMP no.", (c) => id(c.cmpNumber)),
@@ -342,6 +362,7 @@ function pendingDefinition(docket: CourtDocket, view: string, year: number | und
     unit: ["case", "cases"],
     rows,
     haystack: (row) => caseHaystack(row as DocketCase),
+    caseType: { of: (row) => row as DocketCase, after: "Case" },
     columns: [
       column<DocketCase>("Case", (c) => ({ kind: "case", number: c.caseNumber, title: c.title }), {
         wrap: true,
@@ -367,6 +388,7 @@ function bailsDefinition(docket: CourtDocket): Definition {
     ),
     date: (row) => (row as BailRow).bailAt,
     haystack: (row) => caseHaystack(row as BailRow),
+    caseType: { of: (row) => row as BailRow, after: "ST no." },
     columns: [
       column<BailRow>("ST no.", (c) => id(c.stNumber)),
       column<BailRow>("Bail granted on", (c) => date(c.bailAt)),
@@ -385,6 +407,7 @@ function depositionsDefinition(docket: CourtDocket): Definition {
     ),
     date: (row) => (row as DepositionRow).date,
     haystack: (row) => caseHaystack((row as DepositionRow).case),
+    caseType: { of: (row) => (row as DepositionRow).case, after: "Filing no." },
     columns: [
       column<DepositionRow>("Date", (d) => date(d.date)),
       column<DepositionRow>("Filing no.", (d) => id(d.case.filingNumber, "filing number")),
@@ -539,6 +562,7 @@ function copiesDefinition(docket: CourtDocket): Definition {
     rows: docket.copies.slice().reverse(),
     date: (row) => (row as CopyApplication).applied,
     haystack: (row) => caseHaystack((row as CopyApplication).case),
+    caseType: { of: (row) => (row as CopyApplication).case, after: "Case no." },
     columns: [
       column<CopyApplication>("Copy application no.", (x) =>
         id(x.number, "copy application number"),
@@ -560,6 +584,22 @@ function copiesDefinition(docket: CourtDocket): Definition {
 
 function sourceToConfirmColumns(register: RegisterMeta): RegisterColumn[] {
   return (register.sourceToConfirm ?? []).map((header) => column<unknown>(header, () => EMPTY));
+}
+
+/** The register's columns, with Case type after its case column where the court shows it. */
+function withCaseType(
+  definition: Definition,
+  caseTypeOf: RegisterOptions["caseTypeOf"],
+): RegisterColumn[] {
+  const { columns, caseType } = definition;
+  if (!caseTypeOf || !caseType) return columns;
+  const at = columns.findIndex((c) => c.header === caseType.after);
+  const added = column<unknown>("Case type", (row) =>
+    text(caseTypeOf(caseType.of(row).caseNumber)),
+  );
+  return at < 0
+    ? [...columns, added]
+    : [...columns.slice(0, at + 1), added, ...columns.slice(at + 1)];
 }
 
 function applyFilters(
@@ -622,7 +662,7 @@ export function registerView(
     const pending = pendingDefinition(docket, view ?? "st", options.year);
     return {
       ...base,
-      columns: pending.definition.columns,
+      columns: withCaseType(pending.definition, options.caseTypeOf),
       rows: applyFilters(pending.definition, docket, query, "all"),
       total: pending.total,
       unit: pending.definition.unit,
@@ -633,7 +673,13 @@ export function registerView(
     };
   }
 
-  const definition = definitionFor(docket, id, view, options.longPendingOnly ?? false);
+  const definition = definitionFor(
+    docket,
+    id,
+    view,
+    options.longPendingOnly ?? false,
+    options.caseTypeOf,
+  );
   const rows = applyFilters(definition, docket, query, period);
   const searchable = id !== "statements" && id !== "fees";
 
@@ -652,7 +698,7 @@ export function registerView(
 
   return {
     ...base,
-    columns: definition.columns,
+    columns: withCaseType(definition, options.caseTypeOf),
     rows,
     total: definition.rows.length,
     unit: definition.unit,
@@ -666,10 +712,11 @@ function definitionFor(
   id: RegisterId,
   view: string | null,
   longPendingOnly: boolean,
+  caseTypeOf: RegisterOptions["caseTypeOf"],
 ): Definition {
   switch (id) {
     case "calendar":
-      return calendarDefinition(docket, longPendingOnly);
+      return calendarDefinition(docket, longPendingOnly, caseTypeOf);
     case "hearing-book":
       return hearingBookDefinition(docket);
     case "statements":

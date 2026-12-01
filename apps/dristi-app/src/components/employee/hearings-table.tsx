@@ -67,6 +67,7 @@ import {
   type DropSide,
 } from "@/lib/employee/cause-list-columns";
 import { cn } from "@/lib/utils";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -894,6 +895,7 @@ const COLUMN_CLASS: Record<CauseListColumnId, string> = {
   item: "w-16 whitespace-nowrap",
   caseName: "min-w-40 whitespace-normal",
   caseNumber: "whitespace-nowrap",
+  caseType: "whitespace-nowrap",
   advocates: "min-w-48 whitespace-nowrap",
   purpose: "min-w-32 whitespace-normal",
   stage: "min-w-28 whitespace-normal",
@@ -960,6 +962,7 @@ export function HearingsTable({
 }) {
   const t = useTranslations();
   const drafts = useOrderDrafts();
+  const caseType = useCaseTypeColumn(rows.map((hearing) => hearing.caseNumber));
   const [dragging, setDragging] = React.useState<CauseListColumnId | null>(null);
   const [over, setOver] = React.useState<{
     id: CauseListColumnId;
@@ -1040,6 +1043,8 @@ export function HearingsTable({
         /* The product's one identifier treatment; it stops its own click from reaching
            the row opener. */
         return <Identifier value={hearing.caseNumber} label={t("hearingsTable_caseNumber")} />;
+      case "caseType":
+        return caseType.cell(hearing.caseNumber);
       case "advocates":
         return (
           <CounselCell

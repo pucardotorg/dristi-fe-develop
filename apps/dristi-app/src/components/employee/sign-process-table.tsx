@@ -32,6 +32,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
+import { useCaseTypeColumn, type CaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -123,6 +124,8 @@ export function SignProcessTable({
   onOpen: (process: CourtProcess) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((process) => process.caseNumber));
+  const columns = COLUMNS + (caseType.shown ? 1 : 0);
   const selectedOnPage = rows.filter((row) => selectedIds.has(row.id)).length;
   const allSelected = rows.length > 0 && selectedOnPage === rows.length;
   const someSelected = selectedOnPage > 0 && !allSelected;
@@ -136,6 +139,7 @@ export function SignProcessTable({
       key={process.id}
       process={process}
       statusColumn={statusColumn}
+      caseType={caseType}
       selected={selectedIds.has(process.id)}
       onToggle={onToggle}
       onOpen={onOpen}
@@ -165,6 +169,11 @@ export function SignProcessTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("signProcessTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "min-w-36 whitespace-normal")}>
             {t("signProcessTable_processType")}
           </TableHead>
@@ -190,7 +199,7 @@ export function SignProcessTable({
         bands.map((band) => (
           <TableBody key={band.status.id} className={tableBodyClass({ selectable: true })}>
             <tr>
-              <th scope="rowgroup" colSpan={COLUMNS} className="p-0 text-left">
+              <th scope="rowgroup" colSpan={columns} className="p-0 text-left">
                 <BandLabel status={band.status} count={band.rows.length} />
               </th>
             </tr>
@@ -204,7 +213,7 @@ export function SignProcessTable({
               `border-separate` has no per-edge row gap, so the gap is one inert row held
               out of the accessibility tree. */}
           <tr aria-hidden="true">
-            <td colSpan={COLUMNS} className="h-2 p-0" />
+            <td colSpan={columns} className="h-2 p-0" />
           </tr>
           {rows.map(row)}
         </TableBody>
@@ -232,12 +241,14 @@ function BandLabel({ status, count }: { status: ProcessStatus; count: number }) 
 function ProcessRow({
   process,
   statusColumn,
+  caseType,
   selected,
   onToggle,
   onOpen,
 }: {
   process: CourtProcess;
   statusColumn: boolean;
+  caseType: CaseTypeColumn;
   selected: boolean;
   onToggle: (process: CourtProcess) => void;
   onOpen: (process: CourtProcess) => void;
@@ -277,6 +288,11 @@ function ProcessRow({
       <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
         <Identifier value={process.caseNumber} label={t("signProcessTable_caseNumberLabel")} />
       </TableCell>
+      {caseType.shown ? (
+        <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+          {caseType.cell(process.caseNumber)}
+        </TableCell>
+      ) : null}
       {/* Which instrument this is — the fact that tells three rows of one case apart. */}
       <TableCell className={cn(TABLE_CELL, "min-w-36 whitespace-normal")}>{type}</TableCell>
       {statusColumn ? (

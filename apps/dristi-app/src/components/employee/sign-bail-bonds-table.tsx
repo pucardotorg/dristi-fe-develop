@@ -22,6 +22,7 @@ import { type SignBailBond } from "@/lib/employee/sign-bail-bonds";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -75,6 +76,7 @@ export function SignBailBondsTable({
   onOpen: (bond: SignBailBond) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((bond) => bond.caseNumber));
   const courtText = useCourtText();
   const selectedOnPage = rows.filter((bond) => selectedIds.has(bond.id)).length;
   const allSelected = rows.length > 0 && selectedOnPage === rows.length;
@@ -106,6 +108,11 @@ export function SignBailBondsTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("signBailBondsTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "min-w-48 whitespace-normal")}>
             {t("signBailBondsTable_litigant")}
           </TableHead>
@@ -117,7 +124,7 @@ export function SignBailBondsTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={4} className="h-2 p-0" />
+          <td colSpan={4 + (caseType.shown ? 1 : 0)} className="h-2 p-0" />
         </tr>
         {rows.map((bond) => {
           const selected = selectedIds.has(bond.id);
@@ -164,6 +171,11 @@ export function SignBailBondsTable({
                   label={t("signBailBondsTable_caseNumberLabel")}
                 />
               </TableCell>
+              {caseType.shown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  {caseType.cell(bond.caseNumber)}
+                </TableCell>
+              ) : null}
               <TableCell className={cn(TABLE_CELL, "min-w-48 whitespace-normal")}>
                 {bond.litigant}
               </TableCell>

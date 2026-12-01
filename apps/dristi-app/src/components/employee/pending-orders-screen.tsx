@@ -85,6 +85,7 @@ import {
 import { rowActivation, rowOpener, rowOpenerClass } from "@/lib/employee/row-activation";
 import { cn } from "@/lib/utils";
 import { ConfirmMark, IrreversibleNote, notify } from "@/components/feedback";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 type Tab = PendingOrderStage | "all";
@@ -198,7 +199,9 @@ export function PendingOrdersScreen({
   const chosen = signable.filter((row) => selected.has(row.key));
   /* The order's first words, on the tab where the steno works through them. */
   const showText = tab === "workflow-to-fill";
-  const columns = 5 + (picking ? 1 : 0) + (showText ? 1 : 0) + (showType ? 1 : 0);
+  const caseType = useCaseTypeColumn(rows.map((row) => row.caseNumber));
+  const columns =
+    5 + (picking ? 1 : 0) + (caseType.shown ? 1 : 0) + (showText ? 1 : 0) + (showType ? 1 : 0);
   const awaitingCompanions = companionRows.filter(
     (row) => row.stage === "awaiting-signature",
   ).length;
@@ -316,6 +319,11 @@ export function PendingOrdersScreen({
                   <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
                     {t("pendingOrdersScreen_caseNumber")}
                   </TableHead>
+                  {caseType.shown ? (
+                    <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+                      {caseType.heading}
+                    </TableHead>
+                  ) : null}
                   <TableHead className={cn(TABLE_HEAD, "min-w-40 whitespace-normal")}>
                     {t("pendingOrdersScreen_title")}
                   </TableHead>
@@ -376,6 +384,11 @@ export function PendingOrdersScreen({
                         label={t("pendingOrdersScreen_caseNumberLabel")}
                       />
                     </TableCell>
+                    {caseType.shown ? (
+                      <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                        {caseType.cell(row.caseNumber)}
+                      </TableCell>
+                    ) : null}
                     <TableCell className={cn(TABLE_CELL, "min-w-40 whitespace-normal")}>
                       {/* The order's title (`PND-03`, `TIT-06`) — where it came from is no
                           longer shown. */}

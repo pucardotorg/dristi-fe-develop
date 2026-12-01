@@ -57,6 +57,7 @@ import {
 } from "@/lib/employee/register-rows";
 import { registerById, type RegisterMeta } from "@/lib/employee/registers";
 import { cn } from "@/lib/utils";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -101,7 +102,15 @@ function Register({ register }: { register: RegisterMeta }) {
   const [year, setYear] = React.useState<number | undefined>(undefined);
   const searchRef = React.useRef<HTMLInputElement>(null);
 
-  const result = registerView(docket, register.id, { view, query, period, longPendingOnly, year })!;
+  const caseType = useCaseTypeColumn(docket.cases.map((c) => c.caseNumber));
+  const result = registerView(docket, register.id, {
+    view,
+    query,
+    period,
+    longPendingOnly,
+    year,
+    caseTypeOf: caseType.shown ? caseType.text : undefined,
+  })!;
   const isFiltered = query.trim() !== "" || period !== "all";
 
   /* A statement is read whole at inspection, so the period summaries never split. */

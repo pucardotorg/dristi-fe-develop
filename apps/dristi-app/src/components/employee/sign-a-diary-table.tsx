@@ -25,6 +25,7 @@ import { formatADiaryDate, type ADiaryEntry } from "@/lib/employee/sign-a-diary"
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /* The A-Diary's rows run to several lines, and centring strands the short
@@ -58,6 +59,7 @@ export function SignADiaryTable({
 }) {
   const t = useTranslations();
   const courtText = useCourtText();
+  const caseType = useCaseTypeColumn(rows.map((entry) => entry.caseNumber));
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -65,6 +67,11 @@ export function SignADiaryTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("signADiaryTable_case")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("signADiaryTable_hearing")}
           </TableHead>
@@ -82,7 +89,7 @@ export function SignADiaryTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held out
             of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={4} className="h-2 p-0" />
+          <td colSpan={caseType.shown ? 5 : 4} className="h-2 p-0" />
         </tr>
         {rows.map((entry) => (
           <TableRow key={entry.id} {...rowActivation(tableRowClass())}>
@@ -94,6 +101,11 @@ export function SignADiaryTable({
                 </span>
               </div>
             </TableCell>
+            {caseType.shown ? (
+              <TableCell className={cn(cellClass, "whitespace-nowrap")}>
+                {caseType.cell(entry.caseNumber)}
+              </TableCell>
+            ) : null}
             <TableCell className={cn(cellClass, "min-w-36 whitespace-normal")}>
               {entry.hearing ? (
                 <DateAndPurpose day={entry.hearing.day} purpose={entry.hearing.purpose} />

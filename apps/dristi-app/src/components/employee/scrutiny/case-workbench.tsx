@@ -11,6 +11,7 @@ import type { Rect, ScrutinyCase } from "@/lib/employee/scrutiny/types";
 import { useScrutinyState } from "@/lib/employee/scrutiny/use-scrutiny-state";
 import { ScrutinyCaseProvider } from "@/components/employee/scrutiny/scrutiny-case-context";
 import { Identifier } from "@/components/chrome/identifier";
+import { showsCaseType } from "@/lib/cases/case-type";
 import { ARRIVAL } from "@/components/chrome/motion";
 import { useArrival } from "@/components/employee/use-arrival";
 import { cn } from "@/lib/utils";
@@ -65,6 +66,7 @@ export function CaseWorkbench({
   ai?: AiMode;
 }) {
   const tr = useTranslations();
+  const caseTypeShown = showsCaseType(useCourt().profile.caseTypes);
   const aiOn = ai === "on";
   const arrival = useArrival();
 
@@ -260,6 +262,9 @@ export function CaseWorkbench({
               home in the eyebrow. */}
               <p className="text-body-compact font-medium text-muted-foreground">
                 <Identifier value={filingNo} label={tr("caseWorkbench_filingNumber")} />
+                {/* The case type the queue row names, after the number (impact tracker §3),
+                    where the court hears more than one. */}
+                {caseTypeShown ? ` · ${caseData.filing.type}` : null}
                 {returned
                   ? tr("caseWorkbench_resubmittedResubmittedByResubmittedBy", {
                       resubmitted: returned.resubmitted,

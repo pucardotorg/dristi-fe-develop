@@ -22,6 +22,7 @@ import { formatSignFormDate, signFormProcessLabel, type SignForm } from "@/lib/e
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -61,6 +62,7 @@ export function SignFormsTable({
   onOpen: (form: SignForm) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((form) => form.caseNumber));
   const courtText = useCourtText();
   const selectedOnPage = rows.filter((form) => selectedIds.has(form.id)).length;
   const allSelected = rows.length > 0 && selectedOnPage === rows.length;
@@ -91,6 +93,11 @@ export function SignFormsTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("signFormsTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "min-w-40 whitespace-normal")}>
             {t("signFormsTable_processType")}
           </TableHead>
@@ -105,7 +112,7 @@ export function SignFormsTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={5} className="h-2 p-0" />
+          <td colSpan={5 + (caseType.shown ? 1 : 0)} className="h-2 p-0" />
         </tr>
         {rows.map((form) => {
           const selected = selectedIds.has(form.id);
@@ -145,6 +152,11 @@ export function SignFormsTable({
               <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
                 <Identifier value={form.caseNumber} label={t("signFormsTable_caseNumberLabel")} />
               </TableCell>
+              {caseType.shown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  {caseType.cell(form.caseNumber)}
+                </TableCell>
+              ) : null}
               {/* Plain text, not a chip. Three tinted process types down a column is
                   decoration, and the word is already the whole fact (ui-craft §4). */}
               <TableCell className={cn(TABLE_CELL, "min-w-40 whitespace-normal")}>

@@ -26,6 +26,7 @@ import { type ReschedulableHearing } from "@/lib/employee/bulk-reschedule";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -92,6 +93,7 @@ export function BulkRescheduleTable({
   caption?: string;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((row) => row.caseNumber));
   const courtText = useCourtText();
   const selectedHere = selection ? rows.filter((row) => selection.selected.has(row.id)).length : 0;
   const allChecked = selectedHere === rows.length;
@@ -135,6 +137,11 @@ export function BulkRescheduleTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("bulkRescheduleTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("bulkRescheduleTable_stage")}
           </TableHead>
@@ -171,7 +178,7 @@ export function BulkRescheduleTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={columns} className="h-2 p-0" />
+          <td colSpan={columns + (caseType.shown ? 1 : 0)} className="h-2 p-0" />
         </tr>
         {rows.map((row) => {
           const isSelected = selection?.selected.has(row.id) ?? false;
@@ -223,6 +230,11 @@ export function BulkRescheduleTable({
                   label={t("bulkRescheduleTable_caseNumberLabel")}
                 />
               </TableCell>
+              {caseType.shown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  {caseType.cell(row.caseNumber)}
+                </TableCell>
+              ) : null}
               <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
                 {courtCaseStageLabel(row.stage)}
               </TableCell>

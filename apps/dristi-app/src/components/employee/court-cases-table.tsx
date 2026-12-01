@@ -27,6 +27,7 @@ import { rowActivation, rowOpener, rowOpenerClass } from "@/lib/employee/row-act
 import { courtCaseStageLabel, formatListingDate } from "@/lib/employee/hearings";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -63,6 +64,7 @@ export function CourtCasesTable({
   onOpen: (record: CourtCase) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((record) => record.caseNumber));
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -76,6 +78,11 @@ export function CourtCasesTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("courtCasesTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("courtCasesTable_stage")}
           </TableHead>
@@ -93,7 +100,7 @@ export function CourtCasesTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={5} className="h-2 p-0" />
+          <td colSpan={caseType.shown ? 6 : 5} className="h-2 p-0" />
         </tr>
         {rows.map((record) => {
           const next = nextHearingDay(record, today);
@@ -117,6 +124,11 @@ export function CourtCasesTable({
                   label={t("courtCasesTable_caseNumberLabel")}
                 />
               </TableCell>
+              {caseType.shown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  {caseType.cell(record.caseNumber)}
+                </TableCell>
+              ) : null}
               <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
                 {courtCaseStageLabel(record.stage)}
               </TableCell>
@@ -167,6 +179,7 @@ export function CourtCaseItemList({
   onOpen: (record: CourtCase) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((record) => record.caseNumber));
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((record) => {
@@ -191,6 +204,12 @@ export function CourtCaseItemList({
             </div>
             <span className="text-body-compact text-muted-foreground">
               <Identifier value={record.caseNumber} label={t("courtCasesTable_caseNumberLabel")} />
+              {caseType.shown ? (
+                <>
+                  <span aria-hidden> · </span>
+                  {caseType.cell(record.caseNumber)}
+                </>
+              ) : null}
             </span>
             <span className="text-body-compact text-muted-foreground tabular-nums">
               {next

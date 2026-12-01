@@ -19,7 +19,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00341",
     parties: "Prateek Agrawal v. Deepak Choudhary",
-    type: "S.138 NI Act",
+    type: "S-138, NI Act",
     stage: "Under scrutiny",
     ball: "registry",
     reason: "1 item open",
@@ -31,7 +31,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00338",
     parties: "Meena Shah v. Kiran Patel",
-    type: "S.138 NI Act",
+    type: "S-138, NI Act",
     stage: "Awaiting re-scrutiny",
     ball: "registry",
     reason: "All items answered",
@@ -42,7 +42,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00319",
     parties: "Nirmala Ben v. Girish Thakkar",
-    type: "S.138 NI Act",
+    type: "S-138, NI Act",
     stage: "Awaiting scrutiny",
     ball: "registry",
     reason: "Filer skipped an AI warning",
@@ -53,7 +53,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00344",
     parties: "Alkesh Rana v. Vishal Enterprises",
-    type: "S.138 NI Act",
+    type: "S-138, NI Act",
     stage: "Awaiting scrutiny",
     ball: "registry",
     reason: "Random check",
@@ -64,7 +64,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00335",
     parties: "Hetal Modi v. Jayesh Solanki",
-    type: "S.138 NI Act",
+    type: "S-138, NI Act",
     stage: "Under scrutiny",
     ball: "registry",
     reason: "Not AI-reviewed",
@@ -75,7 +75,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00311",
     parties: "Dinesh Raval v. Falgun Traders",
-    type: "S.138 NI Act",
+    type: "S-138, NI Act",
     stage: "Sent back",
     ball: "advocate",
     reason: "3 items open",
@@ -86,7 +86,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00298",
     parties: "Shree Ganesh Finance Pvt. Ltd. v. Umesh Parmar",
-    type: "S.138 NI Act",
+    type: "S-138, NI Act",
     stage: "Sent back",
     ball: "advocate",
     reason: "2 items open",
@@ -97,7 +97,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00276",
     parties: "Ashok Vyas v. Nilesh Chauhan",
-    type: "S.138 NI Act",
+    type: "S-138, NI Act",
     stage: "Registered",
     ball: "closed",
     reason: "CC/2026/00812",
@@ -108,7 +108,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00265",
     parties: "Ila Pandya v. Mahendra Shah",
-    type: "S.138 NI Act",
+    type: "S-138, NI Act",
     stage: "Withdrawn",
     ball: "closed",
     reason: "—",

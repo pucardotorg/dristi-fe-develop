@@ -26,6 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -85,6 +86,7 @@ export function SignOrdersTable({
   signed?: boolean;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((order) => order.caseNumber));
   const courtText = useCourtText();
   /* Only a pending order can be signed, so only a pending order can be selected — the
      header box speaks for those rows alone, and a page of already-signed orders has
@@ -122,6 +124,11 @@ export function SignOrdersTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("signOrdersTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "min-w-56 whitespace-normal")}>
             {t("signOrdersTable_title")}
           </TableHead>
@@ -136,7 +143,7 @@ export function SignOrdersTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={signed ? 4 : 5} className="h-2 p-0" />
+          <td colSpan={(signed ? 4 : 5) + (caseType.shown ? 1 : 0)} className="h-2 p-0" />
         </tr>
         {rows.map((order) => {
           const pending = order.status === "pending-signature";
@@ -187,6 +194,11 @@ export function SignOrdersTable({
               <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
                 <Identifier value={order.caseNumber} label={t("signOrdersTable_caseNumberLabel")} />
               </TableCell>
+              {caseType.shown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  {caseType.cell(order.caseNumber)}
+                </TableCell>
+              ) : null}
               {/* Which decision this is — the fact that tells four rows of one case
                   apart. Plain text, like process type on Sign forms: the opener already
                   carries the row's weight. */}

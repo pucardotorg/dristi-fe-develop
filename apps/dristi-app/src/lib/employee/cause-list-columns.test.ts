@@ -77,6 +77,29 @@ describe("cause list columns", () => {
     assert.deepEqual(ids(shiftColumn(moved, "status", -1)).slice(4, 6), ["status", "purpose"]);
   });
 
+  it("offers Case type only where the court hears more than one type (PSS-04)", () => {
+    assert.ok(!defaultColumns("magistrate", true, "kerala").order.includes("caseType"));
+    assert.deepEqual(ids(defaultColumns("bench-clerk", true, "gujarat")).slice(2, 4), [
+      "caseNumber",
+      "caseType",
+    ]);
+    assert.ok(defaultColumns("magistrate", true, "punjab-haryana").visible.includes("caseType"));
+  });
+
+  it("shows Case type, beside the number, on a board saved before it existed", () => {
+    const saved = { order: ["item", "caseName", "caseNumber", "purpose"], visible: ["purpose"] };
+    const read = normaliseColumns(saved, "magistrate", true, "gujarat");
+    assert.equal(read.order[read.order.indexOf("caseNumber") + 1], "caseType");
+    assert.ok(read.visible.includes("caseType"));
+    const hidden = normaliseColumns(
+      { order: ["item", "caseName", "caseNumber", "caseType"], visible: [] },
+      "magistrate",
+      true,
+      "gujarat",
+    );
+    assert.ok(!hidden.visible.includes("caseType"));
+  });
+
   it("reads a stored choice back safely", () => {
     const read = normaliseColumns(
       { order: ["purpose", "bogus", "item", "action"], visible: ["purpose"] },

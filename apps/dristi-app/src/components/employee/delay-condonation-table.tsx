@@ -24,6 +24,7 @@ import {
 import { causeTitle, counselFor } from "@/lib/employee/hearings";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -51,6 +52,7 @@ export function DelayCondonationTable({
   onOpen: (matter: DelayCondonationCase) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((matter) => matter.caseNumber));
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -61,6 +63,11 @@ export function DelayCondonationTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("delayCondonationTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("delayCondonationTable_stage")}
           </TableHead>
@@ -75,7 +82,7 @@ export function DelayCondonationTable({
             off (ui-craft §4). `border-separate` has no per-edge row gap, so
             the gap is one inert row held out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={4} className="h-2 p-0" />
+          <td colSpan={caseType.shown ? 5 : 4} className="h-2 p-0" />
         </tr>
         {rows.map((matter) => (
           <TableRow key={matter.id} {...rowActivation(tableRowClass())}>
@@ -102,6 +109,11 @@ export function DelayCondonationTable({
                 label={t("delayCondonationTable_caseNumberLabel")}
               />
             </TableCell>
+            {caseType.shown ? (
+              <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                {caseType.cell(matter.caseNumber)}
+              </TableCell>
+            ) : null}
             <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
               {delayCondonationStageLabel(matter.stage)}
             </TableCell>

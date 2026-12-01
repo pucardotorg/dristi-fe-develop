@@ -20,6 +20,7 @@ import { formatRequestDate, type ReschedulingRequest } from "@/lib/employee/resc
 import { rowActivation, rowOpener, rowOpenerClass } from "@/lib/employee/row-activation";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -55,6 +56,7 @@ export function ReschedulingRequestTable({
   onOpen: (request: ReschedulingRequest) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((request) => request.caseNumber));
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -65,6 +67,11 @@ export function ReschedulingRequestTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("reschedulingRequestTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("reschedulingRequestTable_dateOfApplication")}
           </TableHead>
@@ -75,7 +82,7 @@ export function ReschedulingRequestTable({
       </TableHeader>
       <TableBody className={tableBodyClass()}>
         <tr aria-hidden="true">
-          <td colSpan={4} className="h-2 p-0" />
+          <td colSpan={caseType.shown ? 5 : 4} className="h-2 p-0" />
         </tr>
         {rows.map((request) => (
           <TableRow key={request.id} {...rowActivation(tableRowClass())}>
@@ -96,6 +103,11 @@ export function ReschedulingRequestTable({
                 label={t("reschedulingRequestTable_caseNumberLabel")}
               />
             </TableCell>
+            {caseType.shown ? (
+              <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                {caseType.cell(request.caseNumber)}
+              </TableCell>
+            ) : null}
             <TableCell className={cn(TABLE_CELL, "tabular-nums whitespace-nowrap")}>
               {formatRequestDate(request.appliedOn)}
             </TableCell>

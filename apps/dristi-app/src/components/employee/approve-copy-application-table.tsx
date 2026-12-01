@@ -23,6 +23,7 @@ import {
 import { rowActivation, rowOpener, rowOpenerClass } from "@/lib/employee/row-activation";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -84,6 +85,7 @@ export function ApproveCopyApplicationTable({
   onOpen: (application: CopyApplication) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((application) => application.caseNumber));
   const selectedOnPage = rows.filter((row) => selectedIds.has(row.id)).length;
   const allSelected = rows.length > 0 && selectedOnPage === rows.length;
   const someSelected = selectedOnPage > 0 && !allSelected;
@@ -113,6 +115,11 @@ export function ApproveCopyApplicationTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("approveCopyApplicationTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "min-w-48 whitespace-normal")}>
             {t("approveCopyApplicationTable_petitioner")}
           </TableHead>
@@ -130,7 +137,7 @@ export function ApproveCopyApplicationTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held out
             of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={6} className="h-2 p-0" />
+          <td colSpan={6 + (caseType.shown ? 1 : 0)} className="h-2 p-0" />
         </tr>
         {rows.map((application) => {
           const selected = selectedIds.has(application.id);
@@ -178,6 +185,11 @@ export function ApproveCopyApplicationTable({
                   label={t("approveCopyApplicationTable_caseNumberLabel")}
                 />
               </TableCell>
+              {caseType.shown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  {caseType.cell(application.caseNumber)}
+                </TableCell>
+              ) : null}
               <TableCell className={cn(TABLE_CELL, "min-w-48 whitespace-normal")}>
                 {application.applicant.name}
               </TableCell>

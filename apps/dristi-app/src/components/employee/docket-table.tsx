@@ -36,6 +36,7 @@ import {
   type StatusTone,
 } from "@/lib/employee/register-rows";
 import { cn } from "@/lib/utils";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -233,6 +234,7 @@ export function DocketCaseList({
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * pageSize;
   const pageRows = rows.slice(start, start + pageSize);
+  const caseType = useCaseTypeColumn(pageRows.map((row) => row.case.caseNumber));
 
   const columns: RegisterColumn[] = [
     {
@@ -243,6 +245,17 @@ export function DocketCaseList({
         return { kind: "case", number: c.caseNumber, title: c.title };
       },
     },
+    ...(caseType.shown
+      ? [
+          {
+            header: caseType.heading,
+            cell: (row: unknown): CellValue => ({
+              kind: "text",
+              text: caseType.text((row as CaseListRow).case.caseNumber),
+            }),
+          },
+        ]
+      : []),
     {
       header: "Stage",
       cell: (row) => ({ kind: "text", text: stageLabel((row as CaseListRow).case) }),

@@ -24,6 +24,7 @@ import { causeTitle, counselFor } from "@/lib/employee/hearings";
 import { delayDays, type CognizanceCase, type CognizanceTab } from "@/lib/employee/cognizance";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /** Where the queue's rows open. */
@@ -110,6 +111,7 @@ export function CognizanceTable({ rows, tab }: { rows: CognizanceCase[]; tab: Co
   const t = useTranslations();
   const showDelay = tab === "with-delay";
   const columns = showDelay ? 4 : 3;
+  const caseType = useCaseTypeColumn(rows.map((matter) => matter.caseNumber));
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -120,6 +122,11 @@ export function CognizanceTable({ rows, tab }: { rows: CognizanceCase[]; tab: Co
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("cognizanceTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "min-w-48 whitespace-normal")}>
             {t("cognizanceTable_advocates")}
           </TableHead>
@@ -135,7 +142,7 @@ export function CognizanceTable({ rows, tab }: { rows: CognizanceCase[]; tab: Co
             bottom corners read as cut off. `border-separate` has no per-edge row gap, so
             the gap is one inert row held out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={columns} className="h-2 p-0" />
+          <td colSpan={columns + (caseType.shown ? 1 : 0)} className="h-2 p-0" />
         </tr>
         {rows.map((matter) => (
           <TableRow key={matter.id} {...rowActivation(tableRowClass())}>
@@ -147,6 +154,11 @@ export function CognizanceTable({ rows, tab }: { rows: CognizanceCase[]; tab: Co
             <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
               <Identifier value={matter.caseNumber} label={t("cognizanceTable_caseNumberLabel")} />
             </TableCell>
+            {caseType.shown ? (
+              <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                {caseType.cell(matter.caseNumber)}
+              </TableCell>
+            ) : null}
             <TableCell className={cn(TABLE_CELL, "min-w-48 whitespace-normal")}>
               <CounselCell
                 complainant={counselFor(matter, "complainant").map((counsel) => counsel.name)}

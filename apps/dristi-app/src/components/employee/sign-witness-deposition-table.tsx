@@ -28,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -69,6 +70,7 @@ export function SignWitnessDepositionTable({
   onOpen: (deposition: WitnessDeposition) => void;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((deposition) => deposition.caseNumber));
   const courtText = useCourtText();
   const selectedOnPage = rows.filter((row) => selectedIds.has(row.id)).length;
   const allSelected = rows.length > 0 && selectedOnPage === rows.length;
@@ -99,6 +101,11 @@ export function SignWitnessDepositionTable({
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("signWitnessDepositionTable_caseNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "min-w-40 whitespace-normal")}>
             {t("signWitnessDepositionTable_witnessName")}
           </TableHead>
@@ -116,7 +123,7 @@ export function SignWitnessDepositionTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={6} className="h-2 p-0" />
+          <td colSpan={6 + (caseType.shown ? 1 : 0)} className="h-2 p-0" />
         </tr>
         {rows.map((deposition) => {
           const selected = selectedIds.has(deposition.id);
@@ -168,6 +175,11 @@ export function SignWitnessDepositionTable({
                   label={t("signWitnessDepositionTable_caseNumberLabel")}
                 />
               </TableCell>
+              {caseType.shown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  {caseType.cell(deposition.caseNumber)}
+                </TableCell>
+              ) : null}
               {/* The name carries the fact; the tag labels it, so it recedes to muted
                   the way the `(C)` / `(A)` marks do in the advocates cell beside it.
                   Spoken in full, because "PW1" read aloud is not a sentence. */}

@@ -24,6 +24,7 @@ import { formatDaysWaiting, type RegisterCase } from "@/lib/employee/register-ca
 import { markArrival } from "@/components/employee/use-arrival";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { useCaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -93,6 +94,7 @@ export const REGISTER_CASES_PATH = "/employee/register-cases";
 
 export function RegisterCasesTable({ rows }: { rows: RegisterCase[] }) {
   const t = useTranslations();
+  const caseType = useCaseTypeColumn(rows.map((matter) => matter.filingNumber));
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -103,6 +105,11 @@ export function RegisterCasesTable({ rows }: { rows: RegisterCase[] }) {
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("registerCasesTable_filingNumber")}
           </TableHead>
+          {caseType.shown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {caseType.heading}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "min-w-48 whitespace-normal")}>
             {t("registerCasesTable_advocates")}
           </TableHead>
@@ -117,7 +124,7 @@ export function RegisterCasesTable({ rows }: { rows: RegisterCase[] }) {
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={4} className="h-2 p-0" />
+          <td colSpan={caseType.shown ? 5 : 4} className="h-2 p-0" />
         </tr>
         {/* The row's hover is kept, and `accent` is the transient-hover role — a fill
             that says the thing under the pointer is live. Something is: the cause title
@@ -138,6 +145,11 @@ export function RegisterCasesTable({ rows }: { rows: RegisterCase[] }) {
                 label={t("registerCasesTable_filingNumberLabel")}
               />
             </TableCell>
+            {caseType.shown ? (
+              <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                {caseType.cell(matter.filingNumber)}
+              </TableCell>
+            ) : null}
             <TableCell className={cn(TABLE_CELL, "min-w-48 whitespace-normal")}>
               <CounselCell
                 complainant={counselFor(matter, "complainant").map((counsel) => counsel.name)}

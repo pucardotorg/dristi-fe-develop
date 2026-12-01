@@ -15,7 +15,7 @@
 import { isApiError } from "@/lib/api";
 
 import { caseFilingCopy as copy } from "../content";
-import type { IntakeDocType } from "../types";
+import type { CaseStatus, CaseSummary, IntakeDocType } from "../types";
 import { partyFieldMessage } from "./party-field-errors";
 
 /** Registered case-filing error codes this file branches on (spec §7). */
@@ -384,6 +384,59 @@ export type CaseRead = {
   /** `null` before it is first saved. */
   affidavit: string | null;
 };
+
+/** One row of `GET /cases` (`CaseListItemSerializer`). */
+export type CaseListItem = {
+  case_id: string;
+  case_type: string;
+  status: string;
+  party_title: string | null;
+  cause_of_action_date: string | null;
+  created_at: string;
+  updated_at: string;
+  filed_at: string | null;
+};
+
+const CASE_STATUSES: readonly CaseStatus[] = [
+  "DRAFT_IN_PROGRESS",
+  "PENDING_SIGN",
+  "PENDING_PAYMENT",
+  "UNDER_SCRUTINY",
+  "PENDING_CORRECTION",
+  "PENDING_REGISTRATION",
+  "REGISTERED",
+];
+
+function isCaseStatus(value: unknown): value is CaseStatus {
+  return CASE_STATUSES.some((s) => s === value);
+}
+
+/** The app's case type for a backend one; only cheque bounce has a filing flow. */
+const CASE_TYPES: Record<string, CaseSummary["caseType"]> = { CHEQUE_BOUNCE: "s138" };
+
+/**
+ * A list row as the app shows it, or `null` for one it cannot open: a case type with no
+ * filing flow here, or a status this build does not know.
+ */
+export function toCaseSummary(row: CaseListItem): CaseSummary | null {
+  const caseType = CASE_TYPES[row.case_type];
+  if (!caseType || !isCaseStatus(row.status) || typeof row.case_id !== "string") return null;
+  return {
+    id: row.case_id,
+    caseType,
+    status: row.status,
+    partyTitle: row.party_title?.trim() || null,
+    causeOfActionDate: row.cause_of_action_date || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    filedAt: row.filed_at,
+  };
+}
+
+/** Most recently changed first, the order every cases list reads in. */
+export function newestFirst(a: CaseSummary, b: CaseSummary): number {
+  return b.updatedAt.localeCompare(a.updatedAt);
+}
 
 /** An `evidence_info` body; its keys and value types are the backend's per-type schema. */
 export type EvidenceInfo = Record<string, string | number | boolean>;

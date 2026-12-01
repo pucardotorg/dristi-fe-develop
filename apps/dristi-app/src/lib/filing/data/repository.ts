@@ -16,7 +16,7 @@
  */
 
 import type { EvidenceType } from "../evidence";
-import type { FilingDraft, SigningPackage, StoredFileRef } from "../types";
+import type { CaseStatus, CaseSummary, FilingDraft, SigningPackage, StoredFileRef } from "../types";
 import type { ValidationResult } from "../validation";
 import type {
   AddedParty,
@@ -131,6 +131,11 @@ export interface CaseFilingRepository {
   validateCase(caseId: string, signal?: AbortSignal): Promise<ValidationResult>;
   /** The parties, advocates, mandates, evidence, details and affidavit on the case. */
   getCase(caseId: string): Promise<CaseRead>;
+  /**
+   * The cases the signed-in person started that are in one of `statuses`, most recently
+   * changed first. Every page: a filer's list is short enough to read whole.
+   */
+  listCases(statuses: CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]>;
 
   /* Signing (dristi-be PR 355). */
 

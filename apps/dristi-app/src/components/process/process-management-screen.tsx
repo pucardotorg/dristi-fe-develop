@@ -411,10 +411,13 @@ function ProcessLine({
             pending tasks, and the column headers pin under them (from xl, where the
             table fits without its own sideways scroll), so a long line keeps its
             context. Opaque, so rows never show through. Not on a phone, where the
-            stacked search and Filters would hold half the screen. */}
+            stacked search and Filters would hold half the screen. Its bottom padding is
+            there for the pinned state, so the hairline has air under the toolbar; -mb-4
+            takes the same amount back from the panel's gap, or the two stack into 40px
+            under the toolbar against 16px above it. */}
         <div
           ref={headRef}
-          className="z-20 -mx-6 -mt-6 border-b border-transparent md:sticky md:top-14 max-xl:group-data-stuck/process:border-hairline flex flex-col gap-4 rounded-t-xl bg-card px-6 pt-6 pb-4"
+          className="z-20 -mx-6 -mt-6 -mb-4 border-b border-transparent md:sticky md:top-14 max-xl:group-data-stuck/process:border-hairline flex flex-col gap-4 rounded-t-xl bg-card px-6 pt-6 pb-4"
         >
           <Tabs value={tab} onValueChange={(value) => changeTab(value as ProcessTabId)}>
             {/* On a phone the four tabs need about 390px and get under 280, so they share

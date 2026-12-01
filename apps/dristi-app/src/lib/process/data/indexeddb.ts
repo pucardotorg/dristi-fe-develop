@@ -23,6 +23,7 @@ import {
   sendElectronically,
   signProcesses,
 } from "../process";
+import { buildProcessPdf } from "../document-pdf";
 import {
   FAILS_ON_SEND,
   LASTING_SEND_ERRORS,
@@ -136,6 +137,13 @@ export class IndexedDbProcessRepository implements ProcessRepository {
 
   async listReturnReasons(): Promise<ProcessReturnReasons> {
     return structuredClone(SANDBOX_RETURN_REASONS);
+  }
+
+  async getProcessDocument(id: string): Promise<Blob> {
+    const [wanted] = checkIds([id]);
+    const process = (await this.listProcesses()).find((row) => row.id === wanted);
+    if (!process) throw new Error(`No process ${wanted}.`);
+    return buildProcessPdf(process);
   }
 
   async receiveEnvelopes(ids: string[]): Promise<CourtProcess[]> {

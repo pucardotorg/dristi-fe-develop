@@ -14,8 +14,8 @@
  * **Who acts comes from the seat's roles** (`lib/employee/seat-roles.ts`, court-roles §3):
  * the envelope receiver marks envelopes received, the process signer signs, the
  * dispatcher sends and the reporter records returns. Which process types a signer covers
- * (`RLE-09`) is not in that table: the Magistrate signs warrants, proclamations and
- * attachments, and every other signer the rest.
+ * (`RLE-09`) is not in that table: the Magistrate signs warrants only, and every other
+ * signer the rest (court-roles §3; Anshumanth, 1 Dec).
  *
  * The act functions at the end are pure and run by the sandbox; the backend runs its own.
  */
@@ -31,6 +31,7 @@ import type {
   NoticeKind,
   ProcessChannelId,
   ProcessReturn,
+  ProcessReturnReasons,
   ProcessStatus,
   ProcessTypeId,
 } from "./types";
@@ -75,14 +76,14 @@ export const PROCESS_TYPES: readonly ProcessTypeEntry[] = [
     label: "process_typeProclamation",
     inline: "process_typeInlineProclamation",
     executed: true,
-    magistrateSigns: true,
+    magistrateSigns: false,
   },
   {
     id: "attachment",
     label: "process_typeAttachment",
     inline: "process_typeInlineAttachment",
     executed: true,
-    magistrateSigns: true,
+    magistrateSigns: false,
   },
   {
     id: "custom",
@@ -183,26 +184,15 @@ export function recordedByCourt(process: Pick<CourtProcess, "channel">): boolean
 }
 
 /**
- * Why a process came back negative (`DSP-09`): Kerala's lists, one for warrants and one
- * for every other type (process.md §13.2).
+ * Why a process came back negative (`DSP-09`): the warrant list for a warrant, the other
+ * list for every other type (process.md §13.2). The lists are master data, read through
+ * the repository.
  */
-export const NOT_DELIVERED_REASONS: readonly MessageKey[] = [
-  "process_reasonAddressNotFound",
-  "process_reasonDoorLocked",
-  "process_reasonPersonNotPresent",
-  "process_reasonDeliveryRefused",
-  "process_reasonOther",
-];
-
-export const WARRANT_NOT_EXECUTED_REASONS: readonly MessageKey[] = [
-  "process_reasonAccusedNotFound",
-  "process_reasonShoSoughtTime",
-  "process_reasonAccusedAbsconding",
-  "process_reasonOther",
-];
-
-export function reasonsFor(process: Pick<CourtProcess, "type">): readonly MessageKey[] {
-  return process.type === "warrant" ? WARRANT_NOT_EXECUTED_REASONS : NOT_DELIVERED_REASONS;
+export function reasonsFor(
+  process: Pick<CourtProcess, "type">,
+  lists: ProcessReturnReasons,
+): readonly string[] {
+  return process.type === "warrant" ? lists.warrant : lists.other;
 }
 
 /** The outcome word: Delivered / Not delivered, or Executed / Not executed. */

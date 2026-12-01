@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 
 import {
   actFor,
+  canSign,
+  reasonsFor,
   defaultPill,
   dispatchGroupOf,
   envelopeCaseFor,
@@ -31,7 +33,7 @@ import {
   tabRows,
   visiblePills,
 } from "./process";
-import { seedProcesses } from "./sandbox";
+import { SANDBOX_RETURN_REASONS, seedProcesses } from "./sandbox";
 import type { CourtProcess } from "./types";
 
 const TODAY = "2026-11-22";
@@ -50,10 +52,10 @@ describe("the seat", () => {
     assert.deepEqual(bench.tabs, ["to-sign", "to-send", "returns", "all"]);
   });
 
-  it("gives the Magistrate To sign and All, with only the types it signs", () => {
+  it("gives the Magistrate To sign and All, with warrants only", () => {
     assert.deepEqual(magistrate.tabs, ["to-sign", "all"]);
     const types = new Set(tabRows(line, magistrate, "all").map((process) => process.type));
-    assert.deepEqual([...types].sort(), ["attachment", "proclamation", "warrant"]);
+    assert.deepEqual([...types], ["warrant"]);
     assert.ok(tabRows(line, magistrate, "to-sign").every((p) => p.status === "to-sign"));
   });
 
@@ -63,10 +65,11 @@ describe("the seat", () => {
     assert.equal(tabRows(line, postOfficer, "all").length, 0);
   });
 
-  it("keeps warrants out of the bench clerk's signing", () => {
+  it("keeps warrants out of the bench clerk's signing, but not proclamations", () => {
     const ready = pillRows(line, bench, "to-sign", "ready");
     assert.ok(ready.length > 0);
     assert.ok(ready.every((process) => process.type !== "warrant"));
+    assert.ok(canSign(bench, { ...byId("p37"), status: "to-sign" }));
   });
 });
 
@@ -270,6 +273,17 @@ describe("acts", () => {
     assert.equal(byId("p42", next).status, "closed");
     assert.equal(outcome?.on, "2026-11-20");
     assert.equal(outcome?.reason, "process_reasonDoorLocked");
+  });
+
+  it("gives a warrant its own reasons", () => {
+    assert.equal(
+      reasonsFor({ type: "warrant" }, SANDBOX_RETURN_REASONS),
+      SANDBOX_RETURN_REASONS.warrant,
+    );
+    assert.equal(
+      reasonsFor({ type: "summons" }, SANDBOX_RETURN_REASONS),
+      SANDBOX_RETURN_REASONS.other,
+    );
   });
 
   it("needs a reason for a negative return", () => {

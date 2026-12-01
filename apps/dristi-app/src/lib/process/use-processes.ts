@@ -20,6 +20,12 @@ export type ProcessLoad =
   | { state: "not-connected" }
   | { state: "failed"; error: unknown };
 
+/**
+ * Fired on the window after any act changes the line, so other readers in this tab (the
+ * rail's count) read it again. Another tab does not hear it; it reads on its next load.
+ */
+export const PROCESSES_CHANGED = "dristi:processes-changed";
+
 /** The return form's reasons, loaded apart so the line never waits on them. */
 export type ReturnReasonsLoad =
   | { state: "loading" }
@@ -92,10 +98,11 @@ export function useProcesses(): {
     setAttempt((count) => count + 1);
   }, []);
 
-  /** Put the stored rows back into the line, in place. */
+  /** Put the stored rows back into the line, in place, and tell the rail. */
   const merge = React.useCallback((stored: CourtProcess[]) => {
     const byId = new Map(stored.map((process) => [process.id, process]));
     setRows((current) => current.map((process) => byId.get(process.id) ?? process));
+    window.dispatchEvent(new Event(PROCESSES_CHANGED));
   }, []);
 
   const acts = React.useMemo<ProcessActs>(

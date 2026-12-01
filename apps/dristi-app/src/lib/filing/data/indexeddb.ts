@@ -58,6 +58,7 @@ import {
   type AddressRead,
   type CaseDocumentMeta,
   type CaseDocumentPatch,
+  type CaseDocumentRead,
   type CaseDocumentType,
   type CaseRead,
   type ContactLists,
@@ -207,6 +208,9 @@ export type SandboxDocument = {
   case_evidence_id: string | null;
   is_digital: boolean | null;
   display_name: string | null;
+  /** Missing on documents stored before the sandbox kept them. */
+  file_name?: string;
+  file_size?: number;
 };
 
 /** One case as the sandbox stores it. */
@@ -585,7 +589,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
   async uploadDocument(
     caseId: string,
     file: Blob,
-    _fileName: string,
+    fileName: string,
     documentType: CaseDocumentType,
     meta: CaseDocumentMeta = {},
   ): Promise<UploadedCaseDocument> {
@@ -600,6 +604,8 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         case_evidence_id: meta.caseEvidenceId ?? null,
         is_digital: meta.isDigital ?? null,
         display_name: meta.displayName?.trim() || null,
+        file_name: fileName,
+        file_size: file.size,
       };
       c.documents.push(doc);
       await this.save(c);
@@ -641,6 +647,16 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       }
       await this.save(c);
     });
+  }
+
+  async listDocuments(caseId: string): Promise<CaseDocumentRead[]> {
+    const c = await this.forRead(caseId);
+    return c.documents.map((d) => ({
+      ...d,
+      // Uploaded before the sandbox kept them: a name the list can still show.
+      file_name: d.file_name ?? "Document",
+      file_size: d.file_size ?? 0,
+    }));
   }
 
   async addParty(

@@ -16,6 +16,7 @@
  *                                                            case_evidence_id?
  *   updateDocument      PATCH  /case-documents/{case_document_id}  link and details
  *   deleteDocument      DELETE /case-documents/{case_document_id}
+ *   listDocuments       GET    /cases/{id}/documents        → the case's documents, paged
  *   addParty            POST   /cases/{id}/complainants | /accused | /witnesses
  *   updateParticipant   PATCH  /case-participants/{case_participant_id}
  *   removeParticipant   DELETE /case-participants/{case_participant_id}
@@ -61,6 +62,7 @@ import type {
   AddedPoaHolder,
   CaseDocumentMeta,
   CaseDocumentPatch,
+  CaseDocumentRead,
   CaseDocumentType,
   CaseListItem,
   CaseRead,
@@ -187,6 +189,25 @@ export function createCaseFilingApi(client: ApiClient = api) {
     /** Remove a document from the case. The stored file itself is kept by the backend. */
     async deleteDocument(caseDocumentId: string): Promise<void> {
       await client.delete(`case-documents/${encodeURIComponent(caseDocumentId)}`);
+    },
+
+    /** Every document on the case, every page. */
+    async listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]> {
+      const documents: CaseDocumentRead[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        const body = await client.get<Page<CaseDocumentRead>>(
+          `cases/${encodeURIComponent(caseId)}/documents?page=${page}`,
+          { signal },
+        );
+        if (!Array.isArray(body?.results)) throw unexpected("case documents");
+        documents.push(
+          ...body.results.filter(
+            (d) => typeof d?.case_document_id === "string" && typeof d.document_type === "string",
+          ),
+        );
+        if (!body.next) break;
+      }
+      return documents;
     },
 
     /** Add a complainant, an accused or a witness (creating the case on its first save). */

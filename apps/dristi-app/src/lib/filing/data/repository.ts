@@ -23,6 +23,7 @@ import type {
   AddedPoaHolder,
   CaseDocumentMeta,
   CaseDocumentPatch,
+  CaseDocumentRead,
   CaseDocumentType,
   CaseRead,
   EvidenceInfo,
@@ -82,6 +83,8 @@ export interface CaseFilingRepository {
   updateDocument(caseDocumentId: string, patch: CaseDocumentPatch): Promise<void>;
   /** Take a document off the case. */
   deleteDocument(caseDocumentId: string): Promise<void>;
+  /** Every document on the case, with its file's name and size and what it is linked to. */
+  listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]>;
 
   /** Add a complainant, an accused or a witness (creating the case on its first save). */
   addParty(caseId: string, role: PartyRole, party: PartyInput | WitnessInput): Promise<AddedParty>;

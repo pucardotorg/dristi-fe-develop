@@ -8,6 +8,12 @@ import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { RESOLVE_IN_PLACE } from "@/components/chrome/motion";
 import { StatusLine } from "@/components/feedback";
 import { ProcessOutcome } from "@/components/process/process-outcome";
+import {
+  SignStepBody,
+  useSignGo,
+  useSignStepCopy,
+  useSignSteps,
+} from "@/components/process/process-sign-steps";
 import { useActQuestion, type ProcessSay } from "@/components/process/use-act-copy";
 import { ProcessFactsRail, ProcessPaperPane } from "@/components/process/process-viewer";
 import {
@@ -403,7 +409,56 @@ function ConfirmBody({
   const t = useTranslations();
   const ask = useActQuestion();
   const [working, setWorking] = React.useState(false);
+  /* Signing goes on from the question to the e-sign before the act runs. */
+  const [signing, setSigning] = React.useState(false);
+  const steps = useSignSteps(stage.targets.length);
+  const copyOf = useSignStepCopy();
+  const goOf = useSignGo();
+  const id = React.useId();
   const question = ask(stage.kind, stage.targets, seat);
+
+  async function run() {
+    setWorking(true);
+    await onGo();
+  }
+
+  if (signing) {
+    const copy = copyOf(steps.step, question.title);
+    const go = goOf(steps.step);
+    return (
+      <>
+        <DialogHeader className={RESOLVE_IN_PLACE}>
+          <DialogTitle>{copy.title}</DialogTitle>
+          {copy.line ? (
+            <DialogDescription className="text-body">{copy.line}</DialogDescription>
+          ) : null}
+        </DialogHeader>
+        <DialogBody>
+          <SignStepBody steps={steps} id={id} />
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            disabled={working}
+            onClick={() =>
+              /* Back steps out of an instrument to the choice, where there was one. */
+              steps.step !== "method" && stage.targets.length === 1
+                ? steps.setStep("method")
+                : setSigning(false)
+            }
+          >
+            {t("processConfirm_back")}
+          </Button>
+          {go ? (
+            <Button autoFocus disabled={!steps.ready || working} onClick={() => void run()}>
+              {go}
+            </Button>
+          ) : null}
+        </DialogFooter>
+      </>
+    );
+  }
+
   return (
     <>
       <DialogHeader className={RESOLVE_IN_PLACE}>
@@ -416,10 +471,7 @@ function ConfirmBody({
         </Button>
         <Button
           disabled={working}
-          onClick={async () => {
-            setWorking(true);
-            await onGo();
-          }}
+          onClick={() => (stage.kind === "sign" ? setSigning(true) : void run())}
         >
           {question.go}
         </Button>

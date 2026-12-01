@@ -104,8 +104,10 @@ export function ProcessReturnsForm({
     onChange({ ...state, marks: { ...state.marks, [id]: { ...state.marks[id], ...patch } } });
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-col">
+      {/* The shared date and the fill-the-rest act set every cover below, so a hairline
+          keeps them apart from the first cover's own facts. */}
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-hairline pb-4">
         <ReturnedOn
           id="returns-on"
           label={t("processReturns_returnedOn")}
@@ -184,19 +186,18 @@ function ReturnRow({
   const value = mark.delivered === true ? "yes" : mark.delivered === false ? "no" : "";
 
   return (
-    <li className="flex flex-col gap-3 border-b border-hairline py-4 first:pt-0 last:border-b-0">
+    <li className="flex flex-col gap-3 border-b border-hairline py-4 last:border-b-0 last:pb-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-0.5 text-body-compact">
           <span className="flex flex-wrap items-baseline gap-x-2">
             <strong className="font-semibold">{type}</strong>
             <Identifier value={process.caseNumber} label={t("processReturns_caseNumber")} />
           </span>
-          <span className="text-muted-foreground">{process.caseName}</span>
+          {/* Two lines: which paper, then whose case and how it went. The day it was
+              sent is left out: every cover here was sent, and the clerk matches the
+              envelope by case number. */}
           <span className="text-muted-foreground tabular-nums">
-            {t(processChannelLabel(process.channel))}
-            {process.sentOn
-              ? ` · ${t("processReturns_sentOn", { day: formatShortDay(process.sentOn) })}`
-              : ""}
+            {process.caseName} · {t(processChannelLabel(process.channel))}
             {!one && mark.on && mark.on !== formOn
               ? ` · ${t("processReturns_returnedOnDay", { day: formatShortDay(mark.on) })}`
               : ""}
@@ -268,8 +269,10 @@ function ReturnRow({
         </Button>
       </div>
 
+      {/* Opened only by choice, so nothing in it is marked optional. The date and the
+          file share a line; the note takes the width under them. */}
       {mark.more ? (
-        <div className="flex flex-col gap-3 rounded-lg bg-surface-sunken p-4">
+        <div className="grid gap-4 rounded-lg bg-surface-sunken p-4 sm:grid-cols-2">
           {one ? null : (
             <ReturnedOn
               id={`returned-${process.id}`}
@@ -279,26 +282,9 @@ function ReturnRow({
               onChange={(on) => onMark({ on })}
             />
           )}
-          <Field>
-            <FieldLabel htmlFor={commentId}>
-              {t("processReturns_comment")}{" "}
-              <span className="font-normal text-muted-foreground">
-                {t("processReturns_optional")}
-              </span>
-            </FieldLabel>
-            <Textarea
-              id={commentId}
-              rows={2}
-              value={mark.comment}
-              onChange={(event) => onMark({ comment: event.target.value })}
-            />
-          </Field>
           <div className="flex flex-col gap-2">
             <span className="text-body-compact font-medium">
-              {t("processReturns_supportingFile")}{" "}
-              <span className="font-normal text-muted-foreground">
-                {t("processReturns_optional")}
-              </span>
+              {t("processReturns_supportingFile")}
             </span>
             {mark.fileName ? (
               <span className="flex items-center gap-2 text-body-compact">
@@ -336,6 +322,15 @@ function ReturnRow({
               }}
             />
           </div>
+          <Field className="sm:col-span-2">
+            <FieldLabel htmlFor={commentId}>{t("processReturns_comment")}</FieldLabel>
+            <Textarea
+              id={commentId}
+              rows={2}
+              value={mark.comment}
+              onChange={(event) => onMark({ comment: event.target.value })}
+            />
+          </Field>
         </div>
       ) : null}
     </li>

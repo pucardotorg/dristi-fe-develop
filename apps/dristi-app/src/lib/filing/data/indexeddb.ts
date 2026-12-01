@@ -28,10 +28,20 @@ import { getAuthService } from "@/lib/auth";
 
 import { migrateDraft } from "../blank";
 import type { EvidenceType } from "../evidence";
-import type { FilingDraft, PackagePlaceholder, PackageSignatory, SigningPackage } from "../types";
+import { JURISDICTION_SECTION } from "../case-details-read";
+import { sameMobile } from "../selectors";
+import type {
+  CaseStatus,
+  CaseSummary,
+  FilingDraft,
+  PackagePlaceholder,
+  PackageSignatory,
+  SigningPackage,
+} from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
 import {
   ADVOCATE_SEARCH_MIN_LENGTH,
+  newestFirst,
   type AddedParty,
   type AddedPoaHolder,
   type AddressInput,
@@ -182,6 +192,14 @@ export type SandboxCase = {
   signingRound?: number;
   /** The open signing package, while frozen. */
   signing?: SigningPackage | null;
+  /**
+   * The mobile number of the account that started it, which is whose list it is on.
+   * Missing on cases stored before the list: they show for every account.
+   */
+  createdBy?: string;
+  /** ISO times; missing on cases stored before the list, which then sort last. */
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 /** The sample PDF the sandbox shows for every complaint: no PDF is rendered here. */
@@ -404,6 +422,34 @@ function emptyCase(caseId: string): SandboxCase {
   };
 }
 
+/** The party name of the first participant in a role: the institution's, when there is one. */
+function firstPartyName(c: SandboxCase, role: ParticipantRole): string {
+  const first = c.participants
+    .filter((p) => p.role === role)
+    .sort((a, b) => a.ordinal - b.ordinal)[0];
+  return (first?.institution?.entity_name || first?.name_at_filing || "").trim();
+}
+
+/** A sandbox case as the cases list shows it, built the way `CaseListItemSerializer` is. */
+function sandboxSummary(c: SandboxCase): CaseSummary {
+  const complainant = firstPartyName(c, "COMPLAINANT");
+  const accused = firstPartyName(c, "ACCUSED");
+  const cause = c.details[JURISDICTION_SECTION]?.cause_of_action_date;
+  // Cases stored before the list have no times; the epoch sorts them last.
+  const updatedAt = c.updatedAt ?? c.createdAt ?? new Date(0).toISOString();
+  return {
+    id: c.caseId,
+    caseType: "s138",
+    status: c.status ?? "DRAFT_IN_PROGRESS",
+    partyTitle: complainant && accused ? `${complainant} vs ${accused}` : null,
+    causeOfActionDate: typeof cause === "string" && cause ? cause : null,
+    createdAt: c.createdAt ?? updatedAt,
+    updatedAt,
+    // The sandbox's cases never leave signing, so none has been filed.
+    filedAt: null,
+  };
+}
+
 /* ─────────────────────────────────── The sandbox ────────────────────────────────── */
 
 export class SandboxCaseFiling implements CaseFilingRepository {
@@ -419,6 +465,12 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     const run = this.queue.then(work);
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /** Write a changed case, stamped as changed now, as the backend's `updated_at` is. */
+  private async save(c: SandboxCase): Promise<void> {
+    c.updatedAt = new Date().toISOString();
+    await this.store.put(c);
   }
 
   /** A case for a save: the draft session must exist; the first save creates the case. */
@@ -467,11 +519,32 @@ export class SandboxCaseFiling implements CaseFilingRepository {
   }
 
   async startDraft(): Promise<{ caseId: string }> {
+    const account = await this.account().catch(() => null);
     return this.serial(async () => {
       const caseId = newId();
-      await this.store.put(emptyCase(caseId));
+      const now = new Date().toISOString();
+      await this.store.put({
+        ...emptyCase(caseId),
+        createdBy: account?.mobile || undefined,
+        createdAt: now,
+        updatedAt: now,
+      });
       return { caseId };
     });
+  }
+
+  async listCases(statuses: CaseStatus[]): Promise<CaseSummary[]> {
+    const account = await this.account().catch(() => null);
+    const wanted = new Set(statuses);
+    return (await this.store.list())
+      .filter(
+        (c) =>
+          c.created &&
+          (!c.createdBy || !account?.mobile || sameMobile(c.createdBy, account.mobile)),
+      )
+      .map(sandboxSummary)
+      .filter((s) => !wanted.size || wanted.has(s.status))
+      .sort(newestFirst);
   }
 
   async uploadDocument(
@@ -494,7 +567,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         display_name: meta.displayName?.trim() || null,
       };
       c.documents.push(doc);
-      await this.store.put(c);
+      await this.save(c);
       return { caseId, caseDocumentId: doc.case_document_id, documentType };
     });
   }
@@ -518,7 +591,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       if (patch.case_evidence_id !== undefined) doc.case_evidence_id = patch.case_evidence_id;
       if (patch.is_digital !== undefined) doc.is_digital = patch.is_digital;
       if (patch.display_name !== undefined) doc.display_name = patch.display_name?.trim() || null;
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -531,7 +604,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       for (const e of c.evidence) {
         if (e.case_document_id === caseDocumentId) e.case_document_id = null;
       }
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -577,7 +650,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       const ordinal = nextOrdinal(c.participants.filter((p) => p.role === roleName));
       const p = participantRead(input, roleName, ordinal, account, shared);
       c.participants.push(p);
-      await this.store.put(c);
+      await this.save(c);
       return { participantId: p.case_participant_id, institutionId: p.institution_id };
     });
   }
@@ -653,7 +726,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         p.witness.additional_details = structuredClone(patch.additional_details);
       }
       p.updated_at = new Date().toISOString();
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -665,7 +738,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       const gone = c.participants.find((p) => p.case_participant_id === caseParticipantId);
       if (!gone) throw notFound("participant");
       this.dropParticipant(c, gone);
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -722,7 +795,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         client_participant_id: id,
       }));
       c.representations.push(...rows);
-      await this.store.put(c);
+      await this.save(c);
       return rows.map((r) => r.representation_id);
     });
   }
@@ -733,7 +806,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         c.representations.some((r) => r.representation_id === representationId);
       const c = await this.owner("representation", holds);
       c.representations = c.representations.filter((r) => r.representation_id !== representationId);
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -756,7 +829,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       }));
       c.participants.push(p);
       c.poaMandates.push(...mandates);
-      await this.store.put(c);
+      await this.save(c);
       return {
         participantId: p.case_participant_id,
         mandateIds: mandates.map((m) => m.poa_mandate_id),
@@ -775,7 +848,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       if (holder && !c.poaMandates.some((m) => m.poa_participant_id === holderId)) {
         this.dropParticipant(c, holder);
       }
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -798,7 +871,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         evidence_info: structuredClone(input.evidenceInfo),
       };
       c.evidence.push(row);
-      await this.store.put(c);
+      await this.save(c);
       return {
         caseEvidenceId: row.case_evidence_id,
         evidenceType: row.evidence_type,
@@ -818,7 +891,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       this.checkEvidenceDocument(c, patch.caseDocumentId);
       if (patch.evidenceInfo !== undefined) row.evidence_info = structuredClone(patch.evidenceInfo);
       if (patch.caseDocumentId !== undefined) row.case_document_id = patch.caseDocumentId;
-      await this.store.put(c);
+      await this.save(c);
       return { caseEvidenceId, evidenceType: row.evidence_type, ordinal: row.ordinal };
     });
   }
@@ -830,7 +903,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       for (const d of c.documents) {
         if (d.case_evidence_id === caseEvidenceId) d.case_evidence_id = null;
       }
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -838,7 +911,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     return this.serial(async () => {
       const c = await this.forSave(caseId);
       c.details[section] = structuredClone(data);
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -847,7 +920,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       if (!hasVisibleText(affidavit)) throw refused(400, "The affidavit is empty.");
       const c = await this.forSave(caseId);
       c.affidavit = affidavit;
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -888,7 +961,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       c.status = "PENDING_SIGN";
       c.signingRound = (c.signingRound ?? 0) + 1;
       c.signing = null;
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -907,7 +980,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       }
       if (!c.signing) {
         c.signing = signingPackageFor(c);
-        await this.store.put(c);
+        await this.save(c);
       }
       return structuredClone(c.signing);
     });
@@ -930,7 +1003,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       // Each signature is made on top of the last: the next signer signs this copy.
       pkg.currentFileId = signedFileId;
       if (pkg.signatories.every((s) => s.hasSigned)) pkg.status = "COMPLETE";
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -943,7 +1016,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       if (!reason.trim()) throw refused(400, "Say why the case goes back to draft.");
       c.status = "DRAFT_IN_PROGRESS";
       c.signing = null;
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 

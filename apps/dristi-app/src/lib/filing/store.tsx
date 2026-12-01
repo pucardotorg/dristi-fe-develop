@@ -16,6 +16,7 @@ import { usePathname } from "next/navigation";
 import { buildDocumentGroups, syncIntakeCounts } from "./blank";
 import { deleteDraftWithFiles, getRepository, setActiveRepository } from "./data";
 import type { FilingRepository } from "./data";
+import { draftFromCase } from "./open-from-case";
 import { sectionOpened } from "./selectors";
 import { FILING_STEPS, stepFromPathname, stepHref, WALK_ORDER } from "./steps";
 import type { FilingDraft, StepId } from "./types";
@@ -135,6 +136,9 @@ export function FilingProvider({
     let cancelled = false;
     repo()
       .getDraft(draftId)
+      // No copy in this browser: a case from the backend list opens from the case. A host
+      // with its own repository (bulk) holds every draft it opens.
+      .then((d) => d ?? (repository ? null : draftFromCase(draftId)))
       .then((d) => {
         if (cancelled) return;
         if (d) {
@@ -154,7 +158,7 @@ export function FilingProvider({
     return () => {
       cancelled = true;
     };
-  }, [draftId, setState, court, repo]);
+  }, [draftId, setState, court, repo, repository]);
 
   const write = React.useCallback(async () => {
     const d = draftRef.current;

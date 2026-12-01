@@ -107,6 +107,7 @@ import {
 import { companionLabel, orderTypeLabel, orderTypeOf } from "@/lib/employee/order-type";
 import { cn } from "@/lib/utils";
 import { ConfirmMark, IrreversibleNote, notify } from "@/components/feedback";
+import { CaseTypeAfterCaseNumber } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -144,7 +145,10 @@ export function OrderEditorHeader({
             <p key={fact.label} className="flex min-w-0 items-baseline gap-2 text-body-compact">
               <span className="text-muted-foreground">{fact.label}</span>
               {fact.identifier ? (
-                <Identifier value={fact.value} label={fact.label.toLowerCase()} />
+                <span>
+                  <Identifier value={fact.value} label={fact.label.toLowerCase()} />
+                  {fact.caseNumber ? <CaseTypeAfterCaseNumber caseNumber={fact.value} /> : null}
+                </span>
               ) : (
                 <span className="tabular-nums">{fact.value}</span>
               )}

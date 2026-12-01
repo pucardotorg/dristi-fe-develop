@@ -150,12 +150,12 @@ export function subjectTrail(subject: OrderSubject): OrderCrumb[] {
  */
 export function subjectFacts(
   subject: OrderSubject,
-): { label: string; value: string; identifier?: boolean }[] {
+): { label: string; value: string; identifier?: boolean; caseNumber?: boolean }[] {
   if (subject.kind === "hearing") {
     const { hearing } = subject;
     return [
       { label: "Item", value: String(hearing.item) },
-      { label: "Case", value: hearing.caseNumber, identifier: true },
+      { label: "Case", value: hearing.caseNumber, identifier: true, caseNumber: true },
       { label: "Purpose", value: courtHearingPurposeLabel(hearing.purpose) },
     ];
   }
@@ -165,7 +165,7 @@ export function subjectFacts(
        opens on the item number for the same reason. It is a fact of the order rather
        than a second title: the heading names the cause, as the sibling screen's does. */
     { label: "Act", value: COGNIZANCE_ACTS[act].label },
-    { label: "Case", value: matter.caseNumber, identifier: true },
+    { label: "Case", value: matter.caseNumber, identifier: true, caseNumber: true },
     { label: "Filing", value: matter.filingNumber, identifier: true },
     {
       label: "Filed",

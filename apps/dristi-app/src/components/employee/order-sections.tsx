@@ -31,6 +31,8 @@ export type ComposerFact = {
   label: string;
   value: string;
   identifier?: boolean;
+  /** The case number: the case type follows it (impact tracker §3). */
+  caseNumber?: boolean;
 };
 
 /** The hearing's roll, when the order belongs to a hearing (`ATT-01`–`ATT-05`). */

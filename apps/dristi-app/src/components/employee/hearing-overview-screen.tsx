@@ -43,6 +43,7 @@ import {
   hearingCaseExtras,
   type HearingCaseExtras,
 } from "@/lib/employee/hearing-overview";
+import { CaseTypeAfterCaseNumber } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -242,6 +243,7 @@ export function HearingOverviewCaption({ hearing }: { hearing: CourtHearing }) {
         span: (chunks) => <span className="tabular-nums">{chunks}</span>,
       })}
       <Identifier value={hearing.caseNumber} label={t("hearingOverviewScreen_caseNumber")} />
+      <CaseTypeAfterCaseNumber caseNumber={hearing.caseNumber} />
       {" · "}
       {courtHearingPurposeLabel(hearing.purpose)}
     </>

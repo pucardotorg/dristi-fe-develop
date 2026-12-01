@@ -35,6 +35,7 @@ import {
   type ProcessSeat,
 } from "@/lib/process/process";
 import type { CourtProcess, ProcessReturn } from "@/lib/process/types";
+import type { ReturnReasonsLoad } from "@/lib/process/use-processes";
 import { cn } from "@/lib/utils";
 
 /** How the dialog opens: on a row's paper, or on the return form. */
@@ -79,6 +80,7 @@ const ACT_LABEL: Record<Exclude<ProcessActKind, "sign" | "record">, MessageKey> 
 export function ProcessDialog({
   start,
   rows,
+  reasons,
   seat,
   today,
   onClose,
@@ -89,6 +91,7 @@ export function ProcessDialog({
 }: {
   start: ProcessDialogStart | null;
   rows: CourtProcess[];
+  reasons: ReturnReasonsLoad;
   seat: ProcessSeat;
   today: string;
   onClose: () => void;
@@ -151,6 +154,7 @@ export function ProcessDialog({
             <ReturnsBody
               stage={stage}
               rows={rows}
+              reasons={reasons}
               today={today}
               onStage={setStage}
               onClose={onClose}
@@ -295,6 +299,7 @@ function ViewBody({
 function ReturnsBody({
   stage,
   rows,
+  reasons,
   today,
   onStage,
   onClose,
@@ -302,6 +307,7 @@ function ReturnsBody({
 }: {
   stage: { mode: "returns"; state: ReturnsState; failed: boolean };
   rows: CourtProcess[];
+  reasons: ReturnReasonsLoad;
   today: string;
   onStage: (stage: Stage) => void;
   onClose: () => void;
@@ -328,6 +334,7 @@ function ReturnsBody({
         {stage.failed ? <StatusLine tone="error">{t("processReturns_failed")}</StatusLine> : null}
         <ProcessReturnsForm
           list={list}
+          reasons={reasons}
           state={stage.state}
           today={today}
           onChange={(state) => onStage({ ...stage, state, failed: false })}

@@ -39,6 +39,9 @@ in orientation docs until PUCAR confirms them.
     (type-and-Enter, and ticking rows).
   - **Delivery words**: process.md says Delivered / Not delivered; warrants, proclamations
     and attachments use Executed / Not executed. The screen uses both by type.
+  - **Fee due pill.** process.md §15 lists a view of processes waiting for their court fee
+    as a future enhancement; the screen has it now as its own pill under To sign, with no
+    act. A process owing both envelope and fee sits under Envelope due only.
   - **The process fee** column shows wherever a fee is recorded; states with no fee
     (Gujarat, Punjab & Haryana) need the backend to say so before the column can hide.
 

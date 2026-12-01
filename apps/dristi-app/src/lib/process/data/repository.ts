@@ -11,11 +11,18 @@
  * id: the backend knows who is asking, and what their seat may do.
  */
 
-import type { CourtProcess, ProcessReturn, ProcessSendResult } from "../types";
+import type {
+  CourtProcess,
+  ProcessReturn,
+  ProcessReturnReasons,
+  ProcessSendResult,
+} from "../types";
 
 export interface ProcessRepository {
   /** Every process this court has issued, in any state. */
   listProcesses(): Promise<CourtProcess[]>;
+  /** The reasons a return may give for not delivered or not executed (`DSP-09`, §13.2). */
+  listReturnReasons(): Promise<ProcessReturnReasons>;
   /** Mark the parties' envelopes received (`STP-02`). Returns the processes as stored. */
   receiveEnvelopes(ids: string[]): Promise<CourtProcess[]>;
   /** Sign processes that are ready. Signing never sends (A3). Returns them as stored. */

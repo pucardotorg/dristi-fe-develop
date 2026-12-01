@@ -123,7 +123,7 @@ function ProcessRowsTable({
       {/* From xl the headers pin under the screen's pinned tabs and toolbar
           (`--process-head`, set by the screen); below it the table scrolls sideways
           in its own container, where a pinned header cannot follow the page. */}
-      <TableHeader className="xl:[&_th]:sticky xl:[&_th]:top-[calc(3.5rem+var(--process-head,0px))] xl:[&_th]:z-10">
+      <TableHeader className="xl:[&_th]:sticky xl:[&_th]:top-[calc(3.5rem+var(--process-head,0px))] xl:[&_th]:z-10 xl:group-data-stuck/process:[&_th]:shadow-[0_1px_0_var(--color-hairline)]">
         <TableRow className={TABLE_HEAD_ROW}>
           {selectable ? (
             <TableHead className={cn(TABLE_HEAD, "w-12")}>

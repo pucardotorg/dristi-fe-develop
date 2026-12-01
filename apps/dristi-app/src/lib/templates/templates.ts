@@ -20,6 +20,28 @@ export function templatesIn(list: readonly Template[], place: TemplatePlace): Te
   return list.filter((template) => template.place === place);
 }
 
+/**
+ * One list for several places, without tabs (Abhiram, 2026-12-01): grouped by place in the
+ * order given, each place's templates in their own order.
+ */
+/**
+ * The places a list shows once filtered by “Used in” (owner, 2026-12-01): the ones picked,
+ * in the list's own order; nothing picked shows them all.
+ */
+export function placesShown(
+  places: readonly TemplatePlace[],
+  picked: readonly TemplatePlace[],
+): TemplatePlace[] {
+  return picked.length === 0 ? [...places] : places.filter((place) => picked.includes(place));
+}
+
+export function templatesInPlaces(
+  list: readonly Template[],
+  places: readonly TemplatePlace[],
+): Template[] {
+  return places.flatMap((place) => templatesIn(list, place));
+}
+
 /** A template is offered only in a case whose type is in its scope (TMP-12). */
 export function fitsCaseType(
   template: Template,

@@ -67,7 +67,7 @@ export function OrderTemplatesDialog({
   onOpenChange: (open: boolean) => void;
   /** Put this one in the text and go back to it. */
   onInsert: (template: Template) => void;
-  /** The tab it opens on: Statements when opened from Record statements. */
+  /** The place it inserts into, and lists: Statements when opened from Record statements. */
   initialPlace?: TemplatePlace;
 }) {
   const t = useTranslations();
@@ -84,7 +84,6 @@ export function OrderTemplatesDialog({
       >
         <TemplatesPanel
           places={["order", "statement"]}
-          initialPlace={initialPlace}
           insert={{ place: initialPlace, onInsert }}
           frame={(body, newButton) => (
             <>
@@ -103,12 +102,12 @@ export function OrderTemplatesDialog({
   );
 }
 
-/** A press inside the list's editor panel or its delete question. */
+/** A press inside the list's editor window or its delete question. */
 function isOverlayOfList(target: EventTarget | null): boolean {
   return (
     target instanceof Element &&
     target.closest(
-      '[data-slot="sheet-content"], [data-slot="sheet-overlay"], [data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"]',
+      '[data-slot="dialog-content"], [data-slot="dialog-overlay"], [data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"]',
     ) !== null
   );
 }

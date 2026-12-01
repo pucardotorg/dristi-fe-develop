@@ -7,7 +7,7 @@ import { TemplatesPanel } from "./templates-panel";
 
 /**
  * Settings › Templates: the section's name and “New … template” in the card's header;
- * the search, the tabs and the table in its body.
+ * the search and the table in its body.
  */
 export function TemplatesSettingsSection({ places }: { places: readonly TemplatePlace[] }) {
   return (

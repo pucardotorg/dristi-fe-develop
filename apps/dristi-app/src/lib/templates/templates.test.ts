@@ -7,6 +7,8 @@ import {
   searchTemplates,
   templateNameTaken,
   templatesIn,
+  templatesInPlaces,
+  placesShown,
   templatePreview,
   templateText,
 } from "./templates";
@@ -41,6 +43,24 @@ describe("templates", () => {
     );
     assert.deepEqual(
       templatesIn(LIST, "additional-details").map((t) => t.id),
+      ["d"],
+    );
+  });
+
+  it("filters by Used in: the places picked, in list order; none picked shows all", () => {
+    const all = ["order", "statement"] as const;
+    assert.deepEqual(placesShown(all, []), ["order", "statement"]);
+    assert.deepEqual(placesShown(all, ["statement"]), ["statement"]);
+    assert.deepEqual(placesShown(all, ["statement", "order"]), ["order", "statement"]);
+  });
+
+  it("lists several places as one list, place by place in the order asked", () => {
+    assert.deepEqual(
+      templatesInPlaces(LIST, ["statement", "order"]).map((t) => t.id),
+      ["c", "a", "b"],
+    );
+    assert.deepEqual(
+      templatesInPlaces(LIST, ["additional-details"]).map((t) => t.id),
       ["d"],
     );
   });

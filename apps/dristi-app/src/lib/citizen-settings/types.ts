@@ -92,3 +92,18 @@ export type CitizenAccountSettings = {
   emailUpdates: boolean;
   reports: readonly ProblemReport[];
 };
+
+/**
+ * An advocate's office the signed-in person works in, and the access that advocate gave
+ * (office-management PRD: a person can be in several offices, OFC-09; one kind of access
+ * each, OFC-24).
+ */
+export type OfficeMembership = {
+  advocateName: string;
+  /** All of the advocate's cases, now and later, or only the ones picked. */
+  access: "all" | "specific";
+  /** Specific cases only: how many. */
+  caseCount?: number;
+  /** When they were added, `YYYY-MM-DD`. */
+  since: string;
+};

@@ -11,9 +11,11 @@
 
 import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from "idb";
 
+import { SELF } from "@/lib/access/content";
+
 import { EMPTY_CITIZEN_ACCOUNT_SETTINGS, SANDBOX_ACCOUNT } from "../account";
 import { parseCitizenAccountSettings } from "../parse";
-import type { CitizenAccountSettings } from "../types";
+import type { CitizenAccountSettings, OfficeMembership } from "../types";
 import type { CitizenSettingsRepository } from "./repository";
 
 interface CitizenSettingsDb extends DBSchema {
@@ -78,6 +80,15 @@ export class IndexedDbCitizenSettingsRepository implements CitizenSettingsReposi
   async saveSettings(settings: CitizenAccountSettings): Promise<void> {
     // Keep only what has the shape the app reads, as the backend would refuse the rest.
     await (await db()).put("accounts", parseCitizenAccountSettings(settings), this.account);
+  }
+
+  /*
+   * The demo clerk works in the demo advocate's office on all her cases (the People
+   * fixtures). Only the clerk's Settings ask, so it does not depend on `viewAs`, which may
+   * not have answered yet when the section loads.
+   */
+  async listOffices(): Promise<OfficeMembership[]> {
+    return [{ advocateName: SELF.name, access: "all", since: "2026-08-12" }];
   }
 
   async viewAs(account: string): Promise<void> {

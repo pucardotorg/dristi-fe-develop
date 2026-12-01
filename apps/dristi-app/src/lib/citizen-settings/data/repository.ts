@@ -11,7 +11,7 @@
  * id: the backend knows who is asking.
  */
 
-import type { CitizenAccountSettings } from "../types";
+import type { CitizenAccountSettings, OfficeMembership } from "../types";
 
 export interface CitizenSettingsRepository {
   /** The signed-in account's Settings; the empty defaults for an account that saved none. */
@@ -19,6 +19,9 @@ export interface CitizenSettingsRepository {
 
   /** Replace the signed-in account's Settings with these. */
   saveSettings(settings: CitizenAccountSettings): Promise<void>;
+
+  /** The advocates' offices the signed-in person works in, with the access each gave. */
+  listOffices(): Promise<OfficeMembership[]>;
 
   /**
    * Whose Settings the sandbox answers with: the demo account, the number signed in with,

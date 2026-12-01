@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  actFor,
   defaultPill,
   dispatchGroupOf,
   envelopeCaseFor,
@@ -104,10 +105,19 @@ describe("channels and types", () => {
 });
 
 describe("tabs and pills", () => {
-  it("puts every waiting process, envelope or fee, under Envelope or fee due", () => {
-    const due = pillRows(line, bench, "to-sign", "due");
-    assert.ok(due.some((process) => process.feeDue && !process.envelopeDue));
-    assert.ok(due.every((process) => process.status === "waiting"));
+  it("splits waiting processes into Envelope due and Fee due", () => {
+    const envelope = pillRows(line, bench, "to-sign", "envelope");
+    const fee = pillRows(line, bench, "to-sign", "fee");
+    assert.ok(envelope.length > 0 && fee.length > 0);
+    assert.ok(envelope.every((p) => p.status === "waiting" && p.envelopeDue));
+    assert.ok(fee.every((p) => p.status === "waiting" && !p.envelopeDue && p.feeDue));
+    /* Owing both, a process sits under Envelope due: the envelope is the court's act. */
+    assert.ok(envelope.some((p) => p.feeDue));
+  });
+
+  it("offers no act on Fee due: the fee asks nothing of the court", () => {
+    assert.equal(actFor("to-sign", "fee"), null);
+    assert.equal(actFor("to-sign", "envelope"), "receive");
   });
 
   it("lets only rows with an envelope due be picked", () => {
@@ -142,8 +152,8 @@ describe("tabs and pills", () => {
     assert.equal(tabCount(line, bench, "all"), null);
   });
 
-  it("opens To sign on Envelope or fee due while any are due", () => {
-    assert.equal(defaultPill(line, bench, "to-sign"), "due");
+  it("opens To sign on Envelope due while any are due", () => {
+    assert.equal(defaultPill(line, bench, "to-sign"), "envelope");
     assert.equal(defaultPill(line, magistrate, "to-sign"), "ready");
   });
 
@@ -191,12 +201,12 @@ describe("rows", () => {
 
 describe("search and the envelope pile", () => {
   it("names where a search's matches went", () => {
-    const found = processesElsewhere(line, bench, "to-sign", "due", "1588");
+    const found = processesElsewhere(line, bench, "to-sign", "envelope", "1588");
     assert.deepEqual(found, [{ kind: "pill", pill: "ready", count: 2 }]);
   });
 
   it("commits only on an exact case number", () => {
-    const pool = pillRows(line, bench, "to-sign", "due");
+    const pool = pillRows(line, bench, "to-sign", "envelope");
     assert.equal(envelopeCaseFor(pool, "1702/2026"), "eCC/1702/2026");
     assert.equal(envelopeCaseFor(pool, "eCC/1702/2026"), "eCC/1702/2026");
     assert.equal(envelopeCaseFor(pool, "1702"), "eCC/1702/2026");

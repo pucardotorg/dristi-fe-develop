@@ -197,10 +197,12 @@ function ProcessLine({
   const [chosenPill, setPill] = React.useState<ProcessPillId | null>(() =>
     defaultPill(rows, seat, seat.tabs[0]),
   );
-  /* Envelope or fee due exists only while something is due: once the last envelope is
-     in, the clerk lands on Ready to sign, where those processes went. */
+  /* Envelope due exists only while an envelope is due: once the last one is in, the clerk
+     lands on Ready to sign, where those processes went. */
   const pill =
-    tab === "to-sign" && chosenPill === "due" && pillRows(rows, seat, tab, "due").length === 0
+    tab === "to-sign" &&
+    chosenPill === "envelope" &&
+    pillRows(rows, seat, tab, "envelope").length === 0
       ? "ready"
       : chosenPill;
   const [filters, setFilters] = React.useState<ProcessFilters>(NO_PROCESS_FILTERS);
@@ -226,7 +228,7 @@ function ProcessLine({
   const units = tab === "to-sign" ? signGroups(shown) : shown.map((process) => [process]);
   const chosen = viewRows.filter((process) => selected.has(process.id));
   const act = actFor(tab, pill);
-  const envelopePile = tab === "to-sign" && pill === "due";
+  const envelopePile = tab === "to-sign" && pill === "envelope";
   const filtered = filters.query.trim() !== "" || activeFilterCount(filters) > 0;
 
   function resetWork() {
@@ -261,10 +263,10 @@ function ProcessLine({
     });
   }
 
-  /** Enter in the search, on Envelope or fee due: put this envelope on the pile. */
+  /** Enter in the search, on Envelope due: put this envelope on the pile. */
   function pickEnvelope() {
     const typed = filters.query;
-    const due = pillRows(rows, seat, "to-sign", "due");
+    const due = pillRows(rows, seat, "to-sign", "envelope");
     const caseNumber = envelopeCaseFor(due, typed);
     if (!caseNumber) {
       if (typed.trim() && !due.some((process) => matchesFilters(process, filters))) {
@@ -338,7 +340,7 @@ function ProcessLine({
       ? "sent"
       : tab === "all"
         ? "status"
-        : envelopePile
+        : tab === "to-sign" && pill !== "ready"
           ? "steps"
           : tab === "to-send" && pill === "errored"
             ? "error"
@@ -615,7 +617,8 @@ function emptyKey(tab: ProcessTabId, pill: ProcessPillId | null) {
 }
 
 const PILL_EMPTY = {
-  due: "processScreen_emptyDue",
+  envelope: "processScreen_emptyEnvelope",
+  fee: "processScreen_emptyFee",
   ready: "processScreen_emptyReady",
   post: "processScreen_emptyPost",
   hand: "processScreen_emptyHand",

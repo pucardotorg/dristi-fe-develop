@@ -27,7 +27,6 @@ import { rowActivation, rowOpener, rowOpenerClass } from "@/lib/employee/row-act
 import {
   expiresTonight,
   formatShortDay,
-  needsEnvelope,
   noticeKindLabel,
   processChannelLabel,
   processTypeInline,
@@ -277,30 +276,17 @@ function ProcessRowsTable({
 }
 
 /**
- * What the process still waits on, envelope then fee, in either order (§10.1): what is
- * due reads in the text colour, what is done steps back; then who takes them.
+ * Who takes the steps: the party the clerk tells (process.md §3.1). Under Envelope due a
+ * process that also owes its fee says so, since the envelope alone will not ready it.
  */
 function StepsText({ process }: { process: CourtProcess }) {
   const t = useTranslations();
-  const envelope = !needsEnvelope(process)
-    ? { key: "processTable_noEnvelope" as const, due: false }
-    : process.envelopeDue
-      ? { key: "processTable_envelopeDue" as const, due: true }
-      : { key: "processTable_envelopeReceived" as const, due: false };
-  const fee = process.feeDue
-    ? { key: "processTable_feeNotPaid" as const, due: true }
-    : { key: "processTable_feePaid" as const, due: false };
   return (
     <span className="flex flex-col">
-      {[envelope, fee].map((step) => (
-        <span key={step.key} className={step.due ? "text-foreground" : "text-muted-foreground"}>
-          {t(step.key)}
-        </span>
-      ))}
-      {/* Who the clerk tells: the party directed to take steps (process.md §3.1). */}
-      <span className="text-muted-foreground">
-        {t("processTable_stepsByParty", { party: process.stepsBy })}
-      </span>
+      <span className="text-foreground">{process.stepsBy}</span>
+      {process.envelopeDue && process.feeDue ? (
+        <span className="text-muted-foreground">{t("processTable_feeNotPaid")}</span>
+      ) : null}
     </span>
   );
 }

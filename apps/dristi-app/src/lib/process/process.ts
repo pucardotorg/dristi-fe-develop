@@ -418,7 +418,11 @@ export function tabCount(
   tab: ProcessTabId,
 ): number | null {
   if (tab === "all") return null;
-  return tabRows(rows, seat, tab).filter((process) => process.status !== "expired").length;
+  /* Not Expired, and not Fee due: an unpaid fee asks nothing of the court. */
+  return tabRows(rows, seat, tab).filter(
+    (process) =>
+      process.status !== "expired" && !(process.status === "waiting" && !process.envelopeDue),
+  ).length;
 }
 
 /** The pills worth drawing: those holding something, and the one standing chosen. */
@@ -939,16 +943,9 @@ export function returnProblem(entry: Partial<ProcessReturn>): "outcome" | "reaso
   return null;
 }
 
-/** The rail's count: what is waiting on the court, across every tab with work. */
-export function processWorkCount(rows: readonly CourtProcess[]): number {
-  return rows.filter(
-    (process) =>
-      (process.status === "waiting" && process.envelopeDue) ||
-      process.status === "to-sign" ||
-      process.status === "signed" ||
-      process.status === "errored" ||
-      (process.status === "sent" && recordedByCourt(process)),
-  ).length;
+/** The rail's count: this seat's work, the sum of its tabs' counts. */
+export function processWorkCount(rows: readonly CourtProcess[], seat: ProcessSeat): number {
+  return seat.tabs.reduce((sum, tab) => sum + (tabCount(rows, seat, tab) ?? 0), 0);
 }
 
 export type { CourtProcess, ProcessStatus } from "./types";

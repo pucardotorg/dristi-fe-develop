@@ -298,8 +298,17 @@ describe("acts", () => {
     assert.equal(returnProblem({ delivered: true }), null);
   });
 
-  it("counts the rail's work", () => {
-    assert.ok(processWorkCount(line) > 0);
-    assert.equal(processWorkCount(line.filter((p) => p.status === "closed")), 0);
+  it("counts the rail's work for the seat, without fees or expired rows", () => {
+    assert.ok(processWorkCount(line, bench) > 0);
+    assert.ok(processWorkCount(line, magistrate) < processWorkCount(line, bench));
+    assert.equal(
+      processWorkCount(
+        line.filter((p) => p.status === "closed"),
+        bench,
+      ),
+      0,
+    );
+    const feeOnly = line.filter((p) => p.status === "waiting" && !p.envelopeDue);
+    assert.equal(processWorkCount(feeOnly, bench), 0);
   });
 });

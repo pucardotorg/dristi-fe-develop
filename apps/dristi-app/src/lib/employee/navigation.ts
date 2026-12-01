@@ -30,7 +30,7 @@ import { seatHolds, seatsIn } from "./seat-roles";
 import { APPROVE_COPY_QUEUE_COUNT } from "./approve-copy-application";
 import { COGNIZANCE_QUEUE_COUNT, cognizanceCaseById, cognizanceTabCount } from "./cognizance";
 import { type CognizanceLayout, readCognizanceLayout } from "./cognizance-layout";
-import { hearingById, isoDay, TODAYS_HEARING_COUNT } from "./hearings";
+import { hearingById, TODAYS_HEARING_COUNT } from "./hearings";
 import type { CourtNavLayout } from "./nav-layout";
 import { findCaseRecord } from "../cases/party-cases";
 import { courtProfile, type CourtId } from "../court/profiles";
@@ -46,8 +46,6 @@ import { SIGN_BAIL_BOND_QUEUE_COUNT } from "./sign-bail-bonds";
 import { SIGN_EVIDENCE_QUEUE_COUNT } from "./sign-evidence";
 import { SIGN_FORM_QUEUE_COUNT } from "./sign-forms";
 import { SIGN_ORDER_PENDING_COUNT } from "./sign-orders";
-import { processWorkCount } from "@/lib/process/process";
-import { seedProcesses } from "@/lib/process/sandbox";
 import { WITNESS_DEPOSITION_QUEUE_COUNT } from "./sign-witness-deposition";
 import type { CourtRole } from "./content";
 
@@ -404,10 +402,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         label: "Process management",
         icon: SendIcon,
         href: "/employee/sign-process",
-        /* What still needs the court, not the line's whole length. A demo count from the
-           sandbox's seed, like the other rail rows' counts; the screen itself reads the
-           line through its repository. */
-        count: processWorkCount(seedProcesses(isoDay(new Date()))),
+        /* No count here: the rail sets it live from the line (`useProcessWorkCount`). */
       },
       {
         id: "sign-bail-bonds",

@@ -36,9 +36,7 @@ export function CitizenSettingsSignatureAction() {
     <div className="flex items-center gap-2">
       {hasDsc ? (
         <>
-          <Button type="button" onClick={() => setSettingUp(true)}>
-            {t("citizenSettingsSignatureAction_replace")}
-          </Button>
+          {/* Remove on the left, the main action last at the right edge (owner, 2026-12-01). */}
           <Button
             type="button"
             variant="destructive-ghost"
@@ -50,6 +48,9 @@ export function CitizenSettingsSignatureAction() {
             }}
           >
             <Trash2Icon aria-hidden />
+          </Button>
+          <Button type="button" onClick={() => setSettingUp(true)}>
+            {t("citizenSettingsSignatureAction_replace")}
           </Button>
         </>
       ) : (

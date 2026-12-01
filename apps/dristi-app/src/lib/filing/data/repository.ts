@@ -135,7 +135,7 @@ export interface CaseFilingRepository {
    * The cases the signed-in person started that are in one of `statuses`, most recently
    * changed first. Every page: a filer's list is short enough to read whole.
    */
-  listCases(statuses: CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]>;
+  listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]>;
 
   /* Signing (dristi-be PR 355). */
 

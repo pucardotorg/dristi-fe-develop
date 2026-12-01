@@ -533,7 +533,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async listCases(statuses: CaseStatus[]): Promise<CaseSummary[]> {
+  async listCases(statuses: readonly CaseStatus[]): Promise<CaseSummary[]> {
     const account = await this.account().catch(() => null);
     const wanted = new Set(statuses);
     return (await this.store.list())

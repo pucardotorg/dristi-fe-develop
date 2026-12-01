@@ -109,10 +109,17 @@ function ReportForm({ onDone }: { onDone: () => void }) {
         <Input value={caseNumber} onChange={(event) => setCaseNumber(event.target.value)} />
       </Field>
       <Field data-invalid={missingDetails}>
-        <FieldLabel>{t("courtSettingsReportDialog_whatHappened")}</FieldLabel>
-        <Textarea rows={4} value={details} onChange={(event) => setDetails(event.target.value)} />
+        <FieldLabel>{t("courtSettingsReportDialog_describeTheProblem")}</FieldLabel>
+        {/* About six lines: room for what they tried and what went wrong (Abhiram,
+            2026-12-01). The textarea sizes to its content, so `rows` would not hold it. */}
+        <Textarea
+          className="min-h-36"
+          value={details}
+          placeholder={t("courtSettingsReportDialog_whatWereYouTryingToDo")}
+          onChange={(event) => setDetails(event.target.value)}
+        />
         {missingDetails ? (
-          <FieldError>{t("courtSettingsReportDialog_sayWhatHappened")}</FieldError>
+          <FieldError>{t("courtSettingsReportDialog_describeWhatWentWrong")}</FieldError>
         ) : null}
       </Field>
       <DialogFooter>

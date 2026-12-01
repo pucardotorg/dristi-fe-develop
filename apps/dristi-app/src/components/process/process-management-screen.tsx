@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   ClockIcon,
   FileCheck2Icon,
-  ListChecksIcon,
   PlugZapIcon,
   SearchXIcon,
   TriangleAlertIcon,
@@ -21,9 +20,9 @@ import { notify } from "@/components/feedback";
 import { ProcessConfirmDialog } from "@/components/process/process-confirm-dialog";
 import { ProcessDialog, type ProcessDialogStart } from "@/components/process/process-dialog";
 import { ProcessEnvelopeTray } from "@/components/process/process-envelope-tray";
-import { ProcessFooter, type ProcessSay } from "@/components/process/process-footer";
+import { ProcessFooter } from "@/components/process/process-footer";
 import { ProcessTable, type ProcessColumns } from "@/components/process/process-table";
-import { useActResult } from "@/components/process/use-act-copy";
+import { useActResult, type ProcessSay } from "@/components/process/use-act-copy";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -224,13 +223,24 @@ function ProcessLine({
   const [filters, setFilters] = React.useState<ProcessFilters>(NO_PROCESS_FILTERS);
   const [sort, setSort] = React.useState<ProcessSort>(defaultSort(seat.tabs[0]));
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(() => new Set());
-  const [say, setSay] = React.useState<ProcessSay | null>(null);
   const [confirming, setConfirming] = React.useState<Pending>(null);
   const [dialog, setDialog] = React.useState<ProcessDialogStart | null>(null);
   /* What the last Enter did with the envelope in hand: spoken, since a second cover for a
      case already picked changes nothing on screen. */
   const [spoken, setSpoken] = React.useState("");
   const searchRef = React.useRef<HTMLInputElement>(null);
+  /* The pinned block's height, so the column headers pin right under it. */
+  const headRef = React.useRef<HTMLDivElement>(null);
+  const [headHeight, setHeadHeight] = React.useState(0);
+  React.useEffect(() => {
+    const head = headRef.current;
+    if (!head) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setHeadHeight(Math.round(entry.borderBoxSize[0]?.blockSize ?? head.offsetHeight)),
+    );
+    observer.observe(head);
+    return () => observer.disconnect();
+  }, []);
   const actRef = React.useRef<HTMLButtonElement | null>(null);
 
   const pills = visiblePills(rows, seat, tab, pill);
@@ -253,7 +263,6 @@ function ProcessLine({
 
   function resetWork() {
     setSelected(new Set());
-    setSay(null);
     setFilters(NO_PROCESS_FILTERS);
   }
 
@@ -272,7 +281,6 @@ function ProcessLine({
   }
 
   function toggle(ids: string[], on: boolean) {
-    setSay(null);
     setSelected((current) => {
       const next = new Set(current);
       for (const id of ids) {
@@ -310,25 +318,11 @@ function ProcessLine({
     );
   }
 
-  const footerShown = act !== null && tab !== "all";
-
   /**
-   * Say what an act did: in the footer where this pill has one, otherwise as a toast, so
-   * an act taken from the viewer on All, Fee due or Expired is not done in silence.
+   * Run an act over rows and return what it did, for the dialog it was confirmed in to
+   * settle into (the product's outcome, never a line in the footer).
    */
-  function tell(next: ProcessSay) {
-    if (footerShown) {
-      setSay(next);
-      return;
-    }
-    const options = next.also ? { description: next.also } : undefined;
-    if (next.tone === "success") notify.success(next.text, options);
-    else if (next.tone === "error") notify.error(next.text, options);
-    else notify.neutral(next.text, { ...options, icon: ListChecksIcon });
-  }
-
-  /** Run an act over rows, and say what it did. */
-  async function run(kind: ProcessActKind, targets: CourtProcess[]) {
+  async function run(kind: ProcessActKind, targets: CourtProcess[]): Promise<ProcessSay> {
     const ids = targets.map((process) => process.id);
     try {
       if (kind === "receive") await acts.receiveEnvelopes(ids);
@@ -338,13 +332,12 @@ function ProcessLine({
       else if (kind === "send" || kind === "resend") {
         const result = await acts.send(ids);
         toggle(ids, false);
-        tell(resultOf.send(result));
-        return;
+        return resultOf.send(result);
       }
       toggle(ids, false);
-      tell(resultOf.done(kind, targets, seat));
+      return resultOf.done(kind, targets, seat);
     } catch {
-      tell({ tone: "error", text: t("processScreen_actFailed") });
+      return { tone: "error", text: t("processScreen_actFailed") };
     }
   }
 
@@ -360,7 +353,8 @@ function ProcessLine({
 
   function onDownload() {
     downloadProcesses(chosen);
-    setSay({ tone: "success", text: t("processScreen_downloaded", { count: chosen.length }) });
+    /* A quick act where the page stays put: a toast. */
+    notify.success(t("processScreen_downloaded", { count: chosen.length }));
   }
 
   function open(unit: CourtProcess[]) {
@@ -393,120 +387,143 @@ function ProcessLine({
 
   return (
     <>
-      <section className="flex min-w-0 flex-col gap-6 rounded-xl border border-hairline bg-card p-6 shadow-raised">
-        <Tabs value={tab} onValueChange={(value) => changeTab(value as ProcessTabId)}>
-          {/* On a phone the four tabs need about 390px and get under 280, so they share
+      <section
+        style={{ "--process-head": `${headHeight}px` } as React.CSSProperties}
+        className="flex min-w-0 flex-col gap-6 rounded-xl border border-hairline bg-card p-6 shadow-raised"
+      >
+        {/* The tabs and the toolbar pin under the chrome bar as the list scrolls, as on
+            pending tasks, and the column headers pin under them (from xl, where the
+            table fits without its own sideways scroll), so a long line keeps its
+            context. Opaque, so rows never show through. Not on a phone, where the
+            stacked search, Filters and sort would hold half the screen. */}
+        <div
+          ref={headRef}
+          className="z-20 -mx-6 -mt-6 md:sticky md:top-14 flex flex-col gap-4 rounded-t-xl bg-card px-6 pt-6 pb-4"
+        >
+          <Tabs value={tab} onValueChange={(value) => changeTab(value as ProcessTabId)}>
+            {/* On a phone the four tabs need about 390px and get under 280, so they share
               the width evenly, the count under each label, and none is cut off. */}
-          <div className="border-b border-hairline">
-            <TabsList
-              variant="line"
-              aria-label={t("processScreen_whichProcessesToShow")}
-              style={{ gridTemplateColumns: `repeat(${seat.tabs.length}, minmax(0, 1fr))` }}
-              className="h-10 w-max min-w-full justify-start rounded-none max-md:grid max-md:h-auto max-md:w-full"
-            >
-              {seat.tabs.map((id) => {
-                const count = tabCount(rows, seat, id);
-                return (
-                  <TabsTrigger
-                    key={id}
-                    value={id}
-                    className="h-10 flex-none gap-2 text-body-compact max-md:h-auto max-md:min-h-12 max-md:flex-col max-md:gap-0.5 max-md:px-1! max-md:py-2 max-md:text-center max-md:whitespace-normal"
-                  >
-                    {t(PROCESS_TAB_LABEL[id])}
-                    {count === null ? null : (
-                      <span className="font-normal tabular-nums">{count}</span>
-                    )}
-                  </TabsTrigger>
-                );
-              })}
-            </TabsList>
-          </div>
-        </Tabs>
+            <div className="border-b border-hairline">
+              <TabsList
+                variant="line"
+                aria-label={t("processScreen_whichProcessesToShow")}
+                style={{ gridTemplateColumns: `repeat(${seat.tabs.length}, minmax(0, 1fr))` }}
+                className="h-10 w-max min-w-full justify-start rounded-none max-md:grid max-md:h-auto max-md:w-full"
+              >
+                {seat.tabs.map((id) => {
+                  const count = tabCount(rows, seat, id);
+                  return (
+                    <TabsTrigger
+                      key={id}
+                      value={id}
+                      className="h-10 flex-none gap-2 text-body-compact max-md:h-auto max-md:min-h-12 max-md:flex-col max-md:gap-0.5 max-md:px-1! max-md:py-2 max-md:text-center max-md:whitespace-normal"
+                    >
+                      {t(PROCESS_TAB_LABEL[id])}
+                      {count === null ? null : (
+                        <span className="font-normal tabular-nums">{count}</span>
+                      )}
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+            </div>
+          </Tabs>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          {pills.length > 1 ? (
-            <ProcessPills
-              tab={tab}
-              pills={pills}
-              chosen={pill}
-              rows={rows}
-              seat={seat}
-              today={today}
-              onChange={(next) => changePill(next)}
-            />
-          ) : null}
-          <CourtFilters
-            search={{
-              label: t("processScreen_search"),
-              value: filters.query,
-              onChange: (query) => setFilters((current) => ({ ...current, query })),
-              placeholder: envelopePile
-                ? t("processScreen_caseNumberThenEnter")
-                : t("processScreen_caseNameOrNumber"),
-              onSubmit: envelopePile ? pickEnvelope : undefined,
-            }}
-            searchRef={searchRef}
-            fields={[
-              {
-                id: "process-type",
-                label: t("processScreen_processType"),
-                value: filters.type,
-                all: "all",
-                allLabel: t("processScreen_allProcessTypes"),
-                options: PROCESS_TYPES.filter((type) => typeOptions.includes(type.id)).map(
-                  (type) => ({ value: type.id, label: t(type.label) }),
-                ),
-                onApply: (value) =>
-                  setFilters((current) => ({ ...current, type: value as ProcessFilters["type"] })),
-              },
-              {
-                id: "process-channel",
-                label: t("processScreen_channel"),
-                value: filters.channel,
-                all: "all",
-                allLabel: t("processScreen_allChannels"),
-                options: PROCESS_CHANNELS.filter((channel) =>
-                  channelOptions.includes(channel.id),
-                ).map((channel) => ({ value: channel.id, label: t(channel.label) })),
-                onApply: (value) =>
-                  setFilters((current) => ({
-                    ...current,
-                    channel: value as ProcessFilters["channel"],
-                  })),
-              },
-              ...(tab === "all"
-                ? [
-                    {
-                      id: "process-status",
-                      label: t("processScreen_status"),
-                      value: filters.status,
-                      all: "all",
-                      allLabel: t("processScreen_allStatuses"),
-                      options: PROCESS_STATUS_FILTERS.map((status) => ({
-                        value: status,
-                        label: t(STATUS_FILTER_LABEL[status]),
+          {/* One line: the pills at their full width on the left, the search, Filters and
+              sort on the right. Where both do not fit (To send's six pills), the tools
+              drop to their own line, still on the right, rather than clipping a pill. */}
+          <div className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3">
+            {pills.length > 1 ? (
+              <div className="max-w-full shrink-0 pb-0.5 md:[&_[role=radiogroup]]:w-max md:[&_[role=radiogroup]]:overflow-visible">
+                <ProcessPills
+                  tab={tab}
+                  pills={pills}
+                  chosen={pill}
+                  rows={rows}
+                  seat={seat}
+                  today={today}
+                  onChange={(next) => changePill(next)}
+                />
+              </div>
+            ) : null}
+            <div className="min-w-0 max-sm:w-full sm:ml-auto">
+              <CourtFilters
+                search={{
+                  label: t("processScreen_search"),
+                  value: filters.query,
+                  onChange: (query) => setFilters((current) => ({ ...current, query })),
+                  placeholder: envelopePile
+                    ? t("processScreen_caseNumberThenEnter")
+                    : t("processScreen_caseNameOrNumber"),
+                  onSubmit: envelopePile ? pickEnvelope : undefined,
+                }}
+                searchRef={searchRef}
+                fields={[
+                  {
+                    id: "process-type",
+                    label: t("processScreen_processType"),
+                    value: filters.type,
+                    all: "all",
+                    allLabel: t("processScreen_allProcessTypes"),
+                    options: PROCESS_TYPES.filter((type) => typeOptions.includes(type.id)).map(
+                      (type) => ({ value: type.id, label: t(type.label) }),
+                    ),
+                    onApply: (value) =>
+                      setFilters((current) => ({
+                        ...current,
+                        type: value as ProcessFilters["type"],
                       })),
-                      onApply: (value: string) =>
-                        setFilters((current) => ({
-                          ...current,
-                          status: value as ProcessFilters["status"],
-                        })),
-                    },
-                  ]
-                : []),
-            ]}
-            trailing={
-              <CourtSortSelect
-                id="process-sort"
-                value={sort}
-                options={sortsFor(tab).map((id) => ({ id, label: t(PROCESS_SORT_LABEL[id]) }))}
-                onChange={setSort}
+                  },
+                  {
+                    id: "process-channel",
+                    label: t("processScreen_channel"),
+                    value: filters.channel,
+                    all: "all",
+                    allLabel: t("processScreen_allChannels"),
+                    options: PROCESS_CHANNELS.filter((channel) =>
+                      channelOptions.includes(channel.id),
+                    ).map((channel) => ({ value: channel.id, label: t(channel.label) })),
+                    onApply: (value) =>
+                      setFilters((current) => ({
+                        ...current,
+                        channel: value as ProcessFilters["channel"],
+                      })),
+                  },
+                  ...(tab === "all"
+                    ? [
+                        {
+                          id: "process-status",
+                          label: t("processScreen_status"),
+                          value: filters.status,
+                          all: "all",
+                          allLabel: t("processScreen_allStatuses"),
+                          options: PROCESS_STATUS_FILTERS.map((status) => ({
+                            value: status,
+                            label: t(STATUS_FILTER_LABEL[status]),
+                          })),
+                          onApply: (value: string) =>
+                            setFilters((current) => ({
+                              ...current,
+                              status: value as ProcessFilters["status"],
+                            })),
+                        },
+                      ]
+                    : []),
+                ]}
+                trailing={
+                  <CourtSortSelect
+                    id="process-sort"
+                    value={sort}
+                    options={sortsFor(tab).map((id) => ({ id, label: t(PROCESS_SORT_LABEL[id]) }))}
+                    onChange={setSort}
+                  />
+                }
+                onClearAll={() =>
+                  setFilters((current) => ({ ...NO_PROCESS_FILTERS, query: current.query }))
+                }
               />
-            }
-            onClearAll={() =>
-              setFilters((current) => ({ ...NO_PROCESS_FILTERS, query: current.query }))
-            }
-          />
+            </div>
+          </div>
         </div>
 
         {envelopePile ? (
@@ -531,7 +548,7 @@ function ProcessLine({
 
         {/* One height for both branches, so narrowing a search does not walk the footer
             up the screen under the clerk. */}
-        <div className="flex min-h-96 min-w-0 flex-col">
+        <div className="flex min-h-96 min-w-0 flex-col xl:[&_[data-slot=table-container]]:overflow-visible">
           {shown.length === 0 ? (
             <ProcessEmpty
               where={
@@ -580,13 +597,11 @@ function ProcessLine({
         </div>
       </section>
 
-      {act !== null && tab !== "all" && (viewRows.length > 0 || say) ? (
+      {act !== null && tab !== "all" && viewRows.length > 0 ? (
         <ProcessFooter
           act={act}
           count={chosen.length}
           rowCount={selectedRows}
-          empty={viewRows.length === 0}
-          say={say}
           download={actDownloads(act)}
           onAct={onFooterAct}
           onDownload={onDownload}
@@ -598,10 +613,7 @@ function ProcessLine({
         seat={seat}
         triggerRef={actRef}
         onClose={() => setConfirming(null)}
-        onConfirm={(kind, targets) => {
-          setConfirming(null);
-          void run(kind, targets);
-        }}
+        onConfirm={run}
         onReturnFocus={() => searchRef.current?.focus()}
       />
 
@@ -612,7 +624,7 @@ function ProcessLine({
         seat={seat}
         today={today}
         onClose={() => setDialog(null)}
-        onAct={(kind, targets) => void run(kind, targets)}
+        onAct={run}
         onRecord={async (entries) => {
           await acts.recordReturns(entries);
           toggle(
@@ -620,9 +632,9 @@ function ProcessLine({
             false,
           );
           const first = rows.find((process) => process.id === entries[0]?.id);
-          tell(resultOf.recorded(entries.length, first?.caseNumber ?? ""));
+          return resultOf.recorded(entries.length, first?.caseNumber ?? "");
         }}
-        /* A toast, not the footer: the viewer stays open over the footer. */
+        /* A toast: downloading is quick and the viewer stays open. */
         onDownloaded={(process) =>
           notify.success(
             t("processScreen_downloadedOne", {

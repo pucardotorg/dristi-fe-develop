@@ -6885,6 +6885,7 @@
   "processAct_receiveFee": "{count, plural, one {# अभी हस्ताक्षर से पहले शुल्क की प्रतीक्षा में है।} other {# अभी हस्ताक्षर से पहले शुल्क की प्रतीक्षा में हैं।}}",
   "processAct_receiveGo": "प्राप्त चिह्नित करें",
   "processConfirm_back": "वापस",
+  "processConfirm_done": "हो गया",
   "processResult_signed": "{count, plural, one {# पर हस्ताक्षर हुए। यह भेजने के लिए में है।} other {# पर हस्ताक्षर हुए। ये भेजने के लिए में हैं।}}",
   "processResult_signedWaits": "{count} पर हस्ताक्षर हुए।",
   "processResult_posted": "{count} डाक से भेजा गया चिह्नित।",

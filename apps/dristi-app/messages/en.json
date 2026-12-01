@@ -6885,6 +6885,7 @@
   "processAct_receiveFee": "{count, plural, one {# still waits for the fee before signing.} other {# still wait for the fee before signing.}}",
   "processAct_receiveGo": "Mark as received",
   "processConfirm_back": "Back",
+  "processConfirm_done": "Done",
   "processResult_signed": "{count, plural, one {# signed. It is in To send.} other {# signed. They are in To send.}}",
   "processResult_signedWaits": "{count} signed.",
   "processResult_posted": "{count} marked as posted.",

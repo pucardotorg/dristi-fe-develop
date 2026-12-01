@@ -1,10 +1,13 @@
 /**
  * The e-filing sandbox, in this browser. Design owns this file.
  *
- *   - Drafts: one database (`dristi-efiling`), two stores: `drafts` (whole drafts, indexed
+ *   - Drafts: one database (`dristi-efiling`), two stores: `drafts` (each draft, indexed
  *     by `updatedAt`) and `files` (upload bytes + metadata). Blobs are stored as-is, so
  *     uploads survive reloads and are never base64-inflated. Databases created before the
- *     profile moved to the signed-in account still hold an unused `profile` store.
+ *     profile moved to the signed-in account still hold an unused `profile` store. Where
+ *     the filer is in a draft (last step, steps opened, notices dismissed) is kept in
+ *     localStorage instead, one key per draft (`../draft-progress.ts`); if localStorage
+ *     cannot be written (private mode), it stays on the draft in IndexedDB.
  *   - The backend case (`SandboxCaseFiling`): answers `CaseFilingRepository` the way
  *     dristi-be does, so every step saves and reads back with no backend. Like the backend
  *     it opens a draft session on `startDraft`, creates the case on the first save,
@@ -27,6 +30,13 @@ import { ApiError } from "@/lib/api";
 import { getAuthService } from "@/lib/auth";
 
 import { migrateDraft } from "../blank";
+import {
+  joinProgress,
+  parseProgress,
+  progressKey,
+  splitProgress,
+  type StoredDraft,
+} from "../draft-progress";
 import type { EvidenceType } from "../evidence";
 import { JURISDICTION_SECTION } from "../case-details-read";
 import { sameMobile } from "../selectors";
@@ -77,7 +87,7 @@ const DB_VERSION = 1;
 interface FilingDB extends DBSchema {
   drafts: {
     key: string;
-    value: FilingDraft;
+    value: StoredDraft;
     indexes: { updatedAt: string };
   };
   files: {
@@ -110,12 +120,32 @@ function db(): Promise<IDBPDatabase<FilingDB>> {
  * throwing: the queue then shows the drafts it *can* read, rather than one bad row
  * taking the whole filings screen down with it.
  */
-function readable(draft: FilingDraft): FilingDraft | null {
+function readable(stored: StoredDraft): FilingDraft | null {
   try {
-    return migrateDraft(draft);
+    return migrateDraft(joinProgress(stored, readProgress(stored.id)));
   } catch (err) {
-    console.warn("[filing] skipping a draft this build cannot read", draft?.id, err);
+    console.warn("[filing] skipping a draft this build cannot read", stored?.id, err);
     return null;
+  }
+}
+
+function readProgress(draftId: string): ReturnType<typeof parseProgress> {
+  try {
+    return parseProgress(window.localStorage.getItem(progressKey(draftId)));
+  } catch {
+    return null;
+  }
+}
+
+/** The draft as IndexedDB should hold it: without its progress, once that is saved apart. */
+function storedForm(draft: FilingDraft): StoredDraft {
+  const { stored, progress } = splitProgress(draft);
+  try {
+    window.localStorage.setItem(progressKey(draft.id), JSON.stringify(progress));
+    return stored;
+  } catch {
+    // Nowhere else to keep it: the draft carries its own progress, as before.
+    return draft;
   }
 }
 
@@ -136,11 +166,16 @@ export class IndexedDbFilingRepository implements FilingRepository {
   }
 
   async putDraft(draft: FilingDraft): Promise<void> {
-    await (await db()).put("drafts", draft);
+    await (await db()).put("drafts", storedForm(draft));
   }
 
   async deleteDraft(id: string): Promise<void> {
     await (await db()).delete("drafts", id);
+    try {
+      window.localStorage.removeItem(progressKey(id));
+    } catch {
+      // Nothing was saved there.
+    }
   }
 
   async putFile(file: StoredFile): Promise<void> {

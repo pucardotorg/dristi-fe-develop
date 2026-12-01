@@ -638,7 +638,7 @@ export function activityOf(process: CourtProcess): ProcessActivity[] {
   return lines.sort((a, b) => a.on.localeCompare(b.on));
 }
 
-/* ───────────────────────────── search, filters, sort ───────────────────────────── */
+/* ───────────────────────────── search, filters, order──────────────────────────── */
 
 export type ProcessFilters = {
   query: string;
@@ -706,34 +706,20 @@ export function activeFilterCount(filters: ProcessFilters): number {
   );
 }
 
-export type ProcessSort = "hearing" | "case" | "updated";
-
-export const PROCESS_SORT_LABEL: Record<ProcessSort, MessageKey> = {
-  updated: "process_sortUpdated",
-  hearing: "process_sortHearing",
-  case: "process_sortCase",
-};
-
-/** The sorts a tab offers; All alone adds last updated, and opens on it. */
-export function sortsFor(tab: ProcessTabId): ProcessSort[] {
-  return tab === "all" ? ["updated", "hearing", "case"] : ["hearing", "case"];
-}
-
-export function defaultSort(tab: ProcessTabId): ProcessSort {
-  return tab === "all" ? "updated" : "hearing";
-}
-
-export function sortProcesses(rows: readonly CourtProcess[], sort: ProcessSort): CourtProcess[] {
+/**
+ * A tab's fixed order; there is no sort to choose. The work tabs run by hearing date,
+ * soonest first, which is also the order processes expire in, so the list is ranked by
+ * what cannot wait. All runs by latest activity: it is where people ask what just
+ * happened. A case is found with the search, not by re-sorting.
+ */
+export function sortProcesses(rows: readonly CourtProcess[], tab: ProcessTabId): CourtProcess[] {
   const byHearing = (a: CourtProcess, b: CourtProcess) =>
     a.hearingDate.localeCompare(b.hearingDate) || a.caseNumber.localeCompare(b.caseNumber);
   const compare =
-    sort === "case"
+    tab === "all"
       ? (a: CourtProcess, b: CourtProcess) =>
-          a.caseNumber.localeCompare(b.caseNumber) || a.hearingDate.localeCompare(b.hearingDate)
-      : sort === "updated"
-        ? (a: CourtProcess, b: CourtProcess) =>
-            lastActivityDay(b).localeCompare(lastActivityDay(a)) || byHearing(a, b)
-        : byHearing;
+          lastActivityDay(b).localeCompare(lastActivityDay(a)) || byHearing(a, b)
+      : byHearing;
   return [...rows].sort(compare);
 }
 

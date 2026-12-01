@@ -6,6 +6,8 @@
  * labels that must wrap, both registered number formats, and enough rows to
  * page at 10 per page.
  */
+import { PSS_CASE_TYPE } from "@/lib/filing/options";
+
 import type { ActiveStage, CaseCounsel, CaseRecord } from "./types";
 
 /**
@@ -896,10 +898,29 @@ function counselForFixture(row: FixtureRow, index: number): CaseCounsel | undefi
   return { complainant, accused };
 }
 
+/**
+ * Section 25 PSS Act cases (PSS PRD `PSS-01`). Filed this year, in early stages, and
+ * none in a Kerala court name, since Kerala does not offer the type (`PSS-04`).
+ */
+const PSS_CASE_IDS: ReadonlySet<string> = new Set([
+  "c-1008",
+  "c-1016",
+  "c-1020",
+  "c-1028",
+  "c-1034",
+]);
+
+/**
+ * The same, among the tasks sandbox's matters (`lib/tasks/sandbox.ts` reads this set), so
+ * Take action and Your Cases agree on which of them are PSS cases.
+ */
+export const PSS_TASK_CASE_IDS: ReadonlySet<string> = new Set(["c-88", "c-1102", "c-1044"]);
+
 const FIXTURE_CASES: CaseRecord[] = FIXTURE_ROWS.map((row, index) => {
   const { assignedAdvocate, ...record } = row;
   return {
     ...record,
+    ...(PSS_CASE_IDS.has(record.id) ? { caseType: PSS_CASE_TYPE.code } : {}),
     counsel: counselForFixture({ ...record, assignedAdvocate }, index),
   };
 });
@@ -950,6 +971,7 @@ function tw(seed: TwSeed, index: number): CaseRecord {
   return {
     id: `tw-${seed.id}`,
     caseNumber: seed.st,
+    ...(PSS_TASK_CASE_IDS.has(seed.id) ? { caseType: PSS_CASE_TYPE.code } : {}),
     parties: { complainant, accused },
     counsel: {
       complainant: seed.counsel,

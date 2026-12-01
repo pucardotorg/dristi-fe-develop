@@ -21,6 +21,7 @@
  * 2026-10-08, renamed 2026-10-09).
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { SigningRules } from "@/lib/filing/config";
 import type { FeeSchedule } from "./fees";
 import { GUJARAT_FEES, KERALA_FEES, PUNJAB_HARYANA_FEES } from "./fees";
@@ -140,6 +141,11 @@ export type CourtProfile = {
   registrationTypes: RegistrationType[];
   /** Order types and the companion text (`OrderTypeRules`). */
   orderTypes: OrderTypeRules;
+  /**
+   * The case types the state's courts hear (PSS PRD `PSS-04`): Section 25 PSS Act cases
+   * in Gujarat and Punjab & Haryana, not in Kerala.
+   */
+  caseTypes: readonly CaseTypeCode[];
 };
 
 export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
@@ -162,6 +168,7 @@ export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
       alternative: null,
       companion: { label: "A-Diary text", signing: "day", onAlternative: false },
     },
+    caseTypes: ["s138"],
   },
   gujarat: {
     id: "gujarat",
@@ -189,6 +196,7 @@ export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
       alternative: "Roznama",
       companion: { label: "Roznama", signing: "each", onAlternative: false },
     },
+    caseTypes: ["s138", "pss25"],
   },
   /*
    * One deployment under the Punjab and Haryana High Court (owner, 2026-10-12). It took
@@ -216,6 +224,7 @@ export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
       alternative: "Zimni",
       companion: { label: "Summary", signing: "none", onAlternative: true },
     },
+    caseTypes: ["s138", "pss25"],
   },
 };
 

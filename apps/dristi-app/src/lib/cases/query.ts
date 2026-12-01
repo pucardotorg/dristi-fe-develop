@@ -12,7 +12,7 @@
  * preference); `/cases/folders/[bucket]` is the cases in that folder. Search
  * with no folder stays on `/cases`.
  */
-import { CASE_TYPE } from "@/lib/filing/options";
+import { CASE_TYPE_CODES, caseTypeCode, caseTypeShort, type CaseTypeCode } from "./case-type";
 
 import { CASES } from "./fixtures";
 import {
@@ -77,17 +77,18 @@ export function statusOf(record: CaseRecord): CaseStatus {
 }
 
 /**
- * One case type today. The filter exists so the second type, when it comes, is a
- * data change rather than a screen change — and so the sheet says what the list
- * holds, which "everything is §138" otherwise leaves unsaid.
+ * Every case type, by its short title (PSS-02). The filter sheet offers the ones the
+ * selected court hears (`CourtProfile.caseTypes`); with one, it shows that box ticked
+ * and locked, so the sheet still says what the list holds.
  */
-export const CASE_TYPES: { value: string; label: string }[] = [
-  { value: CASE_TYPE.code, label: CASE_TYPE.title },
-];
+export const CASE_TYPES: { value: CaseTypeCode; label: string }[] = CASE_TYPE_CODES.map((code) => ({
+  value: code,
+  label: caseTypeShort(code),
+}));
 
-/** Every case on the list is the one type, until the record carries its own. */
-export function caseTypeOf(): string {
-  return CASE_TYPE.code;
+/** The case's own type; a record without one is a Section 138 case. */
+export function caseTypeOf(record: CaseRecord): CaseTypeCode {
+  return caseTypeCode(record);
 }
 
 /** Review-only switch for states that need a backend to occur naturally. */
@@ -192,7 +193,7 @@ function normalizeStatuses(values: readonly string[]): CaseStatus[] {
 }
 
 function normalizeTypes(values: readonly string[]): string[] {
-  const known = CASE_TYPES.map((type) => type.value);
+  const known: readonly string[] = CASE_TYPES.map((type) => type.value);
   const unique = [...new Set(values.filter((value) => known.includes(value)))];
   if (unique.length === known.length) return [];
   return unique;
@@ -292,9 +293,9 @@ export function countAppliedFilters(
 ): number {
   return (
     query.status.length +
-    /* With one case type the box is shown ticked and locked; it is a statement about
-       the list, not a filter the person applied, so it never counts. */
-    (CASE_TYPES.length > 1 ? query.type.length : 0) +
+    /* Where a court hears one type its box is ticked and locked, and the query never
+       names a type, so a locked box adds nothing here. */
+    query.type.length +
     query.stage.length +
     query.advocates.length
   );
@@ -369,9 +370,9 @@ function matchesStatus(record: CaseRecord, status: CaseStatus[]): boolean {
   return status.includes(statusOf(record));
 }
 
-function matchesType(record: CaseRecord, type: string[]): boolean {
+function matchesType(record: CaseRecord, type: readonly string[]): boolean {
   if (type.length === 0) return true;
-  return type.includes(caseTypeOf());
+  return type.includes(caseTypeOf(record));
 }
 
 function matchesAdvocates(record: CaseRecord, advocates: string[]): boolean {

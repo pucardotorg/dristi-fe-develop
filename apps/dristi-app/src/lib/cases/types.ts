@@ -10,6 +10,8 @@
  * journey.md has no discrete registration step.
  */
 
+import type { CaseTypeCode } from "./case-type";
+
 export type ActiveStage =
   "scrutiny" | "cognizance" | "summons" | "appearance" | "evidence" | "arguments" | "judgment";
 
@@ -40,6 +42,11 @@ export type CaseRecord = {
   id: string;
   /** Registered number. Two formats coexist — see cases brief §12 Q5. */
   caseNumber: string;
+  /**
+   * Section 138 NI Act or Section 25 PSS Act (PSS PRD `PSS-01`). Absent means Section
+   * 138: every case filed before the PSS type is one (`caseTypeCode`).
+   */
+  caseType?: CaseTypeCode;
   /** Cause title. Every case on this list has both sides named. */
   parties: Parties;
   /** Counsel on record, split by side. Absent before a vakalat is filed. */

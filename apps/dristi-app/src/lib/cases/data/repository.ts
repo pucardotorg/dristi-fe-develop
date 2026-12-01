@@ -7,6 +7,7 @@
  * connected. `index.ts` picks one by `NEXT_PUBLIC_DATA_SOURCE`.
  */
 
+import type { CaseTypeCode } from "../case-type";
 import type { CaseRecord } from "../types";
 
 export interface CasesRepository {
@@ -16,4 +17,10 @@ export interface CasesRepository {
   listPartyCases(): Promise<CaseRecord[]>;
   /** "Today" as a date (YYYY-MM-DD). The sandbox pins it so its due dates read right. */
   today(): Promise<string>;
+  /**
+   * The case type of each case number given, for screens whose own records do not carry
+   * it (court lists, People, Join a case). A number it does not know is left out, which
+   * screens read as Section 138, the type every older case is.
+   */
+  caseTypesOf(caseNumbers: readonly string[]): Promise<Record<string, CaseTypeCode>>;
 }

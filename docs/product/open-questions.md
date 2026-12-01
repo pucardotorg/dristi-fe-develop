@@ -25,6 +25,11 @@ in orientation docs until PUCAR confirms them.
   backend case. A draft does not follow the filer to another device, and clearing the
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
+- Case type (S-138, NI Act / S-25, PSS Act): in a state that offers one type (Kerala,
+  PSS PRD `PSS-04`), should screens still name it? The tracker does not say. For now a
+  single-type court shows no Case type column and no type after the case number, and its
+  filter box stays ticked and locked (2026-12-02). Can people hide the column where it
+  shows? Today it is on by default and listed in Edit columns.
 
 ## Evidence still needed
 

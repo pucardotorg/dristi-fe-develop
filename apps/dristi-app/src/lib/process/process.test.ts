@@ -16,6 +16,7 @@ import {
   pillRows,
   processesElsewhere,
   processSeatFor,
+  processTitle,
   seatActs,
   channelAllowed,
   matchesFilters,
@@ -86,6 +87,11 @@ describe("channels and types", () => {
     assert.equal(channelAllowed("summons", "by-hand"), false);
     assert.equal(channelAllowed("notice", "police-icops"), false);
     assert.equal(channelAllowed("custom", "by-hand"), true);
+  });
+
+  it("titles a notice by its kind", () => {
+    assert.equal(processTitle({ type: "notice", noticeKind: "dca" }), "process_titleDcaNotice");
+    assert.equal(processTitle({ type: "warrant" }), "process_typeWarrant");
   });
 
   it("carries a notice's kind as a field, not a type", () => {

@@ -118,6 +118,13 @@ export function noticeKindLabel(process: Pick<CourtProcess, "noticeKind">): Mess
   return process.noticeKind ? NOTICE_KIND_LABEL[process.noticeKind] : null;
 }
 
+/** The viewer's title: a notice by its kind ("DCA notice"), every other type by its name. */
+export function processTitle(process: Pick<CourtProcess, "type" | "noticeKind">): MessageKey {
+  if (process.noticeKind === "dca") return "process_titleDcaNotice";
+  if (process.noticeKind === "section-223") return "process_titleSection223Notice";
+  return processTypeLabel(process.type);
+}
+
 /** Whether the process is executed (warrant, proclamation, attachment) rather than delivered. */
 export function isExecuted(process: Pick<CourtProcess, "type">): boolean {
   return typeEntry(process.type).executed;

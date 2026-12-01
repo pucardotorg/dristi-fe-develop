@@ -8,6 +8,7 @@ import {
   canSign,
   countBy,
   processChannelLabel,
+  processTypeInline,
   type ProcessActKind,
   type ProcessSeat,
 } from "@/lib/process/process";
@@ -21,6 +22,26 @@ const TYPE_COUNT: Record<ProcessTypeId, MessageKey> = {
   warrant: "process_countWarrant",
   proclamation: "process_countProclamation",
   attachment: "process_countAttachment",
+};
+
+const ONE_TITLE: Record<Exclude<ProcessActKind, "record">, MessageKey> = {
+  sign: "processAct_signTitleOne",
+  post: "processAct_postTitleOne",
+  hand: "processAct_handTitleOne",
+  publish: "processAct_publishTitleOne",
+  send: "processAct_sendTitleOne",
+  resend: "processAct_resendTitleOne",
+  receive: "processAct_receiveTitleOne",
+};
+
+const MANY_TITLE: Record<Exclude<ProcessActKind, "record">, MessageKey> = {
+  sign: "processAct_signTitle",
+  post: "processAct_postTitle",
+  hand: "processAct_handTitle",
+  publish: "processAct_publishTitle",
+  send: "processAct_sendTitle",
+  resend: "processAct_resendTitle",
+  receive: "processAct_receiveTitle",
 };
 
 export type ActQuestion = { title: string; line: string; go: string };
@@ -45,12 +66,23 @@ export function useActQuestion(): (
       )
       .join(", ");
 
+  /* One process is named, so the question says which paper it is about. */
+  const titleOf = (kind: Exclude<ProcessActKind, "record">, rows: CourtProcess[]) => {
+    const count = rows.length;
+    if (count === 1) {
+      const one = rows[0];
+      const values = { type: t(processTypeInline(one.type)), caseNumber: one.caseNumber };
+      return t(ONE_TITLE[kind], values);
+    }
+    return t(MANY_TITLE[kind], { count });
+  };
+
   return (kind, rows, seat) => {
     const count = rows.length;
     switch (kind) {
       case "sign":
         return {
-          title: t("processAct_signTitle", { count }),
+          title: titleOf(kind, rows),
           line: [
             /* Bulk signing is DSC, batch signing or mobile OTP only (signing-methods
                `SGM-15`); in Kerala only DSC is switched on (§5). */
@@ -65,13 +97,13 @@ export function useActQuestion(): (
         };
       case "post":
         return {
-          title: t("processAct_postTitle", { count }),
+          title: titleOf(kind, rows),
           line: `${byChannel(rows, false)}.`,
           go: t("processAct_postGo"),
         };
       case "hand":
         return {
-          title: t("processAct_handTitle", { count }),
+          title: titleOf(kind, rows),
           line: `${countBy(rows, (process) => process.type)
             .map(([type, n]) => t(TYPE_COUNT[type], { count: n }))
             .join(", ")}.`,
@@ -79,26 +111,26 @@ export function useActQuestion(): (
         };
       case "publish":
         return {
-          title: t("processAct_publishTitle", { count }),
+          title: titleOf(kind, rows),
           line: t(count === 1 ? "processAct_publishLineOne" : "processAct_publishLineMany"),
           go: t("processAct_publishGo"),
         };
       case "send":
         return {
-          title: t("processAct_sendTitle", { count }),
+          title: titleOf(kind, rows),
           line: `${byChannel(rows, true)}.`,
           go: t("processAct_sendGo"),
         };
       case "resend":
         return {
-          title: t("processAct_resendTitle", { count }),
+          title: titleOf(kind, rows),
           line: t(count === 1 ? "processAct_resendLineOne" : "processAct_resendLineMany"),
           go: t("processAct_resendGo"),
         };
       case "receive": {
         const fee = rows.filter((process) => process.feeDue).length;
         return {
-          title: t("processAct_receiveTitle", { count }),
+          title: titleOf(kind, rows),
           line: [
             `${byChannel(rows, false)}.`,
             fee > 0 ? t("processAct_receiveFee", { count: fee }) : "",
@@ -161,7 +193,7 @@ export function useActResult(): {
       }
     },
     send: ({ sent, failed }) => ({
-      tone: sent.length > 0 ? "success" : "error",
+      tone: sent.length === 0 ? "error" : failed.length > 0 ? "partial" : "success",
       text:
         sent.length > 0
           ? t("processResult_sent", { count: sent.length })

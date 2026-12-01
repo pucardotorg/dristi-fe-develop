@@ -1,12 +1,12 @@
 "use client";
 
+import { PhoneIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useCourt } from "@/components/court/court-provider";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsEmpty } from "@/components/settings/settings-empty";
 import { SettingsRow } from "@/components/settings/settings-row";
-import { Button } from "@/components/ui/button";
 import { formatCaseDate } from "@/lib/cases/types";
 import { PROBLEM_TOPIC_LABEL } from "@/lib/citizen-settings/settings-sections";
 import { SUMMONS_COURT } from "@/lib/summons/content";
@@ -19,21 +19,30 @@ const LEGAL_AID_HELPLINE = { display: "15100", tel: "15100" } as const;
 
 type Phone = { display: string; tel: string | null };
 
-/** A number to call: the number, and Call where the state has supplied a real one. */
+/**
+ * A number to call. The number itself is the link (owner, 2026-12-01): a tap on a phone
+ * starts the call, and on a laptop it stays readable and copyable, so there is no
+ * separate Call button beside it. Plain text where the state has no real number yet.
+ */
 function PhoneRow({ label, phone }: { label: string; phone: Phone }) {
   const t = useTranslations();
   return (
-    <SettingsRow
-      label={label}
-      action={
-        phone.tel ? (
-          <Button asChild variant="outline">
-            <a href={`tel:${phone.tel}`}>{t("citizenSettingsHelp_call")}</a>
-          </Button>
-        ) : null
-      }
-    >
-      <span className="tabular-nums">{phone.display}</span>
+    <SettingsRow label={label}>
+      {phone.tel ? (
+        <a
+          href={`tel:${phone.tel}`}
+          aria-label={t("citizenSettingsHelp_callNameNumber", {
+            name: label,
+            number: phone.display,
+          })}
+          className="inline-flex min-h-10 items-center gap-1.5 font-medium text-primary tabular-nums underline underline-offset-4 outline-none hover:text-primary-hover focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <PhoneIcon aria-hidden className="size-4 shrink-0" />
+          {phone.display}
+        </a>
+      ) : (
+        <span className="tabular-nums">{phone.display}</span>
+      )}
     </SettingsRow>
   );
 }

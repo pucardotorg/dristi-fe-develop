@@ -28,6 +28,7 @@ import {
   sendElectronically,
   signGroups,
   signProcesses,
+  lastActivityDay,
   sortProcesses,
   statusWord,
   tabCount,
@@ -200,10 +201,17 @@ describe("rows", () => {
     assert.equal(word.detail, "process_errorInvalidMobile");
   });
 
-  it("sorts by hearing, soonest first, then case number", () => {
-    const sorted = sortProcesses(line, "hearing");
+  it("orders a work tab by hearing, soonest first", () => {
+    const sorted = sortProcesses(line, "to-sign");
     for (let i = 1; i < sorted.length; i += 1) {
       assert.ok(sorted[i - 1].hearingDate <= sorted[i].hearingDate);
+    }
+  });
+
+  it("orders All by latest activity, newest first", () => {
+    const sorted = sortProcesses(line, "all");
+    for (let i = 1; i < sorted.length; i += 1) {
+      assert.ok(lastActivityDay(sorted[i - 1]) >= lastActivityDay(sorted[i]));
     }
   });
 });

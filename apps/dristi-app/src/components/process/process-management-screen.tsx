@@ -12,7 +12,7 @@ import { useTranslations } from "next-intl";
 
 import { PILL_COUNT, PILL_ITEM, PILL_ROW } from "@/components/chrome/pill-plate";
 import { useCourt } from "@/components/court/court-provider";
-import { CourtFilters, CourtSortSelect } from "@/components/employee/court-filters";
+import { CourtFilters } from "@/components/employee/court-filters";
 import { QueueAnnouncer } from "@/components/employee/queue-announcer";
 import { useCourtRole } from "@/components/employee/use-court-role";
 import { useCourtToday } from "@/components/employee/use-court-today";
@@ -41,7 +41,6 @@ import {
   actFor,
   activeFilterCount,
   defaultPill,
-  defaultSort,
   envelopeCaseFor,
   expiresTonight,
   isSelectable,
@@ -52,7 +51,6 @@ import {
   pillRows,
   PROCESS_CHANNELS,
   PROCESS_PILL_LABEL,
-  PROCESS_SORT_LABEL,
   PROCESS_TAB_LABEL,
   PROCESS_TYPES,
   processesElsewhere,
@@ -63,7 +61,6 @@ import {
   processTypeInline,
   signGroups,
   sortProcesses,
-  sortsFor,
   tabCount,
   tabRows,
   visiblePills,
@@ -71,7 +68,6 @@ import {
   type ProcessFilters,
   type ProcessPillId,
   type ProcessSeat,
-  type ProcessSort,
   type ProcessTabId,
 } from "@/lib/process/process";
 import type { CourtProcess } from "@/lib/process/types";
@@ -221,7 +217,6 @@ function ProcessLine({
       ? "ready"
       : chosenPill;
   const [filters, setFilters] = React.useState<ProcessFilters>(NO_PROCESS_FILTERS);
-  const [sort, setSort] = React.useState<ProcessSort>(defaultSort(seat.tabs[0]));
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(() => new Set());
   const [confirming, setConfirming] = React.useState<Pending>(null);
   const [dialog, setDialog] = React.useState<ProcessDialogStart | null>(null);
@@ -264,7 +259,7 @@ function ProcessLine({
   const viewRows = tabList.filter(inPill);
   const shown = sortProcesses(
     viewRows.filter((process) => matchesFilters(process, filters)),
-    sort,
+    tab,
   );
   const units = tab === "to-sign" ? signGroups(shown) : shown.map((process) => [process]);
   const chosen = viewRows.filter((process) => selected.has(process.id));
@@ -284,7 +279,6 @@ function ProcessLine({
   function changeTab(next: ProcessTabId, keepQuery?: string) {
     setTab(next);
     setPill(defaultPill(rows, seat, next));
-    setSort(defaultSort(next));
     resetWork();
     if (keepQuery) setFilters({ ...NO_PROCESS_FILTERS, query: keepQuery });
   }
@@ -416,7 +410,7 @@ function ProcessLine({
             pending tasks, and the column headers pin under them (from xl, where the
             table fits without its own sideways scroll), so a long line keeps its
             context. Opaque, so rows never show through. Not on a phone, where the
-            stacked search, Filters and sort would hold half the screen. */}
+            stacked search and Filters would hold half the screen. */}
         <div
           ref={headRef}
           className="z-20 -mx-6 -mt-6 border-b border-transparent md:sticky md:top-14 max-xl:group-data-stuck/process:border-hairline flex flex-col gap-4 rounded-t-xl bg-card px-6 pt-6 pb-4"
@@ -450,8 +444,8 @@ function ProcessLine({
             </div>
           </Tabs>
 
-          {/* One line: the pills at their full width on the left, the search, Filters and
-              sort on the right. Where both do not fit (To send's six pills), the tools
+          {/* One line: the pills at their full width on the left, the search and Filters
+              on the right. Where both do not fit (To send's six pills), the tools
               drop to their own line, still on the right, rather than clipping a pill. */}
           <div className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3">
             {pills.length > 1 ? (
@@ -468,7 +462,7 @@ function ProcessLine({
               </div>
             ) : null}
             {/* The search takes the narrower width CourtFilters gives it beside a leading
-                control (sm:w-64), so three pills, the search, Filters and sort fit one line
+                control (sm:w-64), so three pills, the search and Filters fit one line
                 at a laptop width. */}
             <div className="max-w-full min-w-0 max-sm:w-full sm:ml-auto sm:shrink-0 sm:[&>div>div>div>:first-child]:w-64">
               <CourtFilters
@@ -534,14 +528,6 @@ function ProcessLine({
                       ]
                     : []),
                 ]}
-                trailing={
-                  <CourtSortSelect
-                    id="process-sort"
-                    value={sort}
-                    options={sortsFor(tab).map((id) => ({ id, label: t(PROCESS_SORT_LABEL[id]) }))}
-                    onChange={setSort}
-                  />
-                }
                 onClearAll={() =>
                   setFilters((current) => ({ ...NO_PROCESS_FILTERS, query: current.query }))
                 }

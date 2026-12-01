@@ -2892,10 +2892,6 @@
   "courtSettingsScreen_section": "Section",
   "courtSettingsScreen_settings": "Settings",
   "courtSettingsSecurityAction_changePassword": "Change password",
-  "courtSettingsSecurity_lastChanged": "Last changed",
-  "courtSettingsSecurity_never": "Never",
-  "courtSettingsSecurity_signIn": "Sign-in",
-  "courtSettingsSecurity_usernameAndPassword": "Username and password",
   "courtSettingsShortcuts_backToToday": "Back to today",
   "courtSettingsShortcuts_foldTheRail": "Fold the rail",
   "courtSettingsShortcuts_fromACauseListColumnHeading": "From a cause-list column heading",
@@ -6941,5 +6937,10 @@
   "templates_variablesNeedOneCaseTypeHint": "Variables need one case type.",
   "courtSettings_templates": "Templates",
   "templates_search": "Search templates",
-  "templates_usedIn": "कहाँ उपयोग होता है"
+  "templates_usedIn": "कहाँ उपयोग होता है",
+  "courtSettingsSecurity_lastChangedOn": "पिछली बार बदला गया {date}",
+  "courtSettingsSecurity_neverChanged": "कभी नहीं बदला गया",
+  "courtSettingsSecurity_password": "पासवर्ड",
+  "courtSettingsSecurity_set": "सेट है",
+  "courtSettingsSecurity_username": "उपयोगकर्ता नाम"
 }

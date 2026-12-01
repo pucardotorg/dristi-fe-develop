@@ -5,13 +5,22 @@ import { ArrowLeftIcon } from "lucide-react";
 import { PSS_CASE_TYPE } from "@/lib/filing/options";
 import { FILINGS_HOME } from "@/lib/filing/steps";
 import { Button } from "@/components/ui/button";
-import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
+import { redirect } from "next/navigation";
+
+import { courtProfile } from "@/lib/court/profiles";
+import { serverCourt } from "@/lib/court/server";
 
 export const metadata: Metadata = { title: PSS_CASE_TYPE.title };
 
-/** Honest stub: the PSS Act case type is listed, but its filing flow is not built yet. */
-export default function PssFilingPage() {
-  const t = useTranslations();
+/**
+ * Honest stub: the PSS Act case type is listed, but its filing flow is not built yet. A
+ * court that does not offer the type (Kerala, PSS-04) sends the link back to File a case.
+ */
+export default async function PssFilingPage() {
+  const court = await serverCourt();
+  if (!courtProfile(court).caseTypes.includes(PSS_CASE_TYPE.code)) redirect(FILINGS_HOME);
+  const t = await getTranslations();
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-12 sm:px-6">
       <h1 className="text-title font-semibold tracking-tight text-foreground">

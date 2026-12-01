@@ -66,7 +66,7 @@ type TableProps = {
 export function ProcessTable(props: TableProps) {
   return (
     <div className="min-w-0">
-      <div className="hidden min-w-0 overflow-x-auto md:block">
+      <div className="hidden min-w-0 overflow-x-auto md:block xl:overflow-visible">
         <ProcessRowsTable {...props} />
       </div>
       <div className="md:hidden">
@@ -120,7 +120,10 @@ function ProcessRowsTable({
 
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
-      <TableHeader>
+      {/* From xl the headers pin under the screen's pinned tabs and toolbar
+          (`--process-head`, set by the screen); below it the table scrolls sideways
+          in its own container, where a pinned header cannot follow the page. */}
+      <TableHeader className="xl:[&_th]:sticky xl:[&_th]:top-[calc(3.5rem+var(--process-head,0px))] xl:[&_th]:z-10">
         <TableRow className={TABLE_HEAD_ROW}>
           {selectable ? (
             <TableHead className={cn(TABLE_HEAD, "w-12")}>

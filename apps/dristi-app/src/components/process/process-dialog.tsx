@@ -7,7 +7,8 @@ import { useTranslations } from "next-intl";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { RESOLVE_IN_PLACE } from "@/components/chrome/motion";
 import { StatusLine } from "@/components/feedback";
-import { useActQuestion } from "@/components/process/use-act-copy";
+import { ProcessOutcome } from "@/components/process/process-outcome";
+import { useActQuestion, type ProcessSay } from "@/components/process/use-act-copy";
 import { ProcessFactsRail, ProcessPaperPane } from "@/components/process/process-viewer";
 import {
   ProcessReturnsForm,
@@ -61,7 +62,9 @@ type Stage =
       kind: Exclude<ProcessActKind, "record">;
       targets: CourtProcess[];
       prev: ViewStage;
-    };
+    }
+  /* What the act did: the window turns into its result (feedback-states §3). */
+  | { mode: "outcome"; say: ProcessSay };
 
 /** The viewer's primary button: what it acts on, said. */
 const ACT_LABEL: Record<Exclude<ProcessActKind, "sign" | "record">, MessageKey> = {
@@ -96,11 +99,12 @@ export function ProcessDialog({
   seat: ProcessSeat;
   today: string;
   onClose: () => void;
-  onAct: (kind: ProcessActKind, targets: CourtProcess[]) => void;
-  onRecord: (entries: ProcessReturn[]) => Promise<void>;
+  onAct: (kind: ProcessActKind, targets: CourtProcess[]) => Promise<ProcessSay>;
+  onRecord: (entries: ProcessReturn[]) => Promise<ProcessSay>;
   onDownloaded: (process: CourtProcess) => void;
   onReturnFocus: () => void;
 }) {
+  const t = useTranslations();
   const [stage, setStage] = React.useState<Stage | null>(null);
   const [opened, setOpened] = React.useState<ProcessDialogStart | null>(null);
 
@@ -126,13 +130,13 @@ export function ProcessDialog({
       {stage ? (
         <ChromeDialogContent
           pinned
-          showCloseButton={stage.mode !== "confirm"}
+          showCloseButton={stage.mode !== "confirm" && stage.mode !== "outcome"}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             onReturnFocus();
           }}
           className={cn(
-            stage.mode === "confirm"
+            stage.mode === "confirm" || stage.mode === "outcome"
               ? "sm:max-w-md"
               : stage.mode === "returns"
                 ? "sm:max-w-2xl"
@@ -161,23 +165,30 @@ export function ProcessDialog({
               onClose={onClose}
               onRecord={async (entries) => {
                 try {
-                  await onRecord(entries);
-                  onClose();
+                  setStage({ mode: "outcome", say: await onRecord(entries) });
                 } catch {
                   setStage({ ...stage, failed: true });
                 }
               }}
             />
-          ) : (
+          ) : stage.mode === "confirm" ? (
             <ConfirmBody
               stage={stage}
               seat={seat}
               onBack={() => setStage(stage.prev)}
-              onGo={() => {
-                onClose();
-                onAct(stage.kind, stage.targets);
-              }}
+              onGo={async () =>
+                setStage({ mode: "outcome", say: await onAct(stage.kind, stage.targets) })
+              }
             />
+          ) : (
+            <>
+              <ProcessOutcome say={stage.say} titleFrom="dialog" className="border-b-0" />
+              <DialogFooter>
+                <Button autoFocus onClick={onClose}>
+                  {t("processConfirm_done")}
+                </Button>
+              </DialogFooter>
+            </>
           )}
         </ChromeDialogContent>
       ) : null}
@@ -387,10 +398,11 @@ function ConfirmBody({
   stage: { kind: Exclude<ProcessActKind, "record">; targets: CourtProcess[] };
   seat: ProcessSeat;
   onBack: () => void;
-  onGo: () => void;
+  onGo: () => Promise<void>;
 }) {
   const t = useTranslations();
   const ask = useActQuestion();
+  const [working, setWorking] = React.useState(false);
   const question = ask(stage.kind, stage.targets, seat);
   return (
     <>
@@ -399,10 +411,18 @@ function ConfirmBody({
         <DialogDescription className="text-body">{question.line}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button variant="outline" autoFocus onClick={onBack}>
+        <Button variant="outline" autoFocus disabled={working} onClick={onBack}>
           {t("processConfirm_back")}
         </Button>
-        <Button onClick={onGo}>{question.go}</Button>
+        <Button
+          disabled={working}
+          onClick={async () => {
+            setWorking(true);
+            await onGo();
+          }}
+        >
+          {question.go}
+        </Button>
       </DialogFooter>
     </>
   );

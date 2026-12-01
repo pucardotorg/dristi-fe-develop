@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 
-import type { ProcessSay } from "@/components/process/process-footer";
 import type { MessageKey } from "@/i18n/messages";
 import {
   canSign,
@@ -13,6 +12,16 @@ import {
   type ProcessSeat,
 } from "@/lib/process/process";
 import type { CourtProcess, ProcessSendResult, ProcessTypeId } from "@/lib/process/types";
+
+/**
+ * What an act did, for the dialog it was confirmed in to settle into. `partial` is some
+ * through and some not: a neutral checklist mark, never the success tick.
+ */
+export type ProcessSay = {
+  tone: "success" | "error" | "partial";
+  text: string;
+  also?: string;
+};
 
 /** "2 summonses", "1 warrant": each type counts in its own plural. */
 const TYPE_COUNT: Record<ProcessTypeId, MessageKey> = {

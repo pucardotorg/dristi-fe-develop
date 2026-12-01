@@ -4,6 +4,7 @@ import * as React from "react";
 import {
   ClockIcon,
   FileCheck2Icon,
+  ListChecksIcon,
   PlugZapIcon,
   SearchXIcon,
   TriangleAlertIcon,
@@ -16,6 +17,7 @@ import { CourtFilters, CourtSortSelect } from "@/components/employee/court-filte
 import { QueueAnnouncer } from "@/components/employee/queue-announcer";
 import { useCourtRole } from "@/components/employee/use-court-role";
 import { useCourtToday } from "@/components/employee/use-court-today";
+import { notify } from "@/components/feedback";
 import { ProcessConfirmDialog } from "@/components/process/process-confirm-dialog";
 import { ProcessDialog, type ProcessDialogStart } from "@/components/process/process-dialog";
 import { ProcessEnvelopeTray } from "@/components/process/process-envelope-tray";
@@ -241,6 +243,10 @@ function ProcessLine({
   );
   const units = tab === "to-sign" ? signGroups(shown) : shown.map((process) => [process]);
   const chosen = viewRows.filter((process) => selected.has(process.id));
+  /* Rows ticked, against the whole pill rather than what a search shows. */
+  const selectedRows = (
+    tab === "to-sign" ? signGroups(viewRows) : viewRows.map((process) => [process])
+  ).filter((unit) => unit.some((process) => selected.has(process.id))).length;
   const act = actFor(tab, pill);
   const envelopePile = tab === "to-sign" && pill === "envelope";
   const filtered = filters.query.trim() !== "" || activeFilterCount(filters) > 0;
@@ -304,7 +310,24 @@ function ProcessLine({
     );
   }
 
-  /** Run an act over rows, and say what it did in the footer. */
+  const footerShown = act !== null && tab !== "all";
+
+  /**
+   * Say what an act did: in the footer where this pill has one, otherwise as a toast, so
+   * an act taken from the viewer on All, Fee due or Expired is not done in silence.
+   */
+  function tell(next: ProcessSay) {
+    if (footerShown) {
+      setSay(next);
+      return;
+    }
+    const options = next.also ? { description: next.also } : undefined;
+    if (next.tone === "success") notify.success(next.text, options);
+    else if (next.tone === "error") notify.error(next.text, options);
+    else notify.neutral(next.text, { ...options, icon: ListChecksIcon });
+  }
+
+  /** Run an act over rows, and say what it did. */
   async function run(kind: ProcessActKind, targets: CourtProcess[]) {
     const ids = targets.map((process) => process.id);
     try {
@@ -315,13 +338,13 @@ function ProcessLine({
       else if (kind === "send" || kind === "resend") {
         const result = await acts.send(ids);
         toggle(ids, false);
-        setSay(resultOf.send(result));
+        tell(resultOf.send(result));
         return;
       }
       toggle(ids, false);
-      setSay(resultOf.done(kind, targets, seat));
+      tell(resultOf.done(kind, targets, seat));
     } catch {
-      setSay({ tone: "error", text: t("processScreen_actFailed") });
+      tell({ tone: "error", text: t("processScreen_actFailed") });
     }
   }
 
@@ -560,6 +583,8 @@ function ProcessLine({
         <ProcessFooter
           act={act}
           count={chosen.length}
+          rowCount={selectedRows}
+          empty={viewRows.length === 0}
           say={say}
           download={actDownloads(act)}
           onAct={onFooterAct}
@@ -594,16 +619,16 @@ function ProcessLine({
             false,
           );
           const first = rows.find((process) => process.id === entries[0]?.id);
-          setSay(resultOf.recorded(entries.length, first?.caseNumber ?? ""));
+          tell(resultOf.recorded(entries.length, first?.caseNumber ?? ""));
         }}
+        /* A toast, not the footer: the viewer stays open over the footer. */
         onDownloaded={(process) =>
-          setSay({
-            tone: "success",
-            text: t("processScreen_downloadedOne", {
+          notify.success(
+            t("processScreen_downloadedOne", {
               type: t(processTypeInline(process.type)),
               caseNumber: process.caseNumber,
             }),
-          })
+          )
         }
         onReturnFocus={() => searchRef.current?.focus()}
       />

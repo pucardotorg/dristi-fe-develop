@@ -5,6 +5,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
+import { RESOLVE_IN_PLACE } from "@/components/chrome/motion";
 import { StatusLine } from "@/components/feedback";
 import { useActQuestion } from "@/components/process/use-act-copy";
 import { ProcessFactsRail, ProcessPaperPane } from "@/components/process/process-viewer";
@@ -30,7 +31,7 @@ import {
   actOn,
   canSign,
   processChannelLabel,
-  processTypeLabel,
+  processTitle,
   type ProcessActKind,
   type ProcessSeat,
 } from "@/lib/process/process";
@@ -240,9 +241,7 @@ function ViewBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-title-s font-semibold">
-          {t(processTypeLabel(process.type))}
-        </DialogTitle>
+        <DialogTitle className="text-title-s font-semibold">{t(processTitle(process))}</DialogTitle>
         <DialogDescription className="text-body-compact">
           {process.caseName} · <span className="font-mono">{process.caseNumber}</span>
         </DialogDescription>
@@ -352,9 +351,10 @@ function ReturnsBody({
       </DialogBody>
       <DialogFooter className="sm:items-center">
         {summary ? (
+          /* Read before the buttons on a phone, where the footer stacks in reverse. */
           <p
             aria-live="polite"
-            className="text-body-compact text-muted-foreground tabular-nums sm:mr-auto"
+            className="order-last text-body-compact text-muted-foreground tabular-nums sm:order-first sm:mr-auto"
           >
             {summary}
           </p>
@@ -394,7 +394,7 @@ function ConfirmBody({
   const question = ask(stage.kind, stage.targets, seat);
   return (
     <>
-      <DialogHeader>
+      <DialogHeader className={RESOLVE_IN_PLACE}>
         <DialogTitle>{question.title}</DialogTitle>
         <DialogDescription className="text-body">{question.line}</DialogDescription>
       </DialogHeader>

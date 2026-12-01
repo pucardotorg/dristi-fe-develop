@@ -36,6 +36,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { downloadProcesses } from "@/lib/process/document";
+import { cn } from "@/lib/utils";
 import {
   actDownloads,
   actFor,
@@ -446,7 +447,9 @@ function ProcessLine({
 
           {/* One line: the pills at their full width on the left, the search and Filters
               on the right. Where both do not fit (To send's six pills), the tools
-              drop to their own line, still on the right, rather than clipping a pill. */}
+              drop to their own line, still on the right, rather than clipping a pill.
+              A tab with no pills starts the line with the search, where the eye starts,
+              instead of leaving an empty band before it. */}
           <div className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-3">
             {pills.length > 1 ? (
               <div className="max-w-full shrink-0 pb-0.5 md:[&_[role=radiogroup]]:w-max md:[&_[role=radiogroup]]:overflow-visible">
@@ -464,7 +467,12 @@ function ProcessLine({
             {/* The search takes the narrower width CourtFilters gives it beside a leading
                 control (sm:w-64), so three pills, the search and Filters fit one line
                 at a laptop width. */}
-            <div className="max-w-full min-w-0 max-sm:w-full sm:ml-auto sm:shrink-0 sm:[&>div>div>div>:first-child]:w-64">
+            <div
+              className={cn(
+                "max-w-full min-w-0 max-sm:w-full sm:shrink-0 sm:[&>div>div>div>:first-child]:w-64",
+                pills.length > 1 && "sm:ml-auto",
+              )}
+            >
               <CourtFilters
                 search={{
                   label: t("processScreen_search"),

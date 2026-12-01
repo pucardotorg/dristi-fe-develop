@@ -28,6 +28,7 @@ import { formatBytes } from "@/lib/filing/files";
 import { documentsProgress, findDocumentRow } from "@/lib/filing/selectors";
 import { useFiling } from "@/lib/filing/store";
 import { useCaseDocuments } from "@/lib/filing/use-case-documents";
+import { useLoadIntakeFromCase } from "@/lib/filing/use-load-intake";
 import { notify } from "@/components/feedback";
 import { useFieldPolicy } from "@/components/filing/field-policy";
 import type { CaseDocument, DocumentGroup } from "@/lib/filing/types";
@@ -65,6 +66,8 @@ export function DocumentsSection() {
   const { remaining } = documentsProgress(groups);
   const { pick, input } = useFilePicker();
   const { attachFile, clearFile, discard, updateDetails, retry } = useCaseDocuments();
+  // On a device without this draft's checklist, put the case's documents back in it.
+  useLoadIntakeFromCase();
   const unsaved = unsavedRows(draft, groups);
   /** A custom row's name as it was when its field took focus, to save only a change. */
   const nameOnFocus = React.useRef("");

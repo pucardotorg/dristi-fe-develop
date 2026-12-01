@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { UnplugIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -8,6 +9,7 @@ import { StatusLine } from "@/components/feedback";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsControlRow } from "@/components/settings/settings-control-row";
 import { Badge } from "@/components/ui/badge";
+import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MessageKey } from "@/i18n/messages";
@@ -80,36 +82,61 @@ export function SettingsIntegrations() {
       : overall === "degraded"
         ? t("settingsIntegrations_countDegraded", { count: summary.degraded })
         : t("settingsIntegrations_allRunning");
+  const trouble = overall !== "operational";
   return (
-    <SettingsCard
-      sectionTitle
-      note={
-        checked
-          ? t("settingsIntegrations_checkedAt", { time: formatCheckedTime(checked) })
-          : undefined
-      }
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-4">
-        <span className="flex items-center gap-2 text-body-compact font-semibold">
-          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", STATE[overall].dot)} />
-          {headline}
-        </span>
-        <span className="text-caption text-muted-foreground">
-          {t("settingsIntegrations_runningOfTotal", {
-            running: summary.operational,
-            total: summary.total,
-          })}
-        </span>
-      </div>
-      {byAttention(list).map((item) => (
-        <SettingsControlRow
-          key={item.id}
-          title={t(SERVICE[item.id].name)}
-          description={t(SERVICE[item.id].use)}
+    <div className="flex flex-col gap-4">
+      <SettingsCard
+        sectionTitle
+        note={
+          checked
+            ? t("settingsIntegrations_checkedAt", { time: formatCheckedTime(checked) })
+            : undefined
+        }
+      >
+        {/* With a banner saying what is wrong, the summary line would repeat it. */}
+        {trouble ? null : (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-4">
+            <span className="flex items-center gap-2 text-body-compact font-semibold">
+              <span
+                aria-hidden
+                className={cn("size-2 shrink-0 rounded-full", STATE[overall].dot)}
+              />
+              {headline}
+            </span>
+            <span className="text-caption text-muted-foreground">
+              {t("settingsIntegrations_runningOfTotal", {
+                running: summary.operational,
+                total: summary.total,
+              })}
+            </span>
+          </div>
+        )}
+        {byAttention(list).map((item) => (
+          <SettingsControlRow
+            key={item.id}
+            title={t(SERVICE[item.id].name)}
+            description={t(SERVICE[item.id].use)}
+          >
+            <Badge variant={STATE[item.state].badge}>{t(STATE[item.state].label)}</Badge>
+          </SettingsControlRow>
+        ))}
+      </SettingsCard>
+      {/* Only when something is wrong, under the list, with who to contact (Abhiram and
+          owner, 2026-12-01, D4, moved below): quiet the rest of the time. It opens the Support page's
+          contact details, so the number lives in one place. */}
+      {trouble ? (
+        <Banner
+          variant={overall === "down" ? "error" : "warning"}
+          className="rounded-lg"
+          action={
+            <Button asChild variant="outline">
+              <Link href="/support">{t("settingsIntegrations_contactSupport")}</Link>
+            </Button>
+          }
         >
-          <Badge variant={STATE[item.state].badge}>{t(STATE[item.state].label)}</Badge>
-        </SettingsControlRow>
-      ))}
-    </SettingsCard>
+          <span className="font-medium">{headline}</span>
+        </Banner>
+      ) : null}
+    </div>
   );
 }

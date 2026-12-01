@@ -55,7 +55,7 @@ export function AdvocateSettingsDetailsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         pinned
-        className="sm:max-w-2xl"
+        className="sm:max-w-lg"
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
@@ -129,32 +129,29 @@ function DetailsForm({ onDone }: { onDone: () => void }) {
               {t("advocateSettingsDetailsDialog_aRequestIsWaiting")}
             </p>
           ) : null}
-          {/* Fields in pairs on a wider window, so it fits without scrolling (owner,
-              2026-12-01); one column on a phone. */}
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <Field data-invalid={problems.includes("nameMissing")}>
-              <FieldLabel>{t("advocateSettingsDetailsDialog_fullName")}</FieldLabel>
-              <Input
-                value={name}
-                autoComplete="name"
-                onChange={(event) => setName(event.target.value)}
-              />
-              {problems.includes("nameMissing") ? (
-                <FieldError>{t("advocateSettingsDetailsDialog_enterYourName")}</FieldError>
-              ) : null}
-            </Field>
-            <Field data-invalid={problems.includes("barNumberMissing")}>
-              <FieldLabel>{t("advocateSettingsDetailsDialog_barRegistrationNumber")}</FieldLabel>
-              <Input
-                value={barNumber}
-                className="tabular-nums"
-                onChange={(event) => setBarNumber(event.target.value)}
-              />
-              {problems.includes("barNumberMissing") ? (
-                <FieldError>{t("advocateSettingsDetailsDialog_enterYourBarNumber")}</FieldError>
-              ) : null}
-            </Field>
-          </div>
+
+          <Field data-invalid={problems.includes("nameMissing")}>
+            <FieldLabel>{t("advocateSettingsDetailsDialog_fullName")}</FieldLabel>
+            <Input
+              value={name}
+              autoComplete="name"
+              onChange={(event) => setName(event.target.value)}
+            />
+            {problems.includes("nameMissing") ? (
+              <FieldError>{t("advocateSettingsDetailsDialog_enterYourName")}</FieldError>
+            ) : null}
+          </Field>
+          <Field data-invalid={problems.includes("barNumberMissing")}>
+            <FieldLabel>{t("advocateSettingsDetailsDialog_barRegistrationNumber")}</FieldLabel>
+            <Input
+              value={barNumber}
+              className="tabular-nums"
+              onChange={(event) => setBarNumber(event.target.value)}
+            />
+            {problems.includes("barNumberMissing") ? (
+              <FieldError>{t("advocateSettingsDetailsDialog_enterYourBarNumber")}</FieldError>
+            ) : null}
+          </Field>
           {waiting ? null : (
             <DocumentFileField
               missingMessage={t("advocateSettingsDetailsDialog_uploadYourBarCouncilId")}
@@ -176,7 +173,7 @@ function DetailsForm({ onDone }: { onDone: () => void }) {
           </p>
         </FieldSet>
 
-        <FieldSet className="grid items-start gap-4 border-t border-hairline pt-6 sm:grid-cols-2">
+        <FieldSet className="flex flex-col gap-4 border-t border-hairline pt-6">
           <FieldLegend className="sr-only">
             {t("advocateSettingsDetailsDialog_contactDetails")}
           </FieldLegend>

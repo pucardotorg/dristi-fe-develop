@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { SearchIcon, Trash2Icon } from "lucide-react";
+import { ListFilterIcon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
 
 import {
+  TABLE_BODY_GAP,
   TABLE_CELL,
   TABLE_HEAD,
   TABLE_HEAD_ROW,
@@ -22,6 +23,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
@@ -33,23 +42,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PAGE_SIZE, type HearingsPageSize } from "@/lib/employee/hearings";
-import { bracketsIn, detailField } from "@/lib/filing/detail-fields";
 import { deleteTemplate, loadTemplates } from "@/lib/templates/store";
-import { searchTemplates, templatePreview, templatesIn } from "@/lib/templates/templates";
+import {
+  placesShown,
+  searchTemplates,
+  templatePreview,
+  templatesInPlaces,
+} from "@/lib/templates/templates";
 import type { Template, TemplatePlace } from "@/lib/templates/types";
 import { useTemplates } from "@/lib/templates/use-templates";
 import { cn } from "@/lib/utils";
 
 import { CASE_TYPE_LABEL, PLACE_COPY } from "./template-copy";
-import { TemplateEditorSheet } from "./template-editor-sheet";
+import { TemplateEditorDialog } from "./template-editor-dialog";
 
 export type TemplatesPanelProps = {
-  /** The places this person uses templates in, one tab each, in this order. */
+  /** The places this person uses templates in, listed together in this order. */
   places: readonly TemplatePlace[];
-  /** The tab it opens on. */
-  initialPlace?: TemplatePlace;
   /** In an order or a statement: put a template from this place into the text. */
   insert?: { place: TemplatePlace; onInsert: (template: Template) => void };
   /**
@@ -60,15 +70,15 @@ export type TemplatesPanelProps = {
 };
 
 /**
- * Templates, one list for every place they are used (templates PRD v2.8): a tab per
- * place, a table, the list footer, and an editor in a side panel. The same component in
- * Settings › Templates and in the order screen's Templates window, so there is one front
- * end with two doors (SHC-05, 20 Nov review).
+ * Templates, one list for every place they are used (templates PRD v2.8): no tabs, a
+ * “Used in” column tells the places apart (Abhiram, 2026-12-01); the list footer; and the
+ * editor in a centred window. The same component in Settings › Templates and in the order
+ * screen's Templates window, so there is one front end with two doors (SHC-05, 20 Nov
+ * review). The window lists only the place it inserts into.
  */
-export function TemplatesPanel({ places, initialPlace, insert, frame }: TemplatesPanelProps) {
+export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
   const t = useTranslations();
   const { status, templates, saveFailed } = useTemplates();
-  const [place, setPlace] = React.useState<TemplatePlace>(initialPlace ?? places[0]);
   const [query, setQuery] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState<HearingsPageSize>(PAGE_SIZE);
@@ -76,14 +86,16 @@ export function TemplatesPanel({ places, initialPlace, insert, frame }: Template
   const [editing, setEditing] = React.useState<Template | "new" | null>(null);
   const [editorKey, setEditorKey] = React.useState(0);
   const [deleting, setDeleting] = React.useState<Template | null>(null);
-  const copy = PLACE_COPY[place];
+  const shown = insert ? [insert.place] : places;
+  /* One place: its own words (“New order template”); several: the general ones. */
+  const only = shown.length === 1 ? PLACE_COPY[shown[0]] : null;
 
-  /* Search sits above the tabs, so it looks in every place (owner, 30 Nov 2026); each tab
-     then shows, and counts, its own matches. */
+  /* Filtered from the Used in column's header (owner, 2026-12-01); nothing picked is all. */
+  const [picked, setPicked] = React.useState<TemplatePlace[]>([]);
+  const filtering = picked.length > 0;
+
   const searching = query.trim() !== "";
-  const matchesIn = (value: TemplatePlace) => searchTemplates(templatesIn(templates, value), query);
-  const matches = matchesIn(place);
-  const elsewhere = places.filter((value) => value !== place && matchesIn(value).length > 0);
+  const matches = searchTemplates(templatesInPlaces(templates, placesShown(shown, picked)), query);
   const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * pageSize;
@@ -96,11 +108,11 @@ export function TemplatesPanel({ places, initialPlace, insert, frame }: Template
 
   const newButton = (
     <Button type="button" onClick={() => open("new")} disabled={status !== "ready"}>
-      {t(copy.newButton)}
+      {t(only ? only.newButton : "templates_newTemplate")}
     </Button>
   );
 
-  /* Search first; it looks in every tab. */
+  /* Search first; it looks at names and text. */
   const searchField = (
     <InputGroup className="w-full sm:max-w-xs">
       <InputGroupAddon>
@@ -124,38 +136,14 @@ export function TemplatesPanel({ places, initialPlace, insert, frame }: Template
     <>
       {searchField}
 
-      <Tabs
-        value={place}
-        onValueChange={(value) => {
-          setPlace(value as TemplatePlace);
-          setPage(1);
-        }}
-      >
-        <div className="overflow-x-auto border-b border-hairline">
-          <TabsList
-            variant="line"
-            aria-label={t("templates_whereUsed")}
-            className="h-10 w-max min-w-full justify-start rounded-none"
-          >
-            {places.map((value) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className="h-10 flex-none gap-2 text-body-compact"
-              >
-                {t(PLACE_COPY[value].tab)}
-                <span className="text-muted-foreground tabular-nums">
-                  {(searching ? matchesIn(value) : templatesIn(templates, value)).length}
-                </span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-      </Tabs>
-
-      <p className="text-caption text-muted-foreground">
-        {t.rich(copy.hint, { kbd: (chunks) => <kbd className="font-mono">{chunks}</kbd> })}
-      </p>
+      {/* How a template goes in, said only where it is inserted from. */}
+      {insert ? (
+        <p className="text-caption text-muted-foreground">
+          {t.rich(PLACE_COPY[insert.place].hint, {
+            kbd: (chunks) => <kbd className="font-mono">{chunks}</kbd>,
+          })}
+        </p>
+      ) : null}
 
       {status === "loading" ? (
         <div className="flex items-center gap-2 py-8 text-body-compact text-muted-foreground">
@@ -179,52 +167,62 @@ export function TemplatesPanel({ places, initialPlace, insert, frame }: Template
             <p className="text-body-compact text-destructive">{t("templates_couldNotSave")}</p>
           ) : null}
 
-          {rows.length === 0 ? (
+          {rows.length === 0 && filtering ? (
             <div className="flex flex-wrap items-center gap-3 py-6">
               <p className="text-body-compact text-muted-foreground">
-                {searching ? t("templates_noMatch", { query: query.trim() }) : t(copy.empty)}
+                {searching
+                  ? t("templates_noMatch", { query: query.trim() })
+                  : t("templates_noneInPlacesPicked")}
               </p>
-              {/* The search found some under another tab: say where, and go there. */}
-              {searching
-                ? elsewhere.map((value) => (
-                    <Button
-                      key={value}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setPlace(value);
-                        setPage(1);
-                      }}
-                    >
-                      {t("templates_seeMatchesIn", {
-                        count: matchesIn(value).length,
-                        place: t(PLACE_COPY[value].tab),
-                      })}
-                    </Button>
-                  ))
-                : null}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setPicked([]);
+                  setPage(1);
+                }}
+              >
+                {t("templates_clearUsedInFilter")}
+              </Button>
             </div>
+          ) : rows.length === 0 ? (
+            <p className="py-6 text-body-compact text-muted-foreground">
+              {searching
+                ? t("templates_noMatch", { query: query.trim() })
+                : t(only ? only.empty : "templates_emptyAdditionalDetails")}
+            </p>
           ) : (
             <div className="relative w-full overflow-x-auto">
               <Table className="w-full border-separate border-spacing-0 text-body-compact">
                 <TableHeader>
                   <TableRow className={TABLE_HEAD_ROW}>
-                    <TableHead className={TABLE_HEAD}>{t("templates_name")}</TableHead>
-                    <TableHead className={cn(TABLE_HEAD, "w-40")}>
-                      {t("templates_caseType")}
-                    </TableHead>
-                    {place === "additional-details" ? (
-                      <TableHead className={cn(TABLE_HEAD, "w-36")}>
-                        {t("templates_variables")}
+                    {/* Name narrow, the text wide enough to scan (Abhiram, 2026-12-01). */}
+                    <TableHead className={cn(TABLE_HEAD, "w-56")}>{t("templates_name")}</TableHead>
+                    <TableHead className={TABLE_HEAD}>{t("templates_text")}</TableHead>
+                    {insert ? null : (
+                      <TableHead className={cn(TABLE_HEAD, "w-40")}>
+                        <UsedInFilter
+                          places={shown}
+                          picked={picked}
+                          onChange={(next) => {
+                            setPicked(next);
+                            setPage(1);
+                          }}
+                        />
                       </TableHead>
-                    ) : null}
+                    )}
+                    <TableHead className={cn(TABLE_HEAD, "w-40")}>
+                      {t("templates_appliesTo")}
+                    </TableHead>
                     <TableHead className={cn(TABLE_HEAD, "w-px")}>
                       <span className="sr-only">{t("templates_actions")}</span>
                     </TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody className={tableBodyClass()}>
+                {/* 8px between the header strip and the first row, so a lit first row doesn't
+                    run into the header's fill (owner, 2026-12-01). */}
+                <TableBody className={cn(tableBodyClass(), TABLE_BODY_GAP)}>
                   {rows.map((template) => (
                     /* The row opens the editor; its name is the keyboard's way in. */
                     <TableRow
@@ -232,44 +230,50 @@ export function TemplatesPanel({ places, initialPlace, insert, frame }: Template
                       className={cn(tableRowClass(), "cursor-pointer")}
                       onClick={() => open(template)}
                     >
-                      <TableCell className={cn(TABLE_CELL, "w-full max-w-0")}>
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <span className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              className="text-left text-body-compact font-medium outline-none hover:underline focus-visible:underline"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                open(template);
-                              }}
-                            >
-                              {template.name}
-                            </button>
-                            {template.starter ? (
-                              <Badge variant="warning">{t("templates_starter")}</Badge>
-                            ) : null}
-                          </span>
-                          <span className="truncate text-caption text-muted-foreground">
-                            {templatePreview(template.html)}
-                          </span>
-                        </div>
+                      <TableCell className={cn(TABLE_CELL, "w-56 py-4 whitespace-normal")}>
+                        {/* A fixed width, so long names wrap and the text column keeps the room. */}
+                        <span className="flex w-48 flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            className="text-left text-body-compact font-medium outline-none hover:underline focus-visible:underline"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              open(template);
+                            }}
+                          >
+                            {template.name}
+                          </button>
+                          {template.starter ? (
+                            <Badge variant="warning">{t("templates_starter")}</Badge>
+                          ) : null}
+                        </span>
                       </TableCell>
-                      <TableCell className={TABLE_CELL}>
-                        <span className="whitespace-nowrap text-caption text-muted-foreground">
+                      {/* Two lines of the text, so it scans without opening (Abhiram). Every cell
+                          keeps the table plate's middle alignment, so a row's text, labels and
+                          icons share one centre line (owner, 2026-12-01). */}
+                      <TableCell className={cn(TABLE_CELL, "w-full max-w-0 py-4")}>
+                        <span className="line-clamp-2 text-body-compact whitespace-normal text-muted-foreground">
+                          {templatePreview(template.html)}
+                        </span>
+                      </TableCell>
+                      {insert ? null : (
+                        <TableCell className={cn(TABLE_CELL, "py-4")}>
+                          <span className="whitespace-nowrap text-body-compact">
+                            {t(PLACE_COPY[template.place].tab)}
+                          </span>
+                        </TableCell>
+                      )}
+                      <TableCell className={cn(TABLE_CELL, "py-4")}>
+                        <span className="whitespace-nowrap text-body-compact">
                           {t(CASE_TYPE_LABEL[template.caseType])}
                         </span>
                       </TableCell>
-                      {place === "additional-details" ? (
-                        <TableCell className={TABLE_CELL}>
-                          <VariableCount html={template.html} />
-                        </TableCell>
-                      ) : null}
                       <TableCell className={TABLE_CELL}>
                         <div
-                          className="flex items-center justify-end gap-2"
+                          className="flex items-center justify-end gap-1"
                           onClick={(event) => event.stopPropagation()}
                         >
-                          {insert && insert.place === place ? (
+                          {insert ? (
                             <Button
                               type="button"
                               variant="outline"
@@ -280,6 +284,16 @@ export function TemplatesPanel({ places, initialPlace, insert, frame }: Template
                               {t("templates_insert")}
                             </Button>
                           ) : null}
+                          {/* Edit said out loud; the row also opens it (Abhiram). */}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("templates_editName", { name: template.name })}
+                            onClick={() => open(template)}
+                          >
+                            <PencilIcon aria-hidden />
+                          </Button>
                           <Button
                             type="button"
                             variant="destructive-ghost"
@@ -301,7 +315,7 @@ export function TemplatesPanel({ places, initialPlace, insert, frame }: Template
           {/* Nothing to page through under one page's worth. */}
           {matches.length > PAGE_SIZE ? (
             <ListFooter
-              id={`templates-${place}-page-size`}
+              id="templates-page-size"
               from={start + 1}
               to={start + rows.length}
               total={matches.length}
@@ -325,13 +339,13 @@ export function TemplatesPanel({ places, initialPlace, insert, frame }: Template
       {frame(body, newButton)}
 
       {editing ? (
-        <TemplateEditorSheet
+        <TemplateEditorDialog
           key={editorKey}
           open
           onOpenChange={(next) => {
             if (!next) setEditing(null);
           }}
-          place={place}
+          places={shown}
           template={editing === "new" ? undefined : editing}
           all={templates}
           onDelete={(template) => setDeleting(template)}
@@ -369,8 +383,67 @@ export function TemplatesPanel({ places, initialPlace, insert, frame }: Template
   );
 }
 
-/** How many of a template's `[names]` are e-filing fields, as a plain number. */
-function VariableCount({ html }: { html: string }) {
-  const count = bracketsIn(html).filter((name) => detailField(name)).length;
-  return <span className="text-caption text-muted-foreground tabular-nums">{count}</span>;
+/**
+ * The Used in column's header is also its filter (owner, 2026-12-01): tick the places to
+ * show. The count and the coloured icon say a filter is on, so a narrowed list never
+ * passes for the whole one.
+ */
+function UsedInFilter({
+  places,
+  picked,
+  onChange,
+}: {
+  places: readonly TemplatePlace[];
+  picked: readonly TemplatePlace[];
+  onChange: (next: TemplatePlace[]) => void;
+}) {
+  const t = useTranslations();
+  const on = picked.length > 0;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-3 text-body-compact font-semibold text-muted-foreground"
+          aria-label={
+            on
+              ? t("templates_filterUsedInCount", { count: picked.length })
+              : t("templates_filterUsedIn")
+          }
+        >
+          {t("templates_usedIn")}
+          {on ? (
+            <Badge variant="info" className="tabular-nums">
+              {picked.length}
+            </Badge>
+          ) : null}
+          <ListFilterIcon aria-hidden className={cn(on && "text-primary")} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56">
+        {places.map((place) => (
+          <DropdownMenuCheckboxItem
+            key={place}
+            checked={picked.includes(place)}
+            onSelect={(event) => event.preventDefault()}
+            onCheckedChange={(checked) =>
+              onChange(checked ? [...picked, place] : picked.filter((value) => value !== place))
+            }
+          >
+            {t(PLACE_COPY[place].tab)}
+          </DropdownMenuCheckboxItem>
+        ))}
+        {on ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onChange([])}>
+              {t("templates_clearUsedInFilter")}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }

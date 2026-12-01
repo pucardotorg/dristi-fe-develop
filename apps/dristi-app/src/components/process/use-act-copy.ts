@@ -65,10 +65,10 @@ export function useActQuestion(): (
   seat: ProcessSeat,
 ) => ActQuestion {
   const t = useTranslations();
-  const byChannel = (rows: CourtProcess[], by: boolean) =>
+  const byChannel = (rows: CourtProcess[]) =>
     countBy(rows, (process) => process.channel)
       .map(([channel, count]) =>
-        t(by ? "processAct_countBy" : "processAct_countChannel", {
+        t("processAct_countBy", {
           count,
           channel: t(processChannelLabel(channel)),
         }),
@@ -93,9 +93,9 @@ export function useActQuestion(): (
         return {
           title: titleOf(kind, rows),
           line: [
-            /* Bulk signing is DSC, batch signing or mobile OTP only (signing-methods
-               `SGM-15`); in Kerala only DSC is switched on (§5). */
-            count > 1 ? t("processAct_dscNote") : "",
+            /* Signing several at once is DSC only in Kerala: Aadhaar e-sign signs one
+               file at a time (signing-methods `SGM-15`, §5). */
+            count > 1 ? t("processAct_signDsc") : "",
             seat.dispatches
               ? t(count === 1 ? "processAct_signLineOne" : "processAct_signLineMany")
               : t(count === 1 ? "processAct_signLineWaitsOne" : "processAct_signLineWaitsMany"),
@@ -107,7 +107,7 @@ export function useActQuestion(): (
       case "post":
         return {
           title: titleOf(kind, rows),
-          line: `${byChannel(rows, false)}.`,
+          line: `${byChannel(rows)}.`,
           go: t("processAct_postGo"),
         };
       case "hand":
@@ -127,7 +127,7 @@ export function useActQuestion(): (
       case "send":
         return {
           title: titleOf(kind, rows),
-          line: `${byChannel(rows, true)}.`,
+          line: `${byChannel(rows)}.`,
           go: t("processAct_sendGo"),
         };
       case "resend":
@@ -137,15 +137,21 @@ export function useActQuestion(): (
           go: t("processAct_resendGo"),
         };
       case "receive": {
+        /* Where each envelope takes its process, not which post it came by: the fee
+           decides whether it can be signed yet. */
         const fee = rows.filter((process) => process.feeDue).length;
+        const ready = count - fee;
         return {
           title: titleOf(kind, rows),
-          line: [
-            `${byChannel(rows, false)}.`,
-            fee > 0 ? t("processAct_receiveFee", { count: fee }) : "",
-          ]
-            .filter(Boolean)
-            .join(" "),
+          line:
+            fee === 0
+              ? t(count === 1 ? "processAct_receiveLineOne" : "processAct_receiveLineMany")
+              : [
+                  ready > 0 ? t("processAct_receiveReady", { count: ready }) : "",
+                  t("processAct_receiveFee", { count: fee }),
+                ]
+                  .filter(Boolean)
+                  .join(" "),
           go: t("processAct_receiveGo"),
         };
       }
@@ -153,7 +159,10 @@ export function useActQuestion(): (
   };
 }
 
-/** What the footer says once an act has gone through. */
+/**
+ * What an act did, for its dialog to settle into: a short title saying what happened,
+ * and one line saying where the processes went.
+ */
 export function useActResult(): {
   done: (kind: ProcessActKind, rows: CourtProcess[], seat: ProcessSeat) => ProcessSay;
   send: (result: ProcessSendResult) => ProcessSay;
@@ -163,20 +172,34 @@ export function useActResult(): {
   return {
     done: (kind, rows, seat) => {
       const count = rows.length;
+      const one = count === 1;
       switch (kind) {
         case "sign":
           return {
             tone: "success",
-            text: seat.dispatches
-              ? t("processResult_signed", { count })
-              : t("processResult_signedWaits", { count }),
+            text: t("processResult_signedTitle", { count }),
+            also: seat.dispatches
+              ? t(one ? "processResult_inToSendOne" : "processResult_inToSendMany")
+              : t(one ? "processAct_signLineWaitsOne" : "processAct_signLineWaitsMany"),
           };
         case "post":
-          return { tone: "success", text: t("processResult_posted", { count }) };
         case "hand":
-          return { tone: "success", text: t("processResult_handedOver", { count }) };
+          return {
+            tone: "success",
+            text: t(
+              kind === "post" ? "processResult_postedTitle" : "processResult_handedOverTitle",
+              {
+                count,
+              },
+            ),
+            also: t(one ? "processResult_inReturnsOne" : "processResult_inReturnsMany"),
+          };
         case "publish":
-          return { tone: "success", text: t("processResult_published", { count }) };
+          return {
+            tone: "success",
+            text: t("processResult_publishedTitle", { count }),
+            also: t("processResult_publishedBody"),
+          };
         case "receive": {
           /* Judged on the rows as they were: what each envelope unblocked. */
           const fee = rows.filter((process) => process.feeDue).length;
@@ -187,10 +210,10 @@ export function useActResult(): {
           const others = ready.length - mine;
           return {
             tone: "success",
-            text: [
-              t("processResult_received", { count }),
-              mine > 0 ? t("processResult_toReady", { count: mine }) : "",
-              others > 0 ? t("processResult_magistrateSigns", { count: others }) : "",
+            text: t("processResult_receivedTitle", { count }),
+            also: [
+              mine > 0 ? t("processResult_readyForYou", { count: mine }) : "",
+              others > 0 ? t("processResult_toMagistrate", { count: others }) : "",
               fee > 0 ? t("processResult_waitFee", { count: fee }) : "",
             ]
               .filter(Boolean)
@@ -198,23 +221,32 @@ export function useActResult(): {
           };
         }
         default:
-          return { tone: "success", text: t("processResult_sent", { count }) };
+          return { tone: "success", text: t("processResult_sentTitle", { count }) };
       }
     },
-    send: ({ sent, failed }) => ({
-      tone: sent.length === 0 ? "error" : failed.length > 0 ? "partial" : "success",
-      text:
-        sent.length > 0
-          ? t("processResult_sent", { count: sent.length })
-          : t("processResult_noneSent"),
-      also: failed.length > 0 ? t("processResult_failed", { count: failed.length }) : undefined,
-    }),
-    recorded: (count, caseNumber) => ({
-      tone: "success",
-      text:
-        count === 1
-          ? t("processResult_recordedOne", { caseNumber })
-          : t("processResult_recorded", { count }),
-    }),
+    send: ({ sent, failed }) => {
+      const failedLine =
+        failed.length > 0 ? t("processResult_failedBody", { count: failed.length }) : undefined;
+      if (sent.length === 0)
+        return { tone: "error", text: t("processResult_noneSentTitle"), also: failedLine };
+      if (failed.length > 0)
+        return {
+          tone: "partial",
+          text: t("processResult_partialTitle", {
+            sent: sent.length,
+            total: sent.length + failed.length,
+          }),
+          also: failedLine,
+        };
+      return { tone: "success", text: t("processResult_sentTitle", { count: sent.length }) };
+    },
+    recorded: (count, caseNumber) =>
+      count === 1
+        ? {
+            tone: "success",
+            text: t("processResult_recordedOneTitle"),
+            also: t("processResult_recordedOneBody", { caseNumber }),
+          }
+        : { tone: "success", text: t("processResult_recordedTitle", { count }) },
   };
 }

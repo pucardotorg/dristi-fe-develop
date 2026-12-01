@@ -229,6 +229,21 @@ function ProcessLine({
      case already picked changes nothing on screen. */
   const [spoken, setSpoken] = React.useState("");
   const searchRef = React.useRef<HTMLInputElement>(null);
+  /* Whether the block is pinned: a zero-height marker above it leaves the view under the
+     chrome bar. While pinned, a hairline closes the stack off from the rows scrolling
+     under it, which otherwise slide out from nowhere. */
+  const stuckRef = React.useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = React.useState(false);
+  React.useEffect(() => {
+    const marker = stuckRef.current;
+    if (!marker) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setStuck(!entry.isIntersecting && entry.boundingClientRect.top < 64),
+      { rootMargin: "-57px 0px 0px 0px" },
+    );
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, []);
   /* The pinned block's height, so the column headers pin right under it. */
   const headRef = React.useRef<HTMLDivElement>(null);
   const [headHeight, setHeadHeight] = React.useState(0);
@@ -337,7 +352,11 @@ function ProcessLine({
       toggle(ids, false);
       return resultOf.done(kind, targets, seat);
     } catch {
-      return { tone: "error", text: t("processScreen_actFailed") };
+      return {
+        tone: "error",
+        text: t("processScreen_actFailed"),
+        also: t("processScreen_actFailedBody"),
+      };
     }
   }
 
@@ -389,8 +408,10 @@ function ProcessLine({
     <>
       <section
         style={{ "--process-head": `${headHeight}px` } as React.CSSProperties}
-        className="flex min-w-0 flex-col gap-6 rounded-xl border border-hairline bg-card p-6 shadow-raised"
+        data-stuck={stuck || undefined}
+        className="group/process flex min-w-0 flex-col gap-6 rounded-xl border border-hairline bg-card p-6 shadow-raised"
       >
+        <div ref={stuckRef} aria-hidden className="-mt-6 h-0" />
         {/* The tabs and the toolbar pin under the chrome bar as the list scrolls, as on
             pending tasks, and the column headers pin under them (from xl, where the
             table fits without its own sideways scroll), so a long line keeps its
@@ -398,7 +419,7 @@ function ProcessLine({
             stacked search, Filters and sort would hold half the screen. */}
         <div
           ref={headRef}
-          className="z-20 -mx-6 -mt-6 md:sticky md:top-14 flex flex-col gap-4 rounded-t-xl bg-card px-6 pt-6 pb-4"
+          className="z-20 -mx-6 -mt-6 border-b border-transparent md:sticky md:top-14 max-xl:group-data-stuck/process:border-hairline flex flex-col gap-4 rounded-t-xl bg-card px-6 pt-6 pb-4"
         >
           <Tabs value={tab} onValueChange={(value) => changeTab(value as ProcessTabId)}>
             {/* On a phone the four tabs need about 390px and get under 280, so they share
@@ -446,7 +467,10 @@ function ProcessLine({
                 />
               </div>
             ) : null}
-            <div className="min-w-0 max-sm:w-full sm:ml-auto">
+            {/* The search takes the narrower width CourtFilters gives it beside a leading
+                control (sm:w-64), so three pills, the search, Filters and sort fit one line
+                at a laptop width. */}
+            <div className="max-w-full min-w-0 max-sm:w-full sm:ml-auto sm:shrink-0 sm:[&>div>div>div>:first-child]:w-64">
               <CourtFilters
                 search={{
                   label: t("processScreen_search"),
@@ -524,25 +548,26 @@ function ProcessLine({
               />
             </div>
           </div>
+          {/* The pile stays in view while the clerk scrolls for the next envelope:
+              it is what the typed numbers collect into. */}
+          {envelopePile ? (
+            <ProcessEnvelopeTray
+              cases={pileCases(rows, selected)}
+              onRemove={(caseNumber) => {
+                const ids = viewRows
+                  .filter((process) => process.caseNumber === caseNumber)
+                  .map((process) => process.id);
+                toggle(ids, false);
+                setSpoken(t("processScreen_envelopeTakenOut", { caseNumber }));
+              }}
+              onClear={() => {
+                setSelected(new Set());
+                setSpoken(t("processScreen_selectionCleared"));
+                searchRef.current?.focus();
+              }}
+            />
+          ) : null}
         </div>
-
-        {envelopePile ? (
-          <ProcessEnvelopeTray
-            cases={pileCases(rows, selected)}
-            onRemove={(caseNumber) => {
-              const ids = viewRows
-                .filter((process) => process.caseNumber === caseNumber)
-                .map((process) => process.id);
-              toggle(ids, false);
-              setSpoken(t("processScreen_envelopeTakenOut", { caseNumber }));
-            }}
-            onClear={() => {
-              setSelected(new Set());
-              setSpoken(t("processScreen_selectionCleared"));
-              searchRef.current?.focus();
-            }}
-          />
-        ) : null}
 
         <QueueAnnouncer from={1} to={shown.length} total={shown.length} />
 

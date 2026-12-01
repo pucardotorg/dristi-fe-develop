@@ -20,6 +20,9 @@ import {
   DEFECTS_BY_BASE,
   EXTRA_RETURNS,
 } from "./scrutiny-return";
+import { PSS_TASK_CASE_IDS } from "@/lib/cases/fixtures";
+import { PSS_CASE_TYPE } from "@/lib/filing/options";
+
 import type { Case, Defect, Person, Task } from "./types";
 
 /** Bump when the seed's shape changes; a browser holding an older seed is re-seeded.
@@ -434,7 +437,7 @@ const CJM = "24×7 ON Court 3";
 
 // Vakalatnamas: the first signatory is the main advocate. Anjali (the default identity)
 // is a signatory on some cases, only on the case on others, and absent from a few.
-export const CASES: Case[] = [
+const ALL_CASES: Case[] = [
   {
     id: "c-412",
     stNumber: "ST 412/2025",
@@ -1029,6 +1032,11 @@ export const CASES: Case[] = [
     advocates: ["p-an", "p-sp"],
   })),
 ];
+
+/** The demo's PSS cases (`PSS_TASK_CASE_IDS`, shared with Your Cases); the rest are S-138. */
+export const CASES: Case[] = ALL_CASES.map((kase) =>
+  PSS_TASK_CASE_IDS.has(kase.id) ? { ...kase, caseType: PSS_CASE_TYPE.code } : kase,
+);
 
 /* ───────────────────────────── tasks ───────────────────────────── */
 

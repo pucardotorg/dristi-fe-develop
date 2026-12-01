@@ -2,7 +2,10 @@
 
 import * as React from "react";
 
+import { useCourt } from "@/components/court/court-provider";
+import { showsCaseType } from "@/lib/cases/case-type";
 import {
+  adoptAddedColumns,
   ALL_TOGGLEABLE,
   canonicalOrder,
   canonicalToggleable,
@@ -50,14 +53,13 @@ function parse(raw: string): StoredColumns {
     if (!Array.isArray(record.visible) || !Array.isArray(record.order)) {
       return DEFAULT_STORED;
     }
-    return {
+    const savedOrder = record.order.filter((entry): entry is string => typeof entry === "string");
+    return adoptAddedColumns(savedOrder, {
       visible: canonicalToggleable(
         record.visible.filter((entry): entry is string => typeof entry === "string"),
       ),
-      order: migrateStoredColumnOrder(
-        canonicalOrder(record.order.filter((entry): entry is string => typeof entry === "string")),
-      ),
-    };
+      order: migrateStoredColumnOrder(canonicalOrder(savedOrder)),
+    });
   } catch {
     return DEFAULT_STORED;
   }
@@ -118,10 +120,15 @@ export function useCasesTableColumns(): {
   const snapshot = React.useSyncExternalStore(subscribe, read, () => DEFAULT_SNAPSHOT);
   const stored = React.useMemo(() => parse(snapshot), [snapshot]);
 
+  const { profile } = useCourt();
+  const caseTypeShown = showsCaseType(profile.caseTypes);
   const isVisible = React.useCallback(
-    (id: TableColumnId) =>
-      id === "caseNumber" ? true : stored.visible.includes(id as ToggleableTableColumnId),
-    [stored.visible],
+    (id: TableColumnId) => {
+      if (id === "caseNumber") return true;
+      if (id === "caseType" && !caseTypeShown) return false;
+      return stored.visible.includes(id as ToggleableTableColumnId);
+    },
+    [stored.visible, caseTypeShown],
   );
 
   const toggle = React.useCallback((id: ToggleableTableColumnId) => {

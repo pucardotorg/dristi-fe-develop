@@ -41,10 +41,13 @@ export function CaseBackButton() {
 export function CaseNumberLine({
   caseNumber,
   history,
+  after,
   className,
 }: {
   caseNumber: string;
   history: PastCaseNumber[];
+  /** What follows the number on its line, before the history icon: the case type. */
+  after?: ReactNode;
   className?: string;
 }) {
   const t = useTranslations();
@@ -56,6 +59,9 @@ export function CaseNumberLine({
       )}
     >
       <Identifier value={caseNumber} label={t("caseHeaderParts_caseNumber")} />
+      {/* The line's gap parts it from the number; the dot's own leading space is
+          dropped at the start of a flex item, so the gap stands in for it. */}
+      {after ? <span>{after}</span> : null}
       <span className="flex">
         <CaseNumberHistory history={history} />
       </span>

@@ -14,6 +14,7 @@ import { caseDetails, type JoinCase } from "@/lib/join/content";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { OutcomeSummary } from "@/components/feedback";
+import { caseTypeFromText, caseTypeShort } from "@/lib/cases/case-type";
 import { useTranslations } from "next-intl";
 
 /**
@@ -297,7 +298,8 @@ export function CaseDetails({
         <p className="text-body-compact text-muted-foreground">
           <Identifier value={joinCase.caseNumber} label={t("caseDetails_caseNumber")} />
           <span aria-hidden> · </span>
-          {pick(caseDetails.caseTypeBadge, locale)}
+          {/* The short title (PSS-02, JOIN-15). */}
+          {caseTypeShort(caseTypeFromText(joinCase.caseType))}
         </p>
       </div>
 

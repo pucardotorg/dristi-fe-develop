@@ -43,7 +43,8 @@ import { TABLE_QUERY } from "@/components/cases/cases-layout";
 import { COLLAPSE_MOTION } from "@/components/cases/motion";
 import { PANEL_CLASS } from "@/components/shell/panel";
 import { AdvocateStack } from "@/components/tasks/advocate-stack";
-import { useCourtText } from "@/components/court/court-provider";
+import { useCourt, useCourtText } from "@/components/court/court-provider";
+import { caseTypeCode, caseTypeShort, showsCaseType } from "@/lib/cases/case-type";
 import { useTranslations } from "next-intl";
 
 /* ───────────────────────────── cells ───────────────────────────── */
@@ -470,6 +471,8 @@ type RowCtx = TasksTableProps & {
   fifthHead: string | null;
   /** Whether the "Who can act" column is drawn — see `ACTOR_VIEWS`. */
   actorsShown: boolean;
+  /** Whether the court hears more than one case type, so rows name theirs. */
+  caseTypeShown: boolean;
   /** Each row's place in the drawn order, so ↑/↓ walk across bands, not inside one. */
   indexById: Map<TaskId, number>;
 };
@@ -508,13 +511,21 @@ function WideTable(props: TasksTableProps) {
   // One head for the table, so a band never restates the columns; a band label spans
   // every cell a row has — Task, Case, Due and the verb, plus the select box, who can
   // act and the fifth column where they are drawn.
-  const columns = 4 + (anySelectable ? 1 : 0) + (actorsShown ? 1 : 0) + (fifthHead ? 1 : 0);
+  const { profile } = useCourt();
+  const caseTypeShown = showsCaseType(profile.caseTypes);
+  const columns =
+    4 +
+    (anySelectable ? 1 : 0) +
+    (caseTypeShown ? 1 : 0) +
+    (actorsShown ? 1 : 0) +
+    (fifthHead ? 1 : 0);
   const ctx: RowCtx = {
     ...props,
     caseById,
     anySelectable,
     fifthHead,
     actorsShown,
+    caseTypeShown,
     indexById: indexOf(shown(rows)),
   };
   return (
@@ -547,6 +558,11 @@ function WideTable(props: TasksTableProps) {
             ) : null}
             <TableHead className={TABLE_HEAD}>{tr("tasksTable_task")}</TableHead>
             <TableHead className={TABLE_HEAD}>{tr("tasksTable_case")}</TableHead>
+            {/* Every list of cases gets the column (impact tracker §3); a court that
+                hears one type has nothing to tell apart and never shows it. */}
+            {caseTypeShown ? (
+              <TableHead className={TABLE_HEAD}>{tr("tasksTable_caseType")}</TableHead>
+            ) : null}
             {/* The rows are always most-urgent first (`sortTasks`); the headers no longer
                 re-sort — a task queue has one order, and offering others was table
                 convention, not a need (owner, 2026-08-24). */}
@@ -621,6 +637,7 @@ function WideRow({ ctx, task }: { ctx: RowCtx; task: Task }) {
     anySelectable,
     fifthHead,
     actorsShown,
+    caseTypeShown,
     indexById,
     people,
     user,
@@ -684,6 +701,11 @@ function WideRow({ ctx, task }: { ctx: RowCtx; task: Task }) {
       <TableCell className={cn(TABLE_CELL, "min-w-32 max-w-xs whitespace-normal")}>
         <CaseCell kase={kase} />
       </TableCell>
+      {caseTypeShown ? (
+        <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+          {caseTypeShort(caseTypeCode(kase))}
+        </TableCell>
+      ) : null}
       <TableCell className={TABLE_CELL}>
         <DueCell task={task} now={now} />
       </TableCell>
@@ -736,12 +758,14 @@ function TaskCards(props: TasksTableProps) {
   // One tray at a time: a second open card would push the verb of the first
   // off the screen of a phone.
   const [openId, setOpenId] = React.useState<TaskId | null>(null);
+  const { profile } = useCourt();
   const ctx: RowCtx = {
     ...props,
     caseById,
     anySelectable,
     fifthHead: FIFTH_HEAD[view],
     actorsShown: ACTOR_VIEWS.has(view),
+    caseTypeShown: showsCaseType(profile.caseTypes),
     indexById: indexOf(shown(rows)),
   };
   const list = (tasks: Task[]) => (
@@ -814,6 +838,7 @@ function TaskCard({
     offline,
     fifthHead,
     actorsShown,
+    caseTypeShown,
     onVerb,
     onToggleSelect,
   } = ctx;
@@ -908,6 +933,12 @@ function TaskCard({
                 ) : (
                   tr("tasksTable_notYetNumbered")
                 )}
+                {caseTypeShown ? (
+                  <>
+                    <span aria-hidden> · </span>
+                    {caseTypeShort(caseTypeCode(kase))}
+                  </>
+                ) : null}
                 <span aria-hidden> · </span>
                 {courtText(kase.court)}
               </span>

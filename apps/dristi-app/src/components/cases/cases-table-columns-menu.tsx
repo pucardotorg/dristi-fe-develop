@@ -14,6 +14,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { useCourt } from "@/components/court/court-provider";
+import { showsCaseType } from "@/lib/cases/case-type";
 import { canonicalOrder, isToggleableTableColumn, TABLE_COLUMNS } from "@/lib/cases/table-columns";
 
 import { useCasesTableColumns } from "./use-cases-table-columns";
@@ -44,9 +46,12 @@ export function CasesTableColumnsMenu({
   const t = useTranslations();
   const { isVisible, toggle, showAll, reset, isDefault, isAllVisible, order } =
     useCasesTableColumns();
+  const { profile } = useCourt();
+  const caseTypeShown = showsCaseType(profile.caseTypes);
   const columns = canonicalOrder(order)
     .map((id) => TABLE_COLUMNS.find((column) => column.id === id)!)
-    .filter((column) => !(hideStage && column.id === "stage"));
+    .filter((column) => !(hideStage && column.id === "stage"))
+    .filter((column) => caseTypeShown || column.id !== "caseType");
 
   return (
     <Popover>

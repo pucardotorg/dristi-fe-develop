@@ -16,6 +16,7 @@ import { CaseAdvocates } from "./case-advocates";
 import { CaseHeaderActions } from "./case-header-actions";
 import { CaseFlags, CaseStage } from "./case-identity";
 import { CaseBackButton, CaseNumberLine, CaseStageBadges } from "./case-header-parts";
+import { CaseTypeAfterNumber } from "./case-type-after-number";
 import { useTranslations } from "next-intl";
 
 const COUNSEL_LABEL: Record<CounselSide, string> = {
@@ -88,7 +89,11 @@ export function CaseHeader({
                 number shows (DET-01); the older ones sit behind the icon. */}
             {hasParties ? (
               <div className="flex min-h-6 items-center">
-                <CaseNumberLine caseNumber={record.caseNumber} history={numberHistory} />
+                <CaseNumberLine
+                  caseNumber={record.caseNumber}
+                  history={numberHistory}
+                  after={<CaseTypeAfterNumber record={record} />}
+                />
               </div>
             ) : (
               <p className="text-body-compact text-muted-foreground">
@@ -110,6 +115,7 @@ export function CaseHeader({
           shareReadOnly={viewerAccess(record).kind === "office"}
           shareExtraPeople={derivedAccessPeople(record)}
           orderHref={orderHref}
+          caseType={record.caseType}
         />
       </div>
 
@@ -126,6 +132,7 @@ export function CaseHeader({
             <CaseNumberLine
               caseNumber={record.caseNumber}
               history={numberHistory}
+              after={<CaseTypeAfterNumber record={record} />}
               className="text-foreground"
             />
           </HeaderFact>

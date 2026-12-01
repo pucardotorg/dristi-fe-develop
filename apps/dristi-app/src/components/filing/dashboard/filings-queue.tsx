@@ -27,6 +27,8 @@ import {
   type QueueRow,
   type QueueTab,
 } from "@/lib/filing/queue";
+import { useCourt } from "@/components/court/court-provider";
+import { caseTypeIn, caseTypeShort } from "@/lib/cases/case-type";
 import { money } from "@/lib/filing/format";
 import { NEW_FILING } from "@/lib/filing/steps";
 import { cn } from "@/lib/utils";
@@ -182,6 +184,11 @@ export function FilingsQueue({
   onBulk: (kind: "sign" | "pay", rows: QueueRow[]) => void;
 }) {
   const t = useTranslations();
+  const { profile } = useCourt();
+  /* The short title (PSS-02). A case of a type this court never hears reads as its one
+     type: the demo's cases are shared by every state. */
+  const typeLabel = (row: QueueRow) =>
+    caseTypeShort(caseTypeIn({ caseType: row.caseType }, profile.caseTypes));
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -458,14 +465,14 @@ export function FilingsQueue({
                   <div className="flex items-center justify-between gap-3 border-t border-hairline pt-3">
                     {row.progress ? (
                       <>
-                        <span className="text-body-compact">{row.caseType}</span>
+                        <span className="text-body-compact">{typeLabel(row)}</span>
                         <span className="text-caption text-muted-foreground tabular-nums">
                           {t("filingsQueue_lastSavedSavedOn", { savedOn: row.progress.savedOn })}
                         </span>
                       </>
                     ) : (
                       <>
-                        <span className="text-body-compact">{row.caseType}</span>
+                        <span className="text-body-compact">{typeLabel(row)}</span>
                         <span className="text-caption text-muted-foreground">
                           {row.ref ? <Identifier value={row.ref} copyable={false} /> : null}
                           {row.ref && row.court ? <span aria-hidden> · </span> : null}
@@ -631,7 +638,7 @@ export function FilingsQueue({
                           column === "court" && "text-muted-foreground",
                         )}
                       >
-                        {renderCell(column, row, onDiscard, here)}
+                        {renderCell(column, row, onDiscard, here, typeLabel)}
                       </TableCell>
                     ))}
                   </TableRow>
@@ -811,6 +818,7 @@ function renderCell(
   row: QueueRow,
   onDiscard: (ids: string[]) => void,
   here: string,
+  typeLabel: (row: QueueRow) => string,
 ): React.ReactNode {
   switch (column) {
     case "ref":
@@ -824,7 +832,7 @@ function renderCell(
     case "parties":
       return row.parties;
     case "caseType":
-      return row.caseType ?? "—";
+      return typeLabel(row);
     case "court":
       return row.court || "—";
     case "info":

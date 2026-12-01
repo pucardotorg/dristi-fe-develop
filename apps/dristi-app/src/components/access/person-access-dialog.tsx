@@ -103,6 +103,7 @@ import { ACTIVE_STAGES, stageLabel, type CounselSide } from "@/lib/cases/types";
 import { stepHref } from "@/lib/filing/steps";
 import { pick, type Copy, type Locale } from "@/lib/onboarding/content";
 import { cn } from "@/lib/utils";
+import { useCaseTypeColumn, type CaseTypeColumn } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -245,6 +246,9 @@ export function PersonAccessDialog({
   const t = useTranslations();
   const router = useRouter();
   const { office, shareableCases, invite, removeGrant, removeAll, setAllCases } = useAccess();
+  const caseType = useCaseTypeColumn(
+    shareableCases.filter((entry) => !entry.draft).map((entry) => entry.caseNumber),
+  );
   const live = office.find((entry) => entry.id === personId) ?? null;
   const [last, setLast] = React.useState<AccessPerson | null>(live);
   if (live && live !== last) setLast(live);
@@ -1307,6 +1311,7 @@ export function PersonAccessDialog({
                               <CaseRow
                                 entry={entry}
                                 locale={locale}
+                                caseType={caseType}
                                 checked={listChecked(entry.id)}
                                 held={listChecked(entry.id)}
                                 selectOnly
@@ -1340,6 +1345,11 @@ export function PersonAccessDialog({
                                 <TableHead className={cn(TABLE_HEAD, "w-44")}>
                                   {pick(copy.columnCaseNumber, locale)}
                                 </TableHead>
+                                {caseType.shown ? (
+                                  <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+                                    {caseType.heading}
+                                  </TableHead>
+                                ) : null}
                                 <TableHead className={TABLE_HEAD}>
                                   {pick(copy.columnCase, locale)}
                                 </TableHead>
@@ -1362,6 +1372,7 @@ export function PersonAccessDialog({
                                   key={entry.id}
                                   entry={entry}
                                   locale={locale}
+                                  caseType={caseType}
                                   checked={listChecked(entry.id)}
                                   held={listChecked(entry.id)}
                                   selectOnly
@@ -1633,6 +1644,7 @@ function PendingBadge({
 function CaseTableRow({
   entry,
   locale,
+  caseType,
   checked,
   held,
   selectOnly = false,
@@ -1642,6 +1654,7 @@ function CaseTableRow({
 }: {
   entry: AccessCase;
   locale: Locale;
+  caseType: CaseTypeColumn;
   checked: boolean;
   held: boolean;
   /** The tick selects for an act; it says nothing about access. */
@@ -1677,6 +1690,11 @@ function CaseTableRow({
       <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
         <CaseMeta entry={entry} locale={locale} />
       </TableCell>
+      {caseType.shown ? (
+        <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+          {entry.draft ? null : caseType.cell(entry.caseNumber)}
+        </TableCell>
+      ) : null}
       <TableCell className={cn(TABLE_CELL, "min-w-64 whitespace-normal")}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-medium text-pretty">{entry.title}</span>
@@ -1794,6 +1812,7 @@ function CaseMeta({
 function CaseRow({
   entry,
   locale,
+  caseType,
   checked,
   held,
   selectOnly = false,
@@ -1803,6 +1822,7 @@ function CaseRow({
 }: {
   entry: AccessCase;
   locale: Locale;
+  caseType: CaseTypeColumn;
   checked: boolean;
   held: boolean;
   /** The tick selects for an act; it says nothing about access. */
@@ -1839,6 +1859,12 @@ function CaseRow({
           <span className="text-body-compact font-medium text-pretty">{entry.title}</span>
           <span className="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
             <CaseMeta entry={entry} locale={locale} />
+            {caseType.shown && !entry.draft ? (
+              <>
+                <span aria-hidden>·</span>
+                <span>{caseType.cell(entry.caseNumber)}</span>
+              </>
+            ) : null}
             <span aria-hidden>·</span>
             <span>{stageText(entry, locale)}</span>
             <span aria-hidden>·</span>

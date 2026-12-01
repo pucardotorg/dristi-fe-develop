@@ -25,6 +25,8 @@ import { pick, type Locale } from "@/lib/onboarding/content";
 import { DEMO_JOIN_CASE, fill, home, shell, type JoinCase } from "@/lib/join/content";
 import { Identifier } from "@/components/chrome/identifier";
 import { LinkedComplaintCard, useLinkedComplaints } from "@/components/home/linked-complaint-cards";
+import { useCourt } from "@/components/court/court-provider";
+import { caseTypeFromText, caseTypeShort, showsCaseType } from "@/lib/cases/case-type";
 import { useTranslations } from "next-intl";
 
 type HomeCase = { joinCase: JoinCase; status: "joined" };
@@ -62,6 +64,7 @@ export function HomeScreen({
   initialLocale?: Locale;
 }) {
   const t = useTranslations();
+  const caseTypeShown = showsCaseType(useCourt().profile.caseTypes);
   const { locale } = useLocale();
   const { displayName } = useProfile();
   const [dialogOpen, setDialogOpen] = React.useState(openManualJoin || Boolean(joinHandoff));
@@ -146,6 +149,14 @@ export function HomeScreen({
                           value={entry.joinCase.caseNumber}
                           label={t("homeScreen_caseNumber")}
                         />
+                        {/* Every list of cases names the type, where the court hears
+                            more than one (impact tracker §3). */}
+                        {caseTypeShown ? (
+                          <>
+                            <span aria-hidden> · </span>
+                            {caseTypeShort(caseTypeFromText(entry.joinCase.caseType))}
+                          </>
+                        ) : null}
                       </p>
                       <p>
                         <span className="font-medium text-foreground">

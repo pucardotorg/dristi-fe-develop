@@ -34,6 +34,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { withOrigin } from "@/lib/nav/origin";
 import { cn } from "@/lib/utils";
+import { CaseTypeAfterNumber } from "@/components/cases/case-type-after-number";
 import { useCourt, useCourtText } from "@/components/court/court-provider";
 import { localizeCourtText } from "@/lib/court/localize";
 import { useTranslations } from "next-intl";
@@ -222,6 +223,7 @@ function CaseFacts({ record }: { record: CaseRecord }) {
     <ItemDescription className="line-clamp-none text-caption text-muted-foreground">
       {/* Under the row's own control, so the number is text, not a second one. */}
       <Identifier value={record.caseNumber} copyable={false} />
+      <CaseTypeAfterNumber record={record} />
       <span aria-hidden> · </span>
       {courtText(record.court)}
     </ItemDescription>

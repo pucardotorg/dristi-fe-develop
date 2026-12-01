@@ -5,14 +5,16 @@ import * as React from "react";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { StatusLine, notify } from "@/components/feedback";
-import { useCaseNumber, useCourtText } from "@/components/court/court-provider";
+import { useCaseNumber, useCourt, useCourtText } from "@/components/court/court-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { CASE_FILE_TREE } from "@/lib/cases/case-file";
+import { useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import { buildCaseFileBundle } from "@/lib/cases/case-file-bundle";
+import { caseTypeIn, caseTypeLong, type CaseTypeCode } from "@/lib/cases/case-type";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -45,12 +47,15 @@ export function DownloadCaseFileDialog({
   caseNumber,
   title,
   court,
+  caseType,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   caseNumber: string;
   title: string;
   court: string;
+  /** Absent for a Section 138 case (`caseTypeCode`). */
+  caseType?: CaseTypeCode;
 }) {
   const t = useTranslations();
   const [format, setFormat] = React.useState<Format>("pdf");
@@ -67,6 +72,9 @@ export function DownloadCaseFileDialog({
   // it: re-voice for the selected state here, as the header shows them.
   const localNumber = useCaseNumber();
   const localText = useCourtText();
+  const { profile } = useCourt();
+  /* A record the court screens build carries no type; the shared lookup names it. */
+  const looked = useCaseTypeCode(caseType ? "" : caseNumber);
   const blocked = (format === "sections" && sections.length === 0) || preparing;
   /* The choices outlive a close, so discarding is what puts them back. */
   const guard = useDiscardGuard(!preparing && (format !== "pdf" || sections.length > 0), () => {
@@ -102,6 +110,9 @@ export function DownloadCaseFileDialog({
         caseNumber: number,
         title: localText(title),
         court: localText(court),
+        caseTypeTitle: caseTypeLong(
+          caseTypeIn({ caseType: caseType ?? looked }, profile.caseTypes),
+        ),
       });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");

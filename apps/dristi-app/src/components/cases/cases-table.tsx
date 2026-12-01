@@ -46,6 +46,7 @@ import { translateText } from "@/i18n/translate-text";
  *  only after a floor width so extra columns scroll instead of stacking. */
 const COLUMN_WIDTH: Record<TableColumnId, string> = {
   caseNumber: "whitespace-nowrap",
+  caseType: "whitespace-nowrap",
   caseName: "min-w-64 whitespace-normal",
   advocates: "whitespace-nowrap",
   representation: "whitespace-nowrap",

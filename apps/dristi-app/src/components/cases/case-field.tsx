@@ -1,3 +1,4 @@
+import { caseTypeCode, caseTypeShort } from "@/lib/cases/case-type";
 import { type TableColumnId } from "@/lib/cases/table-columns";
 import { counselFor, type CaseRecord } from "@/lib/cases/types";
 import { viewerAccess, viewerRepresentation } from "@/lib/cases/viewer";
@@ -31,6 +32,8 @@ export function CaseField({
           hideLongPendingFlag={hideLongPendingFlag}
         />
       );
+    case "caseType":
+      return <CasePlain>{caseTypeShort(caseTypeCode(record))}</CasePlain>;
     case "caseName":
       return <CaseTitle record={record} />;
     case "advocates":
@@ -72,6 +75,7 @@ export function CaseField({
 export function caseFieldIsEmpty(record: CaseRecord, id: TableColumnId): boolean {
   switch (id) {
     case "caseNumber":
+    case "caseType":
     case "caseName":
     case "stage":
     case "representation":

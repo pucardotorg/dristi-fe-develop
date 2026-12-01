@@ -25,6 +25,7 @@ import { courtRoleLabel } from "@/lib/employee/content";
 import { rebaseCaseHref } from "@/lib/cases/case-reader";
 import { caseSectionHref } from "@/lib/cases/sections";
 import { DownloadCaseFileDialog } from "@/components/cases/download-case-file-dialog";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { AccessCase } from "@/lib/access/content";
 import { useTranslations } from "next-intl";
 
@@ -63,6 +64,7 @@ export function CaseHeaderActions({
   shareReadOnly = false,
   shareExtraPeople,
   orderHref,
+  caseType,
 }: {
   accessCase: AccessCase;
   /** A disposed case still takes applications and documents (certified
@@ -76,6 +78,8 @@ export function CaseHeaderActions({
   /** The court's order screen for this case. Read only by the court, and absent where
    *  the court has no order screen to open for it yet. */
   orderHref?: string;
+  /** The case's type, for the downloaded case file's cover (PSS-02). */
+  caseType?: CaseTypeCode;
 }) {
   const t = useTranslations();
   const bail = useCaseBail();
@@ -254,6 +258,7 @@ export function CaseHeaderActions({
         caseNumber={accessCase.caseNumber}
         title={accessCase.title}
         court={accessCase.court}
+        caseType={caseType}
       />
 
       {SHARE_ACCESS_ENABLED && !court ? (

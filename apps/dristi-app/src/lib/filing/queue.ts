@@ -30,7 +30,9 @@ import {
   signatories,
   signingComplete,
 } from "./selectors";
-import { CASE_TYPE, PSS_CASE_TYPE } from "./options";
+import { caseTypeCode, caseTypeShort, type CaseTypeCode } from "@/lib/cases/case-type";
+
+import { PSS_CASE_TYPE } from "./options";
 import { NEW_PSS_FILING, stepHref } from "./steps";
 import type { FilingDraft, Signatory, UserProfile } from "./types";
 import { caseSearchKey } from "@/lib/court/localize";
@@ -67,8 +69,8 @@ export type QueueRow = {
   info: { lead: string; sub?: string; tone: InfoTone };
   /** A count the info column shows as a chip instead of `info.lead`. Returned rows. */
   count?: number;
-  /** The case type's short label — "S138 of NIA". Every tab. */
-  caseType?: string;
+  /** The row's case type, every tab; screens name it by its short title (PSS-02). */
+  caseType?: CaseTypeCode;
   /** When the draft was last touched. Drafts only. */
   progress?: { savedOn: string };
   /**
@@ -265,11 +267,6 @@ function enteredSigning(draft: FilingDraft): boolean {
   return draft.sign.requestedAt !== null || draft.sign.mode === "upload";
 }
 
-/** "S138 of NIA" / "S25 of PSA" — the Case type column, on every tab. */
-function caseTypeLabel(draft: FilingDraft): string {
-  return draft.caseType === PSS_CASE_TYPE.code ? PSS_CASE_TYPE.label : CASE_TYPE.label;
-}
-
 export function draftRows(drafts: FilingDraft[]): QueueRow[] {
   return (
     drafts
@@ -285,7 +282,7 @@ export function draftRows(drafts: FilingDraft[]): QueueRow[] {
           parties,
           court: "",
           info,
-          caseType: caseTypeLabel(draft),
+          caseType: draft.caseType,
           progress: { savedOn: toDisplayDate(draft.updatedAt.slice(0, 10)) },
           action: {
             label: "Continue filing",
@@ -296,7 +293,7 @@ export function draftRows(drafts: FilingDraft[]): QueueRow[] {
           urgencyAt: dueOn || NO_URGENCY,
           recencyAt: draft.updatedAt.slice(0, 10),
           discardable: true,
-          haystack: `${parties} ${pss ? PSS_CASE_TYPE.label : CASE_TYPE.label}`.toLowerCase(),
+          haystack: `${parties} ${caseTypeShort(draft.caseType)}`.toLowerCase(),
         };
       })
   );
@@ -366,7 +363,7 @@ export function pendingSignatureRows(
       urgencyAt: since,
       recencyAt: draft.updatedAt.slice(0, 10),
       youPending,
-      caseType: caseTypeLabel(draft),
+      caseType: draft.caseType,
       haystack: parties.toLowerCase(),
     };
     return [row];
@@ -400,7 +397,7 @@ export function pendingPaymentRows(
       action: { label: "Pay court fee", href: stepHref(draft.id, "sign") },
       urgencyAt: since,
       recencyAt: draft.updatedAt.slice(0, 10),
-      caseType: caseTypeLabel(draft),
+      caseType: draft.caseType,
       haystack: parties.toLowerCase(),
     };
     return [row];
@@ -432,7 +429,7 @@ export function scrutinyRows(today: string, cases: CaseRecord[] = CASES): QueueR
         // most pressing — ascending order does that without a second rule.
         urgencyAt: record.filedOn,
         recencyAt: record.filedOn,
-        caseType: CASE_TYPE.label,
+        caseType: caseTypeCode(record),
         haystack: `${parties} ${record.caseNumber} ${record.court}`.toLowerCase(),
       };
     });
@@ -475,7 +472,7 @@ export function returnedRows(tasks: Task[], cases: TaskCase[]): QueueRow[] {
         action: { label: "Fix defects", href: fixHref(task.id) },
         urgencyAt: due || NO_URGENCY,
         recencyAt: task.returned?.at.slice(0, 10) ?? task.createdAt.slice(0, 10),
-        caseType: CASE_TYPE.label,
+        caseType: caseTypeCode(c ?? {}),
         haystack: `${parties} ${c?.stNumber ?? ""} ${c?.cnr ?? ""} ${c?.court ?? ""}`.toLowerCase(),
       };
     });
@@ -518,7 +515,7 @@ export function registeredRows(today: string, cases: CaseRecord[] = CASES): Queu
         // Under the upcoming hearings sit the ones already heard; they read in the order
         // the Hearing column shows, most recently listed first.
         tieAt: on || "",
-        caseType: CASE_TYPE.label,
+        caseType: caseTypeCode(record),
         haystack: `${parties} ${record.caseNumber} ${record.court}`.toLowerCase(),
       };
     });

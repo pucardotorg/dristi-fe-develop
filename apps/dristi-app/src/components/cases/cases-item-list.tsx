@@ -11,6 +11,7 @@ import { BookmarkButton } from "./bookmark-button";
 import { PANEL_CLASS } from "@/components/shell/panel";
 
 import { CaseIdentity, CaseStage } from "./case-identity";
+import { CaseTypeLine } from "./case-type-after-number";
 import { useCasePeek } from "./use-case-peek";
 import { useCasesSelection } from "./use-cases-selection";
 import { useTranslations } from "next-intl";
@@ -110,6 +111,8 @@ export function CasesItemList({
                   tone="muted"
                   hideLongPendingFlag={hideLongPendingFlag}
                 />
+                {/* Its own line: beside a phone-width number it wrapped at the dot. */}
+                <CaseTypeLine record={record} />
                 {/* The parties lead and the number follows (owner, Sept 21): the names
                     are what a person scans a list for. `order-first` only: the
                     number stays first in the markup, since it is the control. */}

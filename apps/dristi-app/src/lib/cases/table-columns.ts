@@ -12,6 +12,10 @@
  */
 export const TABLE_COLUMNS = [
   { id: "caseNumber", label: "tableColumns_caseNumber", locked: true, defaultVisible: true },
+  /* S-138, NI Act or S-25, PSS Act: every list of cases gets the column (impact tracker
+     §3). On by default, beside the number it describes; a court that hears one type
+     never shows it (`showsCaseType`). */
+  { id: "caseType", label: "tableColumns_caseType", locked: false, defaultVisible: true },
   { id: "caseName", label: "tableColumns_caseName", locked: false, defaultVisible: true },
   { id: "stage", label: "tableColumns_stage", locked: false, defaultVisible: true },
   {
@@ -73,6 +77,7 @@ export const DEFAULT_COLUMN_ORDER: readonly TableColumnId[] = TABLE_COLUMNS.map(
 );
 
 export const DEFAULT_TOGGLEABLE_VISIBLE: readonly ToggleableTableColumnId[] = [
+  "caseType",
   "caseName",
   "stage",
   "advocates",
@@ -146,6 +151,32 @@ export function canonicalOrder(ids: readonly string[]): TableColumnId[] {
     if (!seen.has(id)) ordered.push(id);
   }
   return ordered;
+}
+
+/**
+ * Columns added after people had saved their own choice, and the column each follows.
+ * A saved choice that never named one was made before it existed, so it is shown
+ * there; a choice that names it, shown or hidden, is left alone.
+ */
+const ADDED_COLUMNS: readonly { id: ToggleableTableColumnId; after: TableColumnId }[] = [
+  { id: "caseType", after: "caseNumber" },
+];
+
+export function adoptAddedColumns(
+  savedOrder: readonly string[],
+  stored: { visible: readonly ToggleableTableColumnId[]; order: readonly TableColumnId[] },
+): { visible: readonly ToggleableTableColumnId[]; order: readonly TableColumnId[] } {
+  let visible = stored.visible;
+  let order = stored.order;
+  for (const added of ADDED_COLUMNS) {
+    if (savedOrder.includes(added.id)) continue;
+    visible = canonicalToggleable([...visible, added.id]);
+    const rest = order.filter((id) => id !== added.id);
+    const at = rest.indexOf(added.after);
+    order =
+      at < 0 ? [...rest, added.id] : [...rest.slice(0, at + 1), added.id, ...rest.slice(at + 1)];
+  }
+  return { visible, order };
 }
 
 /** Stored order from before Stage sat third. Custom orders are left alone. */

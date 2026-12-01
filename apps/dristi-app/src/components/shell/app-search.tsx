@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/command";
 import { Spinner } from "@/components/ui/spinner";
 import { Identifier } from "@/components/chrome/identifier";
-import { useCourtText } from "@/components/court/court-provider";
+import { useCourt, useCourtText } from "@/components/court/court-provider";
+import { caseTypeShort, showsCaseType } from "@/lib/cases/case-type";
 import { useTranslations } from "next-intl";
 
 /**
@@ -37,13 +38,16 @@ import { useTranslations } from "next-intl";
  * nothing is looked up in a registry.
  */
 
-/** Everything a filing can be found by: the parties named in it and its case-file number. */
+/** Everything a filing can be found by: the parties, its case-file number and its case type. */
 function haystack(draft: FilingDraft): string {
   const parties = [
     ...draft.complainants.flatMap((c) => [c.name, c.entName, c.rep.name, c.poaHolder.name]),
     ...draft.accused.map((a) => a.name),
   ];
-  return [...parties, draft.sign.caseFileNumber ?? ""].filter(Boolean).join(" ").toLowerCase();
+  return [...parties, draft.sign.caseFileNumber ?? "", caseTypeShort(draft.caseType)]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
 }
 
 /** A filed case opens at Preview; a draft opens where the person left it. */
@@ -56,6 +60,9 @@ function hrefFor(draft: FilingDraft): string {
 function Results({ onNavigate }: { onNavigate: () => void }) {
   const t = useTranslations();
   const courtText = useCourtText();
+  /* Every list of cases names the type (impact tracker §3), where the court hears more
+     than one. */
+  const caseTypeShown = showsCaseType(useCourt().profile.caseTypes);
   const router = useRouter();
   const { ready, drafts, filed } = useDrafts();
   const [query, setQuery] = React.useState("");
@@ -109,6 +116,12 @@ function Results({ onNavigate }: { onNavigate: () => void }) {
                     {draftTitle(d)}
                   </span>
                   <span className="truncate text-caption text-muted-foreground">
+                    {caseTypeShown ? (
+                      <>
+                        {caseTypeShort(d.caseType)}
+                        <span aria-hidden> · </span>
+                      </>
+                    ) : null}
                     {t.rich("appSearch_courtTextSavedToDisplayDate", {
                       courtText: courtText(getStep(d.lastStep).title),
                       toDisplayDate: toDisplayDate(d.updatedAt.slice(0, 10)),
@@ -132,6 +145,12 @@ function Results({ onNavigate }: { onNavigate: () => void }) {
                   </span>
                   <span className="truncate text-caption text-muted-foreground">
                     {/* A command result is an option — no control nested inside it. */}
+                    {caseTypeShown ? (
+                      <>
+                        {caseTypeShort(d.caseType)}
+                        <span aria-hidden> · </span>
+                      </>
+                    ) : null}
                     {d.sign.caseFileNumber ? (
                       <Identifier
                         value={d.sign.caseFileNumber}

@@ -395,13 +395,14 @@ function ProcessLine({
     <>
       <section className="flex min-w-0 flex-col gap-6 rounded-xl border border-hairline bg-card p-6 shadow-raised">
         <Tabs value={tab} onValueChange={(value) => changeTab(value as ProcessTabId)}>
-          {/* No scrollbar: the clipped last tab already says there is more
-              (`chrome/pill-plate.ts`). */}
-          <div className="overflow-x-auto border-b border-hairline [scrollbar-width:none]">
+          {/* On a phone the four tabs need about 390px and get under 280, so they share
+              the width evenly, the count under each label, and none is cut off. */}
+          <div className="border-b border-hairline">
             <TabsList
               variant="line"
               aria-label={t("processScreen_whichProcessesToShow")}
-              className="h-10 w-max min-w-full justify-start rounded-none"
+              style={{ gridTemplateColumns: `repeat(${seat.tabs.length}, minmax(0, 1fr))` }}
+              className="h-10 w-max min-w-full justify-start rounded-none max-md:grid max-md:h-auto max-md:w-full"
             >
               {seat.tabs.map((id) => {
                 const count = tabCount(rows, seat, id);
@@ -409,7 +410,7 @@ function ProcessLine({
                   <TabsTrigger
                     key={id}
                     value={id}
-                    className="h-10 flex-none gap-2 text-body-compact"
+                    className="h-10 flex-none gap-2 text-body-compact max-md:h-auto max-md:min-h-12 max-md:flex-col max-md:gap-0.5 max-md:px-1! max-md:py-2 max-md:text-center max-md:whitespace-normal"
                   >
                     {t(PROCESS_TAB_LABEL[id])}
                     {count === null ? null : (

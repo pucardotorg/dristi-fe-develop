@@ -202,8 +202,29 @@ function ReturnRow({
               ? ` · ${t("processReturns_returnedOnDay", { day: formatShortDay(mark.on) })}`
               : ""}
           </span>
+          {/* Under the facts they act on, not under the taller answer column. */}
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            {mark.more ? null : (
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto px-0"
+                onClick={() => onMark({ more: true })}
+              >
+                {one
+                  ? t("processReturns_addCommentOrFile")
+                  : t("processReturns_addCommentFileOrDate")}
+              </Button>
+            )}
+            <Button type="button" variant="link" className="h-auto px-0" onClick={onView}>
+              {t("processReturns_view", { type: inline })}
+              <span className="sr-only"> {process.caseNumber}</span>
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-col gap-2 sm:items-end">
+        {/* One width for the switch and the reason under it, so their edges line up
+            from cover to cover. */}
+        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-64">
           <SegmentedControl
             type="single"
             value={value}
@@ -211,20 +232,21 @@ function ReturnRow({
               if (next === "yes") onMark({ delivered: true, reason: "" });
               if (next === "no") onMark({ delivered: false });
             }}
+            className="w-full"
             aria-label={t("processReturns_outcomeFor", {
               type: inline,
               caseNumber: process.caseNumber,
             })}
           >
-            <SegmentedControlItem value="yes" className="px-3">
+            <SegmentedControlItem value="yes" className="flex-1 px-3">
               {t(outcomeLabel(process, true))}
             </SegmentedControlItem>
-            <SegmentedControlItem value="no" className="px-3">
+            <SegmentedControlItem value="no" className="flex-1 px-3">
               {t(outcomeLabel(process, false))}
             </SegmentedControlItem>
           </SegmentedControl>
           {mark.delivered === false ? (
-            <Field className="w-full sm:w-60">
+            <Field className="w-full">
               <FieldLabel htmlFor={reasonId} className="sr-only">
                 {t("processReturns_reasonFor", { caseNumber: process.caseNumber })}
               </FieldLabel>
@@ -232,8 +254,8 @@ function ReturnRow({
                 id={reasonId}
                 value={mark.reason}
                 onChange={(event) => onMark({ reason: event.target.value })}
+                className="w-full"
                 aria-label={t("processReturns_reasonFor", { caseNumber: process.caseNumber })}
-                aria-invalid={mark.reason ? undefined : true}
                 disabled={reasons.state !== "ready"}
               >
                 <NativeSelectOption value="">
@@ -250,23 +272,6 @@ function ReturnRow({
             </Field>
           ) : null}
         </div>
-      </div>
-
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {mark.more ? null : (
-          <Button
-            type="button"
-            variant="link"
-            className="h-auto px-0"
-            onClick={() => onMark({ more: true })}
-          >
-            {one ? t("processReturns_addCommentOrFile") : t("processReturns_addCommentFileOrDate")}
-          </Button>
-        )}
-        <Button type="button" variant="link" className="h-auto px-0" onClick={onView}>
-          {t("processReturns_view", { type: inline })}
-          <span className="sr-only"> {process.caseNumber}</span>
-        </Button>
       </div>
 
       {/* Opened only by choice, so nothing in it is marked optional. The date and the

@@ -145,7 +145,7 @@ export function ProcessPaperPane({
   );
 }
 
-export function ProcessSheet({ process, zoom }: { process: CourtProcess; zoom: number }) {
+function ProcessSheet({ process, zoom }: { process: CourtProcess; zoom: number }) {
   const t = useTranslations();
   const paper = buildProcessDocument(process);
   return (

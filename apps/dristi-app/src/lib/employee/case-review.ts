@@ -50,6 +50,7 @@
  * first thing a clerk noticed.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import {
   BanknoteIcon,
   FileTextIcon,
@@ -2310,7 +2311,16 @@ function paymentSection(seed: number, marks: CaseFileMarks): CaseSection {
 
 /** One dated step in the life of the cheque, in the order the statute counts them. */
 export type CaseSummaryStep = {
-  id: "dated" | "presented" | "returned" | "notice-sent" | "notice-served" | "accrued" | "filed";
+  id:
+    | "dated"
+    | "presented"
+    | "returned"
+    /** A PSS case only: the bank informed the complainant (DBT-4). */
+    | "informed"
+    | "notice-sent"
+    | "notice-served"
+    | "accrued"
+    | "filed";
   label: string;
   on: string;
   onLabel: string;
@@ -2443,6 +2453,9 @@ const SUMMARY_DOCUMENTS: { key: CaseSlotKey; label: string }[] = [
   { key: "s225-affidavit", label: "Affidavit" },
 ];
 
+/** Days between a debit's dishonour and the bank telling the complainant, in the demo. */
+const INFORMED_AFTER_DISHONOUR_DAYS = 2;
+
 /**
  * What the magistrate needs to decide from the summary alone.
  *
@@ -2452,7 +2465,11 @@ const SUMMARY_DOCUMENTS: { key: CaseSlotKey; label: string }[] = [
  * value is a field, and the three windows are numbers the screen lays out rather than
  * sentences it prints.
  */
-export function caseSummaryFor(id: string, today: string): CaseSummary | undefined {
+export function caseSummaryFor(
+  id: string,
+  today: string,
+  caseType: CaseTypeCode = "s138",
+): CaseSummary | undefined {
   const complaint = registerCaseById(id);
   if (!complaint) return undefined;
 
@@ -2490,7 +2507,26 @@ export function caseSummaryFor(id: string, today: string): CaseSummary | undefin
   };
 
   const presentation = daysBetween(chain.chequeOn, chain.depositedOn);
-  const notice = daysBetween(chain.returnedOn, chain.noticeSentOn);
+  /* A PSS case (Scrutiny PRD §8, REF-03): the chain opens at the date of mandate, the bank
+     informing the complainant is a step of its own, the 30-day notice window counts from
+     it (LDN-2), and there is no 3-month validity to check (SCR-05a). The demo places that
+     day just after the dishonour, never after the notice went out. */
+  const pss = caseType === "pss25";
+  const informedOn = [
+    shiftDay(chain.returnedOn, INFORMED_AFTER_DISHONOUR_DAYS),
+    chain.noticeSentOn,
+  ].sort()[0];
+  const notice = daysBetween(pss ? informedOn : chain.returnedOn, chain.noticeSentOn);
+  const presentationWindow: CaseSummaryWindow = {
+    id: "presentation",
+    label: "Presented",
+    from: "dated",
+    to: "presented",
+    days: presentation,
+    limit: PRESENTATION_WINDOW_DAYS,
+    limitLabel: "3 months",
+    status: presentation <= PRESENTATION_WINDOW_DAYS ? "within" : "outside",
+  };
   const applicationOnFile = marks.delayed && !marks.missing.includes("delay-application");
   const filingStatus: CaseWindowStatus =
     chain.sinceAccrual < 0
@@ -2546,9 +2582,10 @@ export function caseSummaryFor(id: string, today: string): CaseSummary | undefin
       partPaid: marks.partPayment ? formatChequeAmount(partAmountFor(amount)) : null,
     },
     steps: [
-      step("dated", "Cheque dated", chain.chequeOn),
+      step("dated", pss ? "Date of mandate" : "Cheque dated", chain.chequeOn),
       step("presented", "Presented", chain.depositedOn),
-      step("returned", "Returned unpaid", chain.returnedOn),
+      step("returned", pss ? "Dishonoured" : "Returned unpaid", chain.returnedOn),
+      ...(pss ? [step("informed", "Bank informed", informedOn)] : []),
       step("notice-sent", "Notice sent", chain.noticeSentOn),
       step("notice-served", "Notice served", chain.noticeServedOn),
       /* Fifteen days after service, unpaid — the day the offence is complete and the
@@ -2558,20 +2595,11 @@ export function caseSummaryFor(id: string, today: string): CaseSummary | undefin
       step("filed", "Complaint filed", chain.submittedOn),
     ],
     windows: [
-      {
-        id: "presentation",
-        label: "Presented",
-        from: "dated",
-        to: "presented",
-        days: presentation,
-        limit: PRESENTATION_WINDOW_DAYS,
-        limitLabel: "3 months",
-        status: presentation <= PRESENTATION_WINDOW_DAYS ? "within" : "outside",
-      },
+      ...(pss ? [] : [presentationWindow]),
       {
         id: "notice",
         label: "Notice sent",
-        from: "returned",
+        from: pss ? "informed" : "returned",
         to: "notice-sent",
         days: notice,
         limit: NOTICE_WINDOW_DAYS,

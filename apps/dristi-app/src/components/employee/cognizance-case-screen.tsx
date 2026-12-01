@@ -57,6 +57,7 @@ import { zoneFor } from "@/lib/employee/document-zones";
 import { causeTitle } from "@/lib/employee/hearings";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeAfterCaseNumber, useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -230,14 +231,19 @@ function CaseBody({ matter }: { matter: CognizanceCase }) {
      how long this complaint has waited, so the clock that matters is the one in the room
      (`use-court-today.ts`). */
   const today = useCourtToday();
-  const chain = React.useMemo(() => chainFor(matter, today), [matter, today]);
-  const chunks = React.useMemo(() => summaryChunksFor(matter, chain), [matter, chain]);
-  const findings = React.useMemo(() => findingsFor(matter), [matter]);
+  /* A PSS case reads its mandate and failed debits in place of the cheque (PSS §4). */
+  const caseType = useCaseTypeCode(matter.caseNumber);
+  const chain = React.useMemo(() => chainFor(matter, today, caseType), [matter, today, caseType]);
+  const chunks = React.useMemo(
+    () => summaryChunksFor(matter, chain, caseType),
+    [matter, chain, caseType],
+  );
+  const findings = React.useMemo(() => findingsFor(matter, caseType), [matter, caseType]);
   /* A cheque and a memo per cheque, then the notice (cheat sheet §5). */
   const { court: documentsCourt } = useCourt();
   const documents = React.useMemo(
-    () => cognizanceDocumentsFor(matter, documentsCourt),
-    [matter, documentsCourt],
+    () => cognizanceDocumentsFor(matter, documentsCourt, caseType),
+    [matter, documentsCourt, caseType],
   );
 
   /* The recommended act first, then the rest the deployment offers: two under the delay
@@ -480,6 +486,8 @@ function CaseSummaryPanel({
       label: t("cognizanceCaseScreen_caseNumber"),
       value: matter.caseNumber,
       idLabel: t("cognizanceCaseScreen_caseNumberIdLabel"),
+      /* Every case summary names the type, after the number (impact tracker §3). */
+      typed: true,
     },
     {
       label: t("cognizanceCaseScreen_filingNumber"),
@@ -521,6 +529,7 @@ function CaseSummaryPanel({
               <dt className="text-caption text-muted-foreground">{cell.label}</dt>
               <dd className="text-body-compact font-medium break-words">
                 <Identifier value={cell.value} label={cell.idLabel} />
+                {"typed" in cell ? <CaseTypeAfterCaseNumber caseNumber={cell.value} /> : null}
               </dd>
             </div>
           ))}

@@ -61,6 +61,7 @@ import { causeTitle } from "@/lib/employee/hearings";
 import { REGISTER_QUEUE, registerCaseById, type RegisterCase } from "@/lib/employee/register-cases";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeAfterCaseNumber, useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -93,7 +94,10 @@ import { translateText } from "@/i18n/translate-text";
 export function RegisterCaseScreen({ caseId }: { caseId: string }) {
   const today = useCourtToday();
   const complaint = registerCaseById(caseId);
-  const summary = caseSummaryFor(caseId, today);
+  /* A PSS case's timeline opens at the mandate and counts the notice from the bank
+     informing the complainant (Decided tab, section 5). */
+  const caseType = useCaseTypeCode(complaint?.filingNumber ?? "");
+  const summary = caseSummaryFor(caseId, today, caseType);
   const review = caseReviewFor(caseId, today);
 
   if (!complaint || !summary || !review) return <ComplaintMissing />;
@@ -239,11 +243,10 @@ function ComplaintHeader({
       className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Identifier
-          value={complaint.filingNumber}
-          label={t("registerCaseScreen_filingNumber")}
-          className="self-start text-body-compact text-muted-foreground"
-        />
+        <span className="self-start text-body-compact text-muted-foreground">
+          <Identifier value={complaint.filingNumber} label={t("registerCaseScreen_filingNumber")} />
+          <CaseTypeAfterCaseNumber caseNumber={complaint.filingNumber} />
+        </span>
         <h1 id="complaint-title" className="text-balance font-semibold text-title">
           {causeTitle(complaint)}
         </h1>
@@ -911,7 +914,11 @@ function windowNote(window: CaseSummaryWindow): {
   aside?: string;
   tone?: "warning";
 } {
-  const limit = `${window.limitLabel} of ${WINDOW_COUNTED_FROM[window.id]}`;
+  const countedFrom =
+    window.from === "informed"
+      ? "the bank informing the complainant"
+      : WINDOW_COUNTED_FROM[window.id];
+  const limit = `${window.limitLabel} of ${countedFrom}`;
   switch (window.status) {
     case "within":
       return { note: `within ${limit}` };

@@ -35,6 +35,7 @@
  * quoted from it rather than rewritten.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { CaseRecord } from "@/lib/cases/types";
 import { COURT_DISTRICT, CURRENT_STAFF } from "./content";
 import { formatListingDate, isoDay, parseIsoDay, type CourtCounsel } from "./hearings";
@@ -698,11 +699,37 @@ export type CognizanceChain = {
 };
 
 export type CognizanceChequeChain = {
+  /** A PSS case: the date of the mandate (MND-3), the same for every failed debit. */
   chequeDatedOn: string;
   presentedOn: string;
-  /** The date on the return memo. The first cheque's is what the notice check counts from. */
+  /**
+   * The date on the return memo. The first cheque's is what the notice check counts from.
+   * A PSS case: the date of dishonour (DBT-3).
+   */
   returnedOn: string;
+  /**
+   * A PSS case only: the date the bank informed the complainant (DBT-4), which the notice
+   * check counts from instead (LDN-2).
+   */
+  informedOn?: string;
 };
+
+/**
+ * Days between a debit's dishonour and the bank telling the complainant. A demo gap: the
+ * row's offsets already place the day the notice counts from, and the dishonour sits just
+ * before it.
+ */
+const INFORMED_AFTER_DISHONOUR_DAYS = 2;
+
+/**
+ * The reason for return a PSS case shows, until the list is supplied (PSS PRD Q-5). The
+ * names are e-filing's interim ones; a cheque reason with no debit equivalent reads Other.
+ */
+export function debitReturnReason(chequeReason: string): string {
+  if (chequeReason === "Funds insufficient") return "Balance insufficient";
+  if (chequeReason === "Exceeds arrangement") return "Exceeds arrangement";
+  return "Other";
+}
 
 function plus(day: string, days: number): string {
   return minus(day, -days);
@@ -714,19 +741,36 @@ function minus(day: string, days: number): string {
   return isoDay(date);
 }
 
-export function chainFor(matter: CognizanceCase, today: string): CognizanceChain {
+export function chainFor(
+  matter: CognizanceCase,
+  today: string,
+  caseType: CaseTypeCode = "s138",
+): CognizanceChain {
   const registeredOn = minus(today, matter.daysSinceRegistered);
   const filedOn = minus(registeredOn, FILING_TO_REGISTER_DAYS);
   const causeOfActionOn = minus(filedOn, matter.filedAfterCauseDays);
   const deemedServedOn = minus(causeOfActionOn, NOTICE_PERIOD_DAYS);
   const noticeDispatchedOn = minus(deemedServedOn, DISPATCH_TO_SERVICE_DAYS);
   const firstReturnedOn = minus(noticeDispatchedOn, matter.noticeAfterDays);
-  const cheques = matter.cheques.map((cheque) => {
-    const returnedOn = plus(firstReturnedOn, cheque.returnedAfterFirstDays);
+  /* A PSS case: the day the notice counts from is the day the bank informed the
+     complainant (LDN-2), so the row's offset places that day, and each debit's dishonour
+     and presentation sit before it. One mandate dates every debit (MND-3). */
+  const pss = caseType === "pss25";
+  const debits = matter.cheques.map((cheque) => {
+    const anchor = plus(firstReturnedOn, cheque.returnedAfterFirstDays);
+    const returnedOn = pss ? minus(anchor, INFORMED_AFTER_DISHONOUR_DAYS) : anchor;
     const presentedOn = minus(returnedOn, PRESENTED_TO_RETURN_DAYS);
-    const chequeDatedOn = minus(presentedOn, cheque.presentedAfterDays);
-    return { chequeDatedOn, presentedOn, returnedOn };
+    return { cheque, presentedOn, returnedOn, informedOn: pss ? anchor : undefined };
   });
+  const mandateOn = debits[0]
+    ? minus(debits[0].presentedOn, debits[0].cheque.presentedAfterDays)
+    : registeredOn;
+  const cheques = debits.map(({ cheque, presentedOn, returnedOn, informedOn }) => ({
+    chequeDatedOn: pss ? mandateOn : minus(presentedOn, cheque.presentedAfterDays),
+    presentedOn,
+    returnedOn,
+    ...(informedOn ? { informedOn } : {}),
+  }));
 
   return {
     cheques,
@@ -783,17 +827,34 @@ export function branchTerm(matter: CognizanceCase): string {
  * decide three things should meet the one that can end the case before the one that is
  * ordinary work.
  */
-export function findingsFor(matter: CognizanceCase): CognizanceFinding[] {
+export function findingsFor(
+  matter: CognizanceCase,
+  caseType: CaseTypeCode = "s138",
+): CognizanceFinding[] {
   const findings: CognizanceFinding[] = [];
 
   if (matter.noticeAfterDays > NOTICE_WINDOW_DAYS) {
-    findings.push({
-      id: "notice-window",
-      weight: "critical",
-      statement: "Demand notice not issued within 30 days of the return of the cheque as unpaid.",
-      consequence: `The notice went out ${matter.noticeAfterDays} days after the date on the return memo.`,
-      term: NOTICE_DISPATCHED_TERM,
-    });
+    /* A PSS case counts from the day the bank informed the complainant (LDN-2's own
+       warning); the arithmetic is the same. */
+    findings.push(
+      caseType === "pss25"
+        ? {
+            id: "notice-window",
+            weight: "critical",
+            statement:
+              "Demand notice not issued within 30 days of the complainant being informed of the dishonour by the bank.",
+            consequence: `The notice went out ${matter.noticeAfterDays} days after the bank informed the complainant.`,
+            term: NOTICE_DISPATCHED_TERM,
+          }
+        : {
+            id: "notice-window",
+            weight: "critical",
+            statement:
+              "Demand notice not issued within 30 days of the return of the cheque as unpaid.",
+            consequence: `The notice went out ${matter.noticeAfterDays} days after the date on the return memo.`,
+            term: NOTICE_DISPATCHED_TERM,
+          },
+    );
   }
 
   if (matter.branch.place !== COURT_PLACE) {
@@ -897,6 +958,7 @@ export type CognizanceChunk = {
 export function summaryChunksFor(
   matter: CognizanceCase,
   chain: CognizanceChain,
+  caseType: CaseTypeCode = "s138",
 ): CognizanceChunk[] {
   const chunks: CognizanceChunk[] = [];
   const late = delayDays(matter);
@@ -922,10 +984,16 @@ export function summaryChunksFor(
   }
   chunks.push({ id: "complaint", label: "Complaint", fields: complaint });
 
+  /* A PSS case: the mandate once, then each failed debit's own dates and reason (MND-3,
+     DBT-2 to DBT-5), in place of the cheque and its dishonour. */
+  if (caseType === "pss25") {
+    chunks.push(...debitChunks(matter, chain));
+  }
+
   /* Fields 2–5 repeat per cheque (cheat sheet §4). One cheque keeps the plain "Cheque" and
      "Dishonour"; several are numbered, each cheque followed by its own dishonour. */
   const several = matter.cheques.length > 1;
-  matter.cheques.forEach((cheque, index) => {
+  (caseType === "pss25" ? [] : matter.cheques).forEach((cheque, index) => {
     const dates = chain.cheques[index];
     const n = several ? ` ${index + 1}` : "";
     const docs = chequeDocumentKeys(index);
@@ -1011,11 +1079,71 @@ export function summaryChunksFor(
         term: branchTerm(matter),
         value: `${matter.branch.bank}, ${matter.branch.branch}`,
         note: matter.branch.place,
-        source: "cheque",
+        /* A PSS case has no cheque to point at; the branch itself waits on Q-3. */
+        ...(caseType === "pss25" ? {} : { source: "cheque" }),
       },
     ],
   });
 
+  return chunks;
+}
+
+/** A PSS case's mandate and failed debits, as summary chunks. */
+function debitChunks(matter: CognizanceCase, chain: CognizanceChain): CognizanceChunk[] {
+  const several = matter.cheques.length > 1;
+  const first = chain.cheques[0];
+  const chunks: CognizanceChunk[] = [
+    {
+      id: "mandate",
+      label: "Mandate",
+      fields: first
+        ? [
+            {
+              id: "mandate-dated",
+              term: "Date of mandate",
+              value: formatListingDate(first.chequeDatedOn),
+              source: "debit-mandate",
+            },
+          ]
+        : [],
+    },
+  ];
+  matter.cheques.forEach((cheque, index) => {
+    const dates = chain.cheques[index];
+    const suffix = several ? `-${index + 1}` : "";
+    const memo = chequeDocumentKeys(index).memo;
+    chunks.push({
+      id: `debit${suffix}`,
+      label: several ? `Failed debit ${index + 1}` : "Failed debit",
+      caption: several ? `Failed debit ${index + 1} of ${matter.cheques.length}` : undefined,
+      fields: [
+        {
+          id: `presented${suffix}`,
+          term: "Date the debit was presented",
+          value: formatListingDate(dates.presentedOn),
+          source: memo,
+        },
+        {
+          id: `dishonoured${suffix}`,
+          term: "Date of dishonour",
+          value: formatListingDate(dates.returnedOn),
+          source: memo,
+        },
+        {
+          id: `informed${suffix}`,
+          term: "Date the bank informed the complainant",
+          value: formatListingDate(dates.informedOn ?? dates.returnedOn),
+          source: memo,
+        },
+        {
+          id: `return-reason${suffix}`,
+          term: "Reason for return",
+          value: debitReturnReason(cheque.returnReason),
+          source: memo,
+        },
+      ],
+    });
+  });
   return chunks;
 }
 
@@ -1067,21 +1195,26 @@ export function chequeDocumentKeys(index: number): { cheque: string; memo: strin
 export function cognizanceDocumentsFor(
   matter: CognizanceCase,
   court: CourtId = DEFAULT_COURT,
+  caseType: CaseTypeCode = "s138",
 ): CognizanceDocument[] {
   const scans = court === "gujarat";
+  const pss = caseType === "pss25";
   const several = matter.cheques.length > 1;
   const docs: CognizanceDocument[] = [];
+  /* A PSS case: the debit mandate in place of the cheque (DCM-P1), then a return memo per
+     failed debit (DCM-P2). The demo has no mandate scan, so it keeps its facsimile. */
+  if (pss) docs.push({ key: "debit-mandate", no: 0, title: "Debit mandate", kind: "letter" });
   matter.cheques.forEach((_, index) => {
     const keys = chequeDocumentKeys(index);
     const n = several ? ` ${index + 1}` : "";
-    docs.push({ key: keys.cheque, no: 0, title: `Cheque${n}`, kind: "cheque" });
+    if (!pss) docs.push({ key: keys.cheque, no: 0, title: `Cheque${n}`, kind: "cheque" });
     docs.push({ key: keys.memo, no: 0, title: `Return memo${n}`, kind: "memo" });
   });
   docs.push({ key: "demand-notice", no: 0, title: "Demand notice", kind: "letter" });
   return docs.map((doc, index) => ({
     ...doc,
     no: index + 1,
-    ...(scans ? { src: SAMPLE_SCANS[doc.kind] } : {}),
+    ...(scans && doc.key !== "debit-mandate" ? { src: SAMPLE_SCANS[doc.kind] } : {}),
   }));
 }
 

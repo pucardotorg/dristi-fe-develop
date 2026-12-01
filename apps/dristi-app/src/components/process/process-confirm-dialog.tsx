@@ -120,7 +120,7 @@ export function ProcessConfirmDialog({
               <ProcessOutcome
                 say={result}
                 titleFrom="alert-dialog"
-                className="-mx-6 -mt-6 -mb-4 border-b-0"
+                className="-mx-6 -mt-6 -mb-4 rounded-t-xl border-b-0"
               />
               <AlertDialogFooter>
                 <Button autoFocus onClick={onClose}>

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { LockIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { notify } from "@/components/feedback";
@@ -54,7 +55,7 @@ export function AdvocateSettingsDetailsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         pinned
-        className="sm:max-w-lg"
+        className="sm:max-w-2xl"
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
@@ -112,36 +113,48 @@ function DetailsForm({ onDone }: { onDone: () => void }) {
 
   return (
     <form noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+      {/* Two groups, told apart by a hairline and a section break (gap-8), not headings:
+          a heading per group sat as close to the first field as the fields to each other
+          and was the size of the window title (owner, 2026-12-01). The court-approved group
+          carries the Profile card's own lock note instead, at its end. */}
       <DialogBody className={cn("flex flex-col gap-6", DIALOG_THIN_SCROLLBAR)}>
         <FieldSet disabled={waiting} className="flex flex-col gap-4">
-          <FieldLegend>{t("advocateSettingsDetailsDialog_sentToTheCourtTogether")}</FieldLegend>
+          {/* The group's name for screen readers; the same note shows at the end of
+              the group, under the ID card (owner, 2026-12-01). */}
+          <FieldLegend className="sr-only">
+            {t("advocateSettingsProfile_courtApprovesNameAndBarDetails")}
+          </FieldLegend>
           {waiting ? (
             <p className="text-caption font-normal text-muted-foreground">
               {t("advocateSettingsDetailsDialog_aRequestIsWaiting")}
             </p>
           ) : null}
-          <Field data-invalid={problems.includes("nameMissing")}>
-            <FieldLabel>{t("advocateSettingsDetailsDialog_fullName")}</FieldLabel>
-            <Input
-              value={name}
-              autoComplete="name"
-              onChange={(event) => setName(event.target.value)}
-            />
-            {problems.includes("nameMissing") ? (
-              <FieldError>{t("advocateSettingsDetailsDialog_enterYourName")}</FieldError>
-            ) : null}
-          </Field>
-          <Field data-invalid={problems.includes("barNumberMissing")}>
-            <FieldLabel>{t("advocateSettingsDetailsDialog_barRegistrationNumber")}</FieldLabel>
-            <Input
-              value={barNumber}
-              className="tabular-nums"
-              onChange={(event) => setBarNumber(event.target.value)}
-            />
-            {problems.includes("barNumberMissing") ? (
-              <FieldError>{t("advocateSettingsDetailsDialog_enterYourBarNumber")}</FieldError>
-            ) : null}
-          </Field>
+          {/* Fields in pairs on a wider window, so it fits without scrolling (owner,
+              2026-12-01); one column on a phone. */}
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <Field data-invalid={problems.includes("nameMissing")}>
+              <FieldLabel>{t("advocateSettingsDetailsDialog_fullName")}</FieldLabel>
+              <Input
+                value={name}
+                autoComplete="name"
+                onChange={(event) => setName(event.target.value)}
+              />
+              {problems.includes("nameMissing") ? (
+                <FieldError>{t("advocateSettingsDetailsDialog_enterYourName")}</FieldError>
+              ) : null}
+            </Field>
+            <Field data-invalid={problems.includes("barNumberMissing")}>
+              <FieldLabel>{t("advocateSettingsDetailsDialog_barRegistrationNumber")}</FieldLabel>
+              <Input
+                value={barNumber}
+                className="tabular-nums"
+                onChange={(event) => setBarNumber(event.target.value)}
+              />
+              {problems.includes("barNumberMissing") ? (
+                <FieldError>{t("advocateSettingsDetailsDialog_enterYourBarNumber")}</FieldError>
+              ) : null}
+            </Field>
+          </div>
           {waiting ? null : (
             <DocumentFileField
               missingMessage={t("advocateSettingsDetailsDialog_uploadYourBarCouncilId")}
@@ -152,33 +165,42 @@ function DetailsForm({ onDone }: { onDone: () => void }) {
               required={barNumberChanged}
             />
           )}
+          {/* Closes the group it covers: name, Bar number and ID card (owner, 2026-12-01). */}
+          {/* The size of the field notes beside it (“Used to sign in…”, FieldDescription). */}
+          <p
+            aria-hidden
+            className="flex items-center gap-1.5 text-sm leading-normal font-normal text-muted-foreground"
+          >
+            <LockIcon className="size-4 shrink-0" />
+            {t("advocateSettingsProfile_courtApprovesNameAndBarDetails")}
+          </p>
         </FieldSet>
 
-        <div className="flex flex-col gap-6 border-t border-hairline pt-6">
+        <FieldSet className="grid items-start gap-4 border-t border-hairline pt-6 sm:grid-cols-2">
+          <FieldLegend className="sr-only">
+            {t("advocateSettingsDetailsDialog_contactDetails")}
+          </FieldLegend>
           {/* Shown so it is plainly not forgotten, but read-only (fix list A3). */}
           <SettingsLockedField
             label={t("advocateSettingsDetailsDialog_mobileNumber")}
             value={mobileDisplayValue(profile.mobile)}
             note={t("advocateSettingsDetailsDialog_usedToSignInCantChange")}
           />
-          <FieldSet className="flex flex-col gap-4">
-            <FieldLegend>{t("advocateSettingsDetailsDialog_savedNow")}</FieldLegend>
-            <Field data-invalid={emailInvalid}>
-              <FieldLabel>{t("advocateSettingsDetailsDialog_email")}</FieldLabel>
-              <Input
-                type="email"
-                value={email}
-                autoComplete="email"
-                onChange={(event) => setEmail(event.target.value)}
-              />
-              {emailInvalid ? (
-                <FieldError>
-                  {t("advocateSettingsDetailsDialog_enterAnEmailLikeNameExample")}
-                </FieldError>
-              ) : null}
-            </Field>
-          </FieldSet>
-        </div>
+          <Field data-invalid={emailInvalid}>
+            <FieldLabel>{t("advocateSettingsDetailsDialog_email")}</FieldLabel>
+            <Input
+              type="email"
+              value={email}
+              autoComplete="email"
+              onChange={(event) => setEmail(event.target.value)}
+            />
+            {emailInvalid ? (
+              <FieldError>
+                {t("advocateSettingsDetailsDialog_enterAnEmailLikeNameExample")}
+              </FieldError>
+            ) : null}
+          </Field>
+        </FieldSet>
 
         {nothing ? (
           <p role="status" className="text-caption font-normal text-muted-foreground">
@@ -190,7 +212,13 @@ function DetailsForm({ onDone }: { onDone: () => void }) {
         <Button type="button" variant="outline" onClick={onDone}>
           {t("common_cancel")}
         </Button>
-        <Button type="submit">{t("advocateSettingsDetailsDialog_save")}</Button>
+        {/* Says where the change goes (Abhiram, 2026-12-01); an email-only change
+            goes nowhere, so it stays Save. */}
+        <Button type="submit">
+          {sendsToCourt
+            ? t("advocateSettingsDetailsDialog_sendToScrutinyForApproval")
+            : t("advocateSettingsDetailsDialog_save")}
+        </Button>
       </DialogFooter>
     </form>
   );

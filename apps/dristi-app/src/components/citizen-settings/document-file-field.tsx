@@ -65,7 +65,8 @@ export function DocumentFileField({
 
   return (
     <Field data-invalid={Boolean(error)}>
-      <FieldLabel>{label}</FieldLabel>
+      {/* The slot shows the document's name; a visible label above it said it twice. */}
+      <FieldLabel className="sr-only">{label}</FieldLabel>
       <input
         ref={inputRef}
         type="file"

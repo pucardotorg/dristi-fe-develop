@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { OrderRecordDialog } from "@/components/cases/order-record-dialog";
+import { useLinkOpener } from "@/components/cases/use-link-opener";
 import { findPublishedOrder } from "@/lib/cases/orders";
 import type { CaseRecord } from "@/lib/cases/types";
 
@@ -22,10 +23,12 @@ export function CaseLinkedOrder({ record, skip }: { record: CaseRecord; skip: bo
     () => (orderId === null || skip ? null : findPublishedOrder(record, orderId)),
     [record, orderId, skip],
   );
+  const opener = useLinkOpener(order ? order.id : null);
 
   return (
     <OrderRecordDialog
       order={order}
+      returnFocusRef={opener}
       onOpenChange={(open) => {
         if (open) return;
         const next = new URLSearchParams(searchParams);

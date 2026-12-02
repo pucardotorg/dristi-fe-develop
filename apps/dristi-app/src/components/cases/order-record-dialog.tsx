@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { ArrowLeftIcon, DownloadIcon, XIcon } from "lucide-react";
 
 import { PdfViewer } from "@/components/cases/pdf-viewer";
@@ -35,9 +35,12 @@ import { useTranslations } from "next-intl";
 export function OrderRecordDialog({
   order,
   onOpenChange,
+  returnFocusRef,
 }: {
   order: OrderRecord | null;
   onOpenChange: (open: boolean) => void;
+  /** Where focus goes on close, for a dialog opened without a trigger of its own. */
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   return (
     <Dialog open={Boolean(order)} onOpenChange={onOpenChange}>
@@ -50,6 +53,12 @@ export function OrderRecordDialog({
             ? "h-[calc(100dvh---spacing(12))] sm:max-w-5xl"
             : "max-h-[calc(100dvh---spacing(12))] sm:max-w-2xl",
         )}
+        onCloseAutoFocus={(event) => {
+          const opener = returnFocusRef?.current;
+          if (!opener?.isConnected) return;
+          event.preventDefault();
+          opener.focus();
+        }}
       >
         {order ? <OrderRecordView order={order} /> : null}
       </FlowDialogContent>

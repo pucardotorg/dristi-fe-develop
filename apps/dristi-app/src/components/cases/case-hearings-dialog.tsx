@@ -35,7 +35,7 @@ export function CaseHearingsDialog({
   record: CaseRecord;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  triggerRef: RefObject<HTMLAnchorElement | null>;
+  triggerRef: RefObject<HTMLElement | null>;
   /** Opens straight onto one hearing, for a link that names it. */
   initialHearingId?: string | null;
 }) {

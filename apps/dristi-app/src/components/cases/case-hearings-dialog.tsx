@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ArrowLeftIcon } from "lucide-react";
 
 import { HearingDetail, HearingsList } from "@/components/cases/hearings-register";
-import { useRecentRow } from "@/components/cases/register-controls";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,6 +20,10 @@ import { useTranslations } from "next-intl";
  * dialog, two steps: the list, then one hearing. Close, Escape, a click outside
  * and the back control all step out of the hearing first; from the list they
  * close the dialog.
+ *
+ * Opened by a link that names one hearing, it shows that hearing alone, and
+ * closing it lands back where the link was, as a linked order does (owner,
+ * Dec 2). That reader never asked for the list, so there is no step to it.
  */
 export function CaseHearingsDialog({
   record,
@@ -51,16 +54,7 @@ export function CaseHearingsDialog({
     [orderStep.open, openHearing, record],
   );
   const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const { recentId, markRecent, recentRowRef } = useRecentRow();
-
-  /* Stepping back marks the row only for the hearing a link opened (a process
-     round's linked hearing): that reader never saw the list, so the mark shows
-     where the hearing sits in it. A row they opened themselves needs none
-     (owner, Sept 18). */
-  function stepBack() {
-    if (openId !== null && openId === initialHearingId) markRecent(openId);
-    setOpenId(null);
-  }
+  const linked = initialHearingId !== null;
 
   /* A step change inside one dialog is invisible to a screen reader, so the
      hearing's heading takes focus on arrival (ACCESSIBILITY 5). */
@@ -72,15 +66,14 @@ export function CaseHearingsDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        /* Closing a hearing steps back to the list it belongs to, with its row
-           marked, so the reader sees where it sits among the others. Closing
-           the list closes the pop-up. */
+        /* Closing an order steps back to its hearing; closing a hearing opened
+           from the list steps back to the list. */
         if (!next && hearingOrder) {
           orderStep.back();
           return;
         }
-        if (!next && openHearing) {
-          stepBack();
+        if (!next && openHearing && !linked) {
+          setOpenId(null);
           return;
         }
         onOpenChange(next);
@@ -103,10 +96,13 @@ export function CaseHearingsDialog({
           trigger.focus();
         }}
         onEscapeKeyDown={(event) => {
-          if (!openHearing) return;
-          event.preventDefault();
-          if (hearingOrder) orderStep.back();
-          else stepBack();
+          if (hearingOrder) {
+            event.preventDefault();
+            orderStep.back();
+          } else if (openHearing && !linked) {
+            event.preventDefault();
+            setOpenId(null);
+          }
         }}
       >
         {/* The order takes the dialog's full height, as it does on its own. */}
@@ -134,18 +130,13 @@ export function CaseHearingsDialog({
                 headingRef={headingRef}
               />
             ) : (
-              <HearingsList
-                hearings={hearings}
-                onOpen={(hearing) => setOpenId(hearing.id)}
-                recentId={recentId}
-                recentRowRef={recentRowRef}
-              />
+              <HearingsList hearings={hearings} onOpen={(hearing) => setOpenId(hearing.id)} />
             )}
           </div>
           {/* The way back is the footer's left, as in every other stepped dialog. */}
-          {openHearing ? (
+          {openHearing && !linked ? (
             <DialogFooter className="mx-0 mb-0 shrink-0 sm:justify-start">
-              <Button type="button" variant="outline" onClick={stepBack}>
+              <Button type="button" variant="outline" onClick={() => setOpenId(null)}>
                 <ArrowLeftIcon data-icon="inline-start" aria-hidden />
                 {t("caseHearingsDialog_allHearings")}
               </Button>

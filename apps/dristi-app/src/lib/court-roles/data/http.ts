@@ -19,6 +19,7 @@
 import { api, isApiError } from "@/lib/api";
 import { AuthError } from "@/lib/auth";
 
+import { allActions } from "../actions";
 import type { CourtRolesRepository } from "./repository";
 import type {
   CourtActionCode,
@@ -129,6 +130,11 @@ export class HttpCourtRolesRepository implements CourtRolesRepository {
     ]);
 
     return { name, mobile, establishments: toEstablishments(summary) };
+  }
+
+  async currentActions(): Promise<CourtActionCode[]> {
+    const summary = await api.get<MyCourtRolesBody>("court-roles/me");
+    return [...allActions(toEstablishments(summary))];
   }
 
   private async displayName(mobile: string): Promise<string> {

@@ -7,7 +7,7 @@
  * `NEXT_PUBLIC_DATA_SOURCE`.
  */
 
-import type { CourtIdentity } from "../types";
+import type { CourtActionCode, CourtIdentity } from "../types";
 
 export interface CourtRolesRepository {
   /**
@@ -21,4 +21,15 @@ export interface CourtRolesRepository {
    * session belongs to.
    */
   signIn(mobile: string, password: string): Promise<CourtIdentity>;
+
+  /**
+   * The signed-in court user's effective backend action codes, flattened across their
+   * establishments and courtrooms — `GET /court-roles/me/` (spec 0029 §9.2). The rail
+   * gates its action-governed rows on these, never on the seat name (RLE-08).
+   *
+   * Takes no id: the backend answers for whoever the session cookie belongs to, and the
+   * sandbox reads its own current demo user. Returns an empty list when nobody is signed
+   * in through the backend.
+   */
+  currentActions(): Promise<CourtActionCode[]>;
 }

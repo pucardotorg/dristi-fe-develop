@@ -16,9 +16,11 @@ import {
   COURT_NAV_TRAILING,
   courtNavRowsFor,
   courtNavGroupsFor,
+  courtNavGroupsForActions,
   courtNavGroupsForCourt,
   courtNavGroupsForSeat,
   courtNavItemsForSeat,
+  navRowAllowedByActions,
   seatHasNarrowRail,
   isCourtNavActive,
   isCourtNavCombinedActive,
@@ -30,7 +32,9 @@ import { useCognizanceLayout } from "@/components/employee/use-cognizance-layout
 import type { CognizanceLayout } from "@/lib/employee/cognizance-layout";
 import { useCourtNavLayout } from "@/components/employee/use-court-nav-layout";
 import { useCourtNavShown } from "@/components/employee/use-court-nav-shown";
+import { useCourtActions } from "@/lib/court-roles/use-court-actions";
 import { courtNavRowShown, OPTIONAL_COURT_NAV_ROWS } from "@/lib/employee/nav-shown";
+import { useScrutinyRegistryCount } from "@/lib/employee/scrutiny/use-scrutiny-queue";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -1284,6 +1288,19 @@ function withPendingCount(groups: CourtNavGroup[], count: number | undefined): C
   );
 }
 
+/** The Scrutinise row's live registry count, when one has loaded (`null` keeps the row's own). */
+function withScrutinyCount(groups: CourtNavGroup[], count: number | null): CourtNavGroup[] {
+  if (count === null) return groups;
+  return groups.map((group) =>
+    group.items.some((item) => item.id === "scrutiny")
+      ? {
+          ...group,
+          items: group.items.map((item) => (item.id === "scrutiny" ? { ...item, count } : item)),
+        }
+      : group,
+  );
+}
+
 /**
  * Groups, less the optional rows Court settings has hidden (`nav-shown.ts`) — and less
  * any group left empty.
@@ -1302,25 +1319,37 @@ export function EmployeeNav() {
   const [cognizanceLayout] = useCognizanceLayout();
   const seat = useCourtRole();
   const { court } = useCourt();
+  /* The backend actions the account holds, which gate the action-governed rows (RLE-08).
+     Read live from the court-roles repository, not the session. Empty when nobody signed
+     in through the backend — then the seat rules decide alone. */
+  const actions = useCourtActions();
   /* The split rows are the delay split's; a case-type deployment keeps its tabs. */
   const pendingCount = pendingOrderCountFor(seat, usePendingOrders(), useOrderSigning(), court);
   const [shown] = useCourtNavShown();
   const groups = withShownRows(
     withPendingCount(
-      courtNavGroupsForSeat(
-        courtNavGroupsForCourt(
-          courtNavGroupsFor(
-            courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+      courtNavGroupsForActions(
+        courtNavGroupsForSeat(
+          courtNavGroupsForCourt(
+            courtNavGroupsFor(
+              courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+            ),
+            court,
           ),
+          seat,
           court,
         ),
-        seat,
-        court,
+        actions,
       ),
       pendingCount,
     ),
     shown,
   );
+  /* The Scrutinise badge from the live queue, when the row is shown — so the rail and the
+     page agree instead of the rail standing on a fixture count. */
+  const showsScrutiny = groups.some((group) => group.items.some((item) => item.id === "scrutiny"));
+  const scrutinyCount = useScrutinyRegistryCount(showsScrutiny);
+  const displayGroups = withScrutinyCount(groups, scrutinyCount);
   const trailing = courtNavItemsForSeat(COURT_NAV_TRAILING, seat).filter((item) =>
     courtNavRowShown(item.id, shown),
   );
@@ -1352,9 +1381,9 @@ export function EmployeeNav() {
             ))}
           </SidebarMenu>
           {layout === "open" ? (
-            groups.map((group) => <CourtNavOpenSection key={group.id} group={group} />)
+            displayGroups.map((group) => <CourtNavOpenSection key={group.id} group={group} />)
           ) : layout === "grouped" ? (
-            groups.map((group) => (
+            displayGroups.map((group) => (
               <CourtNavGroupSection
                 key={group.id}
                 group={group}
@@ -1374,9 +1403,17 @@ export function EmployeeNav() {
                links above already use. */
             <SidebarMenu className={RAIL_MENU}>
               {courtNavRowsFor(layout, court, seat)
-                .filter((item) => courtNavRowShown(item.id, shown))
+                .filter(
+                  (item) =>
+                    courtNavRowShown(item.id, shown) && navRowAllowedByActions(item.id, actions),
+                )
                 .map((item) =>
                   item.id === "pending-orders" ? { ...item, count: pendingCount } : item,
+                )
+                .map((item) =>
+                  item.id === "scrutiny" && scrutinyCount !== null
+                    ? { ...item, count: scrutinyCount }
+                    : item,
                 )
                 .map((item) => (
                   <CourtNavRow

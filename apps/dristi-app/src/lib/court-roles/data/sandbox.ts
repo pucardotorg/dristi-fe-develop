@@ -15,9 +15,10 @@
  */
 
 import { AuthError } from "@/lib/auth";
+import { readCourtSession } from "@/lib/employee/session";
 
 import { REGISTRATION_ACTIONS, SCRUTINY_ACTIONS } from "../actions";
-import type { CourtEstablishment, CourtIdentity } from "../types";
+import type { CourtActionCode, CourtEstablishment, CourtIdentity } from "../types";
 import type { CourtRolesRepository } from "./repository";
 
 const ESTABLISHMENT_NAME = "NI Act Court, Ernakulam";
@@ -69,5 +70,13 @@ export class SandboxCourtRolesRepository implements CourtRolesRepository {
     // against. An unknown number fails the way the backend fails a wrong one.
     if (!account || !password) throw new AuthError("invalid-credentials");
     return { name: account.name, mobile, establishments: [establishmentFor(account)] };
+  }
+
+  async currentActions(): Promise<CourtActionCode[]> {
+    // No backend cookie to read: the sandbox's current user is whoever the court session
+    // holds (its mobile keys the demo accounts, as `enter()` stores it). Empty when
+    // nobody has signed in through the court sign-in.
+    const account = DEMO_ACCOUNTS[readCourtSession().username];
+    return account ? [...account.actions] : [];
   }
 }

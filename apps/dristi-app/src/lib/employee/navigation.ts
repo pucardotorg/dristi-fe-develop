@@ -26,6 +26,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { REGISTRATION_ACTIONS, SCRUTINY_ACTIONS } from "@/lib/court-roles/actions";
+
 import { seatHolds, seatsIn } from "./seat-roles";
 import { APPROVE_COPY_QUEUE_COUNT } from "./approve-copy-application";
 import { COGNIZANCE_QUEUE_COUNT, cognizanceCaseById, cognizanceTabCount } from "./cognizance";
@@ -569,6 +571,55 @@ export function courtNavGroupsForSeat(
 ): CourtNavGroup[] {
   return groups
     .map((group) => ({ ...group, items: courtNavItemsForSeat(group.items, role, court) }))
+    .filter((group) => group.items.length > 0);
+}
+
+/**
+ * Nav rows governed by a backend court action (`court-roles/me`, spec 0029): the rail
+ * shows one only when the signed-in account holds the action, never from the seat name
+ * (RLE-08). A row not listed here is not action-gated.
+ *
+ * `approve-registrations` approves advocate/clerk account registrations — an
+ * account-approver action that `court-roles/me` does not carry yet — so once real actions
+ * are known it stays hidden (empty requirement) until that action is surfaced, rather than
+ * showing a fixtures-backed queue to a backend account (see `docs/product/open-questions.md`).
+ */
+const ROW_REQUIRES_ACTION: Record<string, readonly string[]> = {
+  scrutiny: SCRUTINY_ACTIONS,
+  "register-cases": REGISTRATION_ACTIONS,
+  "approve-registrations": [],
+};
+
+/**
+ * Whether the signed-in account's backend actions allow this row.
+ *
+ * Only the rows in `ROW_REQUIRES_ACTION` are gated; every other row is allowed here and
+ * left to the seat rules. With **no** actions known — nobody signed in through the
+ * backend, the seat switcher, the server's first paint, tests — nothing is gated, so the
+ * seat rules stand exactly as before.
+ */
+export function navRowAllowedByActions(id: string, actions: readonly string[]): boolean {
+  if (actions.length === 0) return true;
+  const required = ROW_REQUIRES_ACTION[id];
+  if (required === undefined) return true;
+  return required.some((code) => actions.includes(code));
+}
+
+/** A list of rows, less the ones the account's backend actions do not allow. */
+export function courtNavItemsForActions(
+  items: CourtNavItem[],
+  actions: readonly string[],
+): CourtNavItem[] {
+  return items.filter((item) => navRowAllowedByActions(item.id, actions));
+}
+
+/** Groups, less the rows the account's backend actions do not allow — and empty groups. */
+export function courtNavGroupsForActions(
+  groups: CourtNavGroup[],
+  actions: readonly string[],
+): CourtNavGroup[] {
+  return groups
+    .map((group) => ({ ...group, items: courtNavItemsForActions(group.items, actions) }))
     .filter((group) => group.items.length > 0);
 }
 

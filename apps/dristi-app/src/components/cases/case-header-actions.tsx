@@ -100,26 +100,22 @@ export function CaseHeaderActions({
       {/* On a phone or a tablet held upright the row spans the header: the primary leads and takes the
           width, the two icon actions close the line. Left-packed at three
           different widths they read as loose parts (owner, Sept 21). */}
-      <div className="flex w-full shrink-0 items-center gap-2 md:pointer-fine:w-auto md:landscape:w-auto">
+      {/* Wraps rather than overflows on the narrowest phones, now that Share
+          access carries its words. */}
+      <div className="flex w-full shrink-0 flex-wrap items-center gap-2 md:pointer-fine:w-auto md:landscape:w-auto">
+        {/* Worded everywhere (owner and lead designer, Nov 30): the share icon
+            alone was not read as "give someone access" by most people who
+            tried it. Download stays an icon; its glyph says what it does. */}
         {SHARE_ACCESS_ENABLED && !court ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className={WORDED_ON_TABLET}
-                aria-label={t("caseHeaderActions_shareAccessToThisCase")}
-                onClick={() => setShareOpen(true)}
-              >
-                <Share2Icon aria-hidden />
-                <span className={TABLET_WORD}>{t("caseHeaderActions_shareAccess")}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {t("caseHeaderActions_shareAccessToThisCase")}
-            </TooltipContent>
-          </Tooltip>
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-none"
+            onClick={() => setShareOpen(true)}
+          >
+            <Share2Icon data-icon="inline-start" aria-hidden />
+            {t("caseHeaderActions_shareAccess")}
+          </Button>
         ) : null}
 
         <Tooltip>

@@ -24,6 +24,12 @@ export function useSigningPackage(caseId: string | undefined): {
   clear: () => void;
   /** The case was just locked and this is its package, without asking again. */
   adopt: (pkg: SigningPackage) => void;
+  /**
+   * Read the package again after a signature made on this page, keeping the current one
+   * on screen meanwhile (unlike `reload`, the case never reads as unlocked). A failed read,
+   * or an answer with no package, keeps the current one.
+   */
+  refresh: () => Promise<void>;
 } {
   const [state, setState] = React.useState<SigningPackageState>(
     caseId ? { status: "loading" } : { status: "idle" },
@@ -53,6 +59,15 @@ export function useSigningPackage(caseId: string | undefined): {
 
   const clear = React.useCallback(() => setState({ status: "ready", pkg: null }), []);
   const adopt = React.useCallback((pkg: SigningPackage) => setState({ status: "ready", pkg }), []);
+  const refresh = React.useCallback(async () => {
+    if (!caseId) return;
+    try {
+      const pkg = await getCaseFilingRepository().getSigningPackage(caseId);
+      if (pkg) setState({ status: "ready", pkg });
+    } catch (error) {
+      console.warn("[filing] couldn't read the signing package again", error);
+    }
+  }, [caseId]);
 
-  return { state, reload, clear, adopt };
+  return { state, reload, clear, adopt, refresh };
 }

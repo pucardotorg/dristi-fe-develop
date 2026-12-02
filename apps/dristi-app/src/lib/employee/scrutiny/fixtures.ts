@@ -1,4 +1,4 @@
-import type { Ball, Filing } from "@/lib/employee/scrutiny/types";
+import type { Filing } from "@/lib/employee/scrutiny/types";
 
 /**
  * The scrutiny queue.
@@ -116,12 +116,6 @@ export const QUEUE: Filing[] = [
     who: "—",
     days: 38,
   },
-];
-
-export const QUEUE_TABS: { id: Ball; label: string }[] = [
-  { id: "registry", label: "With registry" },
-  { id: "advocate", label: "With advocate" },
-  { id: "closed", label: "Closed" },
 ];
 
 /**

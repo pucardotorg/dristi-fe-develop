@@ -14,7 +14,7 @@ import {
   ScrutinyQueueItemList,
   ScrutinyQueueTable,
 } from "@/components/employee/scrutiny/queue-table";
-import { QUEUE_TABS } from "@/lib/employee/scrutiny/fixtures";
+import { QUEUE_TABS } from "@/lib/employee/scrutiny/queue";
 import { useScrutinyQueue } from "@/lib/employee/scrutiny/use-scrutiny-queue";
 import type { Ball, Filing, QueueOwner } from "@/lib/employee/scrutiny/types";
 import { PAGE_SIZE, type HearingsPageSize } from "@/lib/employee/hearings";

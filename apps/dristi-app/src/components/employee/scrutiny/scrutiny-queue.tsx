@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { FileSearchIcon, InboxIcon } from "lucide-react";
+import { FileSearchIcon, InboxIcon, PlugZapIcon, TriangleAlertIcon } from "lucide-react";
 
 import {
   CourtFilters,
@@ -14,11 +14,13 @@ import {
   ScrutinyQueueItemList,
   ScrutinyQueueTable,
 } from "@/components/employee/scrutiny/queue-table";
-import { QUEUE, QUEUE_TABS } from "@/lib/employee/scrutiny/fixtures";
-import { countByBall, filterQueue, SCRUTINY_QUEUE_COUNT } from "@/lib/employee/scrutiny/queue";
+import { QUEUE_TABS } from "@/lib/employee/scrutiny/fixtures";
+import { useScrutinyQueue } from "@/lib/employee/scrutiny/use-scrutiny-queue";
 import type { Ball, Filing, QueueOwner } from "@/lib/employee/scrutiny/types";
 import { PAGE_SIZE, type HearingsPageSize } from "@/lib/employee/hearings";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Empty,
   EmptyContent,
@@ -91,11 +93,17 @@ export function ScrutinyQueue() {
   const [caseType, setCaseType] = React.useState("all");
   const [sort, setSort] = React.useState<ScrutinySort>("longest");
 
-  const onTab = React.useMemo(() => filterQueue(QUEUE, tab, "anyone", ""), [tab]);
+  /* Search feeds the fetch debounced, so a keystroke does not fire a request; the input
+     still shows the live text. Tab, claimed and search are the backend's filters. */
+  const debouncedText = useDebouncedValue(text, 300);
+  const { rows: fetched, counts, status, reload } = useScrutinyQueue(tab, owner, debouncedText);
+
+  /* What the backend does not: the stage and case-type column filters and the sort, over
+     the rows it returned. */
   const rows = React.useMemo(
     () =>
       sortRows(
-        filterQueue(QUEUE, tab, owner, text).filter(
+        fetched.filter(
           (row) =>
             (stage === "all" || row.stage === stage) &&
             (caseType === "all" || row.type === caseType),
@@ -103,7 +111,7 @@ export function ScrutinyQueue() {
         SCRUTINY_SORTS,
         sort,
       ),
-    [tab, owner, text, stage, caseType, sort],
+    [fetched, stage, caseType, sort],
   );
   const filtered = !!text.trim() || owner !== "anyone" || stage !== "all" || caseType !== "all";
 
@@ -142,10 +150,10 @@ export function ScrutinyQueue() {
             Singular is spelled out because "1 complaints" is the kind of thing a court
             notices. */}
         <p className="text-body text-muted-foreground">
-          {SCRUTINY_QUEUE_COUNT === 1
+          {counts.registry === 1
             ? t("scrutinyScrutinyQueue_1ComplaintIsWaitingToBe")
             : t("scrutinyScrutinyQueue_scrutinyQueueCountComplaintsAreWaiting", {
-                SCRUTINY_QUEUE_COUNT: String(SCRUTINY_QUEUE_COUNT),
+                SCRUTINY_QUEUE_COUNT: String(counts.registry),
               })}
         </p>
       </header>
@@ -178,7 +186,7 @@ export function ScrutinyQueue() {
                     Closed included, because a count shown two ways is two data types
                     to the eye — and it inherits the trigger's colour so the count and
                     its label read as one thing (ui-craft §2). */}
-                <span className="font-normal tabular-nums">{countByBall(QUEUE, queueTab.id)}</span>
+                <span className="font-normal tabular-nums">{counts[queueTab.id]}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -210,7 +218,7 @@ export function ScrutinyQueue() {
                       value: stage,
                       all: "all",
                       allLabel: t("scrutinyScrutinyQueue_allStages"),
-                      options: columnOptions(onTab, "stage"),
+                      options: columnOptions(fetched, "stage"),
                       onApply: (value) => {
                         setStage(value);
                         setPage(1);
@@ -222,7 +230,7 @@ export function ScrutinyQueue() {
                       value: caseType,
                       all: "all",
                       allLabel: t("scrutinyScrutinyQueue_allCaseTypes"),
-                      options: columnOptions(onTab, "type"),
+                      options: columnOptions(fetched, "type"),
                       onApply: (value) => {
                         setCaseType(value);
                         setPage(1);
@@ -242,48 +250,63 @@ export function ScrutinyQueue() {
                   }
                 />
 
-                {/* Mounted whatever the queue is doing, including empty — this screen
-                    already filtered as you type, and the live region it relied on used to
-                    sit in the footer, which is not rendered when nothing matches. See
-                    `QueueAnnouncer`. */}
-                <QueueAnnouncer from={start + 1} to={start + pageRows.length} total={rows.length} />
-
-                {pageRows.length === 0 ? (
-                  <QueueEmpty
-                    tab={tab}
-                    filtered={filtered}
-                    onClearFilters={clearFilters}
-                    onGoToAdvocate={() => changeTab("advocate")}
-                  />
+                {status === "error" ? (
+                  <QueueMessage kind="error" onRetry={reload} />
+                ) : status === "not-connected" ? (
+                  <QueueMessage kind="not-connected" />
+                ) : status === "loading" && fetched.length === 0 ? (
+                  <QueueMessage kind="loading" />
                 ) : (
-                  <div className="flex min-w-0 flex-col gap-4">
-                    {/* min-w-0 lets this flex item shrink below the table's content
-                        width, so a wide table scrolls inside the panel instead of
-                        pushing the page sideways. */}
-                    <div className="min-w-0 overflow-x-auto">
-                      <div className="hidden md:block">
-                        <ScrutinyQueueTable rows={pageRows} />
-                      </div>
-                      <div className="md:hidden">
-                        <ScrutinyQueueItemList rows={pageRows} />
-                      </div>
-                    </div>
-
-                    <ListFooter
-                      id="scrutiny-page-size"
+                  <>
+                    {/* Mounted whatever the queue is doing, including empty — this screen
+                        already filtered as you type, and the live region it relied on used
+                        to sit in the footer, which is not rendered when nothing matches.
+                        See `QueueAnnouncer`. */}
+                    <QueueAnnouncer
                       from={start + 1}
                       to={start + pageRows.length}
                       total={rows.length}
-                      page={currentPage}
-                      pageCount={pageCount}
-                      onPageChange={setPage}
-                      pageSize={pageSize}
-                      onPageSizeChange={(size) => {
-                        setPageSize(size);
-                        setPage(1);
-                      }}
                     />
-                  </div>
+
+                    {pageRows.length === 0 ? (
+                      <QueueEmpty
+                        tab={tab}
+                        filtered={filtered}
+                        withAdvocates={counts.advocate}
+                        onClearFilters={clearFilters}
+                        onGoToAdvocate={() => changeTab("advocate")}
+                      />
+                    ) : (
+                      <div className="flex min-w-0 flex-col gap-4">
+                        {/* min-w-0 lets this flex item shrink below the table's content
+                            width, so a wide table scrolls inside the panel instead of
+                            pushing the page sideways. */}
+                        <div className="min-w-0 overflow-x-auto">
+                          <div className="hidden md:block">
+                            <ScrutinyQueueTable rows={pageRows} />
+                          </div>
+                          <div className="md:hidden">
+                            <ScrutinyQueueItemList rows={pageRows} />
+                          </div>
+                        </div>
+
+                        <ListFooter
+                          id="scrutiny-page-size"
+                          from={start + 1}
+                          to={start + pageRows.length}
+                          total={rows.length}
+                          page={currentPage}
+                          pageCount={pageCount}
+                          onPageChange={setPage}
+                          pageSize={pageSize}
+                          onPageSizeChange={(size) => {
+                            setPageSize(size);
+                            setPage(1);
+                          }}
+                        />
+                      </div>
+                    )}
+                  </>
                 )}
               </section>
             )}
@@ -359,11 +382,14 @@ function QueueFilters({
 function QueueEmpty({
   tab,
   filtered,
+  withAdvocates,
   onClearFilters,
   onGoToAdvocate,
 }: {
   tab: Ball;
   filtered: boolean;
+  /** How many filings sit with advocates — the registry tab's "nothing here" nudge. */
+  withAdvocates: number;
   onClearFilters: () => void;
   onGoToAdvocate: () => void;
 }) {
@@ -391,7 +417,6 @@ function QueueEmpty({
     );
   }
 
-  const withAdvocates = countByBall(QUEUE, "advocate");
   return (
     <Empty className="border-0 p-0">
       <EmptyHeader>
@@ -419,6 +444,60 @@ function QueueEmpty({
         <EmptyContent>
           <Button variant="outline" onClick={onGoToAdvocate}>
             {t("scrutinyScrutinyQueue_viewFilingsWithAdvocates")}
+          </Button>
+        </EmptyContent>
+      ) : null}
+    </Empty>
+  );
+}
+
+/**
+ * The queue's non-list states, shown in the panel where the table would be: loading while
+ * the first page is in flight, a failure that offers Try again, and "not connected yet" —
+ * said as itself, without a retry, the way the data seam asks (`isNotIntegratedError`).
+ * Borderless and unpadded; the panel is already the frame.
+ */
+function QueueMessage({
+  kind,
+  onRetry,
+}: {
+  kind: "loading" | "error" | "not-connected";
+  onRetry?: () => void;
+}) {
+  const t = useTranslations();
+  if (kind === "loading") {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-center justify-center gap-3 py-12 text-body text-muted-foreground"
+      >
+        <Spinner />
+        {t("scrutinyScrutinyQueue_loadingTheQueue")}
+      </div>
+    );
+  }
+  return (
+    <Empty className="border-0 p-0">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          {kind === "error" ? <TriangleAlertIcon aria-hidden /> : <PlugZapIcon aria-hidden />}
+        </EmptyMedia>
+        <EmptyTitle className="text-title-s font-semibold">
+          {kind === "error"
+            ? t("scrutinyScrutinyQueue_couldNotLoadTheQueue")
+            : t("scrutinyScrutinyQueue_notConnectedYet")}
+        </EmptyTitle>
+        <EmptyDescription className="text-body">
+          {kind === "error"
+            ? t("scrutinyScrutinyQueue_somethingWentWrongTryAgain")
+            : t("scrutinyScrutinyQueue_theScrutinyQueueIsNotConnected")}
+        </EmptyDescription>
+      </EmptyHeader>
+      {kind === "error" && onRetry ? (
+        <EmptyContent>
+          <Button variant="outline" onClick={onRetry}>
+            {t("scrutinyScrutinyQueue_tryAgain")}
           </Button>
         </EmptyContent>
       ) : null}

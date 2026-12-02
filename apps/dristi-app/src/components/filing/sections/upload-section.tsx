@@ -31,7 +31,6 @@ import { findIntakeSlot, intakeSlots } from "@/lib/filing/selectors";
 import { FILINGS_HOME } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { useCaseDocuments } from "@/lib/filing/use-case-documents";
-import { useLoadIntakeFromCase } from "@/lib/filing/use-load-intake";
 import { useRemoveCaseRecord } from "@/lib/filing/use-remove-case-record";
 import { cn } from "@/lib/utils";
 import type { Intake } from "@/lib/filing/types";
@@ -93,7 +92,6 @@ export function UploadSection() {
 
   const { attachFile, clearFile, retry } = useCaseDocuments();
   // On a device without this draft's checklist, put the case's documents back in it.
-  useLoadIntakeFromCase();
   const removeRecord = useRemoveCaseRecord();
   const unsaved = unsavedDocuments(draft);
 

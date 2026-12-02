@@ -24,7 +24,7 @@
  *     at a time, so steps saving together cannot overwrite each other's changes.
  */
 
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from "idb";
 
 import { ApiError } from "@/lib/api";
 import { getAuthService } from "@/lib/auth";
@@ -85,10 +85,18 @@ import type { CaseFilingRepository, FilingRepository, NewEvidence, StoredFile } 
 const DB_NAME = "dristi-efiling";
 const DB_VERSION = 1;
 
+/**
+ * A draft as the store holds it. `owner` is the mobile number of the account that saved it,
+ * so one browser shared by several accounts lists each only their own. Missing on drafts
+ * saved before it was kept, and on sample drafts: those list for every account until one
+ * of them saves the draft and so claims it.
+ */
+type DraftRecord = StoredDraft & { owner?: string };
+
 interface FilingDB extends DBSchema {
   drafts: {
     key: string;
-    value: StoredDraft;
+    value: DraftRecord;
     indexes: { updatedAt: string };
   };
   files: {
@@ -99,16 +107,65 @@ interface FilingDB extends DBSchema {
 
 let dbPromise: Promise<IDBPDatabase<FilingDB>> | null = null;
 
-function db(): Promise<IDBPDatabase<FilingDB>> {
-  if (!dbPromise) {
-    dbPromise = openDB<FilingDB>(DB_NAME, DB_VERSION, {
-      upgrade(database) {
+/** Let this page's connection go, so the next call opens a fresh one. */
+function release() {
+  void dbPromise?.then((database) => database.close()).catch(() => undefined);
+  dbPromise = null;
+}
+
+/**
+ * Open the drafts database. `version` is ours (`DB_VERSION`), or `undefined` for whatever
+ * this browser already has.
+ *
+ * Stores are created only when missing, so raising `DB_VERSION` to add one upgrades a
+ * browser on an older version instead of failing on the stores it already has.
+ */
+function openDrafts(version: number | undefined): Promise<IDBPDatabase<FilingDB>> {
+  return openDB<FilingDB>(DB_NAME, version, {
+    upgrade(database) {
+      if (!database.objectStoreNames.contains("drafts")) {
         const drafts = database.createObjectStore("drafts", { keyPath: "id" });
         drafts.createIndex("updatedAt", "updatedAt");
+      }
+      if (!database.objectStoreNames.contains("files")) {
         database.createObjectStore("files", { keyPath: "id" });
-      },
-    });
+      }
+    },
+    // Another tab is opening a newer version: let go, so it isn't left waiting.
+    blocking: release,
+    // The browser closed the connection (storage cleared, for one): reopen on the next call.
+    terminated: () => {
+      dbPromise = null;
+    },
+  });
+}
+
+/**
+ * This browser can hold the database at a newer version than ours: another branch on the
+ * same origin raised it. Unlike the demo-only stores, drafts and files are the filer's work
+ * in every build, so it is never deleted: it is opened at the version it has, which still
+ * holds both stores (every version has had them).
+ */
+async function openKeepingNewer(): Promise<IDBPDatabase<FilingDB>> {
+  try {
+    return await openDrafts(DB_VERSION);
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "VersionError")) throw error;
+    const database = await openDrafts(undefined);
+    const names = database.objectStoreNames;
+    if (!names.contains("drafts") || !names.contains("files")) {
+      database.close();
+      throw error;
+    }
+    return database;
   }
+}
+
+function db(): Promise<IDBPDatabase<FilingDB>> {
+  dbPromise ??= openKeepingNewer().catch((error: unknown) => {
+    dbPromise = null; // let the next call try again rather than fail for the page's life
+    throw error;
+  });
   return dbPromise;
 }
 
@@ -121,11 +178,14 @@ function db(): Promise<IDBPDatabase<FilingDB>> {
  * throwing: the queue then shows the drafts it *can* read, rather than one bad row
  * taking the whole filings screen down with it.
  */
-function readable(stored: StoredDraft): FilingDraft | null {
+function readable(record: DraftRecord): FilingDraft | null {
+  // The owner is the store's bookkeeping, not part of the draft.
+  const stored: DraftRecord = { ...record };
+  delete stored.owner;
   try {
     return migrateDraft(joinProgress(stored, readProgress(stored.id)));
   } catch (err) {
-    console.warn("[filing] skipping a draft this build cannot read", stored?.id, err);
+    console.warn("[filing] skipping a draft this build cannot read", record?.id, err);
     return null;
   }
 }
@@ -150,12 +210,31 @@ function storedForm(draft: FilingDraft): StoredDraft {
   }
 }
 
+/** The signed-in account's mobile number, or `null` when no one is signed in. */
+async function signedInMobile(): Promise<string | null> {
+  try {
+    return (await getAuthService().getCurrentAccount()).mobile || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether `mobile`'s account may list this draft: its own, or one no account has claimed. */
+export function listsFor(owner: string | undefined, mobile: string | null): boolean {
+  if (!owner) return true;
+  return mobile !== null && sameMobile(owner, mobile);
+}
+
 export class IndexedDbFilingRepository implements FilingRepository {
   async listDrafts(): Promise<FilingDraft[]> {
-    const all = await (await db()).getAllFromIndex("drafts", "updatedAt");
+    const [all, mobile] = await Promise.all([
+      (await db()).getAllFromIndex("drafts", "updatedAt"),
+      signedInMobile(),
+    ]);
     // newest first
     return all
       .reverse()
+      .filter((record) => listsFor(record.owner, mobile))
       .map(readable)
       .filter((d): d is FilingDraft => d !== null);
   }
@@ -167,7 +246,12 @@ export class IndexedDbFilingRepository implements FilingRepository {
   }
 
   async putDraft(draft: FilingDraft): Promise<void> {
-    await (await db()).put("drafts", storedForm(draft));
+    const database = await db();
+    // Keep the owner it has; ask who is signed in only for a draft no one has claimed yet,
+    // so the autosave on every edit does not call the backend.
+    const owner = (await database.get("drafts", draft.id))?.owner ?? (await signedInMobile());
+    const record: DraftRecord = storedForm(draft);
+    await database.put("drafts", owner ? { ...record, owner } : record);
   }
 
   async deleteDraft(id: string): Promise<void> {
@@ -1224,14 +1308,41 @@ interface CasesDB extends DBSchema {
 
 let casesDbPromise: Promise<IDBPDatabase<CasesDB>> | null = null;
 
-function casesDb(): Promise<IDBPDatabase<CasesDB>> {
-  if (!casesDbPromise) {
-    casesDbPromise = openDB<CasesDB>(CASES_DB_NAME, CASES_DB_VERSION, {
-      upgrade(database) {
+function openCases(): Promise<IDBPDatabase<CasesDB>> {
+  return openDB<CasesDB>(CASES_DB_NAME, CASES_DB_VERSION, {
+    upgrade(database) {
+      if (!database.objectStoreNames.contains("cases")) {
         database.createObjectStore("cases", { keyPath: "caseId" });
-      },
-    });
+      }
+    },
+    // Another tab is opening a newer version: let go, so it isn't left waiting.
+    blocking() {
+      void casesDbPromise?.then((database) => database.close()).catch(() => undefined);
+      casesDbPromise = null;
+    },
+    terminated() {
+      casesDbPromise = null;
+    },
+  });
+}
+
+async function openCasesOrReset(): Promise<IDBPDatabase<CasesDB>> {
+  try {
+    return await openCases();
+  } catch (error) {
+    // This browser has a newer version, left by another branch. It holds only sandbox
+    // cases, so start it over instead of failing every call.
+    if (!(error instanceof DOMException && error.name === "VersionError")) throw error;
+    await deleteDB(CASES_DB_NAME);
+    return openCases();
   }
+}
+
+function casesDb(): Promise<IDBPDatabase<CasesDB>> {
+  casesDbPromise ??= openCasesOrReset().catch((error: unknown) => {
+    casesDbPromise = null; // let the next call try again
+    throw error;
+  });
   return casesDbPromise;
 }
 

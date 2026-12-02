@@ -3,9 +3,9 @@
  * after site data was cleared. The cases list comes from the backend, so any row on it
  * must open here too.
  *
- * The working copy starts blank under the case's id; each step then reads its part back
- * from the case as it opens (`useLoadFromCase`). What the backend does not keep yet, such
- * as the uploads checklist, starts empty.
+ * The working copy starts blank under the case's id; the draft then reads the whole case
+ * back as it opens (`useCaseCatchUp`). What the backend does not keep, such as signing,
+ * starts empty.
  */
 
 import { isApiError } from "@/lib/api";

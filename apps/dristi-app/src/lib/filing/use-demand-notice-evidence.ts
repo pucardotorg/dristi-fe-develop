@@ -9,8 +9,8 @@
  * carries something — a field or a linked scan — and updated in place after that, by the id
  * kept on the notice, so Continue again never adds a second. The notice's scan
  * is linked from the row (`case_document_id`); its proof of dispatch, proof of delivery and
- * reply are linked to the row (`case_evidence_id`) once it is saved. Opening the step reads
- * the case's notices back (`noticesFromCase`).
+ * reply are linked to the row (`case_evidence_id`) once it is saved. The draft reads the
+ * case's notices back as it opens (`useCaseCatchUp`).
  *
  * A draft without a `caseId` (sample and batch drafts, older drafts) is never sent anywhere.
  */
@@ -18,7 +18,6 @@
 import * as React from "react";
 
 import { awaitKeyedSave } from "./autosave-queue";
-import { noticesFromCase } from "./case-details-read";
 import { getCaseFilingRepository, type CaseFilingRepository } from "./data";
 import { caseFilingErrorMessage, isEvidenceGone } from "./data/cases-api";
 import { demandNoticeEvidenceInfo, demandNoticeHasContent } from "./evidence";
@@ -27,7 +26,6 @@ import { useFiling } from "./store";
 import { onBlurAutosave, useKeyedSerialSave, type SaveResult } from "./use-autosave";
 import { linkSavedDocuments } from "./use-case-documents";
 import type { DemandNotice, FilingDraft } from "./types";
-import { useLoadFromCase } from "./use-load-from-case";
 
 export type { SaveResult };
 
@@ -136,9 +134,6 @@ export function removeNoticeEvidence(
 
 export function useDemandNoticeEvidence() {
   const { update, latest, flush } = useFiling();
-  useLoadFromCase((read, d) => {
-    d.notices = noticesFromCase(read, d.notices);
-  });
   const [error, setError] = React.useState<string | null>(null);
 
   /** Push every demand notice to the case, as filled in. `ok` is false on a failure. */

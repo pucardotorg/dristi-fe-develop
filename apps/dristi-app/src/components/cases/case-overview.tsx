@@ -10,7 +10,6 @@ import { notify } from "@/components/feedback";
 import { CaseHearingsDialog } from "@/components/cases/case-hearings-dialog";
 import {
   DueStatusLine,
-  OverviewRow,
   PendingTaskRow,
   RestingCard,
   TaskNote,
@@ -18,7 +17,6 @@ import {
 import { CaseAdvocates } from "@/components/cases/case-advocates";
 import { CaseNumberLine, CaseStageBadges } from "@/components/cases/case-header-parts";
 import { CaseStage } from "@/components/cases/case-identity";
-import { DescriptionList } from "@/components/ui/description-list";
 import { caseNumberHistory, secondaryStageLabel, secondaryStages } from "@/lib/cases/header";
 import { BondTaskRow, useBondTaskVisible } from "@/components/cases/case-bail-flow";
 import { useRemovalConsentTask } from "@/components/cases/removal-consent-task";
@@ -103,16 +101,11 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
 
   return (
     <TooltipProvider>
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        {/* Case details is a card of its own (owner, Dec 2): who and where the
-            case is, apart from what is coming up and what has happened. It
-            heads the left column, so Take action keeps the top of the right. */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <RestingCard>
-            <CardContent>
-              <CaseDetailsBlock record={record} />
-            </CardContent>
-          </RestingCard>
+      <div className="flex min-w-0 flex-col gap-4">
+        {/* Case details run as one flat strip above the cards (owner, Dec 2):
+            as a card of their own they got lost among the others. */}
+        <CaseDetailsStrip record={record} />
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <RestingCard className="gap-4">
             <CardContent>
               <NextHearingBlock record={record} next={model.nextHearing} court={court} />
@@ -126,18 +119,18 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
               </>
             ) : null}
           </RestingCard>
+          <RestingCard>
+            <CardContent>
+              <PendingTasksBlock
+                tasks={tasks}
+                caption={court ? null : model.tasksCaption}
+                bondTask={bondTask}
+                consentTask={consentTask}
+                onArchive={archive}
+              />
+            </CardContent>
+          </RestingCard>
         </div>
-        <RestingCard>
-          <CardContent>
-            <PendingTasksBlock
-              tasks={tasks}
-              caption={court ? null : model.tasksCaption}
-              bondTask={bondTask}
-              consentTask={consentTask}
-              onArchive={archive}
-            />
-          </CardContent>
-        </RestingCard>
       </div>
     </TooltipProvider>
   );
@@ -179,49 +172,61 @@ function BlockHeader({
 
 /**
  * Where the case stands and who is on record: the facts that sat in a row under
- * the page title until Nov 30, when the owner and lead designer moved them here
+ * the page title until Nov 30, when the owner and lead designer moved them out
  * so the header could shrink to the name and number and stay in view. Same
  * facts, same wording, nothing added.
+ *
+ * A strip, not a card (owner, Dec 2): the page's white fill without the cards'
+ * lift, and no title, since every fact names itself and the whole page is the
+ * case's details. The heading stays for screen readers, naming the region. On
+ * the desk layout the facts sit side by side, parted by hairlines; held upright
+ * or on a phone each is a row, label left and value right, ruled off from the
+ * next, as the header's row was (owner, Sept 21).
  *
  * A case with no parties yet is titled by its number, so the number and its
  * history read here instead of under a party name.
  */
-function CaseDetailsBlock({ record }: { record: CaseRecord }) {
+function CaseDetailsStrip({ record }: { record: CaseRecord }) {
   const t = useTranslations();
   const hasParties = record.parties.complainant.length > 0 && record.parties.accused.length > 0;
   const complainantCounsel = counselFor(record, "complainant");
   const accusedCounsel = counselFor(record, "accused");
 
   return (
-    <section aria-labelledby={CASE_DETAILS_HEADING} className="flex min-w-0 flex-col gap-3">
-      <BlockHeader id={CASE_DETAILS_HEADING} title={t("caseOverview_caseDetails")} />
-      <DescriptionList>
+    <section
+      aria-labelledby={CASE_DETAILS_HEADING}
+      className="min-w-0 rounded-xl bg-card px-6 py-2 md:pointer-fine:py-4 md:landscape:py-4"
+    >
+      <h2 id={CASE_DETAILS_HEADING} className="sr-only">
+        {t("caseOverview_caseDetails")}
+      </h2>
+      <dl className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:flex-row md:landscape:flex-row md:pointer-fine:flex-wrap md:landscape:flex-wrap md:pointer-fine:divide-x md:landscape:divide-x md:pointer-fine:divide-y-0 md:landscape:divide-y-0">
         {hasParties ? null : (
-          <OverviewRow term={t("caseHeader_caseNumber")} narrow>
+          <DetailsFact label={t("caseHeader_caseNumber")}>
             <CaseNumberLine
               caseNumber={record.caseNumber}
               history={caseNumberHistory(record)}
               className="text-foreground"
             />
-          </OverviewRow>
+          </DetailsFact>
         )}
-        <OverviewRow term={t("caseHeader_stage")} narrow>
+        <DetailsFact label={t("caseHeader_stage")}>
           <CaseStageBadges
             stage={<CaseStage record={record} detail={false} />}
             subStages={secondaryStages(record).map(secondaryStageLabel)}
           />
-        </OverviewRow>
+        </DetailsFact>
         {/* A live case has its date in Next hearing below; a disposed one has
             no date left, and the day it ended is part of what it is. */}
         {record.disposal ? (
-          <OverviewRow term={t("caseHeader_disposed")} narrow>
+          <DetailsFact label={t("caseHeader_disposed")}>
             <span className="tabular-nums">{formatCaseDate(record.disposal.on)}</span>
-          </OverviewRow>
+          </DetailsFact>
         ) : null}
         {/* A side with no advocate still gets its row (owner, Sept 24): the
             complaint is the complainant's own filing, so no advocate there means
             they appear in person; the accused may simply not have appeared yet. */}
-        <OverviewRow term={t("caseOverview_complainantAdvocates")} narrow>
+        <DetailsFact label={t("caseOverview_complainantAdvocates")}>
           {complainantCounsel.length > 0 ? (
             <CaseAdvocates record={record} side="complainant" more="text" />
           ) : (
@@ -229,8 +234,8 @@ function CaseDetailsBlock({ record }: { record: CaseRecord }) {
               {t("caseHeader_partyInPerson")}
             </span>
           )}
-        </OverviewRow>
-        <OverviewRow term={t("caseOverview_accusedAdvocates")} narrow>
+        </DetailsFact>
+        <DetailsFact label={t("caseOverview_accusedAdvocates")}>
           {accusedCounsel.length > 0 ? (
             <CaseAdvocates record={record} side="accused" more="text" />
           ) : (
@@ -238,9 +243,23 @@ function CaseDetailsBlock({ record }: { record: CaseRecord }) {
               {t("caseHeader_noneOnRecord")}
             </span>
           )}
-        </OverviewRow>
-      </DescriptionList>
+        </DetailsFact>
+      </dl>
     </section>
+  );
+}
+
+/** One fact of the strip: label over value on the desk, beside it otherwise. */
+function DetailsFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-4 py-2 md:pointer-fine:flex-col md:landscape:flex-col md:pointer-fine:items-stretch md:landscape:items-stretch md:pointer-fine:justify-start md:landscape:justify-start md:pointer-fine:gap-1 md:landscape:gap-1 md:pointer-fine:py-0 md:landscape:py-0 md:pointer-fine:px-6 md:landscape:px-6 md:pointer-fine:first:pl-0 md:landscape:first:pl-0">
+      <dt className="shrink-0 text-caption font-medium text-muted-foreground">{label}</dt>
+      {/* min-h-6 keeps every value on one baseline; the counsel +N chip
+          reaches its 40px target through its own `after:` inset. */}
+      <dd className="flex min-h-6 min-w-0 items-center justify-end gap-1 text-body-compact font-medium text-foreground md:pointer-fine:justify-start md:landscape:justify-start">
+        {children}
+      </dd>
+    </div>
   );
 }
 

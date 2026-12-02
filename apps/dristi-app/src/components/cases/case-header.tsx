@@ -6,7 +6,7 @@ import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 
 import { CaseHeaderActions } from "./case-header-actions";
 import { CaseFlags } from "./case-identity";
-import { CaseBackButton, CaseNumberLine } from "./case-header-parts";
+import { CaseBackButton, CaseNumberLine, StickyCaseHeader } from "./case-header-parts";
 import { useTranslations } from "next-intl";
 
 /**
@@ -18,7 +18,8 @@ import { useTranslations } from "next-intl";
  * of every tab, so the Case File viewer and long registers scrolled inside a
  * short window, and on Overview, the tab those facts belong to, it repeated
  * what the page was already about. With only the name, the number and the
- * actions left, the header is short.
+ * actions left, the header is short enough to stay in view while the page
+ * scrolls (`StickyCaseHeader`).
  *
  * Not a Card. Unbordered, with the actions holding the far end, the row
  * spans the width because something sits at both edges; the tab list's own
@@ -46,7 +47,7 @@ export function CaseHeader({
   const title = hasParties ? partiesLabel(record) : record.caseNumber;
 
   return (
-    <header className="flex flex-col gap-4">
+    <StickyCaseHeader>
       {/* Identity and actions share the top row, so the actions anchor the far
           end without costing the header a row of their own. */}
       {/* Centred on the number-and-title block, so the actions sit on the plane
@@ -90,6 +91,6 @@ export function CaseHeader({
           orderHref={orderHref}
         />
       </div>
-    </header>
+    </StickyCaseHeader>
   );
 }

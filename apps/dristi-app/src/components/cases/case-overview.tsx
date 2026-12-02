@@ -179,7 +179,8 @@ function BlockHeader({
  * A strip, not a card (owner, Dec 2): the page's white fill without the cards'
  * lift, and no title, since every fact names itself and the whole page is the
  * case's details. The heading stays for screen readers, naming the region. On
- * the desk layout the facts sit side by side, parted by hairlines; held upright
+ * the desk layout the facts share the strip's width in equal columns, parted
+ * by hairlines, with 8px between a label and its value (owner, Dec 2); held upright
  * or on a phone each is a row, label left and value right, ruled off from the
  * next, as the header's row was (owner, Sept 21).
  *
@@ -200,7 +201,7 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
       <h2 id={CASE_DETAILS_HEADING} className="sr-only">
         {t("caseOverview_caseDetails")}
       </h2>
-      <dl className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:flex-row md:landscape:flex-row md:pointer-fine:flex-wrap md:landscape:flex-wrap md:pointer-fine:divide-x md:landscape:divide-x md:pointer-fine:divide-y-0 md:landscape:divide-y-0">
+      <dl className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:grid md:landscape:grid md:pointer-fine:grid-flow-col md:landscape:grid-flow-col md:pointer-fine:auto-cols-fr md:landscape:auto-cols-fr md:pointer-fine:divide-x md:landscape:divide-x md:pointer-fine:divide-y-0 md:landscape:divide-y-0">
         {hasParties ? null : (
           <DetailsFact label={t("caseHeader_caseNumber")}>
             <CaseNumberLine
@@ -252,7 +253,7 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
 /** One fact of the strip: label over value on the desk, beside it otherwise. */
 function DetailsFact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 items-center justify-between gap-4 py-2 md:pointer-fine:flex-col md:landscape:flex-col md:pointer-fine:items-stretch md:landscape:items-stretch md:pointer-fine:justify-start md:landscape:justify-start md:pointer-fine:gap-1 md:landscape:gap-1 md:pointer-fine:py-0 md:landscape:py-0 md:pointer-fine:px-6 md:landscape:px-6 md:pointer-fine:first:pl-0 md:landscape:first:pl-0">
+    <div className="flex min-w-0 items-center justify-between gap-4 py-2 md:pointer-fine:flex-col md:landscape:flex-col md:pointer-fine:items-stretch md:landscape:items-stretch md:pointer-fine:justify-start md:landscape:justify-start md:pointer-fine:gap-2 md:landscape:gap-2 md:pointer-fine:py-0 md:landscape:py-0 md:pointer-fine:px-6 md:landscape:px-6 md:pointer-fine:first:pl-0 md:landscape:first:pl-0">
       <dt className="shrink-0 text-caption font-medium text-muted-foreground">{label}</dt>
       {/* min-h-6 keeps every value on one baseline; the counsel +N chip
           reaches its 40px target through its own `after:` inset. */}

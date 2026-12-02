@@ -170,12 +170,15 @@ const NOT_RECORDED = <span className="text-muted-foreground">Not recorded</span>
 export function HearingDetail({
   hearing,
   orderHref,
+  onOpenOrder,
   headingRef,
   onBack,
 }: {
   hearing: HearingRecord;
   /** Where the order opens. Absent when no order was passed. */
   orderHref?: string;
+  /** Opens the order as the host dialog's next step, in place of `orderHref`. */
+  onOpenOrder?: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
   /** Absent inside the pop-up, where the way back is the dialog's footer. */
   onBack?: () => void;
@@ -243,7 +246,16 @@ export function HearingDetail({
           )}
         </Row>
         <Row term={t("hearingsRegister_order")}>
-          {hearing.order && orderHref ? (
+          {hearing.order && onOpenOrder ? (
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto px-0 text-left"
+              onClick={onOpenOrder}
+            >
+              {hearing.order.title}
+            </Button>
+          ) : hearing.order && orderHref ? (
             <Button variant="link" asChild className="h-auto px-0 text-left">
               <Link href={orderHref}>{hearing.order.title}</Link>
             </Button>
@@ -290,7 +302,9 @@ export function CaseHearingsSection({
         {openHearing ? (
           <HearingDetail
             hearing={openHearing}
-            orderHref={openHearing.order ? orderHref(caseId, openHearing.order.id) : undefined}
+            orderHref={
+              openHearing.order ? orderHref(caseId, openHearing.order.id, "hearings") : undefined
+            }
             onBack={() => setOpenId(null)}
           />
         ) : (

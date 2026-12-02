@@ -8,6 +8,7 @@ import { CaseBreadcrumbs } from "@/components/cases/case-breadcrumbs";
 import { CaseFile } from "@/components/cases/case-file";
 import { CaseHeader } from "@/components/cases/case-header";
 import { CaseLinkedHearing } from "@/components/cases/case-linked-hearing";
+import { CaseLinkedOrder } from "@/components/cases/case-linked-order";
 import { CaseHearingsSection } from "@/components/cases/hearings-register";
 import { CaseOrders, OrdersLoading } from "@/components/cases/case-orders";
 import { CaseOverview } from "@/components/cases/case-overview";
@@ -143,6 +144,7 @@ export function CaseDetail({
               )}
             </CaseSectionTabs>
             <CaseLinkedHearing record={record} />
+            <CaseLinkedOrder record={record} skip={section === "orders-and-notifications"} />
           </div>
         </CaseBailProvider>
       </CaseOfficeAccessProvider>

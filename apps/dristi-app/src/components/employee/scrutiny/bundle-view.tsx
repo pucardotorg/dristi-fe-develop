@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { VideoIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { ImageOffIcon, VideoIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 
 import { rectStyle } from "@/lib/employee/scrutiny/field";
 import { replacedDocs } from "@/lib/employee/scrutiny/returns";
@@ -398,6 +398,19 @@ export function BundleView({
  * explicit aspect ratio from the kind's own `SHEET_BOX`, the same frame the read-only
  * scroller uses.
  */
+/** A bundle document whose content the backend cannot serve yet — named, not shown. */
+function UnavailablePage() {
+  const t = useTranslations();
+  return (
+    <div className="flex min-h-48 flex-col items-center justify-center gap-2 p-8 text-center">
+      <ImageOffIcon className="size-6 text-muted-foreground" aria-hidden />
+      <p className="text-body-compact text-muted-foreground">
+        {t("bundleView_documentPreviewNotAvailableYet")}
+      </p>
+    </div>
+  );
+}
+
 function renderPage(doc: BundleDoc, spot: { doc: string; rect: Rect } | null) {
   const sheet = doc.kind === "facsimile" ? doc.sheet : undefined;
   const box = sheet ? SHEET_BOX[sheet] : null;
@@ -424,7 +437,11 @@ function renderPage(doc: BundleDoc, spot: { doc: string; rect: Rect } | null) {
         <PageSheet kind={sheet} />
       ) : Generated ? (
         <Generated />
-      ) : null}
+      ) : (
+        // No scan, facsimile or generated page to draw: a backend filing names its
+        // documents but the backend cannot serve their content yet (see open-questions).
+        <UnavailablePage />
+      )}
 
       {/* Where AI read the selected field from — a halo, never a mark. */}
       {spot?.doc === doc.id ? (

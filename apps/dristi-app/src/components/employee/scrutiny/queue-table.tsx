@@ -76,7 +76,7 @@ function CauseLink({ filing }: { filing: Filing }) {
   const t = useTranslations();
   return (
     <Link
-      href={`/employee/scrutiny/${encodeURIComponent(filing.no)}`}
+      href={`/employee/scrutiny/${encodeURIComponent(filing.caseId ?? filing.no)}`}
       onClick={() => markArrival("next")}
       {...rowOpener}
       className="flex min-h-10 w-full items-center rounded-sm font-medium underline-offset-4 outline-none group-hover/row:underline focus-visible:ring-3 focus-visible:ring-focus-ring focus-visible:underline"

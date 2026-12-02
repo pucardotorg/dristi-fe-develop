@@ -104,23 +104,29 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
   return (
     <TooltipProvider>
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <RestingCard className="gap-4">
-          <CardContent>
-            <CaseDetailsBlock record={record} />
-          </CardContent>
-          <Separator className="bg-hairline" />
-          <CardContent>
-            <NextHearingBlock record={record} next={model.nextHearing} court={court} />
-          </CardContent>
-          {model.updates.length > 0 ? (
-            <>
-              <Separator className="bg-hairline" />
-              <CardContent>
-                <CaseUpdatesBlock record={record} updates={model.updates} court={court} />
-              </CardContent>
-            </>
-          ) : null}
-        </RestingCard>
+        {/* Case details is a card of its own (owner, Dec 2): who and where the
+            case is, apart from what is coming up and what has happened. It
+            heads the left column, so Take action keeps the top of the right. */}
+        <div className="flex min-w-0 flex-col gap-4">
+          <RestingCard>
+            <CardContent>
+              <CaseDetailsBlock record={record} />
+            </CardContent>
+          </RestingCard>
+          <RestingCard className="gap-4">
+            <CardContent>
+              <NextHearingBlock record={record} next={model.nextHearing} court={court} />
+            </CardContent>
+            {model.updates.length > 0 ? (
+              <>
+                <Separator className="bg-hairline" />
+                <CardContent>
+                  <CaseUpdatesBlock record={record} updates={model.updates} court={court} />
+                </CardContent>
+              </>
+            ) : null}
+          </RestingCard>
+        </div>
         <RestingCard>
           <CardContent>
             <PendingTasksBlock

@@ -6,9 +6,13 @@
  * the chosen tab's rows.
  */
 
+import { browserCourt } from "@/lib/court/browser";
+import { courtProfile } from "@/lib/court/profiles";
+
+import { scrutinyCaseFor } from "../case";
 import { QUEUE } from "../fixtures";
 import { filterQueue } from "../queue";
-import type { Ball } from "../types";
+import type { Ball, ScrutinyCase } from "../types";
 
 import type { ScrutinyQueuePage, ScrutinyQueueParams, ScrutinyRepository } from "./repository";
 
@@ -22,5 +26,13 @@ export class SandboxScrutinyRepository implements ScrutinyRepository {
       BALLS.map((ball) => [ball, filterQueue(QUEUE, ball, claimed, search).length]),
     ) as Record<Ball, number>;
     return { rows: filterQueue(QUEUE, tab, claimed, search), counts };
+  }
+
+  async getCaseDetail(caseId: string): Promise<ScrutinyCase | null> {
+    // The showcase, assembled from fixtures: the hand-authored case keeps its real scans
+    // and the rest derive from their queue row. `signing` is the selected court's, which
+    // decides whether the affidavit is read with its oath.
+    const signing = courtProfile(browserCourt()).signing;
+    return scrutinyCaseFor(caseId, signing) ?? null;
   }
 }

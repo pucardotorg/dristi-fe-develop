@@ -171,6 +171,12 @@ export type Ball = "registry" | "advocate" | "closed";
 
 export interface Filing {
   no: string;
+  /**
+   * The case's backend id (a UUID), the key the detail endpoint is looked up by — the
+   * row's link uses it, since `no` may be a filing number. Empty in the sandbox, where a
+   * filing is found by `no`.
+   */
+  caseId?: string;
   parties: string;
   type: string;
   stage: string;

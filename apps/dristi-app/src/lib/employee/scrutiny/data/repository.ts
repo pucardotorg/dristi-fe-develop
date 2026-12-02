@@ -12,7 +12,7 @@
  * the rows this returns.
  */
 
-import type { Ball, Filing, QueueOwner } from "../types";
+import type { Ball, Filing, QueueOwner, ScrutinyCase } from "../types";
 
 export type ScrutinyQueueParams = {
   /** The tab: who currently holds the filing. */
@@ -34,4 +34,18 @@ export type ScrutinyQueuePage = {
 export interface ScrutinyRepository {
   /** The officer's work queue for one tab (`GET /scrutiny/`). */
   listQueue(params: ScrutinyQueueParams): Promise<ScrutinyQueuePage>;
+
+  /**
+   * One filing's review workbench (`GET /scrutiny/{case_id}/`), or `null` when no case
+   * has that id. `caseId` is the row's `caseId` against the backend, its `no` in the
+   * sandbox.
+   *
+   * The backend has no endpoint to serve a document's content yet (see
+   * `docs/product/open-questions.md`), so a backend-built case carries no scan images,
+   * read regions or AI annotations — the optional parts of `BundleDoc`/`Field` — and the
+   * document viewer shows "preview not available yet" for them. The sandbox returns the
+   * full hand-built or derived showcase. Both are the same `ScrutinyCase`, so the
+   * workbench renders either without knowing which it got.
+   */
+  getCaseDetail(caseId: string): Promise<ScrutinyCase | null>;
 }

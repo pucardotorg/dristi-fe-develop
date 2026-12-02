@@ -10,10 +10,16 @@ import { notify } from "@/components/feedback";
 import { CaseHearingsDialog } from "@/components/cases/case-hearings-dialog";
 import {
   DueStatusLine,
+  OverviewRow,
   PendingTaskRow,
   RestingCard,
   TaskNote,
 } from "@/components/cases/case-overview-card";
+import { CaseAdvocates } from "@/components/cases/case-advocates";
+import { CaseNumberLine, CaseStageBadges } from "@/components/cases/case-header-parts";
+import { CaseStage } from "@/components/cases/case-identity";
+import { DescriptionList } from "@/components/ui/description-list";
+import { caseNumberHistory, secondaryStageLabel, secondaryStages } from "@/lib/cases/header";
 import { BondTaskRow, useBondTaskVisible } from "@/components/cases/case-bail-flow";
 import { useRemovalConsentTask } from "@/components/cases/removal-consent-task";
 import { GroupedCaseHistory } from "@/components/employee/grouped-case-history";
@@ -32,7 +38,7 @@ import {
   type OverviewUpdate,
 } from "@/lib/cases/overview";
 import { caseSectionHref } from "@/lib/cases/sections";
-import { type CaseRecord } from "@/lib/cases/types";
+import { counselFor, formatCaseDate, type CaseRecord } from "@/lib/cases/types";
 import { CAUSE_LIST } from "@/lib/employee/hearings";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
@@ -100,6 +106,10 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <RestingCard className="gap-4">
           <CardContent>
+            <CaseDetailsBlock record={record} />
+          </CardContent>
+          <Separator className="bg-hairline" />
+          <CardContent>
             <NextHearingBlock record={record} next={model.nextHearing} court={court} />
           </CardContent>
           {model.updates.length > 0 ? (
@@ -127,6 +137,7 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
   );
 }
 
+const CASE_DETAILS_HEADING = "overview-case-details";
 const NEXT_HEARING_HEADING = "overview-next-hearing";
 const PENDING_TASKS_HEADING = "overview-pending-tasks";
 const CASE_UPDATES_HEADING = "overview-case-updates";
@@ -157,6 +168,73 @@ function BlockHeader({
       </div>
       {action}
     </div>
+  );
+}
+
+/**
+ * Where the case stands and who is on record: the facts that sat in a row under
+ * the page title until Nov 30, when the owner and lead designer moved them here
+ * so the header could shrink to the name and number and stay in view. Same
+ * facts, same wording, nothing added.
+ *
+ * A case with no parties yet is titled by its number, so the number and its
+ * history read here instead of under a party name.
+ */
+function CaseDetailsBlock({ record }: { record: CaseRecord }) {
+  const t = useTranslations();
+  const hasParties = record.parties.complainant.length > 0 && record.parties.accused.length > 0;
+  const complainantCounsel = counselFor(record, "complainant");
+  const accusedCounsel = counselFor(record, "accused");
+
+  return (
+    <section aria-labelledby={CASE_DETAILS_HEADING} className="flex min-w-0 flex-col gap-3">
+      <BlockHeader id={CASE_DETAILS_HEADING} title={t("caseOverview_caseDetails")} />
+      <DescriptionList>
+        {hasParties ? null : (
+          <OverviewRow term={t("caseHeader_caseNumber")} narrow>
+            <CaseNumberLine
+              caseNumber={record.caseNumber}
+              history={caseNumberHistory(record)}
+              className="text-foreground"
+            />
+          </OverviewRow>
+        )}
+        <OverviewRow term={t("caseHeader_stage")} narrow>
+          <CaseStageBadges
+            stage={<CaseStage record={record} detail={false} />}
+            subStages={secondaryStages(record).map(secondaryStageLabel)}
+          />
+        </OverviewRow>
+        {/* A live case has its date in Next hearing below; a disposed one has
+            no date left, and the day it ended is part of what it is. */}
+        {record.disposal ? (
+          <OverviewRow term={t("caseHeader_disposed")} narrow>
+            <span className="tabular-nums">{formatCaseDate(record.disposal.on)}</span>
+          </OverviewRow>
+        ) : null}
+        {/* A side with no advocate still gets its row (owner, Sept 24): the
+            complaint is the complainant's own filing, so no advocate there means
+            they appear in person; the accused may simply not have appeared yet. */}
+        <OverviewRow term={t("caseOverview_complainantAdvocates")} narrow>
+          {complainantCounsel.length > 0 ? (
+            <CaseAdvocates record={record} side="complainant" more="text" />
+          ) : (
+            <span className="font-normal text-muted-foreground">
+              {t("caseHeader_partyInPerson")}
+            </span>
+          )}
+        </OverviewRow>
+        <OverviewRow term={t("caseOverview_accusedAdvocates")} narrow>
+          {accusedCounsel.length > 0 ? (
+            <CaseAdvocates record={record} side="accused" more="text" />
+          ) : (
+            <span className="font-normal text-muted-foreground">
+              {t("caseHeader_noneOnRecord")}
+            </span>
+          )}
+        </OverviewRow>
+      </DescriptionList>
+    </section>
   );
 }
 

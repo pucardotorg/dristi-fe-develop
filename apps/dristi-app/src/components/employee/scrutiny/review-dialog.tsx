@@ -6,11 +6,13 @@ import { ChevronRightIcon, RotateCcwIcon } from "lucide-react";
 
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import type { Filing, Flag, FlagMap, FlatField } from "@/lib/employee/scrutiny/types";
+import type { SendBackError, SendBackResult } from "@/lib/employee/scrutiny/use-scrutiny-state";
 import { markArrival } from "@/components/employee/use-arrival";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -102,6 +104,7 @@ export function ReviewDialog({
   onOpenChange,
   nextFiling,
   onGoToItem,
+  onSendBack,
 }: {
   decision: Decision | null;
   flags: FlagMap;
@@ -113,10 +116,20 @@ export function ReviewDialog({
   nextFiling: Filing | null;
   /** A record you can act on: closes the dialog and lands on the item. */
   onGoToItem: (fieldId: string) => void;
+  /**
+   * Raise every draft and send the case back. Awaited before the confirmation shows, so a
+   * failure keeps the list up to retry. Forward and register are not wired in this slice,
+   * so they settle without a call.
+   */
+  onSendBack: () => Promise<SendBackResult>;
 }) {
   const t = useTranslations();
   const { party, allFields, fieldById } = useScrutinyCase();
   const [ack, setAck] = React.useState(false);
+  /* The send-back is in flight (the primary holds a spinner), or it failed (the list stays
+     up with the reason). Reset whenever a new decision opens the overlay. */
+  const [submitting, setSubmitting] = React.useState(false);
+  const [sendError, setSendError] = React.useState<SendBackError | null>(null);
   /* The registration type (`SCR-13`), by its index in the state's list. Nothing is
      pre-selected: a wrong default would classify the case without anyone deciding it. */
   const [typeIndex, setTypeIndex] = React.useState<string>("");
@@ -137,8 +150,28 @@ export function ReviewDialog({
     onRecordChange: () => {
       setAck(false);
       setTypeIndex("");
+      setSubmitting(false);
+      setSendError(null);
     },
   });
+
+  /* Send back persists before the confirmation shows; forward and register still settle in
+     place (not wired to the backend in this slice). A failure keeps the list up with the
+     reason, so the officer can retry without losing their marks. */
+  function confirm() {
+    if (decision !== "send-back") {
+      flow.go("done");
+      return;
+    }
+    setSubmitting(true);
+    setSendError(null);
+    onSendBack()
+      .then((result) => {
+        if (result.ok) flow.go("done");
+        else setSendError(result.error);
+      })
+      .finally(() => setSubmitting(false));
+  }
   const guard = useDiscardGuard(
     decision !== null && flow.stage !== "done" && (ack || typeIndex !== ""),
     () => onOpenChange(false),
@@ -321,15 +354,31 @@ export function ReviewDialog({
                 {t("reviewDialog_keepReviewing")}
               </Button>
               <Button
-                disabled={(needsAck && !ack) || (choosing && !chosen)}
-                onClick={() => flow.go("done")}
+                disabled={(needsAck && !ack) || (choosing && !chosen) || submitting}
+                onClick={confirm}
               >
+                {submitting ? <Spinner /> : null}
                 {decision === "send-back"
                   ? t("reviewDialog_sendBack")
                   : decision === "forward"
                     ? t("reviewDialog_forwardForRegistration")
                     : t("reviewDialog_registerCase")}
               </Button>
+              {/* The send-back failed: said beside the button that tried it, with the list
+                  still up so nothing the officer marked is lost. A stale case asks for a
+                  reload; "not connected yet" is its own state, not a retry. */}
+              {sendError ? (
+                <p
+                  role="alert"
+                  className="text-body-compact text-destructive-ink sm:order-first sm:mr-auto sm:self-center"
+                >
+                  {sendError === "not-connected"
+                    ? t("reviewDialog_notConnectedToTheBackendYet")
+                    : sendError === "stale"
+                      ? t("reviewDialog_theCaseChangedReloadAndTry")
+                      : t("reviewDialog_couldNotSendBackTryAgain")}
+                </p>
+              ) : null}
               {/* The gate on the primary, beside the button it gates. It had its own
                   region above the footer before the frame, which has two regions and not
                   three — and it is chrome on either side of that seam, so what it loses

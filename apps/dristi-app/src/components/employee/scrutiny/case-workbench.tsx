@@ -32,7 +32,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useCourt, useCourtText } from "@/components/court/court-provider";
 import { scrutinyRegistersIn } from "@/lib/employee/court-role";
-import { StatusLine } from "@/components/feedback";
+import { notify, StatusLine } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -207,6 +207,19 @@ export function CaseWorkbench({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [controller]);
+
+  /* A background write failed (a withdrawal that could not reach the backend, so the flag
+     was put back). Say it once as a toast, then clear it. */
+  const { actionError, clearActionError } = controller;
+  React.useEffect(() => {
+    if (!actionError) return;
+    notify.error(
+      actionError === "not-connected"
+        ? tr("caseWorkbench_notConnectedToTheBackendYet")
+        : tr("caseWorkbench_couldNotRemoveTheFlagTryAgain"),
+    );
+    clearActionError();
+  }, [actionError, clearActionError, tr]);
 
   const raised = allFields.filter((f) => controller.flags[f.id]).length;
 
@@ -482,6 +495,9 @@ export function CaseWorkbench({
             decision={decision}
             flags={controller.flags}
             onGoToItem={goToItem}
+            /* Send back persists: raise every draft and hand the case to the filer. Forward
+               and register are not wired to the backend in this slice. */
+            onSendBack={controller.sendBack}
             onOpenChange={(open) => !open && setDecision(null)}
             /* The settled stage offers the next file rather than the queue, and navigates
            with a `Link` of its own — so nothing is pushed from here. */

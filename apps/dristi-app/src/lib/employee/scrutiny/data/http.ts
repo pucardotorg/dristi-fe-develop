@@ -22,9 +22,12 @@ import type {
   Field,
   FieldGroupDef,
   Filing,
+  FlagDraft,
+  FlagEdit,
   FlatField,
   GroupIcon,
   QueueOwner,
+  SavedFlagMap,
   ScrutinyCase,
   SectionDef,
 } from "../types";
@@ -32,6 +35,26 @@ import type { ScrutinyQueuePage, ScrutinyQueueParams, ScrutinyRepository } from 
 
 const DASH = "—";
 const BALLS: Ball[] = ["registry", "advocate", "closed"];
+
+/**
+ * The composer's document-reason labels (`DOC_REASONS`) ↔ the backend's `DocumentIssue`
+ * codes. The screen keeps the label; the API speaks the code. A code with no label — the
+ * backend's `OTHER` — maps to no chip, so the reason reads as absent and the note carries
+ * the issue.
+ */
+const REASON_CODE: Record<string, string> = {
+  "Blurry / unreadable": "BLURRY_UNREADABLE",
+  "Wrong document": "WRONG_DOCUMENT",
+  "Page missing": "PAGE_MISSING",
+};
+const REASON_LABEL: Record<string, string> = Object.fromEntries(
+  Object.entries(REASON_CODE).map(([label, code]) => [code, label]),
+);
+
+/** A composer reason label → the backend reason code (empty when none or unknown). */
+function reasonCode(reason: string | null): string {
+  return reason ? (REASON_CODE[reason] ?? "") : "";
+}
 
 /** The screen's owner filter → the backend's `claimed` value. */
 const CLAIMED: Record<QueueOwner, string> = {
@@ -111,6 +134,16 @@ type BundleBody = {
   document_id?: unknown;
   poor_scan?: unknown;
 };
+/** One flag as the backend serializes it (`FlagSerializer`); the fields the screen reads. */
+type FlagBody = {
+  id?: unknown;
+  target_type?: unknown;
+  target_ref?: unknown;
+  reason_code?: unknown;
+  note?: unknown;
+  /** The flag linked to this one — the document flag of a field flag, or its field. */
+  linked_flag?: unknown;
+};
 type DetailBody = {
   case?: {
     id?: unknown;
@@ -123,6 +156,8 @@ type DetailBody = {
   sections?: unknown;
   bundle?: unknown;
   checklist?: unknown;
+  flags?: { draft?: unknown } | null;
+  workflow_version?: unknown;
 };
 
 /** A filed value may arrive as a string, number or null; the row shows a string. */
@@ -241,6 +276,12 @@ function toBundleDoc(body: BundleBody): BundleDoc {
  * "preview not available yet" until the backend can serve its content. The backend emits
  * no `DCM` field section, so this is where the officer sees the document list.
  */
+/** The Evidence › Documents row id for a bundle document — one convention, used both when
+ *  building the rows and when mapping a document flag back to its row. */
+function docRowId(documentId: string): string {
+  return `d-${documentId}`;
+}
+
 function documentRows(bundle: BundleDoc[]): {
   group: FieldGroupDef;
   docRow: Record<string, string>;
@@ -248,7 +289,7 @@ function documentRows(bundle: BundleDoc[]): {
   if (!bundle.length) return null;
   const docRow: Record<string, string> = {};
   const fields: Field[] = bundle.map((doc) => {
-    const rowId = `d-${doc.id}`;
+    const rowId = docRowId(doc.id);
     docRow[doc.id] = rowId;
     return {
       id: rowId,
@@ -296,14 +337,56 @@ function indexBy<T extends { id: string }>(items: T[]): Record<string, T> {
   return Object.fromEntries(items.map((item) => [item.id, item]));
 }
 
+/**
+ * The round's draft flags → the screen's `SavedFlagMap`, keyed by the id each sits on: a
+ * field flag by its field ref, a document flag by its Evidence › Documents row (`docRow`).
+ * `linked_flag` ties a field flag to the document raised with it, so the row and the field
+ * each point at the other the way the composer wrote them. Section and oath flags have no
+ * row in this workbench and are skipped.
+ */
+function buildSavedFlags(drafts: FlagBody[], docRow: Record<string, string>): SavedFlagMap {
+  // First pass: the screen id each flag id resolves to, so a `linked_flag` can be followed.
+  const feIdByFlag = new Map<string, { feId: string; isField: boolean }>();
+  for (const draft of drafts) {
+    const flagId = text(draft.id);
+    const ref = text(draft.target_ref);
+    if (!flagId) continue;
+    if (draft.target_type === "FIELD") {
+      feIdByFlag.set(flagId, { feId: ref, isField: true });
+    } else if (draft.target_type === "DOCUMENT" && docRow[ref]) {
+      feIdByFlag.set(flagId, { feId: docRow[ref], isField: false });
+    }
+  }
+  const out: SavedFlagMap = {};
+  for (const draft of drafts) {
+    const flagId = text(draft.id);
+    const entry = feIdByFlag.get(flagId);
+    if (!entry) continue;
+    const linked = feIdByFlag.get(text(draft.linked_flag));
+    out[entry.feId] = {
+      flagId,
+      flag: {
+        // Only a document flag carries a structured reason; a field flag never does.
+        reason: entry.isField ? null : (REASON_LABEL[text(draft.reason_code)] ?? null),
+        comment: text(draft.note) || null,
+        linkedTo: entry.isField ? (linked?.feId ?? null) : null,
+        linkedFrom: entry.isField ? null : (linked?.feId ?? null),
+      },
+    };
+  }
+  return out;
+}
+
 /** The backend detail payload → the workbench's `ScrutinyCase`. */
 function toScrutinyCase(body: DetailBody): ScrutinyCase {
   const detailCase = body.case ?? {};
   const round = body.round ?? {};
   const bundle = Array.isArray(body.bundle) ? (body.bundle as BundleBody[]).map(toBundleDoc) : [];
   const documents = documentRows(bundle);
+  const docRow = documents?.docRow ?? {};
   const sections = toSections(body.sections, documents?.group ?? null);
   const allFields = flatten(sections);
+  const drafts = Array.isArray(body.flags?.draft) ? (body.flags.draft as FlagBody[]) : [];
   const filing: Filing = {
     no: text(detailCase.filing_number) || text(detailCase.id),
     caseId: text(detailCase.id) || undefined,
@@ -329,7 +412,7 @@ function toScrutinyCase(body: DetailBody): ScrutinyCase {
     docById: indexBy(bundle),
     // Each bundle document is linked to its Evidence › Documents row, so selecting the row
     // opens the document (and selecting a flagged field points at its source document).
-    docRow: documents?.docRow ?? {},
+    docRow,
     checks: Array.isArray(body.checklist) ? (body.checklist as unknown[]).map(text) : [],
     // The round history is a separate endpoint (`/scrutiny/{id}/history/`), not wired yet;
     // the summary line the detail carries stands in for now.
@@ -337,6 +420,10 @@ function toScrutinyCase(body: DetailBody): ScrutinyCase {
     historySummary: text(round.summary),
     historyRound: num(round.number) || 1,
     returned: null,
+    // The optimistic-lock version the send-back sends back as `If-Match`, and the flags the
+    // officer has drafted but not yet sent — so reopening the case resumes the work.
+    workflowVersion: typeof body.workflow_version === "number" ? body.workflow_version : null,
+    savedFlags: buildSavedFlags(drafts, docRow),
   };
 }
 
@@ -363,5 +450,71 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
       if (isApiError(error) && error.kind === "http" && error.status === 404) return null;
       throw error;
     }
+  }
+
+  async startScrutiny(caseId: string): Promise<void> {
+    await this.client.post(`scrutiny/${encodeURIComponent(caseId)}/start`);
+  }
+
+  async draftFlag(caseId: string, input: FlagDraft): Promise<SavedFlagMap> {
+    const payload =
+      input.target === "document"
+        ? {
+            target_type: "DOCUMENT",
+            target_ref: input.ref,
+            note: input.note,
+            reason_code: reasonCode(input.reason),
+          }
+        : {
+            target_type: "FIELD",
+            target_ref: input.ref,
+            note: input.note,
+            // "Save both": the document raised with the field, in one call.
+            document_issue: input.documentIssue
+              ? {
+                  document_id: input.documentIssue.documentId,
+                  reason_code: reasonCode(input.documentIssue.reason),
+                  note: input.documentIssue.note,
+                }
+              : null,
+          };
+    const created = await this.client.post<FlagBody[]>(
+      `scrutiny/${encodeURIComponent(caseId)}/flags/`,
+      payload,
+    );
+    const list = Array.isArray(created) ? created : [];
+    // Map each created document flag to its row by the same `d-<id>` convention as the
+    // detail, so the field and its linked document resolve to the ids the screen uses.
+    const docRow: Record<string, string> = {};
+    for (const flag of list) {
+      if (flag.target_type !== "DOCUMENT") continue;
+      const ref = text(flag.target_ref);
+      if (ref) docRow[ref] = docRowId(ref);
+    }
+    return buildSavedFlags(list, docRow);
+  }
+
+  async editFlag(caseId: string, flagId: string, input: FlagEdit): Promise<void> {
+    const body: Record<string, unknown> = {};
+    if (input.note !== undefined) body.note = input.note;
+    if (input.reason !== undefined) body.reason_code = reasonCode(input.reason);
+    await this.client.patch(
+      `scrutiny/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+      body,
+    );
+  }
+
+  async withdrawFlag(caseId: string, flagId: string): Promise<void> {
+    await this.client.delete(
+      `scrutiny/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+    );
+  }
+
+  async sendBack(caseId: string, expectedVersion: number | null): Promise<void> {
+    await this.client.post(`scrutiny/${encodeURIComponent(caseId)}/send-back`, undefined, {
+      // The optimistic lock: the detail's version, refused if the case moved under the
+      // officer. The sandbox has no version, so `null` sends none.
+      headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined,
+    });
   }
 }

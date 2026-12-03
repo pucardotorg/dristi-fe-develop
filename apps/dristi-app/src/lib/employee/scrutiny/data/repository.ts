@@ -12,7 +12,15 @@
  * the rows this returns.
  */
 
-import type { Ball, Filing, QueueOwner, ScrutinyCase } from "../types";
+import type {
+  Ball,
+  Filing,
+  FlagDraft,
+  FlagEdit,
+  QueueOwner,
+  SavedFlagMap,
+  ScrutinyCase,
+} from "../types";
 
 export type ScrutinyQueueParams = {
   /** The tab: who currently holds the filing. */
@@ -46,6 +54,43 @@ export interface ScrutinyRepository {
    * document viewer shows "preview not available yet" for them. The sandbox returns the
    * full hand-built or derived showcase. Both are the same `ScrutinyCase`, so the
    * workbench renders either without knowing which it got.
+   *
+   * The result carries `workflowVersion` (for the send-back's `If-Match`) and `savedFlags`
+   * (the flags already drafted on the round), so reopening resumes where the officer left.
    */
   getCaseDetail(caseId: string): Promise<ScrutinyCase | null>;
+
+  /**
+   * Take the case's open scrutiny round (`POST /scrutiny/{case_id}/start`): records the
+   * signed-in officer as holding it. Idempotent — calling it again changes nothing — so the
+   * screen may call it once before the first flag without tracking whether it already has.
+   */
+  startScrutiny(caseId: string): Promise<void>;
+
+  /**
+   * Draft one flag on the open round (`POST /scrutiny/{case_id}/flags/`): the officer says
+   * what is wrong and the advocate fixes it. A field draft may carry a `documentIssue` to
+   * raise the source document in the same act ("Save both"). Nothing reaches the advocate
+   * until `sendBack`.
+   *
+   * Returns **every** flag the draft created, keyed by the screen id it sits on — not only
+   * the one the officer named: a field flag on a date also marks the dates downstream of it
+   * (the backend's auto-mark), and a document issue adds the document's flag. The screen
+   * merges the whole map so its flag count matches what a send-back would raise.
+   */
+  draftFlag(caseId: string, input: FlagDraft): Promise<SavedFlagMap>;
+
+  /** Change a draft flag's note or reason (`PATCH /scrutiny/{case_id}/flags/{flagId}`). */
+  editFlag(caseId: string, flagId: string, input: FlagEdit): Promise<void>;
+
+  /** Withdraw a draft flag (`DELETE /scrutiny/{case_id}/flags/{flagId}`). */
+  withdrawFlag(caseId: string, flagId: string): Promise<void>;
+
+  /**
+   * Raise every draft flag and send the case back to the filer to correct
+   * (`POST /scrutiny/{case_id}/send-back`). `expectedVersion` is the detail's
+   * `workflowVersion`, sent as `If-Match`; a stale one is refused (the detail must be
+   * reloaded). `null` sends no `If-Match` (the sandbox, which does not version).
+   */
+  sendBack(caseId: string, expectedVersion: number | null): Promise<void>;
 }

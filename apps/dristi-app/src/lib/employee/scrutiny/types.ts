@@ -164,6 +164,50 @@ export interface Draft {
 
 export type FlagMap = Record<string, Flag>;
 
+/* ── persisting a flag (the write path) ───────────────────────────────────── */
+
+/**
+ * A document issue raised alongside a field flag — the composer's "Save both". The
+ * backend drafts a linked document flag with the field flag in one call (the request's
+ * document-issue field on the flags endpoint).
+ */
+export interface FlagDocumentIssue {
+  /** The bundle document's id. */
+  documentId: string;
+  /** A structured reason (`DOC_REASONS`), or `null` when only a note was given. */
+  reason: string | null;
+  note: string;
+}
+
+/** What one flag draft says, as the screen knows it — the repository maps it to the API. */
+export interface FlagDraft {
+  /** A filed value (`field`) or a bundle document (`document`). */
+  target: "field" | "document";
+  /** The field's id (= its backend `ref`) for a field, or the document's id for a document. */
+  ref: string;
+  /** The note for the advocate. Required for a field; a document may carry a reason instead. */
+  note: string;
+  /** A structured reason — only for a `document` target. */
+  reason: string | null;
+  /** A document issue saved together with a field flag; `null` otherwise. */
+  documentIssue: FlagDocumentIssue | null;
+}
+
+/** A change to a draft flag's note or reason (`PATCH /scrutiny/{id}/flags/{flagId}`). */
+export interface FlagEdit {
+  note?: string;
+  reason?: string | null;
+}
+
+/** A flag already drafted on the server, keyed by the screen id (field or Documents row). */
+export interface SavedFlag {
+  /** The backend flag id, so an edit or a withdrawal names the right flag. */
+  flagId: string;
+  flag: Flag;
+}
+
+export type SavedFlagMap = Record<string, SavedFlag>;
+
 /* ── the queue ───────────────────────────────────────────────────────────── */
 
 /** Who currently holds the ball. This is what the queue tabs segment by. */
@@ -300,6 +344,18 @@ export interface ScrutinyCase {
   historyRound: number;
   /** The send-back this filing came back from, or `null` on a first scrutiny. */
   returned: ReturnRound | null;
+  /**
+   * The case's optimistic-lock version, sent back as `If-Match` when the officer sends the
+   * case back (the backend refuses a stale one). `null` in the sandbox, which does not
+   * version — the send-back then carries no `If-Match`, and the sandbox does not check one.
+   */
+  workflowVersion?: number | null;
+  /**
+   * Flags already drafted on this round (the backend's `flags.draft`), so reopening the
+   * workbench shows what the officer has not yet sent. Empty or absent on a case with no
+   * draft flags; the sandbox seeds it from its in-browser draft store.
+   */
+  savedFlags?: SavedFlagMap;
 }
 
 /**

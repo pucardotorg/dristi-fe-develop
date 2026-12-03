@@ -212,3 +212,215 @@ test("http: a 404 from the detail endpoint is not found, not an error", async ()
   } as unknown as ApiClient;
   assert.equal(await new HttpScrutinyRepository(client).getCaseDetail("nope"), null);
 });
+
+const DOC_ID = "22222222-2222-2222-2222-222222222222";
+
+test("http: the detail carries the draft flags and version for the write path", async () => {
+  const { client } = fakeClient({
+    case: { id: "c-9", parties: "A v. B" },
+    round: { number: 1 },
+    sections: [
+      {
+        id: "CHQ",
+        title: "Cheque details",
+        groups: [
+          { title: "Cheque 1", fields: [{ ref: "cheque.1.number", label: "No.", value: "1" }] },
+        ],
+      },
+    ],
+    bundle: [{ no: 1, kind: "SCAN", name: "Cheque", document_id: DOC_ID, poor_scan: false }],
+    checklist: [],
+    workflow_version: 7,
+    flags: {
+      draft: [
+        {
+          id: "flag-a",
+          target_type: "FIELD",
+          target_ref: "cheque.1.number",
+          note: "Wrong number",
+          reason_code: "",
+          linked_flag: "flag-b",
+        },
+        {
+          id: "flag-b",
+          target_type: "DOCUMENT",
+          target_ref: DOC_ID,
+          note: "",
+          reason_code: "BLURRY_UNREADABLE",
+          linked_flag: "flag-a",
+        },
+      ],
+    },
+  });
+
+  const result = await new HttpScrutinyRepository(client).getCaseDetail("c-9");
+  assert.ok(result);
+  assert.equal(result.workflowVersion, 7);
+  const saved = result.savedFlags ?? {};
+  // The field flag by its ref; its reason stays null, its linked row points at the document.
+  assert.equal(saved["cheque.1.number"]?.flagId, "flag-a");
+  assert.equal(saved["cheque.1.number"]?.flag.comment, "Wrong number");
+  assert.equal(saved["cheque.1.number"]?.flag.reason, null);
+  assert.equal(saved["cheque.1.number"]?.flag.linkedTo, `d-${DOC_ID}`);
+  // The document flag by its Documents row; its reason code maps back to the composer label.
+  assert.equal(saved[`d-${DOC_ID}`]?.flagId, "flag-b");
+  assert.equal(saved[`d-${DOC_ID}`]?.flag.reason, "Blurry / unreadable");
+  assert.equal(saved[`d-${DOC_ID}`]?.flag.linkedFrom, "cheque.1.number");
+});
+
+/** A client that records each write's method, path, body and options, and returns `result`. */
+function recordingClient(result: unknown = {}) {
+  const calls: { method: string; path: string; body?: unknown; options?: { headers?: unknown } }[] =
+    [];
+  const write =
+    (method: string) => async (path: string, body?: unknown, options?: { headers?: unknown }) => {
+      calls.push({ method, path, body, options });
+      return result;
+    };
+  const client = {
+    get: async (path: string) => {
+      calls.push({ method: "GET", path });
+      return result;
+    },
+    post: write("POST"),
+    patch: write("PATCH"),
+    delete: async (path: string, options?: { headers?: unknown }) => {
+      calls.push({ method: "DELETE", path, options });
+      return result;
+    },
+  } as unknown as ApiClient;
+  return { client, calls };
+}
+
+test("http: startScrutiny posts to the start endpoint", async () => {
+  const { client, calls } = recordingClient();
+  await new HttpScrutinyRepository(client).startScrutiny("c1");
+  assert.deepEqual([calls[0].method, calls[0].path], ["POST", "scrutiny/c1/start"]);
+});
+
+test("http: draftFlag posts the field with its document issue and maps the created ids", async () => {
+  const created = [
+    {
+      id: "nf",
+      target_type: "FIELD",
+      target_ref: "cheque.1.number",
+      note: "bad",
+      reason_code: "",
+      linked_flag: "nd",
+    },
+    {
+      id: "nd",
+      target_type: "DOCUMENT",
+      target_ref: "doc-x",
+      note: "blurry",
+      reason_code: "BLURRY_UNREADABLE",
+      linked_flag: "nf",
+    },
+  ];
+  const { client, calls } = recordingClient(created);
+  const saved = await new HttpScrutinyRepository(client).draftFlag("c1", {
+    target: "field",
+    ref: "cheque.1.number",
+    note: "bad",
+    reason: null,
+    documentIssue: { documentId: "doc-x", reason: "Blurry / unreadable", note: "blurry" },
+  });
+  assert.equal(calls[0].path, "scrutiny/c1/flags/");
+  assert.deepEqual(calls[0].body, {
+    target_type: "FIELD",
+    target_ref: "cheque.1.number",
+    note: "bad",
+    document_issue: { document_id: "doc-x", reason_code: "BLURRY_UNREADABLE", note: "blurry" },
+  });
+  assert.equal(saved["cheque.1.number"]?.flagId, "nf");
+  assert.equal(saved["cheque.1.number"]?.flag.linkedTo, "d-doc-x");
+  assert.equal(saved["d-doc-x"]?.flagId, "nd");
+  assert.equal(saved["d-doc-x"]?.flag.reason, "Blurry / unreadable");
+});
+
+test("http: draftFlag on a document row posts a DOCUMENT target with its reason code", async () => {
+  const { client, calls } = recordingClient([
+    {
+      id: "d1",
+      target_type: "DOCUMENT",
+      target_ref: "doc-x",
+      note: "",
+      reason_code: "PAGE_MISSING",
+      linked_flag: null,
+    },
+  ]);
+  await new HttpScrutinyRepository(client).draftFlag("c1", {
+    target: "document",
+    ref: "doc-x",
+    note: "",
+    reason: "Page missing",
+    documentIssue: null,
+  });
+  assert.deepEqual(calls[0].body, {
+    target_type: "DOCUMENT",
+    target_ref: "doc-x",
+    note: "",
+    reason_code: "PAGE_MISSING",
+  });
+});
+
+test("http: editFlag patches note and reason; withdrawFlag deletes", async () => {
+  const edit = recordingClient();
+  await new HttpScrutinyRepository(edit.client).editFlag("c1", "f2", {
+    note: "fix",
+    reason: "Wrong document",
+  });
+  assert.deepEqual([edit.calls[0].method, edit.calls[0].path], ["PATCH", "scrutiny/c1/flags/f2"]);
+  assert.deepEqual(edit.calls[0].body, { note: "fix", reason_code: "WRONG_DOCUMENT" });
+
+  const noteOnly = recordingClient();
+  await new HttpScrutinyRepository(noteOnly.client).editFlag("c1", "f2", { note: "just the note" });
+  assert.deepEqual(noteOnly.calls[0].body, { note: "just the note" });
+
+  const del = recordingClient();
+  await new HttpScrutinyRepository(del.client).withdrawFlag("c1", "f2");
+  assert.deepEqual([del.calls[0].method, del.calls[0].path], ["DELETE", "scrutiny/c1/flags/f2"]);
+});
+
+test("http: sendBack sends If-Match only when a version is given", async () => {
+  const withVersion = recordingClient();
+  await new HttpScrutinyRepository(withVersion.client).sendBack("c1", 7);
+  assert.deepEqual(
+    [withVersion.calls[0].method, withVersion.calls[0].path],
+    ["POST", "scrutiny/c1/send-back"],
+  );
+  assert.deepEqual(withVersion.calls[0].options?.headers, { "If-Match": "7" });
+
+  const noVersion = recordingClient();
+  await new HttpScrutinyRepository(noVersion.client).sendBack("c1", null);
+  assert.equal(noVersion.calls[0].options?.headers, undefined);
+});
+
+test("sandbox: a flag persists, its linked document rides along, and send-back needs one", async () => {
+  const repo = new SandboxScrutinyRepository();
+  const saved = await repo.draftFlag("sbx-a", {
+    target: "field",
+    ref: "f.1",
+    note: "wrong",
+    reason: null,
+    documentIssue: { documentId: "doc-1", reason: "Blurry / unreadable", note: "" },
+  });
+  // The field and its linked document both come back, cross-linked.
+  assert.equal(saved["f.1"]?.flag.linkedTo, "d-doc-1");
+  assert.equal(saved["d-doc-1"]?.flag.linkedFrom, "f.1");
+
+  // A field flag with no note is refused, like the backend.
+  await assert.rejects(
+    repo.draftFlag("sbx-b", {
+      target: "field",
+      ref: "f.2",
+      note: "  ",
+      reason: null,
+      documentIssue: null,
+    }),
+  );
+  // Nothing drafted yet on this case: send-back is refused.
+  await assert.rejects(repo.sendBack("sbx-empty", null));
+  // The case with a draft sends back cleanly.
+  await repo.sendBack("sbx-a", null);
+});

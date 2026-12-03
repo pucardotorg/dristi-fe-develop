@@ -59,10 +59,24 @@ in orientation docs until PUCAR confirms them.
   rather than a structured complainant/accused. The backend-built case leaves these empty
   for now; whether the detail should grow them (or the screen should read them from the
   queue row) is open.
-- **The detail's flags, alerts and `allowed_actions` are not shown yet.** The current
-  workbench has no UI for the backend's draft/carried flags, advisory alerts, or the
-  per-caller allowed-action list; surfacing them (and the scrutiny write-actions:
-  claim/flag/forward/send-back) is a later slice.
+- **Flagging and send-back are wired; forward, register and re-scrutiny are not yet.**
+  The officer's flags now persist as they are raised (`POST /scrutiny/{id}/flags/`, with
+  the composer's "Save both" mapping to the backend's `document_issue`), an edit or a
+  withdrawal reaches the backend, and "Send back to advocate" raises every draft and sends
+  the case to the filer (`POST …/send-back`, guarded by the detail's `workflow_version` as
+  `If-Match`; a stale case asks the officer to reload). Reopening a case shows the drafts
+  already on the round. Still deferred to later slices: Forward and Register (they still
+  settle in the UI without a backend call), the re-scrutiny "accept / raise again" path
+  against carried flags, and any UI for the detail's advisory `alerts`. The sandbox mirrors
+  the write path in memory for `npm run dev:sandbox`.
+  - Small product decision, pending confirmation: the officer **claims the case on their
+    first flag** (the workbench calls `start` lazily before the first draft), not on merely
+    opening it — so reading a file does not take it off another officer's desk. The
+    backend's `start` is idempotent, so this is safe to repeat.
+  - Known edge: a document issue _added while editing_ an already-saved field flag is
+    posted as its own document flag (the backend's "Save both" links the two only when both
+    are drafted together), so after a reload that pair shows unlinked. Raising both at once
+    links them correctly.
 
 ## Evidence still needed
 

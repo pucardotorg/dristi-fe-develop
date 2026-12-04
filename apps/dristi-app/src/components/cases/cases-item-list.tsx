@@ -55,7 +55,9 @@ export function CasesItemList({
   const longPress = useLongPress(selectable, selecting, toggle);
 
   return (
-    <ItemGroup className={cn("flex flex-col gap-3", className)}>
+    // A named container: a card decides where its stage sits by its own width, so
+    // the same card works with the side menu open or closed.
+    <ItemGroup className={cn("@container/cards flex flex-col gap-3", className)}>
       {rows.map((record) => {
         const next = record.nextHearing;
         /* No sub stage on the card (owner, Sept 21). A disposed case still
@@ -102,7 +104,11 @@ export function CasesItemList({
                   />
                 </div>
               ) : null}
-              <ItemContent className="min-w-0 flex-1 gap-1">
+              {/* On a card wide enough (36rem: an iPad held upright, not a phone) the
+                  stage moves beside the parties, on the right by the bookmark, and
+                  the card loses a line (owner, Nov 30). The number then drops into
+                  the free cell under the parties. */}
+              <ItemContent className="min-w-0 flex-1 gap-1 @xl/cards:grid @xl/cards:grid-cols-[minmax(0,1fr)_auto] @xl/cards:gap-x-4">
                 {/* The number is the card's one control: its hit area is the
                     whole card, and it opens the peek. */}
                 <CaseIdentity
@@ -113,13 +119,13 @@ export function CasesItemList({
                 {/* The parties lead and the number follows (owner, Sept 21): the names
                     are what a person scans a list for. `order-first` only: the
                     number stays first in the markup, since it is the control. */}
-                <ItemTitle className="order-first line-clamp-none text-body-compact font-semibold break-words text-foreground">
+                <ItemTitle className="order-first line-clamp-none text-body-compact font-semibold break-words text-foreground @xl/cards:col-start-1">
                   {partiesLabel(record)}
                 </ItemTitle>
                 {/* Under the title and on its edge, so the card reads down one
-                    line: number, parties, stage. */}
+                    line: number, parties, stage. Beside the parties on a wide card. */}
                 {hideStage ? null : (
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 @xl/cards:col-start-2 @xl/cards:row-span-2 @xl/cards:row-start-1 @xl/cards:mt-0 @xl/cards:justify-end @xl/cards:self-start">
                     <CaseStage record={record} detail={false} />
                     {disposedOn ? (
                       <span className="text-caption text-muted-foreground">{disposedOn}</span>

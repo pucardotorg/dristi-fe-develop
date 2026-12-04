@@ -75,3 +75,11 @@ export function searchCauseList(rows: readonly CauseListRow[], query: string) {
       ].some((value) => value.toLocaleLowerCase().includes(q)) || String(row.item) === q,
   );
 }
+
+/** Whose matters the list shows: every listed matter, or only the advocate's own. */
+export type CauseListScope = "all" | "mine";
+
+/** Narrow the docket to the advocate's own matters; "all" leaves it as it is. */
+export function scopeCauseList(rows: readonly CauseListRow[], scope: CauseListScope) {
+  return scope === "mine" ? rows.filter((row) => row.mine) : [...rows];
+}

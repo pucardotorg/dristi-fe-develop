@@ -6,6 +6,7 @@ import "./mobile-hearing.css";
 import { ItemChip } from "./home-bits";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useMinWidth } from "@/hooks/use-min-width";
 import {
   ArrowDownWideNarrow,
   CalendarDays,
@@ -13,6 +14,7 @@ import {
   Download,
   ListFilter,
   Search,
+  Users,
   Video,
   X,
 } from "lucide-react";
@@ -52,8 +54,10 @@ import { causeListOn, dayKeyOf, type CauseListRow, type HearingStatus } from "@/
 import {
   causeStatusKey,
   groupCauseList,
+  scopeCauseList,
   searchCauseList,
   type CauseListGroupBy,
+  type CauseListScope,
 } from "@/lib/advocate/cause-list-groups";
 import type { World } from "@/lib/tasks/selectors";
 import { advHome, fillCopy } from "@/lib/advocate/content";
@@ -144,11 +148,14 @@ function CourtMultiFilter({
   courts,
   selected,
   onChange,
+  fill = false,
   locale,
 }: {
   courts: { court: string; label: string }[];
   selected: string[];
   onChange: (next: string[]) => void;
+  /** Share the line's width with its neighbour (phone and upright tablet). */
+  fill?: boolean;
   locale: Locale;
 }) {
   const labelOf = (c: string) => courts.find((o) => o.court === c)?.label ?? c;
@@ -161,7 +168,10 @@ function CourtMultiFilter({
         <Button
           variant="outline"
           size="sm"
-          className="cause-touch-control min-w-0 flex-1 gap-1.5 text-caption md:min-w-44 md:flex-none"
+          className={cn(
+            "cause-touch-control min-w-0 flex-1 gap-1.5 text-caption",
+            !fill && "md:min-w-44 md:flex-none",
+          )}
         >
           <ListFilter aria-hidden="true" className="text-muted-foreground" />
           {selected.length === 0 ? (
@@ -181,7 +191,12 @@ function CourtMultiFilter({
           <ChevronDown aria-hidden="true" className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-72 w-56 overflow-y-auto text-caption">
+      {/* Stretched, the menu takes the button's width (the primitive's default);
+          at its desktop width the fixed one leaves room for long court names. */}
+      <DropdownMenuContent
+        align="start"
+        className={cn("max-h-72 overflow-y-auto text-caption", !fill && "w-56")}
+      >
         <DropdownMenuCheckboxItem
           checked={selected.length === 0}
           onSelect={(e) => e.preventDefault()}
@@ -202,6 +217,70 @@ function CourtMultiFilter({
             {option.label}
           </DropdownMenuCheckboxItem>
         ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Whose matters the list shows: All matters (the court's whole list) or My matters.
+ * Built like the court filter beside it, with the people icon the home's own
+ * "All hearings" menu uses for the same question.
+ */
+function ScopeFilter({
+  scope,
+  onChange,
+  fill = false,
+  locale,
+}: {
+  scope: CauseListScope;
+  onChange: (next: CauseListScope) => void;
+  /** Share the line's width with its neighbour (phone and upright tablet). */
+  fill?: boolean;
+  locale: Locale;
+}) {
+  const labels: Record<CauseListScope, string> = {
+    all: pick(advHome.causeListScopeAll, locale),
+    mine: pick(advHome.causeListScopeMine, locale),
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`${pick(advHome.whoseMatters, locale)}: ${labels[scope]}`}
+          className={cn(
+            "cause-touch-control min-w-0 flex-1 gap-1.5 text-caption",
+            !fill && "md:min-w-36 md:flex-none",
+          )}
+        >
+          <Users aria-hidden="true" className="text-muted-foreground" />
+          <span className="flex-1 truncate text-left">{labels[scope]}</span>
+          <ChevronDown aria-hidden="true" className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        collisionPadding={16}
+        className={cn("text-caption", !fill && "w-48")}
+      >
+        <DropdownMenuRadioGroup
+          value={scope}
+          onValueChange={(value) => {
+            if (value === "all" || value === "mine") onChange(value);
+          }}
+        >
+          {(["all", "mine"] as const).map((value) => (
+            <DropdownMenuRadioItem
+              key={value}
+              value={value}
+              className="cause-touch-control text-caption"
+            >
+              {labels[value]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -317,6 +396,9 @@ function CauseListBody({
   const tr = useTranslations();
   const intl = locale === "ml" ? "ml-IN" : "en-IN";
   const isMobile = useIsMobile();
+  // From 1280px the whole header fits one line; below that, down to the card
+  // layout, it takes two (see the header).
+  const oneLine = useMinWidth(1280);
   // The docket reads as cards wherever the table would have to scroll sideways:
   // a phone, and a tablet held upright. The header keeps its desktop arrangement
   // on the tablet, which has the width for it.
@@ -329,9 +411,16 @@ function CauseListBody({
     () => window.matchMedia(CARDS_QUERY).matches,
     () => false,
   );
+  // Wherever the header runs over more than one line (cards, and the two-row
+  // narrow desktop), the filters and sort stretch to fill their lines and their
+  // menus take the buttons' widths, so no line ends in a gap.
+  const stretch = asCards || !oneLine;
   const [date, setDate] = React.useState(day);
   const [query, setQuery] = React.useState("");
   const [selectedCourts, setSelectedCourts] = React.useState<string[]>([]);
+  // All matters by default: the cause list is the court's whole published list.
+  // Resets on each open, like the court filter.
+  const [scope, setScope] = React.useState<CauseListScope>("all");
   const groupRefs = React.useRef(new Map<string, HTMLButtonElement>());
   const jumpTarget = React.useRef<string | null>(null);
   const copy = (en: string, ml: string) => (locale === "ml" ? ml : en);
@@ -442,9 +531,12 @@ function CauseListBody({
   );
   const filtered = React.useMemo(() => searchCauseList(rows, query), [rows, query]);
   const mineCount = React.useMemo(() => filtered.filter((r) => r.mine).length, [filtered]);
+  // My matters narrows after search and courts, so the footer's count still reads
+  // against everything those leave listed.
+  const shown = React.useMemo(() => scopeCauseList(filtered, scope), [filtered, scope]);
   const groups = React.useMemo(
     () =>
-      groupCauseList(filtered, groupBy, intl).map(({ key, rows: items }) => ({
+      groupCauseList(shown, groupBy, intl).map(({ key, rows: items }) => ({
         key,
         // Item groups read "Item 3"; court groups name the court with its number
         // ("SARAS Court 2") — one cause list per court; status groups read as the status
@@ -459,7 +551,7 @@ function CauseListBody({
                 : key,
         rows: items,
       })),
-    [filtered, groupBy, intl, locale],
+    [shown, groupBy, intl, locale],
   );
   const groupLabels = {
     item: pick(advHome.colItem, locale),
@@ -470,6 +562,7 @@ function CauseListBody({
   const reset = () => {
     setQuery("");
     setSelectedCourts([]);
+    setScope("all");
     onGroupByChange("status");
   };
   const jump = (key: string) => {
@@ -619,11 +712,19 @@ function CauseListBody({
       courts={courtOptions}
       selected={selectedCourts}
       onChange={setSelectedCourts}
+      fill={stretch}
       locale={locale}
     />
   );
+  // On a phone or an upright tablet the filters split their line half and half,
+  // and the sort runs up to the refresh stamp, so no line ends in a gap.
+  const scopeFilter = (
+    <ScopeFilter scope={scope} onChange={setScope} fill={stretch} locale={locale} />
+  );
   const searchField = (
-    <div className={cn("relative min-w-0 flex-1 md:min-w-56", !asCards && "md:max-w-96")}>
+    <div
+      className={cn("relative min-w-0 flex-1 md:min-w-56", !asCards && oneLine && "md:max-w-96")}
+    >
       <label htmlFor="cause-list-search" className="sr-only">
         {copy("Search", "തിരയുക")}
       </label>
@@ -644,15 +745,24 @@ function CauseListBody({
   const sortControl = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="cause-touch-control min-w-0 max-w-full">
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn("cause-touch-control min-w-0 max-w-full", stretch && "flex-1")}
+        >
           <ArrowDownWideNarrow aria-hidden="true" />
-          <span className="truncate">
+          <span className={cn("truncate", stretch && "flex-1 text-left")}>
             {copy(tr("causeListDialog_sortBy"), "ക്രമീകരണം")}: {groupLabels[groupBy]}
           </span>
           <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" collisionPadding={16} className="w-56">
+      {/* Stretched on a phone or tablet, the menu matches the button below it. */}
+      <DropdownMenuContent
+        align={stretch ? "start" : "end"}
+        collisionPadding={16}
+        className={cn(!stretch && "w-56")}
+      >
         <DropdownMenuRadioGroup
           value={groupBy}
           onValueChange={(value) => onGroupByChange(value as CauseListGroupBy)}
@@ -714,28 +824,61 @@ function CauseListBody({
 
         {asCards ? (
           // Phone and upright tablet: date and download share the search's line
-          // (search yields width), and the filter and sort take the next: two tidy
-          // rows, not three bands. The tablet has room to keep the scope line above
-          // and the refresh stamp at the end of the second row.
+          // (search yields width), then the filters, then the sort (see below). The
+          // tablet keeps the scope line above and the refresh stamp after the sort.
           <div className="flex flex-col gap-2 md:gap-3">
             <div className="flex items-center gap-2">
               {searchField}
               {dateDownload}
             </div>
-            <div className="flex items-center gap-2">
-              {singleCourt ? null : courtFilter}
-              {sortControl}
-              {refreshStamp}
-            </div>
+            {/* The two filters and the sort don't fit one line here (about 400px
+                against 343px on a phone; on an upright tablet they push the
+                refresh stamp off the edge), so with a court filter the sort and
+                stamp take a line of their own, the sort at its own width. */}
+            {singleCourt ? (
+              <div className="flex items-center gap-2">
+                {scopeFilter}
+                {sortControl}
+                {refreshStamp}
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  {scopeFilter}
+                  {courtFilter}
+                </div>
+                <div className="flex items-center gap-2">
+                  {sortControl}
+                  {refreshStamp}
+                </div>
+              </>
+            )}
           </div>
-        ) : (
+        ) : oneLine ? (
           <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3">
             <div className="flex flex-1 flex-wrap items-center gap-2">
+              {scopeFilter}
               {singleCourt ? null : courtFilter}
               {searchField}
               {sortControl}
             </div>
             {refreshStamp}
+          </div>
+        ) : (
+          // A narrow desktop or an upright iPad Pro (1024–1279px) can't hold the
+          // filters, search, sort and stamp on one line (a picked court or a long
+          // sort pushed the sort to a stray second line), so it gets two set ones:
+          // search and the stamp, then the filters and sort.
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              {searchField}
+              {refreshStamp}
+            </div>
+            <div className="flex items-center gap-2">
+              {scopeFilter}
+              {singleCourt ? null : courtFilter}
+              {sortControl}
+            </div>
           </div>
         )}
       </div>
@@ -744,7 +887,24 @@ function CauseListBody({
         ref={scrollRef}
         className="relative min-h-0 flex-1 overflow-auto overscroll-contain px-4 pb-4 md:px-6 [&>[data-slot=table-container]]:overflow-visible"
       >
-        {filtered.length === 0 ? (
+        {shown.length === 0 && filtered.length > 0 ? (
+          // My matters is on and none of the advocate's matters is listed under the
+          // current search and courts: say so, with the one step back.
+          <div role="status" className="flex flex-col items-center gap-4 py-12 text-center">
+            <Search aria-hidden="true" className="size-8 text-muted-foreground" />
+            <div className="flex flex-col gap-2">
+              <h3 className="text-title-s font-semibold">
+                {pick(advHome.causeListMineEmptyTitle, locale)}
+              </h3>
+              <p className="text-body-compact text-muted-foreground">
+                {pick(advHome.causeListMineEmptyBody, locale)}
+              </p>
+            </div>
+            <Button variant="outline" onClick={() => setScope("all")}>
+              {pick(advHome.causeListShowAll, locale)}
+            </Button>
+          </div>
+        ) : shown.length === 0 ? (
           <div role="status" className="flex flex-col items-center gap-4 py-12 text-center">
             <Search aria-hidden="true" className="size-8 text-muted-foreground" />
             <div className="flex flex-col gap-2">

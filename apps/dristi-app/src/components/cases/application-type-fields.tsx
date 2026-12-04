@@ -120,7 +120,7 @@ function typeFields(props: FieldsProps): React.ReactNode | undefined {
       return <WitnessFields {...props} />;
     case "warrant-by-hand":
       return <WarrantByHandFields {...props} />;
-    case "absent-application":
+    case "exemption-application":
       return null;
     case "reopen-evidence":
       return null;

@@ -44,7 +44,6 @@ export type FilingStatus =
   | "expired";
 
 export type ApplicationTypeId =
-  | "absent-application"
   /** Advance (prepone). The id is kept from when one type covered both ways. */
   | "advancement-reschedule"
   | "postpone"
@@ -53,6 +52,7 @@ export type ApplicationTypeId =
   | "certified-copy"
   | "condonation-of-delay"
   | "edit-litigant-details"
+  | "exemption-application"
   | "poa-change"
   | "production-of-documents"
   | "reopen-evidence"
@@ -94,13 +94,13 @@ export const APPLICATION_TYPES: {
   id: ApplicationTypeId;
   label: string;
 }[] = [
-  { id: "absent-application", label: "Absent application" },
   { id: "addition-of-witness", label: "Addition of witness" },
   { id: "advancement-reschedule", label: "Advance (prepone)" },
   { id: "bail", label: "Bail" },
   { id: "certified-copy", label: "Certified copy" },
   { id: "condonation-of-delay", label: "Delay condonation" },
   { id: "edit-litigant-details", label: "Edit litigant details" },
+  { id: "exemption-application", label: "Exemption application" },
   { id: "poa-change", label: "PoA change" },
   { id: "postpone", label: "Postpone" },
   { id: "production-of-documents", label: "Production of documents" },

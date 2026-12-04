@@ -4047,6 +4047,7 @@
   "onboarding_canIJoinLaterInstead": "Can I join later instead?",
   "onboarding_canISettleThis": "Can I settle this?",
   "onboarding_cannotMakeItAskTheCourt": "Cannot make it? Ask the court for a new date before then. Do not simply stay away.",
+  "onboarding_caseDetailsArentConnectedYet": "Case details aren't connected yet",
   "onboarding_caseNumber": "Case number",
   "onboarding_chequeCasesAreTriedInA": "Cheque cases are tried in a short form, and the law asks courts to finish them within six months of filing.",
   "onboarding_chequeNumber": "Cheque number",
@@ -6801,5 +6802,7 @@
   "esignSandbox_description": "This stands in for C-DAC's Aadhaar OTP page. No OTP is sent and nothing is signed. Choose the result.",
   "esignSandbox_signSuccessfully": "Sign successfully",
   "esignSandbox_failTheSignature": "Fail the signature",
-  "esignSandbox_couldNotReport": "The result couldn't be recorded. Try again."
+  "esignSandbox_couldNotReport": "The result couldn't be recorded. Try again.",
+  "summonsPage_theSummonsIsntConnectedYet": "The summons isn't connected yet",
+  "summonsPage_thisPartOfDristiIsntConnected": "This part of DRISTI isn't connected to the court's system yet."
 }

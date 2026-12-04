@@ -45,11 +45,13 @@ import { StatusLine } from "@/components/feedback";
 type StepProps = {
   locale: Locale;
   caseSummary?: CaseSummary;
+  /** The backend does not answer the summons case yet: said as itself, not as a failure. */
+  caseNotConnected?: boolean;
 };
 
 /* ------------------------------------------------------------- 1 · papers */
 
-export function PapersStep({ locale, caseSummary }: StepProps) {
+export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps) {
   const [notMeOpen, setNotMeOpen] = React.useState(false);
   // The summons the person was sent, as their state's court wrote it (`/summons`).
   const { court } = useCourt();
@@ -78,7 +80,9 @@ export function PapersStep({ locale, caseSummary }: StepProps) {
         {!hasCase && (
           <Alert variant="info">
             <InfoIcon aria-hidden />
-            <AlertTitle>{pick(ui.missingCase, locale)}</AlertTitle>
+            <AlertTitle>
+              {pick(caseNotConnected ? ui.caseNotConnected : ui.missingCase, locale)}
+            </AlertTitle>
             <AlertDescription>{pick(ui.missingCaseBody, locale)}</AlertDescription>
           </Alert>
         )}

@@ -12,7 +12,7 @@ import {
   PROFILE_ROLE_KEY,
 } from "@/components/shell/profile";
 import { SignInBlock } from "@/components/sign-in-block";
-import type { CaseSummary } from "@/lib/onboarding/content";
+import { useSummonsCase } from "@/lib/onboarding/use-summons-case";
 
 /**
  * `/join/<token>` — the summons URL.
@@ -21,20 +21,6 @@ import type { CaseSummary } from "@/lib/onboarding/content";
  * The modal opens 1s after landing and only when a token is present, per the Jul 31
  * decision: someone who found the site through search goes straight to sign-in.
  */
-
-/** Stand-in for the pre-registration summary endpoint. Summary only — the complaint
- *  and annexures stay behind sign-in, because a summons link travels on WhatsApp. */
-const DEMO_CASE: CaseSummary = {
-  accusedName: "Rajan Krishnan Nair",
-  caseNumber: "CC 847/2026",
-  cnr: "KL-0423-CC-0847-2026",
-  court: "Court of the Judicial First Class Magistrate I · Court No. 3",
-  courtAddress: "District Court Complex",
-  hearingDate: "Friday, 18 September 2026, 10:30 AM",
-  complainant: "South Indian Bank Ltd.",
-  chequeAmount: "₹1,85,000",
-  chequeNumber: "004512",
-};
 
 function JoinFlow() {
   const params = useParams<{ token?: string[] }>();
@@ -104,19 +90,24 @@ function JoinFlow() {
     [token, searchParams, locale, router],
   );
 
-  // `?nocase=1` exercises the no-data path — the flow must stay usable when the token
-  // is expired or the case is not yet in CIS. Derived, never held in state, so there is
-  // no render where the summary is silently wrong.
-  const caseSummary = React.useMemo(() => {
-    if (!token) return undefined;
-    return searchParams.get("nocase") === "1" ? undefined : DEMO_CASE;
-  }, [token, searchParams]);
+  // The case the summons points to, from the walkthrough's repository. `?nocase=1`
+  // exercises the no-data path: the flow must stay usable when the token is expired or
+  // the case is not yet in CIS. Derived, never held in state, so there is no render
+  // where the summary is silently wrong.
+  const summonsCase = useSummonsCase(token);
+  const caseSummary =
+    summonsCase.status === "ready" && searchParams.get("nocase") !== "1"
+      ? summonsCase.summary
+      : undefined;
+  // Settled: loaded, refused, or not connected. Until then the walkthrough waits, so it
+  // never opens on fallbacks and then fills in.
+  const caseSettled = summonsCase.status !== "loading";
 
   React.useEffect(() => {
-    if (!token) return;
+    if (!token || !caseSettled) return;
     const timer = window.setTimeout(() => setOpen(true), 1000);
     return () => window.clearTimeout(timer);
-  }, [token]);
+  }, [token, caseSettled]);
 
   return (
     <>
@@ -137,6 +128,7 @@ function JoinFlow() {
         open={open}
         onOpenChange={setOpen}
         caseSummary={caseSummary}
+        caseNotConnected={summonsCase.status === "not-connected"}
         locale={locale}
         onLocaleChange={setLocale}
       />

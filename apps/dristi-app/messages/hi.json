@@ -4047,6 +4047,7 @@
   "onboarding_canIJoinLaterInstead": "क्या मैं बाद में जुड़ सकता/सकती हूँ?",
   "onboarding_canISettleThis": "क्या मैं इसमें समझौता कर सकता/सकती हूँ?",
   "onboarding_cannotMakeItAskTheCourt": "नहीं आ सकते? उससे पहले न्यायालय से नई तारीख माँगें। बस अनुपस्थित न रहें।",
+  "onboarding_caseDetailsArentConnectedYet": "Case details aren't connected yet",
   "onboarding_caseNumber": "मामला संख्या",
   "onboarding_chequeCasesAreTriedInA": "चेक मामलों का विचारण संक्षिप्त रूप में होता है, और कानून न्यायालयों से अपेक्षा करता है कि वे इन्हें दायर होने के छह महीने के भीतर निपटाएँ।",
   "onboarding_chequeNumber": "चेक संख्या",
@@ -6801,5 +6802,7 @@
   "esignSandbox_description": "यह C-DAC के आधार ओटीपी पेज की जगह है। कोई ओटीपी नहीं भेजा जाता और किसी चीज़ पर हस्ताक्षर नहीं होते। परिणाम चुनें।",
   "esignSandbox_signSuccessfully": "सफलतापूर्वक हस्ताक्षर करें",
   "esignSandbox_failTheSignature": "हस्ताक्षर विफल करें",
-  "esignSandbox_couldNotReport": "परिणाम दर्ज नहीं हो सका। फिर से प्रयास करें।"
+  "esignSandbox_couldNotReport": "परिणाम दर्ज नहीं हो सका। फिर से प्रयास करें।",
+  "summonsPage_theSummonsIsntConnectedYet": "The summons isn't connected yet",
+  "summonsPage_thisPartOfDristiIsntConnected": "This part of DRISTI isn't connected to the court's system yet."
 }

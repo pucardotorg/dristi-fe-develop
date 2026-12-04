@@ -25,7 +25,9 @@
 
 import type { CourtId } from "@/lib/court/profiles";
 
-/** The demo case, in Kerala's terms. `localizeCourtText` voices it for the other states. */
+/** The demo case, in Kerala's terms. `localizeCourtText` voices it for the other states.
+ *  The summons screen reads it through `data/` (`getSummonsRepository()`); the join
+ *  dialog's demo access-code fallback still reads it here. */
 export const SUMMONS_FACTS = {
   court: "24×7 ON Court, Kollam",
   bench: "JMFC Court 1",
@@ -33,9 +35,15 @@ export const SUMMONS_FACTS = {
   caseNumber: "ST/847/2026",
   complainant: "South Indian Bank Ltd.",
   accused: "Rajan Krishnan Nair",
+  /** Every other accused in the complaint (field feedback row 95). */
+  otherAccused: ["Suresh Babu P"],
+  /** When the complaint was filed (field feedback row 95). */
+  filingDate: "31 July 2026",
   accusedAddress: ["TC 14/2201, Manakkal House, Vadakkevila", "Kollam 691010, Kerala"],
   complainantAdvocate: "Adv. Anitha Menon",
   chequeNumber: "004512",
+  /** A summons can arrive months late; the date pins the cheque (field feedback row 93). */
+  chequeDate: "2 May 2026",
   amount: "INR 1,85,000",
   hearingDate: "18 September 2026",
   hearingDay: "Friday, 10:30 AM",
@@ -43,10 +51,26 @@ export const SUMMONS_FACTS = {
   accessCode: "472905",
   /** Bail on contesting: two sureties, for an amount the court has not yet supplied. */
   suretyAmount: "[surety amount]",
-  legalAid: "District Legal Services Authority, Kollam",
+  /** Named as field feedback row 138 asks, not "District Legal Services Authority". */
+  legalAid: "District Legal Committee, Kollam",
   barCouncil: "Bar Council of Kerala",
   helpInPerson: "e-Sewa Kendra, District Court Complex, Kollam",
 } as const;
+
+/** Facts added after the contract was first written (rows 93 and 95). Contracts only
+ *  grow with optional fields (data rule 3), so a backend that cannot say them yet still
+ *  answers; the summons leaves them out. */
+type LaterSummonsFact = "otherAccused" | "filingDate" | "chequeDate";
+
+type FactValue<K extends keyof typeof SUMMONS_FACTS> =
+  (typeof SUMMONS_FACTS)[K] extends readonly string[] ? readonly string[] : string;
+
+/** What a summons says about its case: the record the summons repository returns. */
+export type SummonsFacts = {
+  [K in Exclude<keyof typeof SUMMONS_FACTS, LaterSummonsFact>]: FactValue<K>;
+} & {
+  [K in LaterSummonsFact]?: FactValue<K>;
+};
 
 type Phone = { display: string; tel: string | null };
 

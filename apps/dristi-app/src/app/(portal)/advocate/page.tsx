@@ -12,6 +12,8 @@ import { useLocale } from "@/components/shell/locale";
 import { useProfile } from "@/components/shell/profile";
 import { ADVOCATE_JOIN_CASE } from "@/lib/advocate/content";
 import { homeConfigFor } from "@/lib/advocate/config";
+import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
+import { useJoinResume } from "@/lib/join/use-join-resume";
 
 /**
  * The advocate home — greets the signed-in account (not a fixed fixture name).
@@ -47,8 +49,11 @@ function AdvocatePage() {
   const storedNew = useLocalStorageValue(NEW_ADVOCATE_SHELL_KEY) === "1";
   const newAccount = shellParam === "new" || (shellParam !== "full" && storedNew);
 
-  const [dialogOpen, setDialogOpen] = React.useState(false);
-  const [autoOpened, setAutoOpened] = React.useState(false);
+  /* Back from the litigant side reopens the pop-up where it left off; Leave lands
+     here with it closed, and neither auto-opens it again (row 164). */
+  const { resume, returned, endResume } = useJoinResume("summons");
+  const [dialogOpen, setDialogOpen] = React.useState(Boolean(resume));
+  const [autoOpened, setAutoOpened] = React.useState(returned);
 
   // Arm the modal once, a beat after landing, so the home paints first.
   React.useEffect(() => {
@@ -76,16 +81,22 @@ function AdvocatePage() {
       )}
       {summonsCase ? (
         <AdvocateJoinCaseDialog
+          key={resume ? "resume" : "fresh"}
           open={dialogOpen}
-          onOpenChange={setDialogOpen}
+          onOpenChange={(open) => {
+            setDialogOpen(open);
+            if (!open) endResume();
+          }}
           mode="summons"
           summonsCase={summonsCase}
+          resume={resume}
           locale={locale}
           onJoined={() => {
             /* The dialog's done-stage reports the outcome; Your Cases will surface a
                joined case once that screen is built on this shell. */
           }}
-          onJoinAsLitigant={(kind) => {
+          onJoinAsLitigant={(kind, code) => {
+            startJoinHandoff({ kind, mode: "summons", code, from: currentPage() });
             setDialogOpen(false);
             // Discovering mid-journey that you are a party (or their PoA holder) hands
             // off to the litigant flow with this case already found (JOIN-20).

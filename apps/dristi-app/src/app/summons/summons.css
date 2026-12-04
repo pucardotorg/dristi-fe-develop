@@ -256,7 +256,7 @@
   justify-content: center;
   gap: 7mm;
   border: 1pt solid var(--ink);
-  padding: 2mm 5mm;
+  padding: 3mm 5mm;
 }
 .summons .codelabel {
   font-size: 11.5pt;
@@ -267,6 +267,12 @@
   font-weight: 700;
   letter-spacing: 0.16em;
   line-height: 1.1;
+  /* Tracking also lands after the last digit; give it back so the pair centres on the
+     ink, not on a trailing gap (owner, 2026-11-26). */
+  margin-right: -0.16em;
+  /* Digits have no descenders: trim the line box to cap height and baseline so the
+     code sits in the middle of the box, not high in it. */
+  text-box: trim-both cap alphabetic;
 }
 /* A dotted line to sign on, as a court form prints it. */
 .summons .sigline {

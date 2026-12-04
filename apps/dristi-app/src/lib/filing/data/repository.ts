@@ -16,13 +16,14 @@
  */
 
 import type { EvidenceType } from "../evidence";
-import type { FilingDraft, SigningPackage, StoredFileRef } from "../types";
+import type { CaseStatus, CaseSummary, FilingDraft, SigningPackage, StoredFileRef } from "../types";
 import type { ValidationResult } from "../validation";
 import type {
   AddedParty,
   AddedPoaHolder,
   CaseDocumentMeta,
   CaseDocumentPatch,
+  CaseDocumentRead,
   CaseDocumentType,
   CaseRead,
   EvidenceInfo,
@@ -82,6 +83,8 @@ export interface CaseFilingRepository {
   updateDocument(caseDocumentId: string, patch: CaseDocumentPatch): Promise<void>;
   /** Take a document off the case. */
   deleteDocument(caseDocumentId: string): Promise<void>;
+  /** Every document on the case, with its file's name and size and what it is linked to. */
+  listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]>;
 
   /** Add a complainant, an accused or a witness (creating the case on its first save). */
   addParty(caseId: string, role: PartyRole, party: PartyInput | WitnessInput): Promise<AddedParty>;
@@ -131,6 +134,11 @@ export interface CaseFilingRepository {
   validateCase(caseId: string, signal?: AbortSignal): Promise<ValidationResult>;
   /** The parties, advocates, mandates, evidence, details and affidavit on the case. */
   getCase(caseId: string): Promise<CaseRead>;
+  /**
+   * The cases the signed-in person started that are in one of `statuses`, most recently
+   * changed first. Every page: a filer's list is short enough to read whole.
+   */
+  listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]>;
 
   /* Signing (dristi-be PR 355). */
 

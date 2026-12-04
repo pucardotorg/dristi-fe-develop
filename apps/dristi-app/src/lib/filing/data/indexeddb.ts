@@ -1,10 +1,13 @@
 /**
  * The e-filing sandbox, in this browser. Design owns this file.
  *
- *   - Drafts: one database (`dristi-efiling`), two stores: `drafts` (whole drafts, indexed
+ *   - Drafts: one database (`dristi-efiling`), two stores: `drafts` (each draft, indexed
  *     by `updatedAt`) and `files` (upload bytes + metadata). Blobs are stored as-is, so
  *     uploads survive reloads and are never base64-inflated. Databases created before the
- *     profile moved to the signed-in account still hold an unused `profile` store.
+ *     profile moved to the signed-in account still hold an unused `profile` store. Where
+ *     the filer is in a draft (last step, steps opened, notices dismissed) is kept in
+ *     localStorage instead, one key per draft (`../draft-progress.ts`); if localStorage
+ *     cannot be written (private mode), it stays on the draft in IndexedDB.
  *   - The backend case (`SandboxCaseFiling`): answers `CaseFilingRepository` the way
  *     dristi-be does, so every step saves and reads back with no backend. Like the backend
  *     it opens a draft session on `startDraft`, creates the case on the first save,
@@ -21,23 +24,41 @@
  *     at a time, so steps saving together cannot overwrite each other's changes.
  */
 
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from "idb";
 
 import { ApiError } from "@/lib/api";
 import { getAuthService } from "@/lib/auth";
 
 import { migrateDraft } from "../blank";
+import {
+  joinProgress,
+  parseProgress,
+  progressKey,
+  splitProgress,
+  type StoredDraft,
+} from "../draft-progress";
 import type { EvidenceType } from "../evidence";
-import type { FilingDraft, PackagePlaceholder, PackageSignatory, SigningPackage } from "../types";
+import { JURISDICTION_SECTION } from "../case-details-read";
+import { sameMobile } from "../selectors";
+import type {
+  CaseStatus,
+  CaseSummary,
+  FilingDraft,
+  PackagePlaceholder,
+  PackageSignatory,
+  SigningPackage,
+} from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
 import {
   ADVOCATE_SEARCH_MIN_LENGTH,
+  newestFirst,
   type AddedParty,
   type AddedPoaHolder,
   type AddressInput,
   type AddressRead,
   type CaseDocumentMeta,
   type CaseDocumentPatch,
+  type CaseDocumentRead,
   type CaseDocumentType,
   type CaseRead,
   type ContactLists,
@@ -64,10 +85,18 @@ import type { CaseFilingRepository, FilingRepository, NewEvidence, StoredFile } 
 const DB_NAME = "dristi-efiling";
 const DB_VERSION = 1;
 
+/**
+ * A draft as the store holds it. `owner` is the mobile number of the account that saved it,
+ * so one browser shared by several accounts lists each only their own. Missing on drafts
+ * saved before it was kept, and on sample drafts: those list for every account until one
+ * of them saves the draft and so claims it.
+ */
+type DraftRecord = StoredDraft & { owner?: string };
+
 interface FilingDB extends DBSchema {
   drafts: {
     key: string;
-    value: FilingDraft;
+    value: DraftRecord;
     indexes: { updatedAt: string };
   };
   files: {
@@ -78,16 +107,65 @@ interface FilingDB extends DBSchema {
 
 let dbPromise: Promise<IDBPDatabase<FilingDB>> | null = null;
 
-function db(): Promise<IDBPDatabase<FilingDB>> {
-  if (!dbPromise) {
-    dbPromise = openDB<FilingDB>(DB_NAME, DB_VERSION, {
-      upgrade(database) {
+/** Let this page's connection go, so the next call opens a fresh one. */
+function release() {
+  void dbPromise?.then((database) => database.close()).catch(() => undefined);
+  dbPromise = null;
+}
+
+/**
+ * Open the drafts database. `version` is ours (`DB_VERSION`), or `undefined` for whatever
+ * this browser already has.
+ *
+ * Stores are created only when missing, so raising `DB_VERSION` to add one upgrades a
+ * browser on an older version instead of failing on the stores it already has.
+ */
+function openDrafts(version: number | undefined): Promise<IDBPDatabase<FilingDB>> {
+  return openDB<FilingDB>(DB_NAME, version, {
+    upgrade(database) {
+      if (!database.objectStoreNames.contains("drafts")) {
         const drafts = database.createObjectStore("drafts", { keyPath: "id" });
         drafts.createIndex("updatedAt", "updatedAt");
+      }
+      if (!database.objectStoreNames.contains("files")) {
         database.createObjectStore("files", { keyPath: "id" });
-      },
-    });
+      }
+    },
+    // Another tab is opening a newer version: let go, so it isn't left waiting.
+    blocking: release,
+    // The browser closed the connection (storage cleared, for one): reopen on the next call.
+    terminated: () => {
+      dbPromise = null;
+    },
+  });
+}
+
+/**
+ * This browser can hold the database at a newer version than ours: another branch on the
+ * same origin raised it. Unlike the demo-only stores, drafts and files are the filer's work
+ * in every build, so it is never deleted: it is opened at the version it has, which still
+ * holds both stores (every version has had them).
+ */
+async function openKeepingNewer(): Promise<IDBPDatabase<FilingDB>> {
+  try {
+    return await openDrafts(DB_VERSION);
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "VersionError")) throw error;
+    const database = await openDrafts(undefined);
+    const names = database.objectStoreNames;
+    if (!names.contains("drafts") || !names.contains("files")) {
+      database.close();
+      throw error;
+    }
+    return database;
   }
+}
+
+function db(): Promise<IDBPDatabase<FilingDB>> {
+  dbPromise ??= openKeepingNewer().catch((error: unknown) => {
+    dbPromise = null; // let the next call try again rather than fail for the page's life
+    throw error;
+  });
   return dbPromise;
 }
 
@@ -100,21 +178,63 @@ function db(): Promise<IDBPDatabase<FilingDB>> {
  * throwing: the queue then shows the drafts it *can* read, rather than one bad row
  * taking the whole filings screen down with it.
  */
-function readable(draft: FilingDraft): FilingDraft | null {
+function readable(record: DraftRecord): FilingDraft | null {
+  // The owner is the store's bookkeeping, not part of the draft.
+  const stored: DraftRecord = { ...record };
+  delete stored.owner;
   try {
-    return migrateDraft(draft);
+    return migrateDraft(joinProgress(stored, readProgress(stored.id)));
   } catch (err) {
-    console.warn("[filing] skipping a draft this build cannot read", draft?.id, err);
+    console.warn("[filing] skipping a draft this build cannot read", record?.id, err);
     return null;
   }
 }
 
+function readProgress(draftId: string): ReturnType<typeof parseProgress> {
+  try {
+    return parseProgress(window.localStorage.getItem(progressKey(draftId)));
+  } catch {
+    return null;
+  }
+}
+
+/** The draft as IndexedDB should hold it: without its progress, once that is saved apart. */
+function storedForm(draft: FilingDraft): StoredDraft {
+  const { stored, progress } = splitProgress(draft);
+  try {
+    window.localStorage.setItem(progressKey(draft.id), JSON.stringify(progress));
+    return stored;
+  } catch {
+    // Nowhere else to keep it: the draft carries its own progress, as before.
+    return draft;
+  }
+}
+
+/** The signed-in account's mobile number, or `null` when no one is signed in. */
+async function signedInMobile(): Promise<string | null> {
+  try {
+    return (await getAuthService().getCurrentAccount()).mobile || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether `mobile`'s account may list this draft: its own, or one no account has claimed. */
+export function listsFor(owner: string | undefined, mobile: string | null): boolean {
+  if (!owner) return true;
+  return mobile !== null && sameMobile(owner, mobile);
+}
+
 export class IndexedDbFilingRepository implements FilingRepository {
   async listDrafts(): Promise<FilingDraft[]> {
-    const all = await (await db()).getAllFromIndex("drafts", "updatedAt");
+    const [all, mobile] = await Promise.all([
+      (await db()).getAllFromIndex("drafts", "updatedAt"),
+      signedInMobile(),
+    ]);
     // newest first
     return all
       .reverse()
+      .filter((record) => listsFor(record.owner, mobile))
       .map(readable)
       .filter((d): d is FilingDraft => d !== null);
   }
@@ -126,11 +246,21 @@ export class IndexedDbFilingRepository implements FilingRepository {
   }
 
   async putDraft(draft: FilingDraft): Promise<void> {
-    await (await db()).put("drafts", draft);
+    const database = await db();
+    // Keep the owner it has; ask who is signed in only for a draft no one has claimed yet,
+    // so the autosave on every edit does not call the backend.
+    const owner = (await database.get("drafts", draft.id))?.owner ?? (await signedInMobile());
+    const record: DraftRecord = storedForm(draft);
+    await database.put("drafts", owner ? { ...record, owner } : record);
   }
 
   async deleteDraft(id: string): Promise<void> {
     await (await db()).delete("drafts", id);
+    try {
+      window.localStorage.removeItem(progressKey(id));
+    } catch {
+      // Nothing was saved there.
+    }
   }
 
   async putFile(file: StoredFile): Promise<void> {
@@ -162,6 +292,9 @@ export type SandboxDocument = {
   case_evidence_id: string | null;
   is_digital: boolean | null;
   display_name: string | null;
+  /** Missing on documents stored before the sandbox kept them. */
+  file_name?: string;
+  file_size?: number;
 };
 
 /** One case as the sandbox stores it. */
@@ -182,6 +315,14 @@ export type SandboxCase = {
   signingRound?: number;
   /** The open signing package, while frozen. */
   signing?: SigningPackage | null;
+  /**
+   * The mobile number of the account that started it, which is whose list it is on.
+   * Missing on cases stored before the list: they show for every account.
+   */
+  createdBy?: string;
+  /** ISO times; missing on cases stored before the list, which then sort last. */
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 /** The sample PDF the sandbox shows for every complaint: no PDF is rendered here. */
@@ -404,6 +545,34 @@ function emptyCase(caseId: string): SandboxCase {
   };
 }
 
+/** The party name of the first participant in a role: the institution's, when there is one. */
+function firstPartyName(c: SandboxCase, role: ParticipantRole): string {
+  const first = c.participants
+    .filter((p) => p.role === role)
+    .sort((a, b) => a.ordinal - b.ordinal)[0];
+  return (first?.institution?.entity_name || first?.name_at_filing || "").trim();
+}
+
+/** A sandbox case as the cases list shows it, built the way `CaseListItemSerializer` is. */
+function sandboxSummary(c: SandboxCase): CaseSummary {
+  const complainant = firstPartyName(c, "COMPLAINANT");
+  const accused = firstPartyName(c, "ACCUSED");
+  const cause = c.details[JURISDICTION_SECTION]?.cause_of_action_date;
+  // Cases stored before the list have no times; the epoch sorts them last.
+  const updatedAt = c.updatedAt ?? c.createdAt ?? new Date(0).toISOString();
+  return {
+    id: c.caseId,
+    caseType: "s138",
+    status: c.status ?? "DRAFT_IN_PROGRESS",
+    partyTitle: complainant && accused ? `${complainant} vs ${accused}` : null,
+    causeOfActionDate: typeof cause === "string" && cause ? cause : null,
+    createdAt: c.createdAt ?? updatedAt,
+    updatedAt,
+    // The sandbox's cases never leave signing, so none has been filed.
+    filedAt: null,
+  };
+}
+
 /* ─────────────────────────────────── The sandbox ────────────────────────────────── */
 
 export class SandboxCaseFiling implements CaseFilingRepository {
@@ -419,6 +588,12 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     const run = this.queue.then(work);
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /** Write a changed case, stamped as changed now, as the backend's `updated_at` is. */
+  private async save(c: SandboxCase): Promise<void> {
+    c.updatedAt = new Date().toISOString();
+    await this.store.put(c);
   }
 
   /** A case for a save: the draft session must exist; the first save creates the case. */
@@ -467,17 +642,38 @@ export class SandboxCaseFiling implements CaseFilingRepository {
   }
 
   async startDraft(): Promise<{ caseId: string }> {
+    const account = await this.account().catch(() => null);
     return this.serial(async () => {
       const caseId = newId();
-      await this.store.put(emptyCase(caseId));
+      const now = new Date().toISOString();
+      await this.store.put({
+        ...emptyCase(caseId),
+        createdBy: account?.mobile || undefined,
+        createdAt: now,
+        updatedAt: now,
+      });
       return { caseId };
     });
+  }
+
+  async listCases(statuses: readonly CaseStatus[]): Promise<CaseSummary[]> {
+    const account = await this.account().catch(() => null);
+    const wanted = new Set(statuses);
+    return (await this.store.list())
+      .filter(
+        (c) =>
+          c.created &&
+          (!c.createdBy || !account?.mobile || sameMobile(c.createdBy, account.mobile)),
+      )
+      .map(sandboxSummary)
+      .filter((s) => !wanted.size || wanted.has(s.status))
+      .sort(newestFirst);
   }
 
   async uploadDocument(
     caseId: string,
     file: Blob,
-    _fileName: string,
+    fileName: string,
     documentType: CaseDocumentType,
     meta: CaseDocumentMeta = {},
   ): Promise<UploadedCaseDocument> {
@@ -492,9 +688,11 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         case_evidence_id: meta.caseEvidenceId ?? null,
         is_digital: meta.isDigital ?? null,
         display_name: meta.displayName?.trim() || null,
+        file_name: fileName,
+        file_size: file.size,
       };
       c.documents.push(doc);
-      await this.store.put(c);
+      await this.save(c);
       return { caseId, caseDocumentId: doc.case_document_id, documentType };
     });
   }
@@ -518,7 +716,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       if (patch.case_evidence_id !== undefined) doc.case_evidence_id = patch.case_evidence_id;
       if (patch.is_digital !== undefined) doc.is_digital = patch.is_digital;
       if (patch.display_name !== undefined) doc.display_name = patch.display_name?.trim() || null;
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -531,8 +729,18 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       for (const e of c.evidence) {
         if (e.case_document_id === caseDocumentId) e.case_document_id = null;
       }
-      await this.store.put(c);
+      await this.save(c);
     });
+  }
+
+  async listDocuments(caseId: string): Promise<CaseDocumentRead[]> {
+    const c = await this.forRead(caseId);
+    return c.documents.map((d) => ({
+      ...d,
+      // Uploaded before the sandbox kept them: a name the list can still show.
+      file_name: d.file_name ?? "Document",
+      file_size: d.file_size ?? 0,
+    }));
   }
 
   async addParty(
@@ -577,7 +785,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       const ordinal = nextOrdinal(c.participants.filter((p) => p.role === roleName));
       const p = participantRead(input, roleName, ordinal, account, shared);
       c.participants.push(p);
-      await this.store.put(c);
+      await this.save(c);
       return { participantId: p.case_participant_id, institutionId: p.institution_id };
     });
   }
@@ -653,7 +861,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         p.witness.additional_details = structuredClone(patch.additional_details);
       }
       p.updated_at = new Date().toISOString();
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -665,7 +873,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       const gone = c.participants.find((p) => p.case_participant_id === caseParticipantId);
       if (!gone) throw notFound("participant");
       this.dropParticipant(c, gone);
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -722,7 +930,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         client_participant_id: id,
       }));
       c.representations.push(...rows);
-      await this.store.put(c);
+      await this.save(c);
       return rows.map((r) => r.representation_id);
     });
   }
@@ -733,7 +941,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         c.representations.some((r) => r.representation_id === representationId);
       const c = await this.owner("representation", holds);
       c.representations = c.representations.filter((r) => r.representation_id !== representationId);
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -756,7 +964,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       }));
       c.participants.push(p);
       c.poaMandates.push(...mandates);
-      await this.store.put(c);
+      await this.save(c);
       return {
         participantId: p.case_participant_id,
         mandateIds: mandates.map((m) => m.poa_mandate_id),
@@ -775,7 +983,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       if (holder && !c.poaMandates.some((m) => m.poa_participant_id === holderId)) {
         this.dropParticipant(c, holder);
       }
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -798,7 +1006,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         evidence_info: structuredClone(input.evidenceInfo),
       };
       c.evidence.push(row);
-      await this.store.put(c);
+      await this.save(c);
       return {
         caseEvidenceId: row.case_evidence_id,
         evidenceType: row.evidence_type,
@@ -818,7 +1026,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       this.checkEvidenceDocument(c, patch.caseDocumentId);
       if (patch.evidenceInfo !== undefined) row.evidence_info = structuredClone(patch.evidenceInfo);
       if (patch.caseDocumentId !== undefined) row.case_document_id = patch.caseDocumentId;
-      await this.store.put(c);
+      await this.save(c);
       return { caseEvidenceId, evidenceType: row.evidence_type, ordinal: row.ordinal };
     });
   }
@@ -830,7 +1038,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       for (const d of c.documents) {
         if (d.case_evidence_id === caseEvidenceId) d.case_evidence_id = null;
       }
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -838,7 +1046,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     return this.serial(async () => {
       const c = await this.forSave(caseId);
       c.details[section] = structuredClone(data);
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -847,7 +1055,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       if (!hasVisibleText(affidavit)) throw refused(400, "The affidavit is empty.");
       const c = await this.forSave(caseId);
       c.affidavit = affidavit;
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -888,7 +1096,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       c.status = "PENDING_SIGN";
       c.signingRound = (c.signingRound ?? 0) + 1;
       c.signing = null;
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -907,7 +1115,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       }
       if (!c.signing) {
         c.signing = signingPackageFor(c);
-        await this.store.put(c);
+        await this.save(c);
       }
       return structuredClone(c.signing);
     });
@@ -930,7 +1138,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       // Each signature is made on top of the last: the next signer signs this copy.
       pkg.currentFileId = signedFileId;
       if (pkg.signatories.every((s) => s.hasSigned)) pkg.status = "COMPLETE";
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -943,7 +1151,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       if (!reason.trim()) throw refused(400, "Say why the case goes back to draft.");
       c.status = "DRAFT_IN_PROGRESS";
       c.signing = null;
-      await this.store.put(c);
+      await this.save(c);
     });
   }
 
@@ -1100,14 +1308,41 @@ interface CasesDB extends DBSchema {
 
 let casesDbPromise: Promise<IDBPDatabase<CasesDB>> | null = null;
 
-function casesDb(): Promise<IDBPDatabase<CasesDB>> {
-  if (!casesDbPromise) {
-    casesDbPromise = openDB<CasesDB>(CASES_DB_NAME, CASES_DB_VERSION, {
-      upgrade(database) {
+function openCases(): Promise<IDBPDatabase<CasesDB>> {
+  return openDB<CasesDB>(CASES_DB_NAME, CASES_DB_VERSION, {
+    upgrade(database) {
+      if (!database.objectStoreNames.contains("cases")) {
         database.createObjectStore("cases", { keyPath: "caseId" });
-      },
-    });
+      }
+    },
+    // Another tab is opening a newer version: let go, so it isn't left waiting.
+    blocking() {
+      void casesDbPromise?.then((database) => database.close()).catch(() => undefined);
+      casesDbPromise = null;
+    },
+    terminated() {
+      casesDbPromise = null;
+    },
+  });
+}
+
+async function openCasesOrReset(): Promise<IDBPDatabase<CasesDB>> {
+  try {
+    return await openCases();
+  } catch (error) {
+    // This browser has a newer version, left by another branch. It holds only sandbox
+    // cases, so start it over instead of failing every call.
+    if (!(error instanceof DOMException && error.name === "VersionError")) throw error;
+    await deleteDB(CASES_DB_NAME);
+    return openCases();
   }
+}
+
+function casesDb(): Promise<IDBPDatabase<CasesDB>> {
+  casesDbPromise ??= openCasesOrReset().catch((error: unknown) => {
+    casesDbPromise = null; // let the next call try again
+    throw error;
+  });
   return casesDbPromise;
 }
 

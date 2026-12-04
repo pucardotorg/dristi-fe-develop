@@ -731,7 +731,36 @@ export type SigningPackage = {
   placeholders: PackagePlaceholder[];
 };
 
-/* ─────────────────────────────────── Profile ────────────────────────────────────── */
+/* ──────────────────────────────── The cases list ────────────────────────────────── */
+
+/** Where a backend case is in e-filing, in the backend's own words (`CaseStatus`). */
+export type CaseStatus =
+  | "DRAFT_IN_PROGRESS"
+  | "PENDING_SIGN"
+  | "PENDING_PAYMENT"
+  | "UNDER_SCRUTINY"
+  | "PENDING_CORRECTION"
+  | "PENDING_REGISTRATION"
+  | "REGISTERED";
+
+/**
+ * One of the signed-in person's cases, as the cases list shows it: enough for a row
+ * without reading the whole case.
+ */
+export type CaseSummary = {
+  id: string;
+  caseType: FilingDraft["caseType"];
+  status: CaseStatus;
+  /** "First complainant vs first accused"; `null` until both are on the case. */
+  partyTitle: string | null;
+  /** YYYY-MM-DD; `null` until the jurisdiction and limitation step is saved. */
+  causeOfActionDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  filedAt: string | null;
+};
+
+/* ─────────────────────────────────── Profile────────────────────────────────────── */
 
 /**
  * The signed-in person, as far as this flow needs to know. A stand-in for the product's

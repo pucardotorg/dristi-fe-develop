@@ -16,6 +16,7 @@
  *                                                            case_evidence_id?
  *   updateDocument      PATCH  /case-documents/{case_document_id}  link and details
  *   deleteDocument      DELETE /case-documents/{case_document_id}
+ *   listDocuments       GET    /cases/{id}/documents        → the case's documents, paged
  *   addParty            POST   /cases/{id}/complainants | /accused | /witnesses
  *   updateParticipant   PATCH  /case-participants/{case_participant_id}
  *   removeParticipant   DELETE /case-participants/{case_participant_id}
@@ -30,6 +31,7 @@
  *   saveDetails         PUT    /cases/{id}/details/{section}
  *   saveAffidavit       PUT    /cases/{id}/affidavit
  *   validateCase        POST   /cases/{id}/validate
+ *   listCases           GET    /cases?created_by=me&status= → the caller's cases, paged
  *   getCase             GET    /cases/{id}                  → participants, representations,
  *                                                            poa_mandates, evidence, details,
  *                                                            affidavit
@@ -53,14 +55,16 @@ import {
   toSigningPackage,
   type SigningPackageResponse,
 } from "../signing-package";
-import type { SigningPackage } from "../types";
+import type { CaseStatus, CaseSummary, SigningPackage } from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
 import type {
   AddedParty,
   AddedPoaHolder,
   CaseDocumentMeta,
   CaseDocumentPatch,
+  CaseDocumentRead,
   CaseDocumentType,
+  CaseListItem,
   CaseRead,
   EvidenceInfo,
   FoundAdvocate,
@@ -72,7 +76,7 @@ import type {
   UploadedCaseDocument,
   WitnessInput,
 } from "./cases-api";
-import { ADVOCATE_SEARCH_MIN_LENGTH } from "./cases-api";
+import { ADVOCATE_SEARCH_MIN_LENGTH, newestFirst, toCaseSummary } from "./cases-api";
 import type { CaseFilingRepository, FilingRepository } from "./repository";
 
 export class HttpFilingRepository implements Partial<FilingRepository> {}
@@ -83,6 +87,8 @@ export class HttpFilingRepository implements Partial<FilingRepository> {}
 const UPLOAD_TIMEOUT_MS = 60_000;
 /** The complaint is rendered on request, and the signing copy merged and stored. */
 const PDF_TIMEOUT_MS = 60_000;
+/** Pages of 20: a stop for a backend that keeps answering `next`, far above any filer's list. */
+const MAX_LIST_PAGES = 50;
 
 type DraftSessionBody = { draft_session_id?: unknown };
 type CaseDocumentBody = { case_id?: unknown; case_document_id?: unknown; document_type?: unknown };
@@ -183,6 +189,25 @@ export function createCaseFilingApi(client: ApiClient = api) {
     /** Remove a document from the case. The stored file itself is kept by the backend. */
     async deleteDocument(caseDocumentId: string): Promise<void> {
       await client.delete(`case-documents/${encodeURIComponent(caseDocumentId)}`);
+    },
+
+    /** Every document on the case, every page. */
+    async listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]> {
+      const documents: CaseDocumentRead[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        const body = await client.get<Page<CaseDocumentRead>>(
+          `cases/${encodeURIComponent(caseId)}/documents?page=${page}`,
+          { signal },
+        );
+        if (!Array.isArray(body?.results)) throw unexpected("case documents");
+        documents.push(
+          ...body.results.filter(
+            (d) => typeof d?.case_document_id === "string" && typeof d.document_type === "string",
+          ),
+        );
+        if (!body.next) break;
+      }
+      return documents;
     },
 
     /** Add a complainant, an accused or a witness (creating the case on its first save). */
@@ -467,6 +492,27 @@ export function createCaseFilingApi(client: ApiClient = api) {
         details: detailSections(body.details),
         affidavit: typeof body.affidavit === "string" ? body.affidavit : null,
       };
+    },
+
+    /**
+     * The caller's own cases in these statuses, every page. `created_by=me` is the only
+     * filter the backend takes, so a party who did not start the case is not listed yet.
+     */
+    async listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]> {
+      const query = new URLSearchParams({ created_by: "me" });
+      if (statuses.length) query.set("status", statuses.join(","));
+      const cases: CaseSummary[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        query.set("page", String(page));
+        const body = await client.get<Page<CaseListItem>>(`cases?${query}`, { signal });
+        if (!Array.isArray(body?.results)) throw unexpected("cases list");
+        for (const row of body.results) {
+          const summary = toCaseSummary(row);
+          if (summary) cases.push(summary);
+        }
+        if (!body.next) break;
+      }
+      return cases.sort(newestFirst);
     },
   } satisfies Partial<CaseFilingRepository>;
 }

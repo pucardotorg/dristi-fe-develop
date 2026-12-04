@@ -33,6 +33,7 @@ import type {
   AddressBlock,
   Advocate,
   CaseDocument,
+  CaseSummary,
   ChequeDetails,
   Complainant,
   DemandNotice,
@@ -852,6 +853,11 @@ export function draftTitle(draft: FilingDraft): string {
   if (cName) return `${cName} vs …`;
   if (aName) return `… vs ${aName}`;
   return "Untitled filing";
+}
+
+/** A listed case's title: the backend's "first complainant vs first accused" when set. */
+export function caseTitle(summary: CaseSummary): string {
+  return summary.partyTitle ?? "Untitled filing";
 }
 
 /** Whether a section has everything it needs — drives the sidebar progress. */

@@ -66,9 +66,101 @@ export type NewEvidence = {
   caseDocumentId?: string | null;
 };
 
+/**
+ * One filing the scrutiny officer sent back for correction — a row in the "Returned from
+ * scrutiny" tab. The id is what a "Fix defects" link navigates by (the case id against the
+ * backend). The list carries only what the row shows; the defects themselves are read on
+ * the correction screen.
+ */
+export type ReturnedFiling = {
+  id: string;
+  /** The filing number, when the case has one. */
+  filingNumber: string;
+  /** "A vs B" — the cause title. */
+  parties: string;
+  /** Short case-type label for the column, e.g. "S138 of NIA". */
+  caseType: string;
+  /** How many items the officer flagged, for the Defects chip. */
+  defectCount: number;
+};
+
+/** What a scrutiny send-back flagged, as the filing side corrects it. */
+export type CorrectionDefectKind = "field" | "document" | "section" | "oath";
+
+/** One flagged item the officer sent back. */
+export type CorrectionDefect = {
+  /** The flag id (backend) or a stable id (sandbox). */
+  id: string;
+  /**
+   * The backend target ref the flag points at — a field ref like `CHQ-1[0]`, or the
+   * document id for a document. Used to resolve the inline editor; empty in the sandbox.
+   */
+  ref: string;
+  kind: CorrectionDefectKind;
+  /** What was flagged, in human words (the officer's label). */
+  label: string;
+  /** The section it sits in. */
+  section: string;
+  /** A structured reason for a document ("Blurry / unreadable" …); `null` otherwise. */
+  reason: string | null;
+  /** The officer's note — the whole instruction. */
+  note: string;
+  /** The filer's answer so far — the explanation they gave — or `null` while unanswered. */
+  answer: string | null;
+};
+
+/** Where a submitted correction left the case. */
+export type CorrectionsSubmitResult = {
+  /** The case status after submitting — `PENDING_SIGN` when it goes on to be signed again. */
+  caseStatus: string;
+};
+
+/** The latest send-back on a case, grouped as the correction screen groups it. */
+export type Corrections = {
+  /** Whether the case is still open for correction. */
+  open: boolean;
+  /** The round this send-back was (2 for the first resubmission). */
+  round: number | null;
+  /** A registration send-back's single overall comment, when there are no field flags. */
+  comment: string;
+  /** Items the advocate fixes in the filing. */
+  flags: CorrectionDefect[];
+  /** Documents the advocate re-uploads. */
+  documentIssues: CorrectionDefect[];
+};
+
 export interface CaseFilingRepository {
   /** Open a cheque bounce draft; its id is the case id for the life of the filing. */
   startDraft(): Promise<{ caseId: string }>;
+
+  /**
+   * The signed-in filer's cases that scrutiny sent back for correction
+   * (`GET /cases/?status=PENDING_CORRECTION`), each with the number of items flagged.
+   * Feeds the "Returned from scrutiny" tab. Only cases the filer **created** are returned
+   * today (backend limit); a represent-only advocate's returns are not listed yet.
+   */
+  listReturnedFilings(): Promise<ReturnedFiling[]>;
+
+  /**
+   * What the latest send-back asks the filer to fix (`GET /cases/{id}/corrections/`), or
+   * `null` when no such case is accessible. The id is the row id from `listReturnedFilings`
+   * (the case id against the backend).
+   */
+  getCorrections(caseId: string): Promise<Corrections | null>;
+
+  /**
+   * Answer a flag without changing the filing — "keep as filed", with a note saying why
+   * (`POST /cases/{id}/corrections/{flagId}/explain/`). The court sees it as contested. The
+   * note is required.
+   */
+  explainFlag(caseId: string, flagId: string, note: string): Promise<void>;
+
+  /**
+   * Submit the answered corrections (`POST /cases/{id}/corrections/submit/`): the case goes
+   * on to be signed again. Needs at least one answered item, or it is refused. Returns where
+   * the case went.
+   */
+  submitCorrections(caseId: string): Promise<CorrectionsSubmitResult>;
 
   /** Attach a file to the case (creating the case, if this is its first save). */
   uploadDocument(
@@ -80,6 +172,12 @@ export interface CaseFilingRepository {
   ): Promise<UploadedCaseDocument>;
   /** Change a saved document's link or details; the file and its type never change. */
   updateDocument(caseDocumentId: string, patch: CaseDocumentPatch): Promise<void>;
+  /**
+   * Replace a flagged document's file with a new upload
+   * (`POST /case-documents/{id}/replace`). The backend records the re-upload against the
+   * flag on that document, so a correction resolves without any extra call.
+   */
+  replaceDocument(caseDocumentId: string, file: Blob, fileName: string): Promise<void>;
   /** Take a document off the case. */
   deleteDocument(caseDocumentId: string): Promise<void>;
 

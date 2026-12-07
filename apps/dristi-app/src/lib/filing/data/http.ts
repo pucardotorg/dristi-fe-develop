@@ -45,7 +45,7 @@
  * demo-server storage, and is not switched.
  */
 
-import { api, type ApiClient, type Page } from "@/lib/api";
+import { api, isApiError, type ApiClient, type Page } from "@/lib/api";
 
 import type { EvidenceType } from "../evidence";
 import {
@@ -73,7 +73,96 @@ import type {
   WitnessInput,
 } from "./cases-api";
 import { ADVOCATE_SEARCH_MIN_LENGTH } from "./cases-api";
-import type { CaseFilingRepository, FilingRepository } from "./repository";
+import type {
+  CaseFilingRepository,
+  CorrectionDefect,
+  CorrectionDefectKind,
+  Corrections,
+  CorrectionsSubmitResult,
+  FilingRepository,
+  ReturnedFiling,
+} from "./repository";
+import { CASE_TYPE } from "../options";
+
+/** `GET /cases` list row — only the fields the returned-filings list reads. */
+type CaseListRow = {
+  case_id?: unknown;
+  filing_number?: unknown;
+  party_title?: unknown;
+};
+/** `GET /cases/{id}/corrections/` — only the two arrays the defect count sums. */
+type CorrectionsCountBody = { flags?: unknown; document_issues?: unknown };
+
+/** One flagged item from `GET /cases/{id}/corrections/`. */
+type CorrectionItemBody = {
+  id?: unknown;
+  target_type?: unknown;
+  target_ref?: unknown;
+  target_label?: unknown;
+  section_id?: unknown;
+  reason_code?: unknown;
+  note?: unknown;
+  /** The filer's answer, when one has been given. */
+  response?: { note?: unknown } | null;
+};
+/** The corrections payload. */
+type CorrectionsBody = {
+  open?: unknown;
+  round?: unknown;
+  comment?: unknown;
+  flags?: unknown;
+  document_issues?: unknown;
+};
+
+/** The backend's `DocumentIssue` codes → the human label the correction view shows. */
+const REASON_LABEL: Record<string, string> = {
+  BLURRY_UNREADABLE: "Blurry / unreadable",
+  WRONG_DOCUMENT: "Wrong document",
+  PAGE_MISSING: "Page missing",
+  OTHER: "Other",
+};
+
+/** `FlagTarget` code → the screen's defect kind. */
+const DEFECT_KIND: Record<string, CorrectionDefectKind> = {
+  FIELD: "field",
+  DOCUMENT: "document",
+  SECTION: "section",
+  OATH: "oath",
+};
+
+function toCorrectionDefect(item: CorrectionItemBody): CorrectionDefect {
+  const code = typeof item.reason_code === "string" ? item.reason_code : "";
+  const answer =
+    item.response && typeof item.response.note === "string" ? item.response.note : null;
+  return {
+    id: typeof item.id === "string" ? item.id : "",
+    ref: typeof item.target_ref === "string" ? item.target_ref : "",
+    kind: DEFECT_KIND[String(item.target_type)] ?? "field",
+    label: typeof item.target_label === "string" ? item.target_label : "",
+    section: typeof item.section_id === "string" ? item.section_id : "",
+    reason: REASON_LABEL[code] ?? null,
+    note: typeof item.note === "string" ? item.note : "",
+    answer,
+  };
+}
+
+function toCorrectionList(value: unknown): CorrectionDefect[] {
+  return Array.isArray(value) ? (value as CorrectionItemBody[]).map(toCorrectionDefect) : [];
+}
+
+/** The number of items a send-back flagged, 0 when the corrections read is unavailable. */
+async function defectCountOf(client: ApiClient, caseId: string): Promise<number> {
+  try {
+    const body = await client.get<CorrectionsCountBody>(
+      `cases/${encodeURIComponent(caseId)}/corrections/`,
+    );
+    const flags = Array.isArray(body?.flags) ? body.flags.length : 0;
+    const docs = Array.isArray(body?.document_issues) ? body.document_issues.length : 0;
+    return flags + docs;
+  } catch {
+    return 0; // the row still shows; the count just reads 0 until the corrections load
+  }
+}
 
 export class HttpFilingRepository implements Partial<FilingRepository> {}
 
@@ -139,6 +228,70 @@ export function createCaseFilingApi(client: ApiClient = api) {
       });
       if (typeof body?.draft_session_id !== "string") throw unexpected("draft");
       return { caseId: body.draft_session_id };
+    },
+
+    /** The filer's cases scrutiny sent back, with the number of items flagged on each. */
+    async listReturnedFilings(): Promise<ReturnedFiling[]> {
+      const page = await client.get<Page<CaseListRow>>(
+        "cases?status=PENDING_CORRECTION&created_by=me",
+      );
+      const rows = Array.isArray(page?.results) ? page.results : [];
+      return Promise.all(
+        rows.map(async (row) => {
+          const id = typeof row.case_id === "string" ? row.case_id : "";
+          return {
+            id,
+            filingNumber: typeof row.filing_number === "string" ? row.filing_number : "",
+            parties: typeof row.party_title === "string" ? row.party_title : "",
+            // Only cheque-bounce filings exist today; map case_type when more do.
+            caseType: CASE_TYPE.label,
+            defectCount: id ? await defectCountOf(client, id) : 0,
+          };
+        }),
+      );
+    },
+
+    /** What the latest send-back asks the filer to fix; `null` when no such case is theirs. */
+    async getCorrections(caseId: string): Promise<Corrections | null> {
+      try {
+        const body = await client.get<CorrectionsBody>(
+          `cases/${encodeURIComponent(caseId)}/corrections/`,
+        );
+        return {
+          open: body?.open === true,
+          round: typeof body?.round === "number" ? body.round : null,
+          comment: typeof body?.comment === "string" ? body.comment : "",
+          flags: toCorrectionList(body?.flags),
+          documentIssues: toCorrectionList(body?.document_issues),
+        };
+      } catch (error) {
+        // No such case for this filer is a real answer, not a failure to retry.
+        if (isApiError(error) && error.kind === "http" && error.status === 404) return null;
+        throw error;
+      }
+    },
+
+    /** Keep a flag as filed, with a note why (the court sees it as contested). */
+    async explainFlag(caseId: string, flagId: string, note: string): Promise<void> {
+      await client.post(
+        `cases/${encodeURIComponent(caseId)}/corrections/${encodeURIComponent(flagId)}/explain/`,
+        { note },
+      );
+    },
+
+    /** Replace a flagged document's file; the backend records the re-upload against its flag. */
+    async replaceDocument(caseDocumentId: string, file: Blob, fileName: string): Promise<void> {
+      const form = new FormData();
+      form.append("file", file, fileName);
+      await client.post(`case-documents/${encodeURIComponent(caseDocumentId)}/replace`, form);
+    },
+
+    /** Submit the answered corrections; the case goes on to be signed again. */
+    async submitCorrections(caseId: string): Promise<CorrectionsSubmitResult> {
+      const body = await client.post<{ case_status?: unknown }>(
+        `cases/${encodeURIComponent(caseId)}/corrections/submit/`,
+      );
+      return { caseStatus: typeof body?.case_status === "string" ? body.case_status : "" };
     },
 
     /** Attach a file to the case (creating the case, if this is its first save). */

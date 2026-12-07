@@ -418,3 +418,141 @@ describe("isCaseNotYetSaved", () => {
     assert.equal(isCaseNotYetSaved(null), false);
   });
 });
+
+describe("listReturnedFilings", () => {
+  it("lists returned cases from the status filter, with their defect counts", async () => {
+    const { cases, calls } = setup((call) => {
+      if (call.url.includes("/corrections")) {
+        return Response.json({ flags: [{}, {}], document_issues: [{}] });
+      }
+      return Response.json({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [{ case_id: "c-1", filing_number: "F/1", party_title: "A vs B" }],
+      });
+    });
+    const rows = await cases.listReturnedFilings();
+    assert.deepEqual(rows, [
+      {
+        id: "c-1",
+        filingNumber: "F/1",
+        parties: "A vs B",
+        caseType: "S138 of NIA",
+        defectCount: 3,
+      },
+    ]);
+    // The list call carried the PENDING_CORRECTION status filter.
+    assert.ok(calls[0].url.includes("status=PENDING_CORRECTION"));
+  });
+
+  it("shows the row with count 0 when the corrections read fails", async () => {
+    const { cases } = setup((call) => {
+      if (call.url.includes("/corrections")) return new Response("nope", { status: 500 });
+      return Response.json({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [{ case_id: "c-2", filing_number: "F/2", party_title: "C vs D" }],
+      });
+    });
+    const rows = await cases.listReturnedFilings();
+    assert.equal(rows[0]?.defectCount, 0);
+  });
+});
+
+describe("getCorrections", () => {
+  it("maps flagged fields and document issues, with reason codes as labels", async () => {
+    const { cases } = setup(() =>
+      Response.json({
+        open: true,
+        mode: "MARKED",
+        round: 2,
+        comment: "",
+        flags: [
+          {
+            id: "f1",
+            target_type: "FIELD",
+            target_ref: "CHQ-1[0]",
+            target_label: "Cheque date",
+            section_id: "CHQ",
+            reason_code: "",
+            note: "Wrong date",
+          },
+        ],
+        document_issues: [
+          {
+            id: "f2",
+            target_type: "DOCUMENT",
+            target_ref: "doc-9",
+            target_label: "Cheque scan",
+            section_id: "DCM",
+            reason_code: "BLURRY_UNREADABLE",
+            note: "",
+          },
+        ],
+      }),
+    );
+    const c = await cases.getCorrections("c-1");
+    assert.ok(c);
+    assert.equal(c.open, true);
+    assert.equal(c.round, 2);
+    assert.deepEqual(c.flags, [
+      {
+        id: "f1",
+        ref: "CHQ-1[0]",
+        kind: "field",
+        label: "Cheque date",
+        section: "CHQ",
+        reason: null,
+        note: "Wrong date",
+        answer: null,
+      },
+    ]);
+    assert.deepEqual(c.documentIssues, [
+      {
+        id: "f2",
+        ref: "doc-9",
+        kind: "document",
+        label: "Cheque scan",
+        section: "DCM",
+        reason: "Blurry / unreadable",
+        note: "",
+        answer: null,
+      },
+    ]);
+  });
+
+  it("answers null (not found), not an error, on a 404", async () => {
+    const { cases } = setup(() => new Response("no", { status: 404 }));
+    assert.equal(await cases.getCorrections("nope"), null);
+  });
+});
+
+describe("explainFlag / submitCorrections", () => {
+  it("posts the explanation note to the flag's explain endpoint", async () => {
+    const { cases, calls } = setup(() => Response.json({}));
+    await cases.explainFlag("c-1", "flag-9", "the date is right");
+    assert.equal(calls[0].method, "POST");
+    assert.ok(calls[0].url.includes("/corrections/flag-9/explain"));
+    assert.deepEqual(calls[0].body, { note: "the date is right" });
+  });
+
+  it("submits the corrections and returns where the case went", async () => {
+    const { cases, calls } = setup(() =>
+      Response.json({ case_status: "PENDING_SIGN", workflow_version: 3 }),
+    );
+    const result = await cases.submitCorrections("c-1");
+    assert.ok(calls[0].url.includes("/corrections/submit"));
+    assert.deepEqual(result, { caseStatus: "PENDING_SIGN" });
+  });
+});
+
+describe("replaceDocument", () => {
+  it("posts the new file to the document's replace endpoint", async () => {
+    const { cases, calls } = setup(() => Response.json({ case_document_id: "doc-1" }));
+    await cases.replaceDocument("doc-1", new Blob(["x"]), "new.pdf");
+    assert.equal(calls[0].method, "POST");
+    assert.ok(calls[0].url.includes("/case-documents/doc-1/replace"));
+  });
+});

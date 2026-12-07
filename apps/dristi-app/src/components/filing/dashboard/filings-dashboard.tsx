@@ -10,7 +10,7 @@ import {
   pendingPaymentRows,
   pendingSignatureRows,
   registeredRows,
-  returnedRows,
+  returnedFilingRows,
   scrutinyRows,
   type QueueRow,
   type QueueTab,
@@ -18,7 +18,7 @@ import {
 import { firstNameOf, useProfile } from "@/lib/filing/profile";
 import { useMounted } from "@/lib/filing/store";
 import { useDrafts } from "@/lib/filing/use-drafts";
-import { useTasks } from "@/lib/tasks/store";
+import { useReturnedFilings } from "@/lib/filing/use-returned-filings";
 import { ConfirmDialog } from "@/components/filing/confirm-dialog";
 
 import { BatchFilingDialog } from "./batch-filing-dialog";
@@ -75,8 +75,8 @@ function useLatestBatch(): { batch: BulkBatch | null; needAction: number } {
  * Two decisions shape this screen. The entry points sit above the fold and are the only
  * place a new filing starts; below them, one work queue answers "where has everything I
  * filed got to", with the status carried by the tab rather than repeated on every row.
- * Nothing here holds its own data: drafts, cases and returned-defect tasks all come from
- * the stores that already own them.
+ * Nothing here holds its own data: drafts come from the filing store, returned-from-scrutiny
+ * filings from the filing repository, and scrutiny/registered rows from the cases fixtures.
  */
 export function FilingsDashboard() {
   const t = useTranslations();
@@ -86,7 +86,8 @@ export function FilingsDashboard() {
   const mounted = useMounted();
   const { profile } = useProfile();
   const { ready, error, notConnected, readAt, drafts, discard, reload } = useDrafts();
-  const { tasks, cases: taskCases } = useTasks();
+  // The "Returned from scrutiny" tab, from the filing repository (not the tasks store).
+  const { returnedFilings } = useReturnedFilings();
   // The drafts awaiting a discard confirmation — one from a row's bin, several from
   // the selection. Empty means the dialog is closed.
   const [confirmIds, setConfirmIds] = React.useState<string[]>([]);
@@ -104,10 +105,10 @@ export function FilingsDashboard() {
       pendingSignature: pendingSignatureRows(drafts, profile),
       pendingPayment: pendingPaymentRows(drafts, profile, courtFees),
       scrutiny: scrutinyRows(today),
-      returned: returnedRows(tasks, taskCases),
+      returned: returnedFilingRows(returnedFilings),
       registered: registeredRows(today),
     }),
-    [drafts, profile, courtFees, tasks, taskCases, today],
+    [drafts, profile, courtFees, returnedFilings, today],
   );
 
   return (
@@ -137,9 +138,9 @@ export function FilingsDashboard() {
         <BulkImportCard batch={latestBatch} needAction={needAction} />
       </div>
 
-      {/* Gated on the drafts read only. Cases are a static import and the tasks store
-          fills the "returned" tab whenever it finishes; waiting for all three would blank
-          the whole table because one tab is not ready yet. */}
+      {/* Gated on the drafts read only. Cases are a static import and the returned-filings
+          hook fills the "returned" tab whenever it finishes; waiting for all three would
+          blank the whole table because one tab is not ready yet. */}
       <FilingsQueue
         data={data}
         ready={showData}

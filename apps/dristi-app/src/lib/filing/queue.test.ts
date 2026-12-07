@@ -14,6 +14,7 @@ import {
   pendingPaymentRows,
   pendingSignatureRows,
   registeredRows,
+  returnedFilingRows,
   scrutinyRows,
   sortOptionFor,
   TAB_LAYOUT,
@@ -387,5 +388,39 @@ describe("filters and paging", () => {
     assert.deepEqual(pageWindow(1, 5), [1, 2, 3, 4, 5]);
     assert.deepEqual(pageWindow(5, 16), [1, "gap", 4, 5, 6, "gap", 16]);
     assert.deepEqual(pageWindow(1, 16), [1, 2, "gap", 16]);
+  });
+});
+
+describe("returnedFilingRows", () => {
+  it("builds a row per returned filing, with the defect count as the chip", () => {
+    const rows = returnedFilingRows([
+      {
+        id: "c-1",
+        filingNumber: "F/AHM/1",
+        parties: "A vs B",
+        caseType: "S138 of NIA",
+        defectCount: 3,
+      },
+    ]);
+    assert.equal(rows.length, 1);
+    const row = rows[0]!;
+    assert.equal(row.id, "c-1");
+    assert.equal(row.ref, "F/AHM/1");
+    assert.equal(row.parties, "A vs B");
+    assert.equal(row.count, 3);
+    assert.equal(row.info.lead, "3");
+    assert.equal(row.info.tone, "danger");
+    assert.equal(row.caseType, "S138 of NIA");
+    // "Fix defects" navigates by the row id (the case id against the backend).
+    assert.equal(row.action.label, "Fix defects");
+    assert.ok(row.action.href.includes("c-1"));
+  });
+
+  it("falls back to the filing number, then the id, when parties are missing", () => {
+    const rows = returnedFilingRows([
+      { id: "c-2", filingNumber: "", parties: "", caseType: "S138 of NIA", defectCount: 0 },
+    ]);
+    assert.equal(rows[0]?.parties, "c-2");
+    assert.equal(rows[0]?.ref, "C-2");
   });
 });

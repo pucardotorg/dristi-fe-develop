@@ -95,7 +95,7 @@ import { FILINGS_HOME, neighbours } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { useTasks } from "@/lib/tasks/store";
 import { refile } from "@/lib/tasks/transitions";
-import type { Signatory } from "@/lib/filing/types";
+import type { SignInstrument, Signatory } from "@/lib/filing/types";
 import { IS_SANDBOX } from "@/lib/data/source";
 import { cn } from "@/lib/utils";
 import {
@@ -498,6 +498,7 @@ export function SignSection() {
     state: packageState,
     clear: clearPackage,
     adopt: adoptPackage,
+    refresh: refreshPackage,
   } = useSigningPackage(caseEsign ? draft.caseId : undefined);
   /*
    * Locked in the steps menu until the filing is complete; reached anyway (a bookmark, a
@@ -510,6 +511,23 @@ export function SignSection() {
   React.useEffect(() => {
     if (lockedHere) router.replace(hrefFor("preview"));
   }, [lockedHere, router, hrefFor]);
+  /*
+   * What made a signature the package newly shows. Aadhaar comes back through C-DAC and a
+   * fresh page; a DSC signs inside the window, which says so here before the package is
+   * read again (`afterSignature`). The effect below takes the note once that package shows
+   * a new signature. If the read fails, or shows none, the note is dropped here, so it can't
+   * label a signature noticed later.
+   */
+  const signedOnPage = React.useRef<SignInstrument | null>(null);
+  const afterSignature = React.useCallback(
+    async (instrument: SignInstrument) => {
+      signedOnPage.current = instrument;
+      const pkg = await refreshPackage();
+      const showsNewSignature = !!pkg && signedSlots(draft, pkg).some((slot) => !sign.signed[slot]);
+      if (!showsNewSignature) signedOnPage.current = null;
+    },
+    [refreshPackage, draft, sign.signed],
+  );
   const signingPackage = packageState.status === "ready" ? packageState.pkg : null;
   const newlySignedKey = (signingPackage ? signedSlots(draft, signingPackage) : [])
     .filter((slot) => !sign.signed[slot])
@@ -520,6 +538,8 @@ export function SignSection() {
   React.useEffect(() => {
     if (!newlySignedKey && !voidedKey) return;
     const at = new Date().toISOString();
+    const instrument = signedOnPage.current ?? "aadhaar";
+    signedOnPage.current = null;
     update((d) => {
       for (const slot of voidedKey ? voidedKey.split(" ") : []) delete d.sign.signed[slot];
       if (newlySignedKey) {
@@ -527,7 +547,7 @@ export function SignSection() {
         d.sign.mode = "digital";
         d.sign.requestedAt ??= at;
         for (const slot of newlySignedKey.split(" ")) {
-          d.sign.signed[slot] ??= { at, with: "aadhaar" };
+          d.sign.signed[slot] ??= { at, with: instrument };
         }
       } else if (Object.keys(d.sign.signed).length === 0) {
         d.sign.requestedAt = null;
@@ -1480,6 +1500,7 @@ export function SignSection() {
         justSigned={returnOutcome ? "aadhaar" : undefined}
         esignOutcome={esignOutcome ?? undefined}
         onCommit={commitToSigning}
+        onSigned={afterSignature}
       />
 
       {/* ── Choose process & address ── */}

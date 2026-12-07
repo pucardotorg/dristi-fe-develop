@@ -4,7 +4,7 @@ import { REGISTER_TABLE_ONLY } from "@/components/cases/register-layout";
 import { cn } from "@/lib/utils";
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { CaseLink as Link, useCaseReader } from "@/components/cases/case-reader";
-import { ArchiveIcon } from "lucide-react";
+import { ArchiveIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import { notify } from "@/components/feedback";
 
 import { CaseHearingsDialog } from "@/components/cases/case-hearings-dialog";
@@ -15,6 +15,10 @@ import {
   TaskNote,
 } from "@/components/cases/case-overview-card";
 import { CaseAdvocates } from "@/components/cases/case-advocates";
+import { Identifier } from "@/components/chrome/identifier";
+import { useProfile } from "@/components/shell/profile";
+import { canSeeAccessCode, maskAccessCode } from "@/lib/cases/access-code";
+import { viewerAccess } from "@/lib/cases/viewer";
 import { CaseNumberLine, CaseStageBadges } from "@/components/cases/case-header-parts";
 import { CaseStage } from "@/components/cases/case-identity";
 import { caseNumberHistory, secondaryStageLabel, secondaryStages } from "@/lib/cases/header";
@@ -183,13 +187,20 @@ function BlockHeader({
  * right, ruled off from each other (owner, Sept 21). Wider (`DETAILS_WIDE`)
  * each fact is a card of its own, label over value, in equal columns: one
  * strip parted by hairlines never looked evenly divided, since the facts are
- * shorter than their columns (owner, Dec 7).
+ * shorter than their columns (owner, Dec 7). A column is never narrower than
+ * 10rem: five facts (a disposed case with its access code) at 1024px with the
+ * side menu open cut names short, so the fifth wraps to a second row instead.
  *
  * A case with no parties yet is titled by its number, so the number and its
  * history read here instead of under a party name.
  */
 function CaseDetailsStrip({ record }: { record: CaseRecord }) {
   const t = useTranslations();
+  const reader = useCaseReader();
+  const { profileRole } = useProfile();
+  const showAccessCode =
+    !!record.accessCode &&
+    canSeeAccessCode({ reader, profile: profileRole, access: viewerAccess(record).kind });
   const hasParties = record.parties.complainant.length > 0 && record.parties.accused.length > 0;
   const complainantCounsel = counselFor(record, "complainant");
   const accusedCounsel = counselFor(record, "accused");
@@ -202,7 +213,7 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
       <h2 id={CASE_DETAILS_HEADING} className="sr-only">
         {t("caseOverview_caseDetails")}
       </h2>
-      <dl className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:grid md:pointer-fine:grid-flow-col md:pointer-fine:auto-cols-fr md:pointer-fine:gap-4 md:pointer-fine:divide-y-0 lg:grid lg:grid-flow-col lg:auto-cols-fr lg:gap-4 lg:divide-y-0">
+      <dl className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:grid md:pointer-fine:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] md:pointer-fine:gap-4 md:pointer-fine:divide-y-0 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] lg:gap-4 lg:divide-y-0">
         {hasParties ? null : (
           <DetailsFact label={t("caseHeader_caseNumber")}>
             <CaseNumberLine
@@ -246,8 +257,55 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
             </span>
           )}
         </DetailsFact>
+        {/* Beside the advocates (lead designer, Dec 7): the code someone needs to
+            join the case, for the people who can bring them in. */}
+        {showAccessCode && record.accessCode ? (
+          <DetailsFact label={t("caseOverview_accessCode")}>
+            <AccessCodeValue code={record.accessCode} />
+          </DetailsFact>
+        ) : null}
       </dl>
     </section>
+  );
+}
+
+/**
+ * The access code, hidden until asked for (lead designer, Dec 7). Shown, it is
+ * an identifier like the case number: clicking it copies it. The eye is a
+ * toggle, so its name stays put and `aria-pressed` says which way it is. Its
+ * 32px button keeps the row's height (`-my-1`), lines its glyph up with the
+ * row's right edge (`-mr-2`) and reaches 40px to the touch through its
+ * `after:` inset (DS touch targets).
+ */
+function AccessCodeValue({ code }: { code: string }) {
+  const t = useTranslations();
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="inline-flex items-center gap-1">
+      {shown ? (
+        <Identifier value={code} label={t("caseOverview_theAccessCode")} />
+      ) : (
+        <span className="font-mono tabular-nums">
+          <span aria-hidden>{maskAccessCode(code)}</span>
+          <span className="sr-only">{t("caseOverview_accessCodeHidden")}</span>
+        </span>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={t("caseOverview_showTheAccessCode")}
+        aria-pressed={shown}
+        onClick={() => setShown((value) => !value)}
+        className="relative -my-1 -mr-2 text-muted-foreground after:absolute after:-inset-1"
+      >
+        {shown ? (
+          <EyeOffIcon aria-hidden className="size-4" />
+        ) : (
+          <EyeIcon aria-hidden className="size-4" />
+        )}
+      </Button>
+    </span>
   );
 }
 

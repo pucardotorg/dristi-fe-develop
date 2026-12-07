@@ -119,7 +119,13 @@ function RequestForm({ kind, onSent, onDone }: RequestFormProps) {
 
       <Field data-invalid={missingReason}>
         <FieldLabel>{t("courtSettingsRequestDialog_reason")}</FieldLabel>
-        <Textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
+        {/* Taller than "What should change": the reason is the longer answer (owner,
+            2026-12-07). The textarea sizes to its content, so `rows` would not hold it. */}
+        <Textarea
+          className="min-h-28"
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
         {missingReason ? (
           <FieldError>{t("courtSettingsRequestDialog_giveAReason")}</FieldError>
         ) : null}

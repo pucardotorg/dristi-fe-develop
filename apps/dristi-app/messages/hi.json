@@ -6801,5 +6801,8 @@
   "esignSandbox_description": "यह C-DAC के आधार ओटीपी पेज की जगह है। कोई ओटीपी नहीं भेजा जाता और किसी चीज़ पर हस्ताक्षर नहीं होते। परिणाम चुनें।",
   "esignSandbox_signSuccessfully": "सफलतापूर्वक हस्ताक्षर करें",
   "esignSandbox_failTheSignature": "हस्ताक्षर विफल करें",
-  "esignSandbox_couldNotReport": "परिणाम दर्ज नहीं हो सका। फिर से प्रयास करें।"
+  "esignSandbox_couldNotReport": "परिणाम दर्ज नहीं हो सका। फिर से प्रयास करें।",
+  "sessionEndedDialog_title": "आपका सत्र समाप्त हो गया है",
+  "sessionEndedDialog_description": "इस पेज से आगे बढ़ने के लिए फिर से साइन इन करें।",
+  "sessionEndedDialog_signInAgain": "फिर से साइन इन करें"
 }

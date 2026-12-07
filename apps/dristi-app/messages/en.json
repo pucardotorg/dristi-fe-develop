@@ -6801,5 +6801,8 @@
   "esignSandbox_description": "This stands in for C-DAC's Aadhaar OTP page. No OTP is sent and nothing is signed. Choose the result.",
   "esignSandbox_signSuccessfully": "Sign successfully",
   "esignSandbox_failTheSignature": "Fail the signature",
-  "esignSandbox_couldNotReport": "The result couldn't be recorded. Try again."
+  "esignSandbox_couldNotReport": "The result couldn't be recorded. Try again.",
+  "sessionEndedDialog_title": "Your session has ended",
+  "sessionEndedDialog_description": "Sign in again to carry on from this page.",
+  "sessionEndedDialog_signInAgain": "Sign in again"
 }

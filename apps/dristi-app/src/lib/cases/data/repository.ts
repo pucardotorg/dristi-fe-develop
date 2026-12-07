@@ -8,7 +8,7 @@
  */
 
 import type { CaseTypeCode } from "../case-type";
-import type { CaseRecord } from "../types";
+import type { CaseFileDocument, CaseRecord } from "../types";
 
 export interface CasesRepository {
   /** Cases the signed-in advocate's office handles. */
@@ -17,6 +17,12 @@ export interface CasesRepository {
   listPartyCases(): Promise<CaseRecord[]>;
   /** "Today" as a date (YYYY-MM-DD). The sandbox pins it so its due dates read right. */
   today(): Promise<string>;
+  /**
+   * Every document in a case's case file, in the order each came into the case, with the
+   * documents each order is linked to. The case file's format (section order, numbering)
+   * is not data: `lib/cases/case-file-format.ts` sets it per state.
+   */
+  getCaseFile(caseId: string): Promise<CaseFileDocument[]>;
   /**
    * The case type of each case number given, for screens whose own records do not carry
    * it (court lists, People, Join a case). A number it does not know is left out, which

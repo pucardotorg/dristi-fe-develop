@@ -517,18 +517,7 @@ export function SignSection() {
     const instrument = signedOnPage.current ?? "aadhaar";
     signedOnPage.current = null;
     update((d) => {
-      applySigningPackage(d, signingPackage, at);
-      for (const slot of voidedKey ? voidedKey.split(" ") : []) delete d.sign.signed[slot];
-      if (newlySignedKey) {
-        // Signatures exist, so the complaint is out for e-signature, whoever sent it.
-        d.sign.mode = "digital";
-        d.sign.requestedAt ??= at;
-        for (const slot of newlySignedKey.split(" ")) {
-          d.sign.signed[slot] ??= { at, with: instrument };
-        }
-      } else if (Object.keys(d.sign.signed).length === 0) {
-        d.sign.requestedAt = null;
-      }
+      applySigningPackage(d, signingPackage, at, instrument);
     });
   }, [signingPackage, newlySignedKey, voidedKey, update]);
 

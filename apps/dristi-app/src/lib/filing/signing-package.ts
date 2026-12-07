@@ -18,6 +18,7 @@ import type {
   FilingDraft,
   PackagePlaceholder,
   PackageSignatory,
+  SignInstrument,
   SigningPackage,
   UserProfile,
 } from "./types";
@@ -181,12 +182,19 @@ export function voidedSlots(draft: FilingDraft, pkg: SigningPackage): string[] {
 }
 
 /**
- * Bring the draft's Aadhaar marks in line with the package, the record of them: slots the
- * package says are signed are marked signed (made elsewhere: by another party, on another
- * device, or on the return from C-DAC), and marks the package no longer has are cleared.
- * `at` stamps a newly marked slot. Returns whether anything changed.
+ * Bring the draft's e-signature marks in line with the package, the record of them: slots
+ * the package says are signed are marked signed (made elsewhere: by another party, on
+ * another device, or on the return from C-DAC), and marks the package no longer has are
+ * cleared. `at` stamps a newly marked slot and `instrument` says how it was signed: a DSC
+ * signed in this window says so, and anything else is read as Aadhaar, the only other way
+ * the package is signed. Returns whether anything changed.
  */
-export function applySigningPackage(draft: FilingDraft, pkg: SigningPackage, at: string): boolean {
+export function applySigningPackage(
+  draft: FilingDraft,
+  pkg: SigningPackage,
+  at: string,
+  instrument: SignInstrument = "aadhaar",
+): boolean {
   const voided = voidedSlots(draft, pkg);
   const newlySigned = signedSlots(draft, pkg).filter((slot) => !draft.sign.signed[slot]);
   if (!voided.length && !newlySigned.length) return false;
@@ -195,7 +203,7 @@ export function applySigningPackage(draft: FilingDraft, pkg: SigningPackage, at:
     // Signatures exist, so the complaint is out for e-signature, whoever sent it.
     draft.sign.mode = "digital";
     draft.sign.requestedAt ??= at;
-    for (const slot of newlySigned) draft.sign.signed[slot] ??= { at, with: "aadhaar" };
+    for (const slot of newlySigned) draft.sign.signed[slot] ??= { at, with: instrument };
   } else if (Object.keys(draft.sign.signed).length === 0) {
     // A new round starts unsigned, and the question how to sign is asked again.
     draft.sign.requestedAt = null;

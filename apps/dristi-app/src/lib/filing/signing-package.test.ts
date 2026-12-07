@@ -194,6 +194,12 @@ describe("voidedSlots", () => {
 describe("applySigningPackage", () => {
   const at = "2026-12-07T10:00:00.000Z";
 
+  it("records how a signature made in this window was signed", () => {
+    const d = draft();
+    applySigningPackage(d, pkg(["p-asha"]), at, "dsc");
+    assert.deepEqual(d.sign.signed["sig-c-c1"], { at, with: "dsc" });
+  });
+
   it("marks the package's signatures on a draft that has none (another device)", () => {
     const d = draft();
     assert.equal(applySigningPackage(d, pkg(["p-asha"]), at), true);

@@ -44,12 +44,14 @@ const SHARE_ACCESS_ENABLED = true;
  */
 /**
  * On a tablet held upright the actions row is wide, and Make filings beside two
- * 40px icons stretched into a slab (owner, Sept 21). There the two icon actions
- * take their words and the three share the row. A phone keeps the icons (no
- * room); the desk layout keeps them too (the row is packed at the far end).
+ * 40px icons stretched into a slab (owner, Sept 21). There Download takes its
+ * word, at its own width: sharing the row with Make filings it stretched into
+ * a slab itself once Share access stopped sharing (owner, Dec 7). A phone keeps
+ * the icon (no room); the desk layout keeps it too (the row is packed at the
+ * far end).
  */
 const WORDED_ON_TABLET =
-  "sm:w-auto sm:flex-1 sm:gap-2 sm:px-4 " +
+  "sm:w-auto sm:gap-2 sm:px-4 " +
   "md:pointer-fine:w-10 md:pointer-fine:flex-none md:pointer-fine:px-0 " +
   "md:landscape:w-10 md:landscape:flex-none md:landscape:px-0";
 /** The primary's place in the row — Make filings' own, so Generate order lands there too. */

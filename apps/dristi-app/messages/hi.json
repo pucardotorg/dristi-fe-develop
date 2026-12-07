@@ -1360,6 +1360,7 @@
   "appSidebar_displayNameRoleLabelAccountMenu": "{displayName} · {roleLabel} · खाता मेनू",
   "appSidebar_everyTaskUploadDecisionSampleFiling": "हर कार्य, अपलोड, निर्णय, नमूना फाइलिंग और बल्क बैच रीसेट हो जाता है और सीड डेटा फिर से लोड होता है। अन्य खुले टैब भी फिर से लोड होते हैं।",
   "appSidebar_fileACase": "मामला दायर करें",
+  "appSidebar_hearings": "सुनवाइयाँ",
   "appSidebar_home": "होम",
   "appSidebar_joinACase": "मामले में शामिल हों",
   "appSidebar_joinACaseFromSummons": "समन से मामले में शामिल हों",

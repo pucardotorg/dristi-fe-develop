@@ -1360,6 +1360,7 @@
   "appSidebar_displayNameRoleLabelAccountMenu": "{displayName} · {roleLabel} · Account menu",
   "appSidebar_everyTaskUploadDecisionSampleFiling": "Every task, upload, decision, sample filing and bulk batch is reset and the seed data is loaded again. Other open tabs reload too.",
   "appSidebar_fileACase": "File a case",
+  "appSidebar_hearings": "Hearings",
   "appSidebar_home": "Home",
   "appSidebar_joinACase": "Join a case",
   "appSidebar_joinACaseFromSummons": "Join a Case from Summons",

@@ -43,6 +43,7 @@ const AREAS: { prefix: string; label: string; href?: string }[] = [
   },
   { prefix: "/people", label: "People", href: "/people" },
   { prefix: "/settings", label: "Settings" },
+  { prefix: "/hearings", label: "Hearings", href: "/hearings" },
   { prefix: "/advocate", label: "Home", href: "/advocate" },
   { prefix: "/home", label: "Home", href: "/home" },
 ];

@@ -3,9 +3,9 @@ import { describe, it } from "node:test";
 
 import { blankCheque, createBlankDraft } from "./blank";
 import type { CaseDocumentRead, CaseRead, ParticipantRead } from "./data/cases-api";
-import { applyCaseToDraft, type CaseReadContext } from "./draft-case-read";
+import { applyCaseToDraft, sectionOf, type CaseReadContext } from "./draft-case-read";
 import { chequeEvidenceInfo, returnMemoEvidenceInfo } from "./evidence";
-import type { ChequeDetails } from "./types";
+import type { ChequeDetails, FilingDraft, StepId } from "./types";
 
 const STANDARD = "<p>The standard affidavit.</p>";
 
@@ -126,6 +126,42 @@ describe("applyCaseToDraft", () => {
     applyCaseToDraft(draft, caseOf({ affidavit: STANDARD }), [], context);
     assert.equal(draft.affidavit, "");
     assert.equal(draft.affidavitProvided, false);
+  });
+
+  it("leaves the step being edited as typed, and still catches up the rest", () => {
+    const draft = createBlankDraft("case-1");
+    draft.caseId = "case-1";
+    draft.affidavit = "<p>Typed here, not saved yet.</p>";
+    applyCaseToDraft(draft, savedCase(), [scan("cd-1")], {
+      ...context,
+      sections: (step) => step !== "affidavit",
+    });
+    assert.equal(draft.affidavit, "<p>Typed here, not saved yet.</p>");
+    assert.equal(draft.cheques[0].amount, "50000");
+    // The checklist is always caught up.
+    const chequeSlot = draft.intake.cheques[0].slots.find((s) => s.docType === "cheque-front");
+    assert.equal(chequeSlot?.caseDocumentId, "cd-1");
+  });
+
+  it("catches up the step on screen only while it still matches the last read", () => {
+    const draft = createBlankDraft("case-1");
+    draft.caseId = "case-1";
+    applyCaseToDraft(draft, savedCase(), [], context);
+    const lastRead = sectionOf(draft, "cheque");
+    const untouched = (step: StepId, d: FilingDraft) => sectionOf(d, step) === lastRead;
+
+    // Changed in another browser, nothing typed here: the case's copy is taken.
+    const newer = savedCase();
+    newer.evidence[0].evidence_info = { ...newer.evidence[0].evidence_info, amount: 75000 };
+    const viewing = structuredClone(draft);
+    applyCaseToDraft(viewing, newer, [], { ...context, sections: untouched });
+    assert.equal(viewing.cheques[0].amount, "75000");
+
+    // Typed here since the last read: left as typed.
+    const typing = structuredClone(draft);
+    typing.cheques[0].amount = "60000";
+    applyCaseToDraft(typing, newer, [], { ...context, sections: untouched });
+    assert.equal(typing.cheques[0].amount, "60000");
   });
 
   it("changes nothing on a draft already current with an empty case", () => {

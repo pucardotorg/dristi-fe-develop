@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { blankComplainant, createBlankDraft } from "./blank";
 import { SandboxCaseFiling, memoryCaseStore } from "./data/indexeddb";
-import { CASE_FILE_PREFIX, caseFileRef, intakeFromCase } from "./intake-read";
+import { CASE_FILE_PREFIX, caseFileRef, intakeFromCase, rivalsInSlot } from "./intake-read";
 import { complainantBodies } from "./parties";
 import { findIntakeSlot } from "./selectors";
 import type { Intake } from "./types";
@@ -81,6 +81,8 @@ async function filedElsewhere() {
     party: party.participantId,
     holder: holder.participantId,
     noticeRow,
+    api,
+    caseId,
   };
 }
 
@@ -164,6 +166,103 @@ describe("intakeFromCase — the upload checklist from the case", () => {
     const { read, documents } = await filedElsewhere();
     const once = intakeFromCase(read, documents, freshIntake());
     assert.deepEqual(intakeFromCase(read, documents, once), once);
+  });
+});
+
+describe("intakeFromCase — the case wins", () => {
+  const ref = (id: string) => ({
+    id,
+    name: "mine.pdf",
+    size: 1,
+    type: "application/pdf",
+    ext: "PDF",
+  });
+
+  it("empties a slot whose document the case no longer has, and fills it from the case", async () => {
+    const { read, documents, ids } = await filedElsewhere();
+    const local = freshIntake();
+    // Replaced in another browser: this one still names the old copy.
+    Object.assign(slot(local, "c1f"), { file: ref("old"), caseDocumentId: "gone" });
+    const intake = intakeFromCase(read, documents, local);
+    assert.equal(slot(intake, "c1f").caseDocumentId, ids.cheque1);
+    assert.ok(slot(intake, "c1f").file?.id.startsWith(CASE_FILE_PREFIX));
+  });
+
+  it("keeps a file still uploading or that failed: it is not on the case yet", async () => {
+    const { read, documents } = await filedElsewhere();
+    const local = freshIntake();
+    Object.assign(slot(local, "sl"), { file: ref("uploading"), syncing: true });
+    assert.equal(slot(intakeFromCase(read, documents, local), "sl").file?.id, "uploading");
+  });
+
+  it("keeps a document saved while the case was being read", async () => {
+    const { read, documents } = await filedElsewhere();
+    const local = freshIntake();
+    Object.assign(slot(local, "sl"), { file: ref("new"), caseDocumentId: "saved-during-read" });
+    const intake = intakeFromCase(read, documents, local, { heldAtRead: new Set() });
+    assert.equal(slot(intake, "sl").caseDocumentId, "saved-during-read");
+  });
+
+  it("places a scan no row points at yet where there is one slot of its kind", async () => {
+    const api = sandbox();
+    const { caseId } = await api.startDraft();
+    const scan = await api.uploadDocument(caseId, pdf(), "cheque.pdf", "BOUNCED_CHEQUE");
+    const intake = intakeFromCase(
+      await api.getCase(caseId),
+      await api.listDocuments(caseId),
+      freshIntake(),
+    );
+    assert.equal(slot(intake, "c1f").caseDocumentId, scan.caseDocumentId);
+  });
+});
+
+describe("rivalsInSlot — one document per slot", () => {
+  type Filed = Awaited<ReturnType<typeof filedElsewhere>>;
+  type UploadArgs = Parameters<Filed["api"]["uploadDocument"]>;
+
+  /** The case filed elsewhere, then a second upload into one of its slots. */
+  async function withSecondUpload(type: UploadArgs[3], meta?: (filed: Filed) => UploadArgs[4]) {
+    const filed = await filedElsewhere();
+    const second = await filed.api.uploadDocument(
+      filed.caseId,
+      pdf(),
+      "again.pdf",
+      type,
+      meta?.(filed),
+    );
+    return {
+      ...filed,
+      read: await filed.api.getCase(filed.caseId),
+      documents: await filed.api.listDocuments(filed.caseId),
+      intake: intakeFromCase(filed.read, filed.documents, freshIntake()),
+      keep: second.caseDocumentId,
+    };
+  }
+
+  it("names the other copy linked to the same party, not their PoA holder's", async () => {
+    const { read, documents, intake, keep, ids } = await withSecondUpload(
+      "IDENTITY_PROOF",
+      (filed) => ({ caseParticipantId: filed.party }),
+    );
+    assert.deepEqual(rivalsInSlot(read, documents, intake, "p1id", keep), [ids.idProof]);
+  });
+
+  it("names a notice's other paper of the same kind", async () => {
+    const { read, documents, intake, keep, ids } = await withSecondUpload(
+      "PROOF_OF_DISPATCH",
+      (filed) => ({ caseEvidenceId: filed.noticeRow }),
+    );
+    assert.deepEqual(rivalsInSlot(read, documents, intake, "n1dp", keep), [ids.dispatch]);
+  });
+
+  it("names the scan a cheque's row points at, and never another cheque's", async () => {
+    const { read, documents, intake, keep, ids } = await withSecondUpload("BOUNCED_CHEQUE");
+    assert.deepEqual(rivalsInSlot(read, documents, intake, "c1f", keep), [ids.cheque1]);
+  });
+
+  it("names the other unlinked document where there is one slot of its kind", async () => {
+    const { read, documents, intake, keep, ids } = await withSecondUpload("PROOF_OF_TRANSACTION");
+    assert.deepEqual(rivalsInSlot(read, documents, intake, "sl", keep), [ids.ledger]);
   });
 });
 

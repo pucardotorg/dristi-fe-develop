@@ -25,6 +25,7 @@ the archived design repo's `feature/advocate-dashboard-home`) in two parts.
 | 2026-12-07 | The sandbox gets demo holidays. A weekly off day (Sunday) and a declared holiday look different.                                                         | Owner                 | Decided |
 | 2026-12-07 | Hearings takes the Calendar slot rather than adding a row, since it is the calendar's stand-in; litigants keep Calendar, as the board is the advocate's. | Implementation choice | Built   |
 | 2026-12-07 | No greeting on the Hearings page: it is a place to work, not a landing. The desktop title moves down to stay centred on the date box.                    | Implementation choice | Built   |
+| 2026-12-07 | Hearings rail icon is the calendar with a clock: the app already uses it for hearings; a gavel read as "court", a plain clock means waiting.             | Owner (my proposal)   | Built   |
 
 ## Verification and open work
 

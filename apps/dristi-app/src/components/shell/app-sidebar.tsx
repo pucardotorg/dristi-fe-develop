@@ -4,13 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  CalendarClockIcon,
   CalendarDaysIcon,
   CheckIcon,
   ChevronsUpDownIcon,
   FilePlusIcon,
   FileTextIcon,
   FolderClosedIcon,
-  GavelIcon,
   HouseIcon,
   ListChecksIcon,
   LogOutIcon,
@@ -146,7 +146,7 @@ const GO: NavItem[] = [
 const HEARINGS: NavItem = {
   id: "hearings",
   label: "appSidebar_hearings",
-  icon: GavelIcon,
+  icon: CalendarClockIcon,
   href: "/hearings",
 };
 

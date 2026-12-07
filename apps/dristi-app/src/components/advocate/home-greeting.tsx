@@ -63,7 +63,8 @@ export function HomeGreeting({
   actions,
 }: {
   locale: Locale;
-  firstName: string;
+  /** Greets by name on Home; left out on the Hearings page, which is not a landing. */
+  firstName?: string;
   /** The deployment's one court, named in the title; null where there are several. */
   court?: string | null;
   now: number;
@@ -258,9 +259,11 @@ export function HomeGreeting({
         <div className="flex max-w-full min-w-0 flex-col gap-1 lg:hidden">
           {/* The desktop's order: a quiet greeting, the title leading, then the
               date small beneath it. */}
-          <p className="text-body text-muted-foreground">
-            {fillCopy(greetingCopy(nowDate.getHours()), locale, { name: firstName })}
-          </p>
+          {firstName ? (
+            <p className="text-body text-muted-foreground">
+              {fillCopy(greetingCopy(nowDate.getHours()), locale, { name: firstName })}
+            </p>
+          ) : null}
           <h1 className="text-title font-semibold tracking-tight text-balance">{title}</h1>
           {/* The week strip's per-day dot carries its own text equivalent
               through the tooltip and the sr-only line below. */}
@@ -268,12 +271,19 @@ export function HomeGreeting({
         </div>
         {/* Below container 3xl, the title cannot share its line even
             with icon-only actions. Give it the row instead of squeezing it. */}
-        {/* ds-spacing-allow: 28px centres the 64px greeting on the 72px date box, which sits 24px under the column's top. */}
-        <div className="hidden min-w-0 grid-cols-1 items-end gap-4 lg:mt-7 lg:grid lg:pl-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-2">
+        <div
+          className={cn(
+            "hidden min-w-0 grid-cols-1 items-end gap-4 lg:grid lg:pl-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-2",
+            // ds-spacing-allow: 28px centres greeting + title (64px) on the 72px date box 24px below the column's top; 42px centres the title alone (36px).
+            firstName ? "lg:mt-7" : "lg:mt-10.5",
+          )}
+        >
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-body text-muted-foreground">
-              {fillCopy(greetingCopy(nowDate.getHours()), locale, { name: firstName })}
-            </p>
+            {firstName ? (
+              <p className="text-body text-muted-foreground">
+                {fillCopy(greetingCopy(nowDate.getHours()), locale, { name: firstName })}
+              </p>
+            ) : null}
             {/* ds-typography-allow: owner asked for the title a step under title-l (28px) so the actions keep its row beside the tasks panel. */}
             <h1 className="text-[1.75rem] leading-9 font-semibold tracking-tight text-balance">
               {title}

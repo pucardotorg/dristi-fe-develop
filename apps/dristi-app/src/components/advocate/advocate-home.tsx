@@ -166,7 +166,8 @@ function useStoredFilters(todayKey: string): [SlotFilter, (next: SlotFilter) => 
  */
 export function AdvocateHome(props: {
   locale: Locale;
-  profileFirstName: string;
+  /** Greets by name on Home; the Hearings page leaves it out. */
+  profileFirstName?: string;
   /** Which sittings and surfaces the board shows; the launch config unless a demo asks. */
   config?: AdvocateHomeConfig;
   /** Demo: the people filter as one menu (default) or a scope switch plus names. */
@@ -191,7 +192,7 @@ function HomeBody({
   filterVariant = "menu",
 }: {
   locale: Locale;
-  profileFirstName: string;
+  profileFirstName?: string;
   now: number;
   config?: AdvocateHomeConfig;
   filterVariant?: FilterVariant;

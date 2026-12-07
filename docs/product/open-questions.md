@@ -25,6 +25,16 @@ in orientation docs until PUCAR confirms them.
   backend case. A draft does not follow the filer to another device, and clearing the
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
+- E-filing payment that fails or stays pending: the PRD leaves failure, timeout and
+  reconciliation to engineering (`efiling.md` §19.4, §21). The front end uses these draft
+  rules until they are confirmed. Failed: nothing was paid; the bill returns with "The
+  payment did not go through. Nothing was paid; try again." and Pay works again. No reason
+  is shown, since no endpoint gives one. Pending: the draft keeps the attempt (reference,
+  amount, last checked), Pay stays closed so the fee cannot be taken twice, and the filer
+  can only check its status. Open: how long a payment may stay pending before the gateway
+  calls it failed; whether the filer can edit or delete the draft while it is pending;
+  whether the payment-pending notification (batch 17) also covers this case; and the
+  copy, which needs PM sign-off.
 
 ## Evidence still needed
 

@@ -23,7 +23,9 @@ Changes to the case page (`/cases/<id>`) from the owner and lead designer's meet
 - **Access code** beside the advocates, for the case's parties (litigant profile) and
   the advocates on its vakalatnama; not for office staff, the clerk profile or the
   court (`lib/cases/access-code.ts`). Hidden as six dots until the eye shows it; shown,
-  it copies like the case number. A case without a code shows no card.
+  it copies like the case number. A case without a code shows no card. The case peek
+  (Cases, Home) shows it too, under the two sides, for the same people
+  (`access-code-value.tsx`, shared by both).
 - **Linked records open in place.** "View order" opens the order over the tab the link
   is on (`?order=`); inside an application or hearing it swaps into the same window
   with "Back to the application/hearing". A hearing opened from a link shows alone and
@@ -47,6 +49,7 @@ Changes to the case page (`/cases/<id>`) from the owner and lead designer's meet
 | 2026-12-07 | Case History's event filter restyled as the register filter; it was not read as a filter. Copy unchanged.                                                                                          | Owner                                          | Built                             |
 | 2026-12-07 | Wide layouts show each case detail as its own card: one strip parted by hairlines never looked evenly divided.                                                                                     | Owner                                          | Built                             |
 | 2026-12-07 | Access code card beside the advocates, hidden until shown, copyable once shown, for parties and vakalatnama advocates only. Reason: the join flow already tells people parties can share the code. | Lead designer; copy-once-shown by owner        | Built                             |
+| 2026-12-07 | The access code also in the case peek, under the two sides, same people and same behaviour. Reason not recorded.                                                                                   | Lead designer                                  | Built                             |
 | 2026-12-07 | Download on upright tablets sized to its word; Make filings as wide as its menu on the desk, label and arrow kept centred as an action.                                                            | Owner (centring: recommended, not objected to) | Built                             |
 
 ## Changes and tradeoffs
@@ -61,6 +64,8 @@ Changes to the case page (`/cases/<id>`) from the owner and lead designer's meet
 - Five detail cards (a disposed case with its access code) at 1024px with the side
   menu open cut names short in one row, so cards wrap below 10rem; the fifth then
   sits alone on a second row.
+- The seeded task cases (`tw-*`) had no codes, so the peek showed none on most of
+  the cases Cases and Home open first; each now has a demo code from its id.
 - Copying while hidden was offered and not chosen: it needs a second button, unlike
   the case number.
 - Scroll anchoring is switched off on `<html>` while a case page is open: the browser
@@ -73,7 +78,10 @@ Changes to the case page (`/cases/<id>`) from the owner and lead designer's meet
   iPad Pro upright with touch could not be emulated (the browser fakes touch only under
   768px).
 - Access code checked as: advocate on the vakalatnama (shown), advocate with office
-  access (hidden), litigant (shown), clerk (hidden), court (hidden). The five-card
+  access (hidden), litigant (shown), clerk (hidden), court (hidden). In the peek:
+  the first ten cases on Cases (shown exactly where the viewer is on the
+  vakalatnama), six from Home, clerk (hidden), litigant (shown), at 1440 and 375px;
+  copying could not be tried there (the browser pane refuses the clipboard). The five-card
   wrap was checked by adding a card in the browser, not on a real case: no demo case
   is both disposed and on the viewer's vakalatnama.
 - Not checked: a case with no parties.

@@ -96,6 +96,12 @@ export function CaseHeaderActions({
   const court = useCaseReader() === "court";
   const courtSession = useCourtSession();
   const { court: courtId } = useCourt();
+  /* What Make filings opens, in its order: sizes the button on the desk. */
+  const filingLabels = [
+    t("caseHeaderActions_raiseApplication"),
+    t("caseHeaderActions_submitDocuments"),
+    ...(disposed ? [] : [t("caseHeaderActions_generateBailBond")]),
+  ];
 
   return (
     <TooltipProvider>
@@ -178,13 +184,31 @@ export function CaseHeaderActions({
                 type="button"
                 className="order-first flex-1 md:pointer-fine:order-none md:pointer-fine:flex-none md:landscape:order-none md:landscape:flex-none"
               >
-                {t("caseHeaderActions_makeFilings")}
-                <ChevronDownIcon data-icon="inline-end" aria-hidden />
+                {/* On the desk the button is as wide as its menu (owner, Dec 7):
+                    the menu's labels sit invisibly in the same cell, so the
+                    widest of them sizes it, in any language. `px-0.5` makes up
+                    the difference between the menu's padding and item padding
+                    (6 + 10 a side) and the button's (16 + 12). */}
+                <span className="grid">
+                  <span className="col-start-1 row-start-1 inline-flex items-center justify-center gap-1.5">
+                    {t("caseHeaderActions_makeFilings")}
+                    <ChevronDownIcon data-icon="inline-end" aria-hidden />
+                  </span>
+                  {filingLabels.map((label) => (
+                    <span
+                      key={label}
+                      aria-hidden
+                      className="invisible col-start-1 row-start-1 hidden px-0.5 font-normal md:pointer-fine:block md:landscape:block"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              className="w-max min-w-(--radix-dropdown-menu-trigger-width) whitespace-nowrap"
+              className="w-max min-w-(--radix-dropdown-menu-trigger-width) whitespace-nowrap md:pointer-fine:w-(--radix-dropdown-menu-trigger-width) md:landscape:w-(--radix-dropdown-menu-trigger-width)"
             >
               <DropdownMenuItem asChild>
                 <Link href={`/cases/${caseId}/filings/application`}>

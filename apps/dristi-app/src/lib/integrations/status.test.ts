@@ -4,9 +4,11 @@ import { test } from "node:test";
 import {
   byAttention,
   formatCheckedTime,
+  inTrouble,
   lastChecked,
   overallState,
   summarise,
+  workaroundFor,
   type IntegrationStatus,
 } from "./status";
 
@@ -38,4 +40,28 @@ test("the last check is the latest one, shown in IST", () => {
   assert.equal(lastChecked([]), undefined);
   assert.equal(formatCheckedTime(at("01:00")), "1:00 AM");
   assert.equal(formatCheckedTime("2026-11-24T19:30:00Z"), "1:00 AM");
+});
+
+test("the banner lists only services in trouble, worst first", () => {
+  assert.deepEqual(
+    inTrouble(LIST).map((item) => item.id),
+    ["email", "sms"],
+  );
+  assert.deepEqual(inTrouble(LIST.slice(0, 1)), []);
+});
+
+test("a workaround is named only while its route is working", () => {
+  const smsUp: IntegrationStatus[] = [
+    { id: "email", state: "down", checkedAt: at("01:00") },
+    { id: "sms", state: "operational", checkedAt: at("01:00") },
+  ];
+  assert.equal(workaroundFor("email", smsUp), "otp-by-sms");
+  assert.equal(workaroundFor("email", LIST), undefined, "SMS is degraded, so not offered");
+  assert.equal(
+    workaroundFor("sms", [{ id: "email", state: "operational", checkedAt: at("01:00") }]),
+    "otp-by-email",
+  );
+  assert.equal(workaroundFor("e-sign", []), "sign-on-paper");
+  assert.equal(workaroundFor("e-payment", smsUp), undefined);
+  assert.equal(workaroundFor("icops", smsUp), undefined);
 });

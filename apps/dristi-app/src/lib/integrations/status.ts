@@ -32,6 +32,40 @@ export function byAttention(list: readonly IntegrationStatus[]): IntegrationStat
   return [...list].sort((a, b) => ATTENTION[a.state] - ATTENTION[b.state]);
 }
 
+/** The services that are down or degraded, problems first: one banner line each. */
+export function inTrouble(list: readonly IntegrationStatus[]): IntegrationStatus[] {
+  return byAttention(list).filter((item) => item.state !== "operational");
+}
+
+/** Another route to the same job while a service has trouble. */
+export type IntegrationWorkaround = "otp-by-sms" | "otp-by-email" | "sign-on-paper";
+
+/**
+ * What someone can do instead, only where the app already offers that route (owner,
+ * 2026-12-07, option B). Login OTP goes out by email and SMS, so one stands in for the
+ * other while it is working. Every signing window takes a paper-signed upload.
+ * e-Payment and iCoPS have no route in the app yet, so they name none
+ * (docs/product/open-questions.md).
+ */
+export function workaroundFor(
+  id: IntegrationId,
+  list: readonly IntegrationStatus[],
+): IntegrationWorkaround | undefined {
+  const working = (other: IntegrationId) =>
+    list.some((item) => item.id === other && item.state === "operational");
+  switch (id) {
+    case "email":
+      return working("sms") ? "otp-by-sms" : undefined;
+    case "sms":
+      return working("email") ? "otp-by-email" : undefined;
+    case "e-sign":
+      return "sign-on-paper";
+    case "e-payment":
+    case "icops":
+      return undefined;
+  }
+}
+
 export function summarise(list: readonly IntegrationStatus[]): StatusSummary {
   const count = (state: IntegrationState) => list.filter((item) => item.state === state).length;
   return {

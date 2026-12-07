@@ -16,11 +16,14 @@ import type { MessageKey } from "@/i18n/messages";
 import {
   byAttention,
   formatCheckedTime,
+  inTrouble,
   lastChecked,
   overallState,
   summarise,
+  workaroundFor,
   type IntegrationId,
   type IntegrationState,
+  type IntegrationWorkaround,
 } from "@/lib/integrations/status";
 import { useIntegrationStatus } from "@/lib/integrations/use-integration-status";
 import { cn } from "@/lib/utils";
@@ -40,6 +43,34 @@ const STATE: Record<
   operational: { label: "settingsIntegrations_operational", badge: "success", dot: "bg-success" },
   degraded: { label: "settingsIntegrations_degraded", badge: "warning", dot: "bg-warning" },
   down: { label: "settingsIntegrations_down", badge: "destructive", dot: "bg-destructive" },
+};
+
+type Trouble = Exclude<IntegrationState, "operational">;
+
+/* The banner's line for a service in trouble: its name and state, what stops working. */
+const TROUBLE_TITLE: Record<Trouble, MessageKey> = {
+  down: "settingsIntegrations_serviceDown",
+  degraded: "settingsIntegrations_serviceDegraded",
+};
+
+const EFFECT: Record<IntegrationId, Record<Trouble, MessageKey>> = {
+  email: { down: "settingsIntegrations_emailDown", degraded: "settingsIntegrations_emailDegraded" },
+  "e-payment": {
+    down: "settingsIntegrations_ePaymentDown",
+    degraded: "settingsIntegrations_ePaymentDegraded",
+  },
+  "e-sign": {
+    down: "settingsIntegrations_eSignDown",
+    degraded: "settingsIntegrations_eSignDegraded",
+  },
+  icops: { down: "settingsIntegrations_icopsDown", degraded: "settingsIntegrations_icopsDegraded" },
+  sms: { down: "settingsIntegrations_smsDown", degraded: "settingsIntegrations_smsDegraded" },
+};
+
+const WORKAROUND: Record<IntegrationWorkaround, MessageKey> = {
+  "otp-by-sms": "settingsIntegrations_useOtpBySms",
+  "otp-by-email": "settingsIntegrations_useOtpByEmail",
+  "sign-on-paper": "settingsIntegrations_signOnPaper",
 };
 
 /**
@@ -76,13 +107,8 @@ export function SettingsIntegrations() {
   const summary = summarise(list);
   const overall = overallState(summary);
   const checked = lastChecked(list);
-  const headline =
-    overall === "down"
-      ? t("settingsIntegrations_countDown", { count: summary.down })
-      : overall === "degraded"
-        ? t("settingsIntegrations_countDegraded", { count: summary.degraded })
-        : t("settingsIntegrations_allRunning");
-  const trouble = overall !== "operational";
+  const troubled = inTrouble(list);
+  const trouble = troubled.length > 0;
   return (
     <div className="flex flex-col gap-4">
       <SettingsCard
@@ -101,7 +127,7 @@ export function SettingsIntegrations() {
                 aria-hidden
                 className={cn("size-2 shrink-0 rounded-full", STATE[overall].dot)}
               />
-              {headline}
+              {t("settingsIntegrations_allRunning")}
             </span>
             <span className="text-caption text-muted-foreground">
               {t("settingsIntegrations_runningOfTotal", {
@@ -123,7 +149,9 @@ export function SettingsIntegrations() {
       </SettingsCard>
       {/* Only when something is wrong, under the list, with who to contact (Abhiram and
           owner, 2026-12-01, D4, moved below): quiet the rest of the time. It opens the Support page's
-          contact details, so the number lives in one place. */}
+          contact details, so the number lives in one place. Each service in trouble says
+          what stops working and, where the app has one, the other way to do it (owner,
+          2026-12-07, option B). */}
       {trouble ? (
         <Banner
           variant={overall === "down" ? "error" : "warning"}
@@ -134,7 +162,24 @@ export function SettingsIntegrations() {
             </Button>
           }
         >
-          <span className="font-medium">{headline}</span>
+          <ul className="flex flex-col gap-3">
+            {troubled.map((item) => {
+              // inTrouble leaves out operational services; the guard narrows the type.
+              if (item.state === "operational") return null;
+              const workaround = workaroundFor(item.id, list);
+              return (
+                <li key={item.id}>
+                  <p className="font-medium">
+                    {t(TROUBLE_TITLE[item.state], { service: t(SERVICE[item.id].name) })}
+                  </p>
+                  <p>
+                    {t(EFFECT[item.id][item.state])}
+                    {workaround ? ` ${t(WORKAROUND[workaround])}` : null}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
         </Banner>
       ) : null}
     </div>

@@ -2,7 +2,6 @@
 
 import { REGISTER_TABLE_ONLY } from "@/components/cases/register-layout";
 import { cn } from "@/lib/utils";
-import { useMidpointDividers } from "@/hooks/use-midpoint-dividers";
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { CaseLink as Link, useCaseReader } from "@/components/cases/case-reader";
 import { ArchiveIcon } from "lucide-react";
@@ -177,14 +176,14 @@ function BlockHeader({
  * so the header could shrink to the name and number and stay in view. Same
  * facts, same wording, nothing added.
  *
- * A strip, not a card (owner, Dec 2): the page's white fill without the cards'
- * lift, and no title, since every fact names itself and the whole page is the
- * case's details. The heading stays for screen readers, naming the region. On
- * the desk layout the facts share the strip's width in equal columns, parted
- * by hairlines midway between them (`DETAILS_DIVIDER`), with 8px between a
- * label and its value (owner, Dec 2); held upright
- * or on a phone each is a row, label left and value right, ruled off from the
- * next, as the header's row was (owner, Sept 21).
+ * The page's white fill without the cards' lift, and no title, since every
+ * fact names itself and the whole page is the case's details (owner, Dec 2).
+ * The heading stays for screen readers, naming the region. On a phone or an
+ * iPad mini upright the facts are rows in one card, label left and value
+ * right, ruled off from each other (owner, Sept 21). Wider (`DETAILS_WIDE`)
+ * each fact is a card of its own, label over value, in equal columns: one
+ * strip parted by hairlines never looked evenly divided, since the facts are
+ * shorter than their columns (owner, Dec 7).
  *
  * A case with no parties yet is titled by its number, so the number and its
  * history read here instead of under a party name.
@@ -194,20 +193,16 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
   const hasParties = record.parties.complainant.length > 0 && record.parties.accused.length > 0;
   const complainantCounsel = counselFor(record, "complainant");
   const accusedCounsel = counselFor(record, "accused");
-  const dividersRef = useMidpointDividers<HTMLDListElement>();
 
   return (
     <section
       aria-labelledby={CASE_DETAILS_HEADING}
-      className="min-w-0 rounded-xl bg-card px-6 py-2 md:pointer-fine:py-4 md:landscape:py-4"
+      className="min-w-0 rounded-xl bg-card px-6 py-2 md:pointer-fine:bg-transparent md:pointer-fine:p-0 lg:bg-transparent lg:p-0"
     >
       <h2 id={CASE_DETAILS_HEADING} className="sr-only">
         {t("caseOverview_caseDetails")}
       </h2>
-      <dl
-        ref={dividersRef}
-        className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:grid md:landscape:grid md:pointer-fine:grid-flow-col md:landscape:grid-flow-col md:pointer-fine:auto-cols-fr md:landscape:auto-cols-fr md:pointer-fine:divide-y-0 md:landscape:divide-y-0"
-      >
+      <dl className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:grid md:pointer-fine:grid-flow-col md:pointer-fine:auto-cols-fr md:pointer-fine:gap-4 md:pointer-fine:divide-y-0 lg:grid lg:grid-flow-col lg:auto-cols-fr lg:gap-4 lg:divide-y-0">
         {hasParties ? null : (
           <DetailsFact label={t("caseHeader_caseNumber")}>
             <CaseNumberLine
@@ -257,35 +252,23 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
 }
 
 /**
- * The hairline before every fact but the first, on the desk. The columns stay
- * equal, but each fact is left-aligned and shorter than its column, so a line
- * on the column edge hugged the fact after it and left a long tail before it:
- * equal by measure, lopsided to the eye. The line sits halfway between the end
- * of one fact and the start of the next (`useMidpointDividers`), and each fact
- * sits 8px further in, so the space reads as evenly divided at any width and
- * with three facts or four (owner, Dec 7). Until measured, on the column edge.
+ * Where each fact is a card of its own (`CaseDetailsStrip`): a mouse at `md`
+ * and up, and anything 1024px wide or more (iPad Pro upright, either iPad on
+ * its side, desktop). Narrower under a finger (phones, iPad mini upright)
+ * they stay rows. Tailwind has no "or", so each rule is written for both.
  */
-const DETAILS_DIVIDER =
-  "md:pointer-fine:relative md:landscape:relative " +
-  "md:pointer-fine:not-first:before:absolute md:landscape:not-first:before:absolute " +
-  "md:pointer-fine:not-first:before:inset-y-0 md:landscape:not-first:before:inset-y-0 " +
-  "md:pointer-fine:not-first:before:left-(--divider-x,0px) md:landscape:not-first:before:left-(--divider-x,0px) " +
-  "md:pointer-fine:not-first:before:border-l md:landscape:not-first:before:border-l " +
-  "md:pointer-fine:not-first:before:border-hairline md:landscape:not-first:before:border-hairline";
+const DETAILS_WIDE =
+  "md:pointer-fine:flex-col md:pointer-fine:items-stretch md:pointer-fine:justify-start md:pointer-fine:gap-2 md:pointer-fine:rounded-xl md:pointer-fine:bg-card md:pointer-fine:px-6 md:pointer-fine:py-4 " +
+  "lg:flex-col lg:items-stretch lg:justify-start lg:gap-2 lg:rounded-xl lg:bg-card lg:px-6 lg:py-4";
 
-/** One fact of the strip: label over value on the desk, beside it otherwise. */
+/** One fact: its own card, label over value, when wide; a row beside it otherwise. */
 function DetailsFact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        "flex min-w-0 items-center justify-between gap-4 py-2 md:pointer-fine:flex-col md:landscape:flex-col md:pointer-fine:items-stretch md:landscape:items-stretch md:pointer-fine:justify-start md:landscape:justify-start md:pointer-fine:gap-2 md:landscape:gap-2 md:pointer-fine:py-0 md:landscape:py-0 md:pointer-fine:pr-6 md:landscape:pr-6 md:pointer-fine:pl-8 md:landscape:pl-8 md:pointer-fine:first:pl-0 md:landscape:first:pl-0",
-        DETAILS_DIVIDER,
-      )}
-    >
+    <div className={cn("flex min-w-0 items-center justify-between gap-4 py-2", DETAILS_WIDE)}>
       <dt className="shrink-0 text-caption font-medium text-muted-foreground">{label}</dt>
       {/* min-h-6 keeps every value on one baseline; the counsel +N chip
           reaches its 40px target through its own `after:` inset. */}
-      <dd className="flex min-h-6 min-w-0 items-center justify-end gap-1 text-body-compact font-medium text-foreground md:pointer-fine:justify-start md:landscape:justify-start">
+      <dd className="flex min-h-6 min-w-0 items-center justify-end gap-1 text-body-compact font-medium text-foreground md:pointer-fine:justify-start lg:justify-start">
         {children}
       </dd>
     </div>

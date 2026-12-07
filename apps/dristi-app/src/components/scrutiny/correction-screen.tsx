@@ -52,7 +52,7 @@ import { useRoomInRem } from "@/hooks/use-min-width";
 import { cn } from "@/lib/utils";
 import { useFiling } from "@/lib/filing/store";
 import { intakeSlot, readTarget, writeTarget } from "@/lib/filing/targets";
-import type { StepId, StoredFileRef } from "@/lib/filing/types";
+import type { FilingDraft, StepId, StoredFileRef } from "@/lib/filing/types";
 import type { Ctx } from "@/lib/tasks/transitions";
 import { refile, resolveDefect } from "@/lib/tasks/transitions";
 import { useProfile } from "@/lib/filing/profile";
@@ -187,7 +187,30 @@ function focusTheAction(scope: HTMLElement): void {
   control?.focus({ preventScroll: true });
 }
 
-export function CorrectionScreen({ task, kase }: { task: Task; kase: Case }) {
+/** One defect's intended resolution, as the screen computes it before writing. */
+export type CorrectionChange = { n: number; resolution: Resolution | undefined };
+
+/**
+ * What the correction screen writes through against the backend (api mode). Absent in the
+ * sandbox, where the screen records resolutions on the task and refiles through the tasks
+ * store as before — so this prop is the only thing that switches the write path.
+ */
+export type CorrectionBackend = {
+  /** Persist the committed changes: edits saved to the case, keeps explained. */
+  commit(changes: CorrectionChange[], draft: FilingDraft): Promise<void>;
+  /** Submit the corrections; the case goes on to be signed again. */
+  submit(): Promise<void>;
+};
+
+export function CorrectionScreen({
+  task,
+  kase,
+  backend,
+}: {
+  task: Task;
+  kase: Case;
+  backend?: CorrectionBackend;
+}) {
   const tr = useTranslations();
   const courtText = useCourtText();
   const { court } = useCourt();
@@ -321,10 +344,16 @@ export function CorrectionScreen({ task, kase }: { task: Task; kase: Case }) {
    */
   const commit = React.useCallback(() => {
     if (pending.length === 0) return;
+    // Against the backend: edits are saved to the case and keeps explained; the case
+    // resolves the flags itself. In the sandbox: record the resolutions on the task.
+    if (backend) {
+      void backend.commit(pending, draft);
+      return;
+    }
     void act(task.id, (t, c: Ctx) =>
       pending.reduce((acc, ch) => resolveDefect(acc, c, ch.n, ch.resolution), t),
     );
-  }, [act, pending, task.id]);
+  }, [act, pending, task.id, backend, draft]);
 
   /* So a timer and a blur handler both reach the latest one without re-subscribing. */
   const commitRef = React.useRef(commit);
@@ -689,6 +718,17 @@ export function CorrectionScreen({ task, kase }: { task: Task; kase: Case }) {
   };
 
   const submit = async () => {
+    // Against the backend: submit the corrections and the case goes on to be signed again
+    // (the real signing is its own flow). In the sandbox: run the in-screen signing flow.
+    if (backend) {
+      try {
+        await backend.submit();
+        setSent(true);
+      } catch {
+        /* backend.submit reported the failure; stay on the screen to retry. */
+      }
+      return;
+    }
     if (signing) openSigning(signStart);
     else setConfirmSignOpen(true);
   };

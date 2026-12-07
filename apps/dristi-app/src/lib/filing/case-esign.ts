@@ -178,13 +178,13 @@ export type EsignFinish =
   | { kind: "pending"; draftId: string | null };
 
 /** The local draft for a case, if this browser holds one. */
-async function draftForCase(caseId: string): Promise<FilingDraft | null> {
+export async function draftForCase(caseId: string): Promise<FilingDraft | null> {
   if (!caseId) return null;
   const drafts = await getRepository().listDrafts();
   return drafts.find((d) => d.caseId === caseId) ?? null;
 }
 
-function wait(ms: number, signal: AbortSignal): Promise<void> {
+export function wait(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, ms);
     signal.addEventListener(

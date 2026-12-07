@@ -26,9 +26,12 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /**
  * The form to post to the provider, or `null` when the address cannot be trusted with a
  * signing request: it must be https (http only on this machine, for a local backend's mock
- * provider), or a path in this app (the sandbox's stand-in page).
+ * provider), or a path in this app (the sandbox's stand-in page). Payments post their
+ * gateway form through it too.
  */
-export function providerForm(request: SigningRequest): ProviderForm | null {
+export function providerForm(
+  request: Pick<SigningRequest, "url" | "method" | "fields">,
+): ProviderForm | null {
   const url = request.url.trim();
   if (url.startsWith("/") && !url.startsWith("//")) {
     return { action: url, method: request.method, entries: Object.entries(request.fields) };

@@ -181,14 +181,6 @@ export function voidedSlots(draft: FilingDraft, pkg: SigningPackage): string[] {
 }
 
 /**
- * Whether this draft's signatures are kept in a backend signing package: a backend case at
- * e-filing. A scrutiny correction and a filed draft are not.
- */
-export function signsOnBackend(draft: FilingDraft): boolean {
-  return !!draft.caseId && !draft.scrutinyReturn && draft.status !== "filed";
-}
-
-/**
  * Bring the draft's Aadhaar marks in line with the package, the record of them: slots the
  * package says are signed are marked signed (made elsewhere: by another party, on another
  * device, or on the return from C-DAC), and marks the package no longer has are cleared.

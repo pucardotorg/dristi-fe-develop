@@ -221,16 +221,6 @@ describe("applySigningPackage", () => {
   });
 });
 
-describe("signsOnBackend", () => {
-  it("is a backend case at e-filing only", () => {
-    const d = draft();
-    assert.equal(signsOnBackend(d), false, "no case yet");
-    d.caseId = "case-1";
-    assert.equal(signsOnBackend(d), true);
-    assert.equal(signsOnBackend({ ...d, status: "filed" }), false);
-  });
-});
-
 describe("leavingSignAsks", () => {
   it("asks once someone has signed", () => {
     assert.equal(leavingSignAsks({ anySigned: true, requested: true, backendCase: true }), true);

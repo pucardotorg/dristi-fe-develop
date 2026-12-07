@@ -479,9 +479,11 @@ export function SignSection() {
    * the return from C-DAC) show on arrival. A scrutiny correction stays the demo it is.
    */
   const caseEsign = signsOnBackend(draft);
-  const { state: packageState, clear: clearPackage } = useSigningPackage(
-    caseEsign ? draft.caseId : undefined,
-  );
+  const {
+    state: packageState,
+    clear: clearPackage,
+    adopt: adoptPackage,
+  } = useSigningPackage(caseEsign ? draft.caseId : undefined);
   const signingPackage = packageState.status === "ready" ? packageState.pkg : null;
   const newlySignedKey = (signingPackage ? signedSlots(draft, signingPackage) : [])
     .filter((slot) => !sign.signed[slot])

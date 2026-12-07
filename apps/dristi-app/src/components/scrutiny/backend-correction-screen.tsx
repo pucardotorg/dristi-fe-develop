@@ -40,7 +40,8 @@ type Loaded = {
 type Status = "loading" | "ready" | "not-found" | "error" | "not-connected";
 
 /**
- * Mount the existing rich correction screen against a real backend case (retrofit stage 3).
+ * Mount the correction screen against a real backend case — the "Returned from scrutiny"
+ * route in api mode.
  *
  * It reads the corrections, hydrates a draft from the case, and hands the screen the
  * `task`/`kase`/defects it expects plus a `backend` that writes through: edits saved to the

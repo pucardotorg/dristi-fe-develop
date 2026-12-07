@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 
-import { ReturnedCorrectionScreen } from "@/components/filing/returned-correction-screen";
+import { BackendCorrectionScreen } from "@/components/scrutiny/backend-correction-screen";
 
 export const metadata: Metadata = { title: "Returned from scrutiny" };
 
 /**
- * One returned filing's flagged items, read-only. The `caseId` is the row id the
- * "Returned from scrutiny" tab links by — the case id against the backend.
+ * One returned filing's correction screen, mounted against the backend case. The `caseId`
+ * is the row id the "Returned from scrutiny" tab links by — the case id against the backend.
  */
 export default async function ReturnedCorrectionPage({
   params,
@@ -14,5 +14,5 @@ export default async function ReturnedCorrectionPage({
   params: Promise<{ caseId: string }>;
 }) {
   const { caseId } = await params;
-  return <ReturnedCorrectionScreen caseId={decodeURIComponent(caseId)} />;
+  return <BackendCorrectionScreen caseId={decodeURIComponent(caseId)} />;
 }

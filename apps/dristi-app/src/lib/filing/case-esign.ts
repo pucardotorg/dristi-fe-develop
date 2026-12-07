@@ -140,9 +140,7 @@ export type EsignStart =
   /** Every box of theirs is already signed. */
   | { kind: "already-signed" }
   /** The backend's provider address could not be trusted with the form. */
-  | { kind: "bad-provider" }
-  /** The backend does not offer this way to sign right now (`GET /esign/methods`). */
-  | { kind: "method-not-offered" };
+  | { kind: "bad-provider" };
 
 /**
  * Open a signing attempt for the signed-in person's next box on this case, by the given

@@ -487,15 +487,19 @@ export function SignSection() {
   /*
    * What made a signature the package newly shows. Aadhaar comes back through C-DAC and a
    * fresh page; a DSC signs inside the window, which says so here before the package is
-   * read again (`afterSignature`).
+   * read again (`afterSignature`). The effect below takes the note once that package shows
+   * a new signature. If the read fails, or shows none, the note is dropped here, so it can't
+   * label a signature noticed later.
    */
   const signedOnPage = React.useRef<SignInstrument | null>(null);
   const afterSignature = React.useCallback(
     async (instrument: SignInstrument) => {
       signedOnPage.current = instrument;
-      await refreshPackage();
+      const pkg = await refreshPackage();
+      const showsNewSignature = !!pkg && signedSlots(draft, pkg).some((slot) => !sign.signed[slot]);
+      if (!showsNewSignature) signedOnPage.current = null;
     },
-    [refreshPackage],
+    [refreshPackage, draft, sign.signed],
   );
   const signingPackage = packageState.status === "ready" ? packageState.pkg : null;
   const newlySignedKey = (signingPackage ? signedSlots(draft, signingPackage) : [])

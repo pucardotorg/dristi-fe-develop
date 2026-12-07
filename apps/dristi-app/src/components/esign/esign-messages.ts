@@ -59,7 +59,6 @@ export function esignProblemMessage(
     case "stale-copy":
       return t("esign_complaintChanged");
     case "unavailable":
-    case "method-not-offered":
       return dsc ? t("esign_dscUnavailable") : t("esign_unavailable");
     case "no-methods":
       return t("esign_noMethods");

@@ -97,7 +97,7 @@ export function CaseTimeline({ record }: { record: CaseRecord }) {
           </EmptyHeader>
         </Empty>
       ) : (
-        <Card variant="raised" className="gap-4 hover:bg-card">
+        <Card variant="raised" className="gap-6 hover:bg-card">
           {/* The filter holds the heading's far end, as the Orders switch does
               on its tab; under a finger it drops to its own row (owner, Dec 7). */}
           <CardHeader className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -119,7 +119,8 @@ export function CaseTimeline({ record }: { record: CaseRecord }) {
             <RegisterFilter
               label={t("caseTimeline_show")}
               allLabel={t("caseTimeline_allEventTypes")}
-              clearLabel={t("caseTimeline_clearEventTypes")}
+              showAllLabel={t("caseTimeline_showAllEventTypes")}
+              matchTriggerWidth
               values={types}
               onChange={setTypes}
               options={options}

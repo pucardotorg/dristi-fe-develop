@@ -33,7 +33,8 @@ export function RegisterFilter({
   onChange,
   options,
   allLabel = "All",
-  clearLabel,
+  showAllLabel,
+  matchTriggerWidth = false,
   className,
 }: {
   label: string;
@@ -42,8 +43,13 @@ export function RegisterFilter({
   options: { value: string; label: string }[];
   /** What the trigger says with nothing ticked. */
   allLabel?: string;
-  /** The menu's way back to everything, where "Clear <label>" would not read. */
-  clearLabel?: string;
+  /**
+   * Instead of "Clear <label>": an "everything" item that always sits under
+   * the divider, ticked while nothing narrows the list (owner, Dec 7).
+   */
+  showAllLabel?: string;
+  /** The menu takes the trigger's width rather than its own. */
+  matchTriggerWidth?: boolean;
   className?: string;
 }) {
   const t = useTranslations();
@@ -77,7 +83,10 @@ export function RegisterFilter({
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
-        className="max-h-80 w-max min-w-44 overflow-y-auto whitespace-nowrap"
+        className={cn(
+          "max-h-80 overflow-y-auto whitespace-nowrap",
+          matchTriggerWidth ? "w-(--radix-dropdown-menu-trigger-width)" : "w-max min-w-44",
+        )}
       >
         {options.map((item) => (
           <DropdownMenuCheckboxItem
@@ -93,12 +102,22 @@ export function RegisterFilter({
             {item.label}
           </DropdownMenuCheckboxItem>
         ))}
-        {values.length > 0 ? (
+        {showAllLabel ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem
+              checked={values.length === 0}
+              onSelect={(event) => event.preventDefault()}
+              onCheckedChange={() => onChange([])}
+            >
+              {showAllLabel}
+            </DropdownMenuCheckboxItem>
+          </>
+        ) : values.length > 0 ? (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => onChange([])}>
-              {clearLabel ??
-                t("registerControls_clearToLowerCase", { toLowerCase: label.toLowerCase() })}
+              {t("registerControls_clearToLowerCase", { toLowerCase: label.toLowerCase() })}
             </DropdownMenuItem>
           </>
         ) : null}

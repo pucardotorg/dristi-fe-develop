@@ -136,7 +136,7 @@ export async function saveOneCheque(
     let existingId = cheque.chequeEvidenceId ?? entry.cheque.id;
     if (existingId && entry.cheque.sig !== sig) {
       try {
-        await api.updateEvidence(existingId, { evidenceInfo, caseDocumentId });
+        await api.updateEvidence(caseId, existingId, { evidenceInfo, caseDocumentId });
         entry.cheque.sig = sig;
       } catch (error) {
         if (!isEvidenceGone(error)) throw error;
@@ -170,7 +170,7 @@ export async function saveOneCheque(
     let existingId = cheque.returnMemoEvidenceId ?? entry.memo.id;
     if (existingId && entry.memo.sig !== sig) {
       try {
-        await api.updateEvidence(existingId, { evidenceInfo, caseDocumentId });
+        await api.updateEvidence(caseId, existingId, { evidenceInfo, caseDocumentId });
         entry.memo.sig = sig;
       } catch (error) {
         if (!isEvidenceGone(error)) throw error;
@@ -223,7 +223,7 @@ export function removeChequeEvidence(
     for (const id of ids) {
       if (!id) continue;
       try {
-        await api.deleteEvidence(id);
+        await api.deleteEvidence(caseId, id);
       } catch (error) {
         console.warn("[filing] couldn't remove cheque evidence from the case", id, error);
       }

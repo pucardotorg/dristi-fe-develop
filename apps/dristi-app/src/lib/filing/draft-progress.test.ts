@@ -1,49 +1,43 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createBlankDraft } from "./blank";
-import { joinProgress, parseProgress, progressKey, splitProgress } from "./draft-progress";
+import {
+  alreadyOpened,
+  openedStep,
+  parseProgress,
+  progressKey,
+  progressOf,
+  sectionOpened,
+  withDismissed,
+  type DraftProgress,
+} from "./draft-progress";
 
-function draftOnCheque() {
-  const draft = createBlankDraft("d1");
-  draft.lastStep = "cheque";
-  draft.visited = ["upload", "complainant", "cheque"];
-  draft.dismissed = { advocateInfo: true, accusedAddress: false };
-  return draft;
-}
+const ON_CHEQUE: DraftProgress = {
+  lastStep: "cheque",
+  visited: ["upload", "complainant", "cheque"],
+  dismissed: { advocateInfo: true, accusedAddress: false },
+};
 
 describe("draft progress lives apart from the draft", () => {
-  it("splits the progress off and joins it back unchanged", () => {
-    const draft = draftOnCheque();
-    const { stored, progress } = splitProgress(draft);
-    assert.equal("lastStep" in stored, false);
-    assert.equal("visited" in stored, false);
-    assert.equal("dismissed" in stored, false);
-    assert.deepEqual(joinProgress(stored, parseProgress(JSON.stringify(progress))), draft);
-  });
-
-  it("reads a draft saved before progress moved from its own fields", () => {
-    const draft = draftOnCheque();
-    assert.deepEqual(joinProgress(draft, null), draft);
-  });
-
-  it("prefers the saved progress over what an older record still carries", () => {
-    const draft = draftOnCheque();
-    const joined = joinProgress(draft, {
+  it("prefers the saved progress over what the draft itself carries", () => {
+    const progress = progressOf(ON_CHEQUE, {
       lastStep: "accused",
       dismissed: { advocateInfo: false, accusedAddress: true },
     });
-    assert.equal(joined.lastStep, "accused");
-    assert.deepEqual(joined.dismissed, { advocateInfo: false, accusedAddress: true });
-    assert.deepEqual(joined.visited, draft.visited);
+    assert.equal(progress.lastStep, "accused");
+    assert.deepEqual(progress.dismissed, { advocateInfo: false, accusedAddress: true });
+    assert.deepEqual(progress.visited, ON_CHEQUE.visited);
+  });
+
+  it("starts a draft with no saved progress from its own fields (a sample, a bulk case)", () => {
+    assert.deepEqual(progressOf(ON_CHEQUE, null), ON_CHEQUE);
   });
 
   it("opens a draft with no progress anywhere on the first step, nothing dismissed", () => {
-    const { stored } = splitProgress(draftOnCheque());
-    const joined = joinProgress(stored, null);
-    assert.equal(joined.lastStep, "upload");
-    assert.equal(joined.visited, undefined);
-    assert.deepEqual(joined.dismissed, { advocateInfo: false, accusedAddress: false });
+    const progress = progressOf({}, null);
+    assert.equal(progress.lastStep, "upload");
+    assert.equal(progress.visited, undefined);
+    assert.deepEqual(progress.dismissed, { advocateInfo: false, accusedAddress: false });
   });
 
   it("ignores progress it cannot read, and steps it does not know", () => {
@@ -60,7 +54,38 @@ describe("draft progress lives apart from the draft", () => {
     );
   });
 
+  it("reads back what it writes", () => {
+    assert.deepEqual(parseProgress(JSON.stringify(ON_CHEQUE)), ON_CHEQUE);
+  });
+
   it("keeps one key per draft", () => {
     assert.notEqual(progressKey("a"), progressKey("b"));
+  });
+});
+
+describe("opening steps and dismissing notices", () => {
+  it("records the step to resume at and that it was opened", () => {
+    const next = openedStep(ON_CHEQUE, "accused");
+    assert.equal(next.lastStep, "accused");
+    assert.deepEqual(next.visited, ["upload", "complainant", "cheque", "accused"]);
+    assert.equal(alreadyOpened(next, "accused"), true);
+    assert.equal(alreadyOpened(ON_CHEQUE, "accused"), false);
+  });
+
+  it("does not list a step twice", () => {
+    assert.deepEqual(openedStep(ON_CHEQUE, "complainant").visited, ON_CHEQUE.visited);
+  });
+
+  it("starts the record of a draft from before steps were tracked from what it walked", () => {
+    const legacy = progressOf({ lastStep: "complainant" }, null);
+    assert.equal(sectionOpened(legacy, "upload"), true);
+    assert.equal(sectionOpened(legacy, "cheque"), false);
+    assert.deepEqual(openedStep(legacy, "cheque").visited, ["upload", "complainant", "cheque"]);
+  });
+
+  it("dismisses one notice and leaves the rest", () => {
+    const next = withDismissed(ON_CHEQUE, "accusedAddress");
+    assert.deepEqual(next.dismissed, { advocateInfo: true, accusedAddress: true });
+    assert.equal(next.lastStep, "cheque");
   });
 });

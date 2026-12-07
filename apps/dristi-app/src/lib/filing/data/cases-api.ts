@@ -21,14 +21,14 @@ import { partyFieldMessage } from "./party-field-errors";
 /** Registered case-filing error codes this file branches on (spec §7). */
 const E_CASE_SUBMITTED = "E07001";
 const E_TYPE_NOT_ACCEPTED = "E07002";
-/** The person is already a witness for this side (was E07017). */
-const E_WITNESS_EXISTS = "E07032";
-/** A notice paper linked to evidence that is not a demand notice. */
-const E_NOT_A_NOTICE = "E07029";
+/** The person is already a witness for this side. */
+const E_WITNESS_EXISTS = "E07033";
+/** A document's type does not fit what it is linked to: a notice paper on evidence that is not a demand notice. */
+const E_NOT_A_NOTICE = "E07030";
 /** A scan sent with `case_evidence_id`: it is linked from its evidence row instead. */
-const E_EVIDENCE_LINK_NOT_ALLOWED = "E07030";
+const E_EVIDENCE_LINK_NOT_ALLOWED = "E07031";
 /** No active evidence with that id on the case — wrong id, or the evidence was removed. */
-const E_EVIDENCE_NOT_ON_CASE = "E07031";
+const E_EVIDENCE_NOT_ON_CASE = "E07032";
 
 export type CaseDocumentType =
   | "BOUNCED_CHEQUE"
@@ -383,6 +383,8 @@ export type CaseRead = {
   details: Record<string, Record<string, unknown>>;
   /** `null` before it is first saved. */
   affidavit: string | null;
+  /** Where the case is in e-filing. Absent when the answer names no status this app knows. */
+  status?: CaseStatus;
 };
 
 /** A document on the case, as `GET /cases/{id}/documents` lists it (`CaseDocumentSerializer`). */
@@ -421,7 +423,7 @@ const CASE_STATUSES: readonly CaseStatus[] = [
   "REGISTERED",
 ];
 
-function isCaseStatus(value: unknown): value is CaseStatus {
+export function isCaseStatus(value: unknown): value is CaseStatus {
   return CASE_STATUSES.some((s) => s === value);
 }
 

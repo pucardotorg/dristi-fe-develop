@@ -54,7 +54,13 @@ import { appUrl } from "@/lib/config";
 import { signingRules } from "@/lib/filing/config";
 import { returnCaseToDraft as reopenCaseOnBackend } from "@/lib/filing/case-esign";
 import { newCaseFileNumber, newPaymentRef } from "@/lib/filing/data";
-import { leavingSignAsks, signedSlots, voidedSlots } from "@/lib/filing/signing-package";
+import {
+  applySigningPackage,
+  leavingSignAsks,
+  signedSlots,
+  signsOnBackend,
+  voidedSlots,
+} from "@/lib/filing/signing-package";
 import { useSigningPackage } from "@/lib/filing/use-signing-package";
 import { discardStoredFile } from "@/lib/filing/files";
 import { money, toLongDate } from "@/lib/filing/format";
@@ -465,7 +471,7 @@ export function SignSection() {
    * signed is marked signed here, so signatures made elsewhere (by another party, or on
    * the return from C-DAC) show on arrival. A scrutiny correction stays the demo it is.
    */
-  const caseEsign = !!draft.caseId && !returned && !filed;
+  const caseEsign = signsOnBackend(draft);
   const { state: packageState, clear: clearPackage } = useSigningPackage(
     caseEsign ? draft.caseId : undefined,
   );
@@ -476,23 +482,15 @@ export function SignSection() {
   // Aadhaar marks the package no longer has: the case was returned to draft and prepared
   // again, so this round starts unsigned (and the question how to sign is asked again).
   const voidedKey = (signingPackage ? voidedSlots(draft, signingPackage) : []).join(" ");
+  // The draft already caught up with the package as it opened (`useCaseCatchUp`); this keeps
+  // it in line while the step is open, as signatures arrive.
   React.useEffect(() => {
-    if (!newlySignedKey && !voidedKey) return;
+    if (!signingPackage || (!newlySignedKey && !voidedKey)) return;
     const at = new Date().toISOString();
     update((d) => {
-      for (const slot of voidedKey ? voidedKey.split(" ") : []) delete d.sign.signed[slot];
-      if (newlySignedKey) {
-        // Signatures exist, so the complaint is out for e-signature, whoever sent it.
-        d.sign.mode = "digital";
-        d.sign.requestedAt ??= at;
-        for (const slot of newlySignedKey.split(" ")) {
-          d.sign.signed[slot] ??= { at, with: "aadhaar" };
-        }
-      } else if (Object.keys(d.sign.signed).length === 0) {
-        d.sign.requestedAt = null;
-      }
+      applySigningPackage(d, signingPackage, at);
     });
-  }, [newlySignedKey, voidedKey, update]);
+  }, [signingPackage, newlySignedKey, voidedKey, update]);
 
   /** The window's outcome names the Aadhaar signature until it is first closed. */
   const [returnOutcome, setReturnOutcome] = React.useState(esignReturn);

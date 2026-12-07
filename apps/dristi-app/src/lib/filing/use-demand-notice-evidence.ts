@@ -78,7 +78,7 @@ export async function saveOneNotice(
   const existingId = notice.noticeEvidenceId ?? createdIds.get(notice.id);
   if (existingId) {
     try {
-      await api.updateEvidence(existingId, { evidenceInfo, caseDocumentId });
+      await api.updateEvidence(caseId, existingId, { evidenceInfo, caseDocumentId });
       return existingId;
     } catch (error) {
       if (!isEvidenceGone(error)) throw error;
@@ -125,7 +125,7 @@ export function removeNoticeEvidence(
     state?.delete(notice.id);
     if (!id) return;
     try {
-      await api.deleteEvidence(id);
+      await api.deleteEvidence(caseId, id);
     } catch (error) {
       console.warn("[filing] couldn't remove demand-notice evidence from the case", id, error);
     }

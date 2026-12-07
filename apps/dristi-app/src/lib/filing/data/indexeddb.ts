@@ -5,9 +5,9 @@
  *     by `updatedAt`) and `files` (upload bytes + metadata). Blobs are stored as-is, so
  *     uploads survive reloads and are never base64-inflated. Databases created before the
  *     profile moved to the signed-in account still hold an unused `profile` store. Where
- *     the filer is in a draft (last step, steps opened, notices dismissed) is kept in
- *     localStorage instead, one key per draft (`../draft-progress.ts`); if localStorage
- *     cannot be written (private mode), it stays on the draft in IndexedDB.
+ *     the filer is in a draft (last step, steps opened, notices dismissed) is not kept
+ *     here: it is a UI preference in localStorage (`../draft-progress.ts`), and deleting a
+ *     draft removes it too.
  *   - The backend case (`SandboxCaseFiling`): answers `CaseFilingRepository` the way
  *     dristi-be does, so every step saves and reads back with no backend. Like the backend
  *     it opens a draft session on `startDraft`, creates the case on the first save,
@@ -28,15 +28,11 @@ import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from "idb";
 
 import { ApiError } from "@/lib/api";
 import { getAuthService } from "@/lib/auth";
+import { IS_SANDBOX } from "@/lib/data/source";
 
 import { migrateDraft } from "../blank";
-import {
-  joinProgress,
-  parseProgress,
-  progressKey,
-  splitProgress,
-  type StoredDraft,
-} from "../draft-progress";
+import { isDemoDraftId } from "../demo-drafts";
+import { progressKey, progressOf, type StoredDraft } from "../draft-progress";
 import type { EvidenceType } from "../evidence";
 import { JURISDICTION_SECTION } from "../case-details-read";
 import { sameMobile } from "../selectors";
@@ -183,30 +179,12 @@ function readable(record: DraftRecord): FilingDraft | null {
   const stored: DraftRecord = { ...record };
   delete stored.owner;
   try {
-    return migrateDraft(joinProgress(stored, readProgress(stored.id)));
+    // A record saved while progress was kept apart lacks the deprecated progress fields:
+    // they get their defaults (progress itself is read by `useDraftProgress`).
+    return migrateDraft({ ...stored, ...progressOf(stored, null) });
   } catch (err) {
     console.warn("[filing] skipping a draft this build cannot read", record?.id, err);
     return null;
-  }
-}
-
-function readProgress(draftId: string): ReturnType<typeof parseProgress> {
-  try {
-    return parseProgress(window.localStorage.getItem(progressKey(draftId)));
-  } catch {
-    return null;
-  }
-}
-
-/** The draft as IndexedDB should hold it: without its progress, once that is saved apart. */
-function storedForm(draft: FilingDraft): StoredDraft {
-  const { stored, progress } = splitProgress(draft);
-  try {
-    window.localStorage.setItem(progressKey(draft.id), JSON.stringify(progress));
-    return stored;
-  } catch {
-    // Nowhere else to keep it: the draft carries its own progress, as before.
-    return draft;
   }
 }
 
@@ -217,6 +195,20 @@ async function signedInMobile(): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether the drafts list shows this draft: not a demo filing the sandbox seeded (outside
+ * the sandbox, where seeding has stopped but the rows are still in this browser), and
+ * listed for this account (`listsFor`).
+ */
+export function listsDraft(
+  record: { id: string; owner?: string },
+  mobile: string | null,
+  sandbox: boolean = IS_SANDBOX,
+): boolean {
+  if (!sandbox && isDemoDraftId(record.id)) return false;
+  return listsFor(record.owner, mobile);
 }
 
 /** Whether `mobile`'s account may list this draft: its own, or one no account has claimed. */
@@ -234,7 +226,7 @@ export class IndexedDbFilingRepository implements FilingRepository {
     // newest first
     return all
       .reverse()
-      .filter((record) => listsFor(record.owner, mobile))
+      .filter((record) => listsDraft(record, mobile))
       .map(readable)
       .filter((d): d is FilingDraft => d !== null);
   }
@@ -250,7 +242,7 @@ export class IndexedDbFilingRepository implements FilingRepository {
     // Keep the owner it has; ask who is signed in only for a draft no one has claimed yet,
     // so the autosave on every edit does not call the backend.
     const owner = (await database.get("drafts", draft.id))?.owner ?? (await signedInMobile());
-    const record: DraftRecord = storedForm(draft);
+    const record: DraftRecord = draft;
     await database.put("drafts", owner ? { ...record, owner } : record);
   }
 
@@ -350,7 +342,7 @@ export const SANDBOX_ADVOCATES: readonly FoundAdvocate[] = [
 /** The backend's upload limit. */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
-/** Scans: their evidence row points at them, never the other way round (E07030). */
+/** Scans: their evidence row points at them, never the other way round (E07031). */
 const SCANS: ReadonlySet<CaseDocumentType> = new Set([
   "BOUNCED_CHEQUE",
   "RETURN_MEMO",
@@ -614,10 +606,14 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     return c;
   }
 
-  /** The case holding a row, found by the row's own id. */
-  private async owner(what: string, holds: (c: SandboxCase) => boolean): Promise<SandboxCase> {
-    const c = (await this.store.list()).find(holds);
-    if (!c) throw notFound(what);
+  /** The case holding a row: 404 when that case has no such row, as the backend's routes under the case answer. */
+  private async owner(
+    caseId: string,
+    what: string,
+    holds: (c: SandboxCase) => boolean,
+  ): Promise<SandboxCase> {
+    const c = await this.store.get(caseId);
+    if (!c || !holds(c)) throw notFound(what);
     return c;
   }
 
@@ -632,12 +628,12 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     }
     if (!evidenceId) return;
     if (SCANS.has(type)) {
-      throw refused(400, "A scan is linked from its evidence row, not on upload.", "E07030");
+      throw refused(400, "A scan is linked from its evidence row, not on upload.", "E07031");
     }
     const row = c.evidence.find((e) => e.case_evidence_id === evidenceId);
-    if (!row) throw refused(400, "No active evidence with that id on the case.", "E07031");
+    if (!row) throw refused(400, "No active evidence with that id on the case.", "E07032");
     if (row.evidence_type !== "LEGAL_DEMAND_NOTICE") {
-      throw refused(400, "Only a demand notice's papers are linked to its evidence.", "E07029");
+      throw refused(400, "Only a demand notice's papers are linked to its evidence.", "E07030");
     }
   }
 
@@ -697,11 +693,15 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async updateDocument(caseDocumentId: string, patch: CaseDocumentPatch): Promise<void> {
+  async updateDocument(
+    caseId: string,
+    caseDocumentId: string,
+    patch: CaseDocumentPatch,
+  ): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.documents.some((d) => d.case_document_id === caseDocumentId);
-      const c = await this.owner("document", holds);
+      const c = await this.owner(caseId, "document", holds);
       const doc = c.documents.find((d) => d.case_document_id === caseDocumentId);
       if (!doc) throw notFound("document");
       this.checkDocumentLinks(
@@ -720,11 +720,11 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async deleteDocument(caseDocumentId: string): Promise<void> {
+  async deleteDocument(caseId: string, caseDocumentId: string): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.documents.some((d) => d.case_document_id === caseDocumentId);
-      const c = await this.owner("document", holds);
+      const c = await this.owner(caseId, "document", holds);
       c.documents = c.documents.filter((d) => d.case_document_id !== caseDocumentId);
       for (const e of c.evidence) {
         if (e.case_document_id === caseDocumentId) e.case_document_id = null;
@@ -780,7 +780,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
             (p.name_at_filing ?? "").trim().toLowerCase() === name &&
             (p.mobile_numbers[0] ?? null) === mobile,
         );
-        if (twice) throw refused(400, "This person is already a witness for this side.", "E07032");
+        if (twice) throw refused(400, "This person is already a witness for this side.", "E07033");
       }
       const ordinal = nextOrdinal(c.participants.filter((p) => p.role === roleName));
       const p = participantRead(input, roleName, ordinal, account, shared);
@@ -790,11 +790,15 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async updateParticipant(caseParticipantId: string, patch: ParticipantPatch): Promise<void> {
+  async updateParticipant(
+    caseId: string,
+    caseParticipantId: string,
+    patch: ParticipantPatch,
+  ): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.participants.some((p) => p.case_participant_id === caseParticipantId);
-      const c = await this.owner("participant", holds);
+      const c = await this.owner(caseId, "participant", holds);
       const p = c.participants.find((q) => q.case_participant_id === caseParticipantId);
       if (!p) throw notFound("participant");
 
@@ -865,11 +869,11 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async removeParticipant(caseParticipantId: string): Promise<void> {
+  async removeParticipant(caseId: string, caseParticipantId: string): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.participants.some((p) => p.case_participant_id === caseParticipantId);
-      const c = await this.owner("participant", holds);
+      const c = await this.owner(caseId, "participant", holds);
       const gone = c.participants.find((p) => p.case_participant_id === caseParticipantId);
       if (!gone) throw notFound("participant");
       this.dropParticipant(c, gone);
@@ -935,11 +939,11 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async endRepresentation(representationId: string): Promise<void> {
+  async endRepresentation(caseId: string, representationId: string): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.representations.some((r) => r.representation_id === representationId);
-      const c = await this.owner("representation", holds);
+      const c = await this.owner(caseId, "representation", holds);
       c.representations = c.representations.filter((r) => r.representation_id !== representationId);
       await this.save(c);
     });
@@ -972,10 +976,10 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async revokePoaMandate(mandateId: string): Promise<void> {
+  async revokePoaMandate(caseId: string, mandateId: string): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) => c.poaMandates.some((m) => m.poa_mandate_id === mandateId);
-      const c = await this.owner("PoA mandate", holds);
+      const c = await this.owner(caseId, "PoA mandate", holds);
       const mandate = c.poaMandates.find((m) => m.poa_mandate_id === mandateId);
       c.poaMandates = c.poaMandates.filter((m) => m.poa_mandate_id !== mandateId);
       const holderId = mandate?.poa_participant_id;
@@ -1016,11 +1020,12 @@ export class SandboxCaseFiling implements CaseFilingRepository {
   }
 
   async updateEvidence(
+    caseId: string,
     caseEvidenceId: string,
     patch: { evidenceInfo?: EvidenceInfo; caseDocumentId?: string | null },
   ): Promise<SavedEvidence> {
     return this.serial(async () => {
-      const c = await this.owner("evidence", holdsEvidence(caseEvidenceId));
+      const c = await this.owner(caseId, "evidence", holdsEvidence(caseEvidenceId));
       const row = c.evidence.find((e) => e.case_evidence_id === caseEvidenceId);
       if (!row) throw notFound("evidence");
       this.checkEvidenceDocument(c, patch.caseDocumentId);
@@ -1031,9 +1036,9 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async deleteEvidence(caseEvidenceId: string): Promise<void> {
+  async deleteEvidence(caseId: string, caseEvidenceId: string): Promise<void> {
     return this.serial(async () => {
-      const c = await this.owner("evidence", holdsEvidence(caseEvidenceId));
+      const c = await this.owner(caseId, "evidence", holdsEvidence(caseEvidenceId));
       c.evidence = c.evidence.filter((e) => e.case_evidence_id !== caseEvidenceId);
       for (const d of c.documents) {
         if (d.case_evidence_id === caseEvidenceId) d.case_evidence_id = null;
@@ -1165,6 +1170,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         evidence: c.evidence,
         details: c.details,
         affidavit: c.affidavit,
+        status: c.status ?? "DRAFT_IN_PROGRESS",
       });
     });
   }

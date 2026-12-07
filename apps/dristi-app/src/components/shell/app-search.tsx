@@ -20,6 +20,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Identifier } from "@/components/chrome/identifier";
 import { useTranslations } from "next-intl";
@@ -54,7 +55,7 @@ function Results({ onNavigate }: { onNavigate: () => void }) {
   const t = useTranslations();
   const router = useRouter();
   const { ready: filedReady, filed } = useDrafts();
-  const { state: caseList } = useCaseList(DRAFTING);
+  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING);
   const drafts = caseList.status === "ready" ? caseList.cases : [];
   const ready = filedReady && caseList.status !== "loading";
   const [query, setQuery] = React.useState("");
@@ -64,7 +65,10 @@ function Results({ onNavigate }: { onNavigate: () => void }) {
     (c) => !needle || caseTitle(c).toLowerCase().includes(needle),
   );
   const matchedFiled = filed.filter((d) => !needle || haystack(d).includes(needle));
-  const nothingStored = ready && drafts.length === 0 && filed.length === 0;
+  // Only a list the backend answered can say there are no drafts: one that failed or isn't
+  // connected says so instead, so it never reads as "you haven't started".
+  const draftsUnread = caseList.status === "failed" || caseList.status === "not-connected";
+  const nothingStored = ready && !draftsUnread && drafts.length === 0 && filed.length === 0;
 
   function open(href: string) {
     onNavigate();
@@ -90,11 +94,29 @@ function Results({ onNavigate }: { onNavigate: () => void }) {
             <Spinner className="size-4" />
             {t("appSearch_readingYourFilings")}
           </div>
-        ) : (
+        ) : draftsUnread && !needle ? null : (
           <CommandEmpty className="text-body-compact text-muted-foreground">
             {nothingStored ? t("appSearch_youHaventStartedAFilingYet") : t("appSearch_noMatches")}
           </CommandEmpty>
         )}
+
+        {/* Not connected is a known state, not a failure: no retry (AGENTS.md, Data). */}
+        {ready && caseList.status === "not-connected" ? (
+          <p role="status" className="px-3 py-3 text-body-compact text-muted-foreground">
+            {t("useDrafts_draftsArentConnectedYet")}
+          </p>
+        ) : null}
+        {ready && caseList.status === "failed" ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-body-compact text-destructive"
+          >
+            {t("filingsDashboard_weCouldntReadYourDrafts")}
+            <Button variant="outline" size="sm" onClick={reloadCases}>
+              {t("filingsDashboard_tryAgain")}
+            </Button>
+          </div>
+        ) : null}
 
         {matchedDrafts.length > 0 ? (
           <CommandGroup heading={t("appSearch_drafts")}>

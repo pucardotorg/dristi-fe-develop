@@ -5,11 +5,13 @@ import { ApiError } from "@/lib/api";
 
 import { blankComplainant, createBlankDraft } from "./blank";
 import {
+  applySigningPackage,
   leavingSignAsks,
   mySignatories,
   nextSignature,
   signedSlots,
   signingFailure,
+  signsOnBackend,
   slotFor,
   toSigningPackage,
   voidedSlots,
@@ -186,6 +188,46 @@ describe("voidedSlots", () => {
     d.sign.signed["sig-c-c1"] = { at, with: "paper" };
     d.sign.signed["sig-a-adv1"] = { at, with: "aadhaar" };
     assert.deepEqual(voidedSlots(d, pkg()), []);
+  });
+});
+
+describe("applySigningPackage", () => {
+  const at = "2026-12-07T10:00:00.000Z";
+
+  it("marks the package's signatures on a draft that has none (another device)", () => {
+    const d = draft();
+    assert.equal(applySigningPackage(d, pkg(["p-asha"]), at), true);
+    assert.deepEqual(d.sign.signed, { "sig-c-c1": { at, with: "aadhaar" } });
+    assert.equal(d.sign.mode, "digital");
+    assert.equal(d.sign.requestedAt, at);
+  });
+
+  it("keeps a mark already made, and changes nothing when the draft matches", () => {
+    const d = draft();
+    const earlier = "2026-12-01T09:00:00.000Z";
+    d.sign.signed["sig-c-c1"] = { at: earlier, with: "aadhaar" };
+    d.sign.requestedAt = earlier;
+    assert.equal(applySigningPackage(d, pkg(["p-asha"]), at), false);
+    assert.equal(d.sign.signed["sig-c-c1"].at, earlier);
+  });
+
+  it("clears marks a new round no longer has, and the request with the last of them", () => {
+    const d = draft();
+    d.sign.signed["sig-c-c1"] = { at, with: "aadhaar" };
+    d.sign.requestedAt = at;
+    assert.equal(applySigningPackage(d, pkg(), at), true);
+    assert.deepEqual(d.sign.signed, {});
+    assert.equal(d.sign.requestedAt, null);
+  });
+});
+
+describe("signsOnBackend", () => {
+  it("is a backend case at e-filing only", () => {
+    const d = draft();
+    assert.equal(signsOnBackend(d), false, "no case yet");
+    d.caseId = "case-1";
+    assert.equal(signsOnBackend(d), true);
+    assert.equal(signsOnBackend({ ...d, status: "filed" }), false);
   });
 });
 

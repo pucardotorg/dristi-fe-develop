@@ -180,6 +180,37 @@ export function voidedSlots(draft: FilingDraft, pkg: SigningPackage): string[] {
     .map(([slot]) => slot);
 }
 
+/**
+ * Whether this draft's signatures are kept in a backend signing package: a backend case at
+ * e-filing. A scrutiny correction and a filed draft are not.
+ */
+export function signsOnBackend(draft: FilingDraft): boolean {
+  return !!draft.caseId && !draft.scrutinyReturn && draft.status !== "filed";
+}
+
+/**
+ * Bring the draft's Aadhaar marks in line with the package, the record of them: slots the
+ * package says are signed are marked signed (made elsewhere: by another party, on another
+ * device, or on the return from C-DAC), and marks the package no longer has are cleared.
+ * `at` stamps a newly marked slot. Returns whether anything changed.
+ */
+export function applySigningPackage(draft: FilingDraft, pkg: SigningPackage, at: string): boolean {
+  const voided = voidedSlots(draft, pkg);
+  const newlySigned = signedSlots(draft, pkg).filter((slot) => !draft.sign.signed[slot]);
+  if (!voided.length && !newlySigned.length) return false;
+  for (const slot of voided) delete draft.sign.signed[slot];
+  if (newlySigned.length) {
+    // Signatures exist, so the complaint is out for e-signature, whoever sent it.
+    draft.sign.mode = "digital";
+    draft.sign.requestedAt ??= at;
+    for (const slot of newlySigned) draft.sign.signed[slot] ??= { at, with: "aadhaar" };
+  } else if (Object.keys(draft.sign.signed).length === 0) {
+    // A new round starts unsigned, and the question how to sign is asked again.
+    draft.sign.requestedAt = null;
+  }
+  return true;
+}
+
 /** Each roster slot the package covers, and whether all its signatories have signed. */
 function slotsOnPackage(draft: FilingDraft, pkg: SigningPackage): Map<string, boolean> {
   const bySlot = new Map<string, boolean>();

@@ -292,7 +292,8 @@ export function draftRows(drafts: FilingDraft[]): QueueRow[] {
           progress: { savedOn: toDisplayDate(draft.updatedAt.slice(0, 10)) },
           action: {
             label: "Continue filing",
-            href: pss ? NEW_PSS_FILING : stepHref(draft.id, draft.lastStep),
+            // `/filings/<id>` resumes at the step this browser's progress names.
+            href: pss ? NEW_PSS_FILING : draftBase(draft.id),
           },
           // A draft past its window keeps its real date rather than being pushed to the end:
           // it is the most pressing row on the tab, not a finished one.

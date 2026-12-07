@@ -2,20 +2,32 @@
  * Where the filer is in a draft, kept apart from the draft itself: the step they were last
  * on, the steps they have opened and the notices they have dismissed. It only steers this
  * browser's view of the draft (where "Continue" resumes, which steps show their tick), so
- * it lives in localStorage, one key per draft, and the rest of the working copy stays in
- * IndexedDB. Another device starts from the first step with no ticks and no notices
- * dismissed.
+ * it is a UI preference: localStorage, one key per draft, read and written through
+ * `useDraftProgress`. Another device starts from the first step with no ticks and no
+ * notices dismissed.
  *
- * These are the pure parts; `data/indexeddb.ts` does the reading and writing.
+ * The draft's own `lastStep`, `visited` and `dismissed` are deprecated: they are only the
+ * starting point for a draft this browser has saved no progress for (a sample, a bulk
+ * case, a draft saved before progress moved). Saved progress always wins.
+ *
+ * These are the pure parts; `use-draft-progress.ts` does the reading and writing.
  */
 
 import { FILING_STEPS, WALK_ORDER } from "./steps";
-import type { FilingDraft, StepId } from "./types";
+import type { DismissedNotices, FilingDraft, StepId } from "./types";
 
-export type DraftProgress = Pick<FilingDraft, "lastStep" | "visited" | "dismissed">;
+export type DraftProgress = {
+  lastStep: StepId;
+  /** Absent on a draft from before opened steps were recorded (see `sectionOpened`). */
+  visited?: StepId[];
+  dismissed: DismissedNotices;
+};
 
-/** A draft as IndexedDB holds it: older records still carry the progress fields. */
+/** A draft as IndexedDB holds it: records saved while progress was split off lack it. */
 export type StoredDraft = Omit<FilingDraft, keyof DraftProgress> & Partial<DraftProgress>;
+
+/** Where a draft's progress can start from when none is saved: its deprecated fields. */
+export type ProgressSeed = Partial<DraftProgress>;
 
 export const PROGRESS_KEY_PREFIX = "dristi-filing-progress:";
 
@@ -23,34 +35,57 @@ export function progressKey(draftId: string): string {
   return `${PROGRESS_KEY_PREFIX}${draftId}`;
 }
 
-/** The draft's progress, and the draft without it. */
-export function splitProgress(draft: FilingDraft): {
-  stored: StoredDraft;
-  progress: DraftProgress;
-} {
-  const { lastStep, visited, dismissed, ...stored } = draft;
-  const progress: DraftProgress = { lastStep, dismissed };
-  if (visited) progress.visited = visited;
-  return { stored, progress };
-}
-
-const NOTHING_DISMISSED: FilingDraft["dismissed"] = {
+const NOTHING_DISMISSED: DismissedNotices = {
   advocateInfo: false,
   accusedAddress: false,
 };
 
 /**
- * The whole draft again. Saved progress wins; a draft saved before progress moved still
- * has its own fields, and one with neither opens on the first step.
+ * The draft's progress. Saved progress wins; a draft with none starts from what it carries
+ * itself, and one with neither opens on the first step with nothing dismissed.
  */
-export function joinProgress(stored: StoredDraft, saved: DraftProgress | null): FilingDraft {
+export function progressOf(seed: ProgressSeed, saved: DraftProgress | null): DraftProgress {
   const progress: DraftProgress = {
-    lastStep: saved?.lastStep ?? stored.lastStep ?? WALK_ORDER[0],
-    dismissed: { ...NOTHING_DISMISSED, ...stored.dismissed, ...saved?.dismissed },
+    lastStep: saved?.lastStep ?? seed.lastStep ?? WALK_ORDER[0],
+    dismissed: { ...NOTHING_DISMISSED, ...seed.dismissed, ...saved?.dismissed },
   };
-  const visited = saved?.visited ?? stored.visited;
+  const visited = saved?.visited ?? seed.visited;
   if (visited) progress.visited = visited;
-  return { ...stored, ...progress };
+  return progress;
+}
+
+/**
+ * Whether the person has opened this step. Progress from before opened steps were
+ * recorded is read as walked in order up to where it was left.
+ */
+export function sectionOpened(progress: DraftProgress, step: StepId): boolean {
+  if (progress.visited) return progress.visited.includes(step);
+  return WALK_ORDER.indexOf(step) <= WALK_ORDER.indexOf(progress.lastStep);
+}
+
+/** Progress after opening `step`: it is the step to resume at, and it counts as opened. */
+export function openedStep(progress: DraftProgress, step: StepId): DraftProgress {
+  // Progress from before steps were recorded starts its record from what it had walked,
+  // so moving on does not lose the steps before.
+  const visited = progress.visited ?? WALK_ORDER.filter((s) => sectionOpened(progress, s));
+  return {
+    ...progress,
+    lastStep: step,
+    visited: visited.includes(step) ? visited : [...visited, step],
+  };
+}
+
+/** Whether opening `step` changes nothing, so there is nothing to save. */
+export function alreadyOpened(progress: DraftProgress, step: StepId): boolean {
+  return progress.lastStep === step && !!progress.visited?.includes(step);
+}
+
+/** Progress with one notice dismissed. */
+export function withDismissed(
+  progress: DraftProgress,
+  notice: keyof DismissedNotices,
+): DraftProgress {
+  return { ...progress, dismissed: { ...progress.dismissed, [notice]: true } };
 }
 
 const STEPS: StepId[] = ["upload", ...FILING_STEPS.map((step) => step.id)];

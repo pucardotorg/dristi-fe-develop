@@ -6,16 +6,18 @@ import { useTranslations } from "next-intl";
 
 import { Spinner } from "@/components/ui/spinner";
 import { useFiling } from "@/lib/filing/store";
+import { useDraftProgress } from "@/lib/filing/use-draft-progress";
 
 /**
  * `/filings/<id>` on its own: go on to the step the filer was last on. The cases list
- * links here because only the draft knows that step.
+ * links here because only this browser's progress knows that step (`useDraftProgress`).
  */
 export function ResumeDraft() {
   const t = useTranslations();
   const router = useRouter();
-  const { draft, hrefFor } = useFiling();
-  const target = hrefFor(draft.lastStep);
+  const { hrefFor } = useFiling();
+  const { progress } = useDraftProgress();
+  const target = hrefFor(progress.lastStep);
 
   React.useEffect(() => {
     router.replace(target);

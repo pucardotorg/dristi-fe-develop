@@ -14,6 +14,7 @@ import {
 import { draftProgress, sectionState, type SectionState } from "@/lib/filing/selectors";
 import { FILING_STEPS, stepFromPathname, stepGroups, type FilingStep } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
+import { useDraftProgress } from "@/lib/filing/use-draft-progress";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -121,6 +122,7 @@ function StepRow({
   const t = useTranslations();
   const courtText = useCourtText();
   const { draft, hrefFor } = useFiling();
+  const { progress } = useDraftProgress();
   const blocked = useLeaveBlocked();
   const issues = useFieldPolicy()?.countFor(step.id) ?? 0;
   const Icon = step.icon;
@@ -171,7 +173,7 @@ function StepRow({
         {issues ? (
           <IssueMark count={issues} />
         ) : (
-          <SectionMark state={sectionState(draft, step.id)} />
+          <SectionMark state={sectionState(draft, step.id, progress)} />
         )}
       </Link>
     </Button>
@@ -273,7 +275,8 @@ function StepList({ onNavigate, onOpenDocs }: { onNavigate: () => void; onOpenDo
 function ProgressBlock() {
   const t = useTranslations();
   const { draft, steps } = useFiling();
-  const progress = draftProgress(draft);
+  const { progress: walked } = useDraftProgress();
+  const progress = draftProgress(draft, walked);
   // Progress runs to signing and paying; a host that does those elsewhere (bulk filing)
   // shows its own state on the rows instead of a bar that could never fill.
   if (!steps.includes("sign")) return null;

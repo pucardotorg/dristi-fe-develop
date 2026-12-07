@@ -19,8 +19,7 @@ import { CASE_TYPE, COURT } from "@/lib/filing/options";
 import { useProfile } from "@/lib/filing/profile";
 import { sectionComplete, signatories, witnessEntered } from "@/lib/filing/selectors";
 import { signStepLocked } from "@/lib/filing/sign-readiness";
-import { prepareCaseForSigning } from "@/lib/filing/case-esign";
-import { getCaseFilingRepository } from "@/lib/filing/data";
+import { readyForSigning } from "@/lib/filing/case-esign";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { getStep, neighbours, WALK_ORDER, type StepId } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
@@ -493,8 +492,6 @@ export function PreviewSection() {
   } | null>(null);
   /** The check itself could not run (offline, session ended, draft expired). */
   const [validateError, setValidateError] = React.useState<string | null>(null);
-  /** Complete, and now being frozen for signing with its signing copy prepared. */
-  const [preparing, setPreparing] = React.useState(false);
 
   const complainants = complainantSummaries(draft);
   const advocates = advocateSummaries(draft);
@@ -620,8 +617,9 @@ export function PreviewSection() {
   /**
    * "Continue to sign" asks the court's server whether the filing is complete before going
    * on to sign. If it is, the filer continues; if not, the missing items are listed and they
-   * stay here — the backend is the authority on completeness (not the hints above). Bulk
-   * filing (no sign step here) and local-only drafts just continue.
+   * stay here — the backend is the authority on completeness (not the hints above). The
+   * case stays a draft: it is locked on Sign, once a way to sign is chosen. Bulk filing (no
+   * sign step here) and local-only drafts just continue.
    */
   const continueToSign = async () => {
     // While anything is left, the button says what, in the dialog.
@@ -637,20 +635,16 @@ export function PreviewSection() {
     setValidating(true);
     setValidateError(null);
     try {
-      const { isValid, errors } = await getCaseFilingRepository().validateCase(caseId);
-      if (!isValid) {
-        setFinish(backendFinish(errors));
+      const ready = await readyForSigning(caseId);
+      if (ready.kind === "incomplete") {
+        setFinish(backendFinish(ready.problems));
         return;
       }
-      // Complete: freeze the case and prepare the copy everyone signs, before going on.
-      setPreparing(true);
-      await prepareCaseForSigning(caseId);
       if (continueHref) router.push(continueHref);
     } catch (err) {
       setValidateError(caseFilingErrorMessage(err));
     } finally {
       setValidating(false);
-      setPreparing(false);
     }
   };
 
@@ -1140,16 +1134,14 @@ export function PreviewSection() {
         onContinue={continueToSign}
         continueDisabled={validating}
         continueLabel={
-          preparing
-            ? t("previewSection_preparingTheDocument")
-            : validating
-              ? t("previewSection_checking")
-              : // A host that signs elsewhere (bulk filing signs the batch at once) is gone back to.
-                !steps.includes("sign")
-                ? t("previewSection_backToAllCases")
-                : yourOathAhead
-                  ? t("previewSection_continueToSignAndOath")
-                  : t("previewSection_continueToSign")
+          validating
+            ? t("previewSection_checking")
+            : // A host that signs elsewhere (bulk filing signs the batch at once) is gone back to.
+              !steps.includes("sign")
+              ? t("previewSection_backToAllCases")
+              : yourOathAhead
+                ? t("previewSection_continueToSignAndOath")
+                : t("previewSection_continueToSign")
         }
         showSaveState={false}
         pill={

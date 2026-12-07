@@ -3,39 +3,7 @@ import { describe, it } from "node:test";
 
 import { createBlankDraft } from "./blank";
 import { filerUnrelated, incompleteSections, nextToFix } from "./selectors";
-import { documentsLocked, signStepLocked, signReadiness } from "./sign-readiness";
-import type { SigningPackage } from "./types";
-import type { SigningPackageState } from "./use-signing-package";
-
-// Only presence matters here: an open package means the case was checked and prepared.
-const PKG = {} as SigningPackage; // safe: never read, only compared with null
-
-const NONE: SigningPackageState = { status: "ready", pkg: null };
-const OPEN: SigningPackageState = { status: "ready", pkg: PKG };
-
-describe("signReadiness", () => {
-  it("leaves drafts that never reached the backend as they were", () => {
-    assert.deepEqual(signReadiness(false, { status: "idle" }), { status: "ready" });
-  });
-
-  it("offers signing once the case has its signing copy (came through Continue to sign)", () => {
-    assert.deepEqual(signReadiness(true, OPEN), { status: "ready" });
-  });
-
-  it("offers nothing while the package is still being read", () => {
-    assert.deepEqual(signReadiness(true, { status: "loading" }), { status: "checking" });
-  });
-
-  it("asks to prepare a case opened from the steps menu, instead of freezing it on arrival", () => {
-    assert.deepEqual(signReadiness(true, NONE), { status: "unprepared" });
-  });
-
-  it("keeps today's behaviour when the package itself could not be read", () => {
-    assert.deepEqual(signReadiness(true, { status: "failed", error: new Error("x") }), {
-      status: "ready",
-    });
-  });
-});
+import { documentsLocked, signStepLocked } from "./sign-readiness";
 
 describe("signStepLocked", () => {
   it("locks Sign while the filing is not complete", () => {

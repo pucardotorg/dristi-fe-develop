@@ -276,10 +276,17 @@ export function SignFlowDialog({
   outcome,
   justSigned,
   esignOutcome,
+  onCommit,
 }: {
   open: boolean;
   /** Where to open — computed by the step from the draft, once, as the window opens. */
   start: SignFlowStart;
+  /**
+   * Runs when a way to sign is chosen ("Sign digitally", or "Continue to upload" after the
+   * reason), before the window moves on: Sign locks the backend case here. Answers an error
+   * message to stay on the choice and show, or `null` to go on.
+   */
+  onCommit?: (mode: CommitMode) => Promise<string | null>;
   onOpenChange: (open: boolean) => void;
   onPrint: () => void;
   /** The status stage's footer, in place of Done — a host's own controls (the scrutiny
@@ -322,11 +329,15 @@ export function SignFlowDialog({
           outcome={outcome}
           justSigned={justSigned}
           esignOutcome={esignOutcome}
+          onCommit={onCommit}
         />
       ) : null}
     </Dialog>
   );
 }
+
+/** The two ways to sign a choice in this window commits to. */
+export type CommitMode = "digital" | "upload";
 
 function SignFlowBody({
   start,
@@ -338,6 +349,7 @@ function SignFlowBody({
   outcome,
   justSigned,
   esignOutcome,
+  onCommit,
 }: {
   start: SignFlowStart;
   onClose: () => void;
@@ -348,6 +360,7 @@ function SignFlowBody({
   outcome?: { title: string; headline: string; footnote: string };
   justSigned?: SignInstrument;
   esignOutcome?: EsignOutcome;
+  onCommit?: (mode: CommitMode) => Promise<string | null>;
 }) {
   const t = useTranslations();
   const { draft, update, hrefFor, flush } = useFiling();
@@ -489,12 +502,27 @@ function SignFlowBody({
 
   /* ── acts ──────────────────────────────────────────────────────────────── */
 
+  /** The host's step for a chosen way to sign (locking the case) is running, or failed. */
+  const [commit, setCommit] = React.useState<
+    { status: "idle" } | { status: "running" } | { status: "failed"; message: string }
+  >({ status: "idle" });
+  /** Run the host's step; `true` when the window may go on. */
+  const committed = async (mode: CommitMode): Promise<boolean> => {
+    if (!onCommit) return true;
+    setCommit({ status: "running" });
+    const message = await onCommit(mode);
+    setCommit(message ? { status: "failed", message } : { status: "idle" });
+    return message === null;
+  };
+  const committing = commit.status === "running";
+
   /**
    * The commitment, made by pressing the card that describes it. The draft stops being
    * private here: every other signatory is asked, by link, to sign this exact document.
    */
-  const chooseDigital = () => {
-    if (everyone.length === 0) return;
+  const chooseDigital = async () => {
+    if (everyone.length === 0 || committing) return;
+    if (!(await committed("digital"))) return;
     const now = new Date().toISOString();
     update((d) => {
       d.sign.mode = "digital";
@@ -513,8 +541,9 @@ function SignFlowBody({
    * hand regardless. A draft already on paper (one from before this question existed)
    * only gains the reason; its copy and confirmations stay where they are.
    */
-  const continueToPaper = () => {
-    if (!fallbackReason) return;
+  const continueToPaper = async () => {
+    if (!fallbackReason || committing) return;
+    if (!(await committed("upload"))) return;
     const now = new Date().toISOString();
     const paperFallback = { reason: fallbackReason, at: now };
     const alreadyOnPaper = sign.mode === "upload";
@@ -916,7 +945,11 @@ function SignFlowBody({
         >
           {t("signFlowDialog_keepESigning")}
         </Button>
-        <Button type="button" disabled={!fallbackReason} onClick={continueToPaper}>
+        <Button
+          type="button"
+          disabled={!fallbackReason || committing}
+          onClick={() => void continueToPaper()}
+        >
           {t("signFlowDialog_continueToUpload")}
         </Button>
       </>
@@ -986,6 +1019,19 @@ function SignFlowBody({
       ),
   }[flow.stage];
 
+  /** Said on the stage the choice was made on, while the host locks the case or after it failed. */
+  const commitStatus =
+    commit.status === "running" ? (
+      <p role="status" className="flex items-center gap-3 text-body-compact text-muted-foreground">
+        <Spinner className="size-5" />
+        {t("signFlowDialog_preparingTheCopyToSign")}
+      </p>
+    ) : commit.status === "failed" ? (
+      <SectionNotice variant="warning" announce="polite" still={false}>
+        {commit.message}
+      </SectionNotice>
+    ) : null;
+
   return (
     <>
       {input}
@@ -1024,11 +1070,12 @@ function SignFlowBody({
           </>
         ) : flow.stage === "choose" ? (
           <StageColumn>
+            {commitStatus}
             <ChoiceCard
               title={t("signFlowDialog_signDigitally")}
               tone="bg-brand-muted text-brand-muted-foreground"
               icon={<SignatureIcon className="size-5" />}
-              onClick={chooseDigital}
+              onClick={() => void chooseDigital()}
             >
               {t("signFlowDialog_youSignTheComplaintWithYour")}
               {otherSigners > 0 ? (
@@ -1065,6 +1112,7 @@ function SignFlowBody({
               value={fallbackReason}
               onChange={setFallbackReason}
             />
+            {commitStatus}
           </StageColumn>
         ) : flow.stage === "sign" ? (
           <StageColumn>

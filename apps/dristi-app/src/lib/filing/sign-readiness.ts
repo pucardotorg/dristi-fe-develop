@@ -1,5 +1,5 @@
 /**
- * Whether the Sign step can be opened, and whether it can offer signing yet (issue #82).
+ * Whether the Sign step can be opened (issue #82).
  *
  * Signing waits for a complete filing, the way paying waits for signing. Until every
  * section is complete, the steps menu locks Sign and says why; Preview, which lists what
@@ -8,16 +8,14 @@
  * filing too, with blanks printing as they are (owner, 2026-11-30 and 2026-12-03; the
  * e-filing PRD §5 gates Preview, see `docs/product/open-questions.md`). Only signing and
  * paying need everything in place. A filing saved on the backend case is checked again
- * there and frozen with the copy everyone signs. A complete case opened from the steps
- * menu instead has no signing copy yet: the step's own "Continue to signing" prepares it,
- * so freezing stays an act the filer chooses, never a side effect of opening a step. The
- * rail's lock means an incomplete filing never gets here, so the step does not check
- * completeness again (owner, 2026-11-30).
+ * there when Sign is asked for (`readyForSigning`), and locked with the copy everyone
+ * signs only once a way to sign is chosen (`lockForSigning`). The rail's lock means an
+ * incomplete filing never gets here, so the step does not check completeness again
+ * (owner, 2026-11-30).
  */
 
 import { sectionComplete } from "./selectors";
 import type { FilingDraft } from "./types";
-import type { SigningPackageState } from "./use-signing-package";
 
 /**
  * Something has gone out for signature, been signed or uploaded signed. From then on the
@@ -48,23 +46,4 @@ export function signStepLocked(draft: FilingDraft): boolean {
   if (draft.status === "filed" || draft.scrutinyReturn) return false;
   if (signingStarted(draft)) return false;
   return !sectionComplete(draft, "preview");
-}
-
-/** What the step's signing action shows. */
-export type SignReadiness =
-  /** Nothing stands in the way: the step behaves as it always has. */
-  | { status: "ready" }
-  /** Still reading the case's signing copy; signing is not offered yet. */
-  | { status: "checking" }
-  /** Complete, but not yet frozen with its signing copy. */
-  | { status: "unprepared" };
-
-export function signReadiness(caseEsign: boolean, pkg: SigningPackageState): SignReadiness {
-  // Drafts that never reached the backend, scrutiny corrections and filed cases sign as before.
-  if (!caseEsign) return { status: "ready" };
-  if (pkg.status === "loading" || pkg.status === "idle") return { status: "checking" };
-  // An open package is the proof the case was checked and prepared. A package that could
-  // not be read keeps today's behaviour: the e-sign start reports it.
-  if (pkg.status === "ready" && pkg.pkg === null) return { status: "unprepared" };
-  return { status: "ready" };
 }

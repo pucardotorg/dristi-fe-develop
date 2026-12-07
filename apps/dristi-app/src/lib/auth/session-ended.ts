@@ -32,12 +32,20 @@ function isSignInCall(path: string): boolean {
   return path === "sessions" || path === "users" || path.startsWith("auth/");
 }
 
-/** True when this failed call means the person's sign-in has ended. */
-export function isSessionEndedError(error: unknown, request: FailedRequest): boolean {
+/**
+ * True when the backend refused a call because the sign-in has ended. For a screen
+ * deciding what to say about a call it made; never true of the sign-in calls, which a
+ * screen reads through the auth service instead.
+ */
+export function isSessionEndedResponse(error: unknown): boolean {
   if (!isApiError(error) || error.kind !== "http") return false;
-  if (isSignInCall(request.path)) return false;
   if (SESSION_ENDED_CODES.some((code) => error.hasCode(code))) return true;
   return error.status === 401;
+}
+
+/** True when this failed call means the person's sign-in has ended. */
+export function isSessionEndedError(error: unknown, request: FailedRequest): boolean {
+  return !isSignInCall(request.path) && isSessionEndedResponse(error);
 }
 
 /**

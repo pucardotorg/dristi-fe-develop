@@ -41,6 +41,7 @@ export type {
 } from "./types";
 export {
   isSessionEndedError,
+  isSessionEndedResponse,
   RETURN_PATH_PARAM,
   safeReturnPath,
   signInAgainPath,

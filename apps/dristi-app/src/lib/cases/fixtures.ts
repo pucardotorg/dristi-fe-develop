@@ -991,6 +991,13 @@ const TW_ACCUSED_COUNSEL = [
   "Adv. Farooq Ali",
 ];
 
+/** A steady six-digit demo access code for a seeded case, from its id. */
+function demoAccessCode(id: string): string {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) % 1_000_000;
+  return String(hash).padStart(6, "0");
+}
+
 function tw(seed: TwSeed, index: number): CaseRecord {
   const [complainant, accused] = seed.parties.split(" v. ");
   return {
@@ -1013,6 +1020,7 @@ function tw(seed: TwSeed, index: number): CaseRecord {
     previousHearingOn: "2026-08-11",
     longPending: false,
     bookmarked: false,
+    accessCode: demoAccessCode(seed.id),
   };
 }
 

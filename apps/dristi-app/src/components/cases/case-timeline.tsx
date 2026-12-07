@@ -4,7 +4,8 @@ import { CaseLink as Link } from "@/components/cases/case-reader";
 import * as React from "react";
 import { ChevronRightIcon, HistoryIcon } from "lucide-react";
 
-import { HistoryTypeFilter, type TypeOption } from "@/components/employee/order-case-history";
+import { type TypeOption } from "@/components/employee/order-case-history";
+import { RegisterFilter } from "@/components/cases/register-controls";
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
@@ -97,8 +98,10 @@ export function CaseTimeline({ record }: { record: CaseRecord }) {
         </Empty>
       ) : (
         <Card variant="raised" className="gap-4 hover:bg-card">
-          <CardHeader>
-            <div className="flex min-w-0 flex-col gap-1">
+          {/* The filter holds the heading's far end, as the Orders switch does
+              on its tab; under a finger it drops to its own row (owner, Dec 7). */}
+          <CardHeader className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <div className="flex w-full min-w-0 flex-col gap-1 md:pointer-fine:w-auto md:landscape:w-auto">
               <h3 id="all-case-events-heading" className="text-body font-semibold">
                 {t("caseTimeline_allCaseEvents")}
               </h3>
@@ -109,14 +112,21 @@ export function CaseTimeline({ record }: { record: CaseRecord }) {
                 })}
               </p>
             </div>
+            {/* The same filter as every other case register (Documents,
+                Applications), so it reads as one: the chip box looked like a
+                search field (owner, Dec 7). A steady width, so it does not
+                jump as the summary changes. */}
+            <RegisterFilter
+              label={t("caseTimeline_show")}
+              allLabel={t("caseTimeline_allEventTypes")}
+              clearLabel={t("caseTimeline_clearEventTypes")}
+              values={types}
+              onChange={setTypes}
+              options={options}
+              className="md:pointer-fine:w-60 md:pointer-fine:justify-between md:landscape:w-60 md:landscape:justify-between"
+            />
           </CardHeader>
           <CardContent className="flex min-w-0 flex-col gap-4">
-            <HistoryTypeFilter
-              options={options}
-              value={types}
-              onValueChange={setTypes}
-              pinned={false}
-            />
             {days.length === 0 ? (
               <p className="text-body-compact text-muted-foreground">
                 {t("caseTimeline_nothingOfTheseTypesOnThis")}

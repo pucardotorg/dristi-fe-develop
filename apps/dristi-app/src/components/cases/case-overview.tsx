@@ -2,6 +2,7 @@
 
 import { REGISTER_TABLE_ONLY } from "@/components/cases/register-layout";
 import { cn } from "@/lib/utils";
+import { useMidpointDividers } from "@/hooks/use-midpoint-dividers";
 import { Fragment, useRef, useState, type ReactNode } from "react";
 import { CaseLink as Link, useCaseReader } from "@/components/cases/case-reader";
 import { ArchiveIcon } from "lucide-react";
@@ -180,7 +181,8 @@ function BlockHeader({
  * lift, and no title, since every fact names itself and the whole page is the
  * case's details. The heading stays for screen readers, naming the region. On
  * the desk layout the facts share the strip's width in equal columns, parted
- * by hairlines, with 8px between a label and its value (owner, Dec 2); held upright
+ * by hairlines midway between them (`DETAILS_DIVIDER`), with 8px between a
+ * label and its value (owner, Dec 2); held upright
  * or on a phone each is a row, label left and value right, ruled off from the
  * next, as the header's row was (owner, Sept 21).
  *
@@ -192,6 +194,7 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
   const hasParties = record.parties.complainant.length > 0 && record.parties.accused.length > 0;
   const complainantCounsel = counselFor(record, "complainant");
   const accusedCounsel = counselFor(record, "accused");
+  const dividersRef = useMidpointDividers<HTMLDListElement>();
 
   return (
     <section
@@ -201,7 +204,10 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
       <h2 id={CASE_DETAILS_HEADING} className="sr-only">
         {t("caseOverview_caseDetails")}
       </h2>
-      <dl className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:grid md:landscape:grid md:pointer-fine:grid-flow-col md:landscape:grid-flow-col md:pointer-fine:auto-cols-fr md:landscape:auto-cols-fr md:pointer-fine:divide-x md:landscape:divide-x md:pointer-fine:divide-y-0 md:landscape:divide-y-0">
+      <dl
+        ref={dividersRef}
+        className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:grid md:landscape:grid md:pointer-fine:grid-flow-col md:landscape:grid-flow-col md:pointer-fine:auto-cols-fr md:landscape:auto-cols-fr md:pointer-fine:divide-y-0 md:landscape:divide-y-0"
+      >
         {hasParties ? null : (
           <DetailsFact label={t("caseHeader_caseNumber")}>
             <CaseNumberLine
@@ -250,10 +256,32 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
   );
 }
 
+/**
+ * The hairline before every fact but the first, on the desk. The columns stay
+ * equal, but each fact is left-aligned and shorter than its column, so a line
+ * on the column edge hugged the fact after it and left a long tail before it:
+ * equal by measure, lopsided to the eye. The line sits halfway between the end
+ * of one fact and the start of the next (`useMidpointDividers`), and each fact
+ * sits 8px further in, so the space reads as evenly divided at any width and
+ * with three facts or four (owner, Dec 7). Until measured, on the column edge.
+ */
+const DETAILS_DIVIDER =
+  "md:pointer-fine:relative md:landscape:relative " +
+  "md:pointer-fine:not-first:before:absolute md:landscape:not-first:before:absolute " +
+  "md:pointer-fine:not-first:before:inset-y-0 md:landscape:not-first:before:inset-y-0 " +
+  "md:pointer-fine:not-first:before:left-(--divider-x,0px) md:landscape:not-first:before:left-(--divider-x,0px) " +
+  "md:pointer-fine:not-first:before:border-l md:landscape:not-first:before:border-l " +
+  "md:pointer-fine:not-first:before:border-hairline md:landscape:not-first:before:border-hairline";
+
 /** One fact of the strip: label over value on the desk, beside it otherwise. */
 function DetailsFact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 items-center justify-between gap-4 py-2 md:pointer-fine:flex-col md:landscape:flex-col md:pointer-fine:items-stretch md:landscape:items-stretch md:pointer-fine:justify-start md:landscape:justify-start md:pointer-fine:gap-2 md:landscape:gap-2 md:pointer-fine:py-0 md:landscape:py-0 md:pointer-fine:px-6 md:landscape:px-6 md:pointer-fine:first:pl-0 md:landscape:first:pl-0">
+    <div
+      className={cn(
+        "flex min-w-0 items-center justify-between gap-4 py-2 md:pointer-fine:flex-col md:landscape:flex-col md:pointer-fine:items-stretch md:landscape:items-stretch md:pointer-fine:justify-start md:landscape:justify-start md:pointer-fine:gap-2 md:landscape:gap-2 md:pointer-fine:py-0 md:landscape:py-0 md:pointer-fine:pr-6 md:landscape:pr-6 md:pointer-fine:pl-8 md:landscape:pl-8 md:pointer-fine:first:pl-0 md:landscape:first:pl-0",
+        DETAILS_DIVIDER,
+      )}
+    >
       <dt className="shrink-0 text-caption font-medium text-muted-foreground">{label}</dt>
       {/* min-h-6 keeps every value on one baseline; the counsel +N chip
           reaches its 40px target through its own `after:` inset. */}

@@ -2069,6 +2069,7 @@
   "caseParticipants_side": "Side",
   "caseParticipants_witnesses": "Witnesses",
   "caseParticipants_witnessNumber": "witness number",
+  "casePeek_accessCode": "Access code",
   "casePeek_accused": "Accused",
   "casePeek_assignedToAssignedToMarkedFormat": "Assigned to {assignedTo} · marked {formatCaseDate}",
   "casePeek_businessOfTheDay": "Business of the day",

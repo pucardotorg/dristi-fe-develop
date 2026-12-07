@@ -2069,6 +2069,7 @@
   "caseParticipants_side": "पक्ष",
   "caseParticipants_witnesses": "गवाह",
   "caseParticipants_witnessNumber": "गवाह संख्या",
+  "casePeek_accessCode": "Access code",
   "casePeek_accused": "अभियुक्त",
   "casePeek_assignedToAssignedToMarkedFormat": "{assignedTo} को सौंपा गया · {formatCaseDate} को चिह्नित",
   "casePeek_businessOfTheDay": "दिन की कार्यवाही",

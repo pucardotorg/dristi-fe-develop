@@ -18,6 +18,7 @@ import type {
   FilingDraft,
   PackagePlaceholder,
   PackageSignatory,
+  SignInstrument,
   SigningPackage,
   UserProfile,
 } from "./types";
@@ -180,6 +181,36 @@ export function voidedSlots(draft: FilingDraft, pkg: SigningPackage): string[] {
     .map(([slot]) => slot);
 }
 
+/**
+ * Bring the draft's e-signature marks in line with the package, the record of them: slots
+ * the package says are signed are marked signed (made elsewhere: by another party, on
+ * another device, or on the return from C-DAC), and marks the package no longer has are
+ * cleared. `at` stamps a newly marked slot and `instrument` says how it was signed: a DSC
+ * signed in this window says so, and anything else is read as Aadhaar, the only other way
+ * the package is signed. Returns whether anything changed.
+ */
+export function applySigningPackage(
+  draft: FilingDraft,
+  pkg: SigningPackage,
+  at: string,
+  instrument: SignInstrument = "aadhaar",
+): boolean {
+  const voided = voidedSlots(draft, pkg);
+  const newlySigned = signedSlots(draft, pkg).filter((slot) => !draft.sign.signed[slot]);
+  if (!voided.length && !newlySigned.length) return false;
+  for (const slot of voided) delete draft.sign.signed[slot];
+  if (newlySigned.length) {
+    // Signatures exist, so the complaint is out for e-signature, whoever sent it.
+    draft.sign.mode = "digital";
+    draft.sign.requestedAt ??= at;
+    for (const slot of newlySigned) draft.sign.signed[slot] ??= { at, with: instrument };
+  } else if (Object.keys(draft.sign.signed).length === 0) {
+    // A new round starts unsigned, and the question how to sign is asked again.
+    draft.sign.requestedAt = null;
+  }
+  return true;
+}
+
 /** Each roster slot the package covers, and whether all its signatories have signed. */
 function slotsOnPackage(draft: FilingDraft, pkg: SigningPackage): Map<string, boolean> {
   const bySlot = new Map<string, boolean>();
@@ -193,6 +224,17 @@ function slotsOnPackage(draft: FilingDraft, pkg: SigningPackage): Map<string, bo
 
 /* ─────────────────────────────── Leaving Sign ───────────────────────────────────── */
 
+/**
+ * Whether this draft is signed on its backend case (Aadhaar e-sign of the copy "Continue to
+ * sign" prepared). A draft never saved to the backend stays the in-browser demo; so does a
+ * scrutiny correction, and a filed case has nothing left to sign.
+ */
+export function signsOnBackend(
+  draft: Pick<FilingDraft, "caseId" | "status" | "scrutinyReturn">,
+): boolean {
+  return !!draft.caseId && !draft.scrutinyReturn && draft.status !== "filed";
+}
+
 export type LeavingSign = {
   /** Someone has signed this version of the complaint. */
   anySigned: boolean;
@@ -200,16 +242,25 @@ export type LeavingSign = {
   requested: boolean;
   /** The filing is signed on the backend case (Aadhaar e-sign), not the in-browser demo. */
   backendCase: boolean;
+  /**
+   * The backend case is locked for signing: a way to sign was chosen and the signing copy
+   * made. Ignored off the backend.
+   */
+  locked?: boolean;
 };
 
 /**
  * Whether leaving Sign asks first, because leaving loses something. A signature always
- * counts. "Sign digitally" counts only off the backend: there it stands for links sent to
- * the other parties, while on the backend case it only marks this draft and this app
- * sends nobody anything, so until someone signs there is no request to recall.
+ * counts. On the backend case, so does the lock: choosing a way to sign is the commitment,
+ * and going back recalls it. Off the backend, "Sign digitally" stands for the same thing.
  */
-export function leavingSignAsks({ anySigned, requested, backendCase }: LeavingSign): boolean {
-  return anySigned || (requested && !backendCase);
+export function leavingSignAsks({
+  anySigned,
+  requested,
+  backendCase,
+  locked = false,
+}: LeavingSign): boolean {
+  return anySigned || (backendCase ? locked : requested);
 }
 
 /* ─────────────────────────────────── Errors ─────────────────────────────────────── */
@@ -227,13 +278,22 @@ export type SigningFailure =
   | "unavailable"
   | "session-ended"
   | "unreachable"
+  /** A DSC that is not the one registered to the signer. */
+  | "certificate-not-permitted"
+  /** A DSC signature the backend found missing, broken, or not over this document. */
+  | "signature-mismatch"
+  /** The signature arrived after the attempt had expired. */
+  | "too-late"
   | "other";
 
 /**
  * Registered codes the signing calls branch on:
  * E03005 (not permitted to sign: not a signer, already signed, wrong file, or someone else
  * is signing; the backend does not say which), E03011 and E07039 (a signing is in progress),
- * E07038 (signed an older copy), E03026 / E03008 (e-sign is switched off or not set up).
+ * E07038 (signed an older copy), E03026 / E03008 / E03028 (e-sign is switched off, not set
+ * up, or the method is not enabled), and the DSC completion's E03032 (certificate not
+ * permitted), E03029-E03031 (signature missing, invalid, or not over this document) and
+ * E03014 (arrived too late).
  */
 export function signingFailure(error: unknown): SigningFailure {
   if (!isApiError(error)) return "other";
@@ -241,7 +301,14 @@ export function signingFailure(error: unknown): SigningFailure {
   if (error.kind !== "http") return "other";
   if (error.hasCode("E03011") || error.hasCode("E07039")) return "in-progress";
   if (error.hasCode("E07038")) return "stale-copy";
-  if (error.hasCode("E03026") || error.hasCode("E03008")) return "unavailable";
+  if (error.hasCode("E03026") || error.hasCode("E03008") || error.hasCode("E03028")) {
+    return "unavailable";
+  }
+  if (error.hasCode("E03032")) return "certificate-not-permitted";
+  if (error.hasCode("E03029") || error.hasCode("E03030") || error.hasCode("E03031")) {
+    return "signature-mismatch";
+  }
+  if (error.hasCode("E03014")) return "too-late";
   if (error.hasCode("E03005")) return "not-permitted";
   if (error.status === 401) return "session-ended";
   if (error.status === 403) return "not-permitted";

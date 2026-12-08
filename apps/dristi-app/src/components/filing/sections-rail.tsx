@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -11,7 +11,10 @@ import {
   PanelLeftOpenIcon,
 } from "lucide-react";
 
+import { readyForSigning } from "@/lib/filing/case-esign";
+import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { draftProgress, sectionState, type SectionState } from "@/lib/filing/selectors";
+import { signsOnBackend } from "@/lib/filing/signing-package";
 import {
   FILING_STEPS,
   stepFromPathname,
@@ -20,10 +23,15 @@ import {
   type FilingStep,
 } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
+import { useDraftProgress } from "@/lib/filing/use-draft-progress";
+import type { ValidationError } from "@/lib/filing/validation";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Spinner } from "@/components/ui/spinner";
+import { notify } from "@/components/feedback";
+import { MissingDetailsDialog } from "@/components/filing/missing-details-dialog";
 import {
   Sheet,
   SheetContent,
@@ -115,18 +123,67 @@ export function SectionMark({ state }: { state: SectionState }) {
   );
 }
 
+/**
+ * Opening Sign from the rail. On a draft signed on its backend case, Sign needs the case
+ * checked first, exactly as "Continue to sign" does on Preview: the person stays on their
+ * step while that runs, and an incomplete filing lists what is missing here instead of
+ * opening Sign. `null` where Sign opens as a plain link.
+ */
+type SignEntry = {
+  opening: boolean;
+  open: (href: string, done: () => void) => void;
+};
+
+function useSignEntry(): {
+  entry: SignEntry | null;
+  problems: ValidationError[] | null;
+  closeProblems: () => void;
+} {
+  const router = useRouter();
+  const { draft } = useFiling();
+  const [opening, setOpening] = React.useState(false);
+  const [problems, setProblems] = React.useState<ValidationError[] | null>(null);
+  const caseId = signsOnBackend(draft) ? draft.caseId : undefined;
+
+  const open = React.useCallback(
+    (href: string, done: () => void) => {
+      if (!caseId || opening) return;
+      setOpening(true);
+      readyForSigning(caseId)
+        .then((ready) => {
+          done();
+          if (ready.kind === "incomplete") setProblems(ready.problems);
+          else router.push(href);
+        })
+        // Preview shows the same message under its footer; the rail has no footer of its own.
+        .catch((error: unknown) => notify.error(caseFilingErrorMessage(error)))
+        .finally(() => setOpening(false));
+    },
+    [caseId, opening, router],
+  );
+
+  return {
+    entry: caseId ? { opening, open } : null,
+    problems,
+    closeProblems: () => setProblems(null),
+  };
+}
+
 function StepRow({
   step,
   active,
   onNavigate,
+  signEntry,
 }: {
   step: FilingStep;
   active: boolean;
   onNavigate: () => void;
+  signEntry: SignEntry | null;
 }) {
   const t = useTranslations();
   const courtText = useCourtText();
   const { draft, hrefFor } = useFiling();
+  const { progress } = useDraftProgress();
   const blocked = useLeaveBlocked();
   const issues = useFieldPolicy()?.countFor(step.id) ?? 0;
   const Icon = step.icon;
@@ -156,6 +213,7 @@ function StepRow({
   }
 
   const href = hrefFor(step.id);
+  const opensSign = step.id === "sign" && !active ? signEntry : null;
 
   const row = (
     <Button asChild variant="ghost" className={cn(ROW, active && ROW_ACTIVE)}>
@@ -168,16 +226,27 @@ function StepRow({
             event.preventDefault();
             return;
           }
+          if (opensSign) {
+            event.preventDefault();
+            opensSign.open(href, onNavigate);
+            return;
+          }
           onNavigate();
         }}
         aria-current={active ? "page" : undefined}
+        aria-busy={opensSign?.opening || undefined}
       >
         <Icon aria-hidden className={active ? undefined : "text-muted-foreground"} />
         <span className="min-w-0 truncate">{courtText(stepTitle(step.id, draft.caseType))}</span>
-        {issues ? (
+        {opensSign?.opening ? (
+          <>
+            <Spinner aria-hidden className="ml-auto text-muted-foreground" />
+            <span className="sr-only">{t("sectionsRail_checkingTheFiling")}</span>
+          </>
+        ) : issues ? (
           <IssueMark count={issues} />
         ) : (
-          <SectionMark state={sectionState(draft, step.id)} />
+          <SectionMark state={sectionState(draft, step.id, progress)} />
         )}
       </Link>
     </Button>
@@ -234,7 +303,15 @@ function DocsRow({ onOpen }: { onOpen: () => void }) {
 
 /* ───────────────────────────── Rail body ───────────────────────────── */
 
-function StepList({ onNavigate, onOpenDocs }: { onNavigate: () => void; onOpenDocs: () => void }) {
+function StepList({
+  onNavigate,
+  onOpenDocs,
+  signEntry,
+}: {
+  onNavigate: () => void;
+  onOpenDocs: () => void;
+  signEntry: SignEntry | null;
+}) {
   const t = useTranslations();
   const courtText = useCourtText();
   const active = useActiveStep();
@@ -256,7 +333,13 @@ function StepList({ onNavigate, onOpenDocs }: { onNavigate: () => void; onOpenDo
           </h2>
           <ul className="flex flex-col gap-1">
             {g.steps.map((s) => (
-              <StepRow key={s.id} step={s} active={active?.id === s.id} onNavigate={onNavigate} />
+              <StepRow
+                key={s.id}
+                step={s}
+                active={active?.id === s.id}
+                onNavigate={onNavigate}
+                signEntry={signEntry}
+              />
             ))}
           </ul>
         </div>
@@ -279,7 +362,8 @@ function StepList({ onNavigate, onOpenDocs }: { onNavigate: () => void; onOpenDo
 function ProgressBlock() {
   const t = useTranslations();
   const { draft, steps } = useFiling();
-  const progress = draftProgress(draft);
+  const { progress: walked } = useDraftProgress();
+  const progress = draftProgress(draft, walked);
   // Progress runs to signing and paying; a host that does those elsewhere (bulk filing)
   // shows its own state on the rows instead of a bar that could never fill.
   if (!steps.includes("sign")) return null;
@@ -315,6 +399,10 @@ export function SectionsRail() {
   const { sectionsSheetOpen, setSectionsSheetOpen } = useFilingChrome();
   const [docsOpen, setDocsOpen] = React.useState(false);
   const closeSheet = () => setSectionsSheetOpen(false);
+  const router = useRouter();
+  const { draft, hrefFor } = useFiling();
+  // Owned here, not by the row, so the dialog outlives the phone sheet the row sits in.
+  const { entry: signEntry, problems, closeProblems } = useSignEntry();
 
   return (
     <>
@@ -331,7 +419,11 @@ export function SectionsRail() {
         </div>
 
         <div className="pb-4">
-          <StepList onNavigate={() => undefined} onOpenDocs={() => setDocsOpen(true)} />
+          <StepList
+            onNavigate={() => undefined}
+            onOpenDocs={() => setDocsOpen(true)}
+            signEntry={signEntry}
+          />
         </div>
       </aside>
 
@@ -355,12 +447,20 @@ export function SectionsRail() {
                 closeSheet();
                 setDocsOpen(true);
               }}
+              signEntry={signEntry}
             />
           </div>
         </SheetContent>
       </Sheet>
 
       <UploadedDocsDrawer open={docsOpen} onOpenChange={setDocsOpen} />
+
+      <MissingDetailsDialog
+        problems={problems}
+        draft={draft}
+        onClose={closeProblems}
+        onGoTo={(step) => router.push(hrefFor(step))}
+      />
     </>
   );
 }

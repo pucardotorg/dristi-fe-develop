@@ -20,6 +20,7 @@ import {
   loadCaseBill,
   markDraftPaid,
   payProblem,
+  recheckCasePayment,
   resumeCasePayment,
   startCasePayment,
 } from "./case-payment";
@@ -314,6 +315,23 @@ describe("finishCasePayment", () => {
       findDraft: async () => null,
     });
     assert.equal(result.payment.status, "SUCCESS");
+  });
+});
+
+describe("recheckCasePayment", () => {
+  it("asks the backend to check with the gateway", async () => {
+    const { repo, calls } = fake([BILL]);
+    await recheckCasePayment("p", { payments: repo });
+    assert.deepEqual(calls, ["confirmPayment"]);
+  });
+
+  it("does not fail when the check is refused", async () => {
+    const { repo } = fake([BILL], {
+      async confirmPayment() {
+        throw new Error("429");
+      },
+    });
+    await recheckCasePayment("p", { payments: repo });
   });
 });
 

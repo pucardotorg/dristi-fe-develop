@@ -18,6 +18,7 @@ import { useTranslations } from "next-intl";
 
 import {
   payProblem,
+  recheckCasePayment,
   resumeCasePayment,
   startCasePayment,
   type PaymentStart,
@@ -27,12 +28,18 @@ import { money } from "@/lib/filing/format";
 import { COURT } from "@/lib/filing/options";
 import type { BilledLine } from "@/lib/filing/selectors";
 import { useCaseBill } from "@/lib/filing/use-case-bill";
-import { groupBill, sumAmounts } from "@/lib/payments/payment-flow";
+import {
+  groupBill,
+  PENDING_PAYMENT_KEY,
+  pendingPaymentNote,
+  sumAmounts,
+} from "@/lib/payments/payment-flow";
 import type { DemandItem, Payment, QuantityBreakdown } from "@/lib/payments/types";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { useCourtText } from "@/components/court/court-provider";
 import { postProviderForm } from "@/components/esign/post-provider-form";
 import { FeeGroup } from "@/components/filing/fee-group";
+import { writeLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
@@ -135,6 +142,8 @@ function CasePaymentBody({ caseId, onFiled, onBusyChange }: CasePaymentBodyProps
   const t = useTranslations();
   const { state, reload } = useCaseBill(caseId);
   const [busy, setBusyState] = React.useState(false);
+  // Which button is at work, so only that one shows it.
+  const [checking, setChecking] = React.useState(false);
   const [problem, setProblem] = React.useState<Problem | null>(null);
   const setBusy = (next: boolean) => {
     setBusyState(next);
@@ -156,6 +165,11 @@ function CasePaymentBody({ caseId, onFiled, onBusyChange }: CasePaymentBodyProps
     try {
       const result = await start();
       if (result.kind === "redirect") {
+        // Noted for the way back: the backend's redirect may not name the payment.
+        writeLocalStorageValue(
+          PENDING_PAYMENT_KEY,
+          pendingPaymentNote(result.payment.id, new Date()),
+        );
         // The page leaves for the bank; the button stays busy until it does.
         postProviderForm(result.form);
         return;
@@ -168,6 +182,17 @@ function CasePaymentBody({ caseId, onFiled, onBusyChange }: CasePaymentBodyProps
       else setProblem(why);
     }
     setBusy(false);
+  };
+
+  // The backend asks the gateway first: reading the bill alone only repeats what it knows.
+  const checkAgain = async (payment: Payment) => {
+    setBusy(true);
+    setChecking(true);
+    setProblem(null);
+    await recheckCasePayment(payment.id);
+    setChecking(false);
+    setBusy(false);
+    reload();
   };
 
   let body: React.ReactNode;
@@ -267,8 +292,8 @@ function CasePaymentBody({ caseId, onFiled, onBusyChange }: CasePaymentBodyProps
               disabled={busy}
               onClick={() => void go(() => resumeCasePayment(openPayment))}
             >
-              {busy ? <Spinner data-icon="inline-start" aria-hidden /> : null}
-              {busy ? t("casePayment_redirecting") : t("casePayment_backToBank")}
+              {busy && !checking ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+              {busy && !checking ? t("casePayment_redirecting") : t("casePayment_backToBank")}
             </Button>
             <Button
               type="button"
@@ -276,8 +301,9 @@ function CasePaymentBody({ caseId, onFiled, onBusyChange }: CasePaymentBodyProps
               size="lg"
               className="sm:flex-1"
               disabled={busy}
-              onClick={reload}
+              onClick={() => void checkAgain(openPayment)}
             >
+              {checking ? <Spinner data-icon="inline-start" aria-hidden /> : null}
               {t("casePayment_checkAgain")}
             </Button>
           </div>

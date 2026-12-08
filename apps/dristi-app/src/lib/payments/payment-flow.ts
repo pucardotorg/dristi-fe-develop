@@ -60,6 +60,56 @@ export function parsePaymentReturn(params: URLSearchParams): PaymentReturn | nul
   return { paymentId, statusHint: params.get("status")?.trim() || null };
 }
 
+/**
+ * This browser's note of the payment it last sent to the gateway. The backend's redirect
+ * names the payment only when it can read the gateway's reply; until the backend has
+ * e-GRAS's response key it cannot, and comes back with `status=UNKNOWN` alone. The note
+ * is only a pointer to the backend's payment: what happened is always asked of the backend.
+ */
+export const PENDING_PAYMENT_KEY = "dristi.payments.pendingReturn";
+
+/** A note older than this is from an earlier visit, not the trip the person is back from. */
+export const PENDING_PAYMENT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/** The note to keep just before the browser leaves for the gateway. */
+export function pendingPaymentNote(paymentId: string, now: Date): string {
+  return JSON.stringify({ paymentId, savedAt: now.toISOString() });
+}
+
+/** The payment a kept note names, or `null` when there is none, it is unreadable or stale. */
+export function readPendingPaymentNote(note: string | null, now: Date): string | null {
+  if (!note) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(note);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const paymentId = "paymentId" in parsed ? parsed.paymentId : undefined;
+  const savedAt = "savedAt" in parsed ? parsed.savedAt : undefined;
+  if (typeof paymentId !== "string" || !UUID.test(paymentId)) return null;
+  const saved = typeof savedAt === "string" ? Date.parse(savedAt) : NaN;
+  const age = now.getTime() - saved;
+  if (Number.isNaN(saved) || age < 0 || age > PENDING_PAYMENT_MAX_AGE_MS) return null;
+  return paymentId;
+}
+
+/**
+ * The payment the browser came back from: the one the redirect names, else the one this
+ * browser noted before leaving. `null` when neither says.
+ */
+export function resolvePaymentReturn(
+  params: URLSearchParams,
+  note: string | null,
+  now: Date,
+): PaymentReturn | null {
+  const named = parsePaymentReturn(params);
+  if (named) return named;
+  const paymentId = readPendingPaymentNote(note, now);
+  return paymentId ? { paymentId, statusHint: params.get("status")?.trim() || null } : null;
+}
+
 /** The attempt is over: nothing more will change it. */
 export function isSettled(status: PaymentStatus): boolean {
   return status === "SUCCESS" || status === "FAILED" || status === "CANCELLED";

@@ -177,6 +177,24 @@ export async function resumeCasePayment(
 }
 
 /**
+ * Ask the backend to check an open payment with the gateway now, for "Check again". Reading
+ * the bill only shows what the backend already knows; a payment whose result never reached
+ * it (a cancel at the bank, a reply it could not read) stays open until something asks.
+ * A refusal (asked a moment ago, not this person's) changes nothing: the bill read next says
+ * where the payment stands.
+ */
+export async function recheckCasePayment(
+  paymentId: string,
+  { payments = getPaymentsRepository() }: Deps = {},
+): Promise<void> {
+  try {
+    await payments.confirmPayment(paymentId);
+  } catch {
+    // The bill read next answers either way.
+  }
+}
+
+/**
  * Record a paid bill on the local draft, which the filings list and the filed record read.
  * The receipt shown is the gateway's (e-GRAS's GRN), else Dristi's payment number. The
  * case file number stays empty: the backend does not assign one yet, and what to show

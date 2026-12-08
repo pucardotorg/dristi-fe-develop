@@ -16,6 +16,10 @@ import {
   isOpen,
   isSettled,
   parsePaymentReturn,
+  pendingPaymentNote,
+  PENDING_PAYMENT_MAX_AGE_MS,
+  readPendingPaymentNote,
+  resolvePaymentReturn,
   sumAmounts,
   unpaidItemIds,
 } from "./payment-flow";
@@ -283,6 +287,45 @@ describe("parsePaymentReturn", () => {
   it("names no payment without a valid id, or for a batch", () => {
     assert.equal(parsePaymentReturn(new URLSearchParams("payment_id=nope")), null);
     assert.equal(parsePaymentReturn(new URLSearchParams(`batch_id=${UUID}`)), null);
+  });
+});
+
+describe("the pending payment note", () => {
+  const SAVED = new Date("2026-12-08T10:00:00.000Z");
+  const later = (ms: number) => new Date(SAVED.getTime() + ms);
+  const OTHER = "9b2c1d3e-4f50-4a61-8b72-c3d4e5f60718";
+
+  it("names the payment noted before leaving", () => {
+    assert.equal(readPendingPaymentNote(pendingPaymentNote(UUID, SAVED), later(60_000)), UUID);
+  });
+
+  it("is ignored once stale, from the future, unreadable or naming no payment", () => {
+    const note = pendingPaymentNote(UUID, SAVED);
+    assert.equal(readPendingPaymentNote(note, later(PENDING_PAYMENT_MAX_AGE_MS + 1)), null);
+    assert.equal(readPendingPaymentNote(note, later(-1)), null);
+    assert.equal(readPendingPaymentNote(null, SAVED), null);
+    assert.equal(readPendingPaymentNote("not json", SAVED), null);
+    assert.equal(readPendingPaymentNote('"text"', SAVED), null);
+    assert.equal(readPendingPaymentNote(pendingPaymentNote("nope", SAVED), SAVED), null);
+    assert.equal(readPendingPaymentNote(JSON.stringify({ paymentId: UUID }), SAVED), null);
+  });
+
+  it("is used when the redirect names no payment", () => {
+    const note = pendingPaymentNote(UUID, SAVED);
+    assert.deepEqual(resolvePaymentReturn(new URLSearchParams("status=UNKNOWN"), note, SAVED), {
+      paymentId: UUID,
+      statusHint: "UNKNOWN",
+    });
+  });
+
+  it("gives way to the payment the redirect names", () => {
+    const note = pendingPaymentNote(OTHER, SAVED);
+    const params = new URLSearchParams(`payment_id=${UUID}&status=SUCCESS`);
+    assert.equal(resolvePaymentReturn(params, note, SAVED)?.paymentId, UUID);
+  });
+
+  it("names nothing with neither", () => {
+    assert.equal(resolvePaymentReturn(new URLSearchParams("status=UNKNOWN"), null, SAVED), null);
   });
 });
 

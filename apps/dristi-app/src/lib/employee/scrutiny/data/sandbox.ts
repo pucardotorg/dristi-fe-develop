@@ -108,6 +108,17 @@ export class SandboxScrutinyRepository implements ScrutinyRepository {
     return { ...showcase, workflowVersion: null, savedFlags: savedFlagsOf(entry) };
   }
 
+  async openDocument(): Promise<Blob> {
+    // The showcase bundle renders from fixtures (real scans, facsimiles, generated pages),
+    // so the viewer never fetches a document here; satisfy the contract all the same.
+    throw new Error("Document streaming is not available in the sandbox.");
+  }
+
+  async getComplaintPdf(): Promise<Blob> {
+    // Generated pages render from `GENERATED_PAGES` in the sandbox, not from a PDF.
+    throw new Error("The complaint PDF is not available in the sandbox.");
+  }
+
   async startScrutiny(caseId: string): Promise<void> {
     // Nothing to claim without a backend; keep the case's store alive so flags persist.
     draftsFor(caseId);

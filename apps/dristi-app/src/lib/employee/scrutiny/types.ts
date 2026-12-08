@@ -43,6 +43,11 @@ export interface BundleDoc {
   durationSeconds?: number | null;
   /** 1-based position in the complaint-PDF reading order. */
   no: number;
+  /**
+   * Only for `kind: "generated"` from the backend — the 1-based page of the complaint PDF
+   * this entry is (Complaint, Affidavit …), so the viewer renders that page.
+   */
+  page?: number;
   /** Uploaded scans that are illegible enough to worry about. */
   poorScan?: boolean;
 }

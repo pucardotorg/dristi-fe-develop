@@ -1878,6 +1878,7 @@
   "bundleView_caseBundle": "मामले का बंडल",
   "bundleView_documentPreviewNotAvailableYet": "दस्तावेज़ का पूर्वावलोकन अभी उपलब्ध नहीं है",
   "bundleView_lengthOfLength2Documents": " · {length2} में से {length} दस्तावेज़",
+  "bundleView_loadingTheDocument": "दस्तावेज़ लोड हो रहा है…",
   "bundleView_now": "अब",
   "bundleView_oathRecording": "शपथ की रिकॉर्डिंग",
   "bundleView_previousUpload": "पिछला अपलोड",

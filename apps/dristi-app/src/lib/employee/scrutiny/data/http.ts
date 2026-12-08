@@ -13,6 +13,7 @@
  */
 
 import { api, isApiError, type ApiClient } from "@/lib/api";
+import { htmlToParagraphs } from "@/components/filing/sections/preview/derive";
 
 import type {
   Ball,
@@ -132,6 +133,7 @@ type BundleBody = {
   kind?: unknown;
   name?: unknown;
   document_id?: unknown;
+  page?: unknown;
   poor_scan?: unknown;
 };
 /** One flag as the backend serializes it (`FlagSerializer`); the fields the screen reads. */
@@ -160,18 +162,69 @@ type DetailBody = {
   workflow_version?: unknown;
 };
 
-/** A filed value may arrive as a string, number or null; the row shows a string. */
-function fieldValue(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  return typeof value === "string" ? value : String(value);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** An address object, in reading order; falls back to any string/number values it carries. */
+const ADDRESS_KEYS = ["line1", "line2", "city", "district", "state", "pincode"];
+function objectText(o: Record<string, unknown>): string {
+  const address = ADDRESS_KEYS.map((key) => o[key]).filter(
+    (part): part is string => typeof part === "string" && part.trim() !== "",
+  );
+  if (address.length) return address.join(", ");
+  return Object.values(o)
+    .filter((part): part is string | number => typeof part === "string" || typeof part === "number")
+    .map(String)
+    .filter((part) => part.trim() !== "")
+    .join(", ");
+}
+
+/**
+ * A backend field value → the row's display string. Rich-text comes as HTML, so it is
+ * flattened to plain paragraphs (and marked `long`, which the row renders with line breaks);
+ * an address comes as an object; a list (addresses, "advocate for") is joined. Anything else
+ * becomes a plain string instead of the `[object Object]` a bare `String()` would show.
+ */
+const HTML_TAG = /<[^>]+>/;
+function scalarValue(value: unknown): { text: string; long: boolean } {
+  if (value === null || value === undefined) return { text: "", long: false };
+  if (typeof value === "string") {
+    return HTML_TAG.test(value)
+      ? { text: htmlToParagraphs(value).join("\n\n"), long: true }
+      : { text: value, long: false };
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    return { text: String(value), long: false };
+  }
+  if (isRecord(value)) return { text: objectText(value), long: false };
+  return { text: "", long: false };
+}
+
+function normalizeValue(value: unknown): { text: string; long: boolean } {
+  if (Array.isArray(value)) {
+    const items = value.map(scalarValue);
+    // One line per address; a plain list ("advocate for") reads inline.
+    const stacked = value.some(isRecord);
+    return {
+      text: items
+        .map((item) => item.text)
+        .filter(Boolean)
+        .join(stacked ? "\n" : ", "),
+      long: stacked || items.some((item) => item.long),
+    };
+  }
+  return scalarValue(value);
 }
 
 function toField(body: FieldBody): Field {
   const doc = text(body.source_document_id);
+  const { text: value, long } = normalizeValue(body.value);
   return {
     id: text(body.ref),
     label: text(body.label),
-    value: fieldValue(body.value),
+    value,
+    ...(long ? { long: true } : {}),
     // The backend names the source document but cannot serve its content yet, so there
     // is a `doc` to point at but no `region`/`thumb` to show.
     ...(doc ? { doc } : {}),
@@ -182,10 +235,9 @@ function toField(body: FieldBody): Field {
  * The 4 tabs the workbench shows, and which of the backend's granular sections
  * (`scrutiny/ports.py` `SECTIONS`) fold into each as groups — the same shape the sandbox
  * builds in `caseFromDraft` (Parties, Case details, Evidence, Affidavit). The backend
- * sends up to 9 flat sections (Litigant, Advocate, Accused, Cheque, Legal demand notice,
- * Jurisdiction and limitation, Prayer, Witnesses, Documents); each becomes a group under
- * its tab. There is no affidavit section in the backend view yet, so that tab stays empty
- * (and is dropped) until there is.
+ * sends the flat sections (Litigant, Advocate, Accused, Cheque, Legal demand notice,
+ * Jurisdiction and limitation, Prayer, Witnesses, Affidavit); each becomes a group under
+ * its tab. A tab with no groups is dropped.
  */
 type TabId = "party" | "case" | "evid" | "aff";
 
@@ -206,6 +258,7 @@ const SECTION_TAB: Record<string, TabId> = {
   PRY: "case",
   WIT: "evid",
   DCM: "evid",
+  AFF: "aff",
 };
 
 const SECTION_ICON: Record<string, GroupIcon> = {
@@ -218,6 +271,7 @@ const SECTION_ICON: Record<string, GroupIcon> = {
   PRY: "memo",
   WIT: "userSearch",
   DCM: "doc",
+  AFF: "pen",
 };
 
 function toGroup(code: string, body: GroupBody, index: number): FieldGroupDef {
@@ -259,14 +313,17 @@ function toSections(raw: unknown, documentsGroup: FieldGroupDef | null): Section
 const BUNDLE_KIND: Record<string, BundleDocKind> = { GENERATED: "generated", SCAN: "scan" };
 
 function toBundleDoc(body: BundleBody): BundleDoc {
+  const page = num(body.page);
   return {
     id: text(body.document_id),
     name: text(body.name),
     kind: BUNDLE_KIND[text(body.kind)] ?? "scan",
     no: num(body.no),
+    // A GENERATED entry is a page of the complaint PDF; the viewer renders that page.
+    ...(page > 0 ? { page } : {}),
     poorScan: body.poor_scan === true,
-    // No `src`: the backend cannot serve the file yet, so the viewer shows the
-    // "preview not available yet" state for this document.
+    // `scan` docs are fetched by id from the stream endpoint, `generated` pages from the
+    // complaint PDF — both in the bundle viewer (see `openDocument`/`getComplaintPdf`).
   };
 }
 
@@ -450,6 +507,24 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
       if (isApiError(error) && error.kind === "http" && error.status === 404) return null;
       throw error;
     }
+  }
+
+  async openDocument(caseId: string, caseDocumentId: string): Promise<Blob> {
+    const file = await this.client.get<Blob>(
+      `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}/stream`,
+      { responseType: "blob" },
+    );
+    if (!(file instanceof Blob)) throw new Error("The server did not return the document file.");
+    return file;
+  }
+
+  async getComplaintPdf(caseId: string): Promise<Blob> {
+    const pdf = await this.client.get<Blob>(`cases/${encodeURIComponent(caseId)}/complaint-pdf`, {
+      responseType: "blob",
+      headers: { accept: "application/pdf, application/json" },
+    });
+    if (!(pdf instanceof Blob)) throw new Error("The server did not return the complaint PDF.");
+    return pdf;
   }
 
   async startScrutiny(caseId: string): Promise<void> {

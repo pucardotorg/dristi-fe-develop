@@ -61,6 +61,20 @@ export interface ScrutinyRepository {
   getCaseDetail(caseId: string): Promise<ScrutinyCase | null>;
 
   /**
+   * The file behind an uploaded (`SCAN`) bundle document
+   * (`GET /cases/{case_id}/case-documents/{case_document_id}/stream/`), for the bundle
+   * viewer to show. `caseDocumentId` is the bundle doc's `id`.
+   */
+  openDocument(caseId: string, caseDocumentId: string): Promise<Blob>;
+
+  /**
+   * The case's generated complaint PDF (`GET /cases/{case_id}/complaint-pdf`), whose pages
+   * are the `GENERATED` bundle documents (Complaint, Affidavit …). The viewer renders the
+   * page each bundle entry names.
+   */
+  getComplaintPdf(caseId: string): Promise<Blob>;
+
+  /**
    * Take the case's open scrutiny round (`POST /scrutiny/{case_id}/start`): records the
    * signed-in officer as holding it. Idempotent — calling it again changes nothing — so the
    * screen may call it once before the first flag without tracking whether it already has.

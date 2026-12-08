@@ -122,16 +122,18 @@ async function pdfjs() {
 const pageCache = new Map<string, Promise<RenderedPage | null>>();
 
 /**
- * Render page 1 of a PDF to a PNG (long edge ≈ `maxEdge`px) and pull its text layer.
- * Cached per file id when one is given.
+ * Render a PDF page (page 1 by default) to a PNG (long edge ≈ `maxEdge`px) and pull its text
+ * layer. Cached per file id when one is given; a page other than 1 gets its own cache key, so
+ * page 1 stays keyed by the bare `cacheId` (what `discardStoredFile` clears).
  */
 export function renderPdfFirstPage(
   blob: Blob,
-  opts: { maxEdge?: number; cacheId?: string } = {},
+  opts: { maxEdge?: number; cacheId?: string; page?: number } = {},
 ): Promise<RenderedPage | null> {
-  const { maxEdge = 1600, cacheId } = opts;
-  if (cacheId) {
-    const hit = pageCache.get(cacheId);
+  const { maxEdge = 1600, cacheId, page: pageNumber = 1 } = opts;
+  const key = cacheId ? (pageNumber === 1 ? cacheId : `${cacheId}#${pageNumber}`) : undefined;
+  if (key) {
+    const hit = pageCache.get(key);
     if (hit) return hit;
   }
   const p = (async () => {
@@ -140,7 +142,7 @@ export function renderPdfFirstPage(
       const data = new Uint8Array(await blob.arrayBuffer());
       const task = lib.getDocument({ data });
       const doc = await task.promise;
-      const page = await doc.getPage(1);
+      const page = await doc.getPage(Math.min(Math.max(1, pageNumber), doc.numPages));
       const base = page.getViewport({ scale: 1 });
       const scale = Math.min(4, maxEdge / Math.max(base.width, base.height));
       const viewport = page.getViewport({ scale });
@@ -180,7 +182,7 @@ export function renderPdfFirstPage(
       return null;
     }
   })();
-  if (cacheId) pageCache.set(cacheId, p);
+  if (key) pageCache.set(key, p);
   return p;
 }
 

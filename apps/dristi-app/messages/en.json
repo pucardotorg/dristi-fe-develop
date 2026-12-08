@@ -1878,6 +1878,7 @@
   "bundleView_caseBundle": "Case bundle",
   "bundleView_documentPreviewNotAvailableYet": "Document preview isn't available yet",
   "bundleView_lengthOfLength2Documents": " · {length} of {length2} documents",
+  "bundleView_loadingTheDocument": "Loading the document…",
   "bundleView_now": "Now",
   "bundleView_oathRecording": "Oath recording",
   "bundleView_previousUpload": "Previous upload",

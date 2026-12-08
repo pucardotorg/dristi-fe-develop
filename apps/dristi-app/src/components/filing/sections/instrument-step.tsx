@@ -1,5 +1,8 @@
 "use client";
 
+import * as React from "react";
+
+import { getStep, stepTitle } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { ChequeSection } from "@/components/filing/sections/cheque-section";
 import { MandateSection } from "@/components/filing/sections/mandate-section";
@@ -10,5 +13,15 @@ import { MandateSection } from "@/components/filing/sections/mandate-section";
  */
 export function InstrumentStep() {
   const { draft } = useFiling();
-  return draft.caseType === "pss25" ? <MandateSection /> : <ChequeSection />;
+  const pss = draft.caseType === "pss25";
+
+  // The route's tab title is the cheque's, set before the draft is known; a PSS Act draft
+  // names its own step there too (PSS-02).
+  React.useEffect(() => {
+    if (!pss) return;
+    const cheque = getStep("cheque").title;
+    document.title = document.title.replace(cheque, stepTitle("cheque", "pss25"));
+  }, [pss]);
+
+  return pss ? <MandateSection /> : <ChequeSection />;
 }

@@ -275,7 +275,11 @@ export function AccusedSection() {
           {isIndividual ? null : (
             <FormCard
               title={t("accusedSection_whoIsSummonedForTheEntity")}
-              description={t("accusedSection_directorsPartnersOrOfficersInCharge")}
+              description={t(
+                draft.caseType === "pss25"
+                  ? "accusedSection_directorsPartnersOrOfficersInChargeDebit"
+                  : "accusedSection_directorsPartnersOrOfficersInCharge",
+              )}
             >
               <RepresentativeList
                 reps={a.reps}

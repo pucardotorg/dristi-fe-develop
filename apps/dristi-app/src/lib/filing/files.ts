@@ -205,6 +205,12 @@ export function isCaseDocumentRefId(fileId: string): boolean {
   return fileId.startsWith(CASE_DOCUMENT_REF_PREFIX);
 }
 
+/** Extract the case-document id from a case-document ref id, or `null` if it is not one. */
+export function parseCaseDocumentRefId(fileId: string): string | null {
+  if (!isCaseDocumentRefId(fileId)) return null;
+  return fileId.slice(CASE_DOCUMENT_REF_PREFIX.length);
+}
+
 /* ───────────────────────────── Preview hook ────────────────────────────── */
 
 export type FilePreview =

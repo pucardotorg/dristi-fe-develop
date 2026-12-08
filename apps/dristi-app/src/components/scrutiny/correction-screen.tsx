@@ -580,11 +580,20 @@ export function CorrectionScreen({
             update((d) => writeTarget(d, target, defect.valueAtReturn ?? ""));
           } else {
             /* The filed copy back if it was kept; otherwise the replacement comes off
-               and the card asks for a document again. Either way Undo visibly undoes. */
-            const original = originals.current.get(target.slotKey) ?? null;
+               and the card asks for a document again. Either way Undo visibly undoes.
+               When a commit already replaced the document the backend soft-deleted the
+               original, so restoring its case-document ref would cause a 404 on the next
+               stream fetch. Use null instead: the card returns to unresolved, asking for
+               a new upload, and correctionReplacement is cleared so the slot is clean. */
+            const slot = intakeSlot(draft, target.slotKey);
+            const wasCommitted = !!slot?.correctionReplacement;
+            const original = wasCommitted ? null : (originals.current.get(target.slotKey) ?? null);
             update((d) => {
-              const slot = intakeSlot(d, target.slotKey);
-              if (slot) slot.file = original;
+              const s = intakeSlot(d, target.slotKey);
+              if (s) {
+                s.file = original;
+                if (wasCommitted) s.correctionReplacement = undefined;
+              }
             });
           }
           setKeep(defect.n, false);

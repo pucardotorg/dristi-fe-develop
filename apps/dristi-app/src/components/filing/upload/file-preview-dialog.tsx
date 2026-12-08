@@ -11,7 +11,7 @@ import { FileTextIcon } from "lucide-react";
 
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 
-import { useFilePreview } from "@/lib/filing/files";
+import { isCaseDocumentRefId, parseCaseDocumentRefId, useFilePreview } from "@/lib/filing/files";
 import type { StoredFileRef } from "@/lib/filing/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,9 +25,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslations } from "next-intl";
 
-function FilePreview({ file }: { file: StoredFileRef }) {
+function FilePreview({ file, caseId }: { file: StoredFileRef; caseId?: string | null }) {
   const t = useTranslations();
-  const preview = useFilePreview(file);
+  const docId = isCaseDocumentRefId(file.id) ? parseCaseDocumentRefId(file.id) : null;
+  const source = caseId && docId ? { caseId, caseDocumentId: docId } : null;
+  const preview = useFilePreview(file, source);
   if (preview.status === "loading") return <Skeleton className="h-64 w-full rounded-lg" />;
   if (preview.status === "ready" && preview.imageUrl) {
     return (
@@ -65,6 +67,11 @@ type FilePreviewDialogProps = {
   onDelete?: () => void;
   /** Said under the preview — a readability verdict, for one. */
   children?: React.ReactNode;
+  /**
+   * The case the draft belongs to. When the draft was hydrated from the backend the file ref
+   * is a case-document ref; `caseId` lets the preview fetch it from the backend.
+   */
+  caseId?: string | null;
 };
 
 export function FilePreviewDialog({
@@ -74,6 +81,7 @@ export function FilePreviewDialog({
   onReplace,
   onDelete,
   children,
+  caseId,
 }: FilePreviewDialogProps) {
   const t = useTranslations();
   return (
@@ -94,7 +102,7 @@ export function FilePreviewDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {file ? <FilePreview file={file} /> : null}
+        {file ? <FilePreview file={file} caseId={caseId} /> : null}
         {children}
 
         <DialogFooter className="sm:justify-between">

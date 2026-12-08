@@ -10,6 +10,7 @@ import { notify } from "@/components/feedback";
 import { buildCorrectionDefects } from "@/lib/filing/correction-draft";
 import { saveCorrectionField } from "@/lib/filing/correction-save";
 import { getCaseFilingRepository } from "@/lib/filing/data";
+import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import type { CorrectionDefect } from "@/lib/filing/data/repository";
 import { correctionDraftId, ensureCorrectionDraft } from "@/lib/filing/ensure-correction-draft";
 import { useProfile } from "@/lib/filing/profile";
@@ -126,8 +127,12 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
               continue;
             }
             committed.set(change.n, signature);
-          } catch {
-            notify.error(t("returnedCorrection_couldNotSaveTryAgain"));
+          } catch (error) {
+            // Show the backend's own reason (a validation or scope error the filer can fix,
+            // or a reachability message), not a blanket "couldn't save".
+            notify.error(t("returnedCorrection_couldNotSaveTheCorrection"), {
+              description: caseFilingErrorMessage(error),
+            });
           }
         }
       },
@@ -135,7 +140,11 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         try {
           await repo.submitCorrections(caseId);
         } catch (error) {
-          notify.error(t("returnedCorrection_couldNotSubmitTryAgain"));
+          // The backend's own reason — e.g. E07005 (dates inconsistent) or E09022 (a flag is
+          // still unanswered) — so the filer knows what to fix, not just "couldn't submit".
+          notify.error(t("returnedCorrection_couldNotSubmitTheCorrections"), {
+            description: caseFilingErrorMessage(error),
+          });
           throw error;
         }
       },

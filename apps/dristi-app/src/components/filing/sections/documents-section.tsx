@@ -29,6 +29,7 @@ import { documentsProgress, findDocumentRow } from "@/lib/filing/selectors";
 import { useFiling } from "@/lib/filing/store";
 import { useCaseDocuments } from "@/lib/filing/use-case-documents";
 import { notify } from "@/components/feedback";
+import { useCourt } from "@/components/court/court-provider";
 import { useFieldPolicy } from "@/components/filing/field-policy";
 import type { CaseDocument, DocumentGroup, DocumentTip } from "@/lib/filing/types";
 import { REGISTER_CARDS_ONLY, REGISTER_TABLE_ONLY } from "@/components/cases/register-layout";
@@ -56,15 +57,17 @@ import { FilePreviewDialog } from "@/components/filing/upload/file-preview-dialo
 import { pickErrorMessage, useFilePicker } from "@/components/filing/use-file-picker";
 import { useTranslations } from "next-intl";
 
-export function DocumentsSection() {
-  /** The PRD's tooltip text for each tip a row can carry (`DCM-P2`, `DCM-5`, `DCM-P3`). */
-  const DOCUMENT_TIPS = {
-    "return-memo": "documentsSection_tipReturnMemo",
-    "delivery-proof": "documentsSection_tipDeliveryProof",
-    "representative-authority": "documentsSection_tipRepresentativeAuthority",
-  } as const satisfies Record<DocumentTip, string>;
+/** The PRD's tooltip text for each tip a row can carry (`DCM-P2`, `DCM-5`, `DCM-P3`). */
+const DOCUMENT_TIPS = {
+  "return-memo": "documentsSection_tipReturnMemo",
+  "delivery-proof": "documentsSection_tipDeliveryProof",
+  "representative-authority": "documentsSection_tipRepresentativeAuthority",
+} as const satisfies Record<DocumentTip, string>;
 
+export function DocumentsSection() {
   const t = useTranslations();
+  // The natively digital mark is a per-state switch: on in Kerala only (e-filing PRD §14).
+  const showDigital = useCourt().profile.nativelyDigitalColumn;
   const { draft, update, hrefFor } = useFiling();
   const router = useRouter();
   const showGroup = useFieldPolicy()?.documentGroups;
@@ -237,15 +240,15 @@ export function DocumentsSection() {
                   <RequiredMark />
                 </>
               ) : null}
+              {doc.tip ? (
+                <>
+                  {" "}
+                  <LabelTip>{t(DOCUMENT_TIPS[doc.tip])}</LabelTip>
+                </>
+              ) : null}
             </span>
             {doc.intakeKey && doc.file ? (
               <span className="text-caption text-muted-foreground">
-                {doc.tip ? (
-                  <>
-                    {" "}
-                    <LabelTip>{t(DOCUMENT_TIPS[doc.tip])}</LabelTip>
-                  </>
-                ) : null}
                 {t("documentsSection_providedAtCaseIntake")}
               </span>
             ) : null}
@@ -355,11 +358,13 @@ export function DocumentsSection() {
           description={t("documentsSection_checkEachOneIsTheRight")}
         />
 
-        <SectionNotice variant="neutral">
-          {t.rich("documentsSection_tickNativelyDigitalForAnOriginal", {
-            strong: (chunks) => <strong className="font-semibold">{chunks}</strong>,
-          })}
-        </SectionNotice>
+        {showDigital ? (
+          <SectionNotice variant="neutral">
+            {t.rich("documentsSection_tickNativelyDigitalForAnOriginal", {
+              strong: (chunks) => <strong className="font-semibold">{chunks}</strong>,
+            })}
+          </SectionNotice>
+        ) : null}
 
         {unsaved.length > 0 ? (
           <UnsavedNotice
@@ -421,10 +426,12 @@ export function DocumentsSection() {
                         </Button>
                       )}
 
-                      <label className="flex shrink-0 items-center gap-2 text-body-compact text-muted-foreground">
-                        {cells.digital}
-                        {t("documentsSection_nativelyDigital")}
-                      </label>
+                      {showDigital ? (
+                        <label className="flex shrink-0 items-center gap-2 text-body-compact text-muted-foreground">
+                          {cells.digital}
+                          {t("documentsSection_nativelyDigital")}
+                        </label>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -437,7 +444,7 @@ export function DocumentsSection() {
                     <col className="w-16" />
                     <col />
                     <col className="w-72" />
-                    <col className="w-40" />
+                    {showDigital ? <col className="w-40" /> : null}
                     <col className="w-28" />
                   </colgroup>
                   <TableHeader>
@@ -445,13 +452,15 @@ export function DocumentsSection() {
                       <TableHead className="px-4">{t("documentsSection_slNo")}</TableHead>
                       <TableHead>{t("documentsSection_documentName")}</TableHead>
                       <TableHead>{t("documentsSection_file")}</TableHead>
-                      <TableHead className="text-center">
-                        <span className="inline-flex items-center gap-1">
-                          {t.rich("documentsSection_nativelyDigitalTickOnlyForOriginal", {
-                            labeltip: (chunks) => <LabelTip>{chunks}</LabelTip>,
-                          })}
-                        </span>
-                      </TableHead>
+                      {showDigital ? (
+                        <TableHead className="text-center">
+                          <span className="inline-flex items-center gap-1">
+                            {t.rich("documentsSection_nativelyDigitalTickOnlyForOriginal", {
+                              labeltip: (chunks) => <LabelTip>{chunks}</LabelTip>,
+                            })}
+                          </span>
+                        </TableHead>
+                      ) : null}
                       <TableHead className="px-4 text-right">
                         {t("documentsSection_actions")}
                       </TableHead>
@@ -475,9 +484,11 @@ export function DocumentsSection() {
                             {cells.file}
                           </TableCell>
 
-                          <TableCell className="py-2 text-center align-middle">
-                            {cells.digital}
-                          </TableCell>
+                          {showDigital ? (
+                            <TableCell className="py-2 text-center align-middle">
+                              {cells.digital}
+                            </TableCell>
+                          ) : null}
 
                           <TableCell className="px-4 py-2 align-middle">{cells.actions}</TableCell>
                         </TableRow>

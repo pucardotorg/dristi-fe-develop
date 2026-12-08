@@ -33,7 +33,7 @@ import {
   orNot,
   witnessSummaries,
 } from "./derive";
-import { useCourtText } from "@/components/court/court-provider";
+import { useCourt, useCourtText } from "@/components/court/court-provider";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -103,6 +103,8 @@ function DocP({ children, className }: { children: React.ReactNode; className?: 
 export function CourtDocument({ draft }: { draft: FilingDraft }) {
   const t = useTranslations();
   const courtText = useCourtText();
+  // The natively digital column prints only where the state turns it on (e-filing §14).
+  const showDigital = useCourt().profile.nativelyDigitalColumn;
   const complainant = complainantSummary(draft.complainants[0]);
   const complainants = complainantSummaries(draft);
   const advocates = advocateSummaries(draft);
@@ -765,7 +767,7 @@ export function CourtDocument({ draft }: { draft: FilingDraft }) {
           <colgroup>
             <col className="w-12" />
             <col />
-            <col className="w-32" />
+            {showDigital ? <col className="w-32" /> : null}
           </colgroup>
           <thead>
             <tr>
@@ -775,9 +777,11 @@ export function CourtDocument({ draft }: { draft: FilingDraft }) {
               <th className="border border-paper-border bg-paper-muted px-3 py-2 text-left text-body-compact font-semibold text-paper-muted-foreground">
                 {t("previewCourtDocument_documentName")}
               </th>
-              <th className="border border-paper-border bg-paper-muted px-3 py-2 text-left text-body-compact font-semibold text-paper-muted-foreground">
-                {t("previewCourtDocument_nativelyDigital")}
-              </th>
+              {showDigital ? (
+                <th className="border border-paper-border bg-paper-muted px-3 py-2 text-left text-body-compact font-semibold text-paper-muted-foreground">
+                  {t("previewCourtDocument_nativelyDigital")}
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -793,14 +797,16 @@ export function CourtDocument({ draft }: { draft: FilingDraft }) {
                       </span>
                     ) : null}
                   </DocCell>
-                  <DocCell>
-                    {d.digital ? t("previewCourtDocument_yes") : t("previewCourtDocument_no")}
-                  </DocCell>
+                  {showDigital ? (
+                    <DocCell>
+                      {d.digital ? t("previewCourtDocument_yes") : t("previewCourtDocument_no")}
+                    </DocCell>
+                  ) : null}
                 </tr>
               ))
             ) : (
               <tr>
-                <DocCell span={3}>
+                <DocCell span={showDigital ? 3 : 2}>
                   {t("previewCourtDocument_noDocumentsHaveBeenUploadedYet")}
                 </DocCell>
               </tr>

@@ -1341,7 +1341,7 @@ function chainFor(
      enough that the application on the file has something to explain. */
   const sinceAccrual = delayed ? 44 + (seed % 90) : 4 + (seed % 24);
   const accruedOn = shiftDay(submittedOn, -sinceAccrual);
-  const noticeServedOn = shiftDay(accruedOn, -PAYMENT_WINDOW_DAYS);
+  const noticeServedOn = shiftDay(accruedOn, -CAUSE_OF_ACTION_DAYS);
   const noticeSentOn = shiftDay(noticeServedOn, -(2 + (seed % 4)));
   /* Inside §138(b)'s thirty days from the return, and inside §138(a)'s three months
      from the date of the cheque — the two windows a file has to sit in to be one the
@@ -1381,6 +1381,9 @@ export const NOTICE_WINDOW_DAYS = 30;
 
 /** The fifteen days §138(c) allows the drawer to pay before the offence is complete. */
 export const PAYMENT_WINDOW_DAYS = 15;
+
+/** Service to cause of action: the day after the fifteen days to pay run out (`JUR-9`). */
+export const CAUSE_OF_ACTION_DAYS = PAYMENT_WINDOW_DAYS + 1;
 
 /**
  * The §138 dates behind one complaint, as days rather than as the sentences the screen

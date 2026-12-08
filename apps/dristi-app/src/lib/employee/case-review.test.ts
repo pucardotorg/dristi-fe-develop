@@ -6,10 +6,10 @@ import {
   SYNOPSIS_FIELDS,
   SUMMARY_TERMS,
   CASE_REVIEW_STATUS,
+  CAUSE_OF_ACTION_DAYS,
   FACT_TERMS,
   FILING_WINDOW_DAYS,
   NOTICE_WINDOW_DAYS,
-  PAYMENT_WINDOW_DAYS,
   PRESENTATION_WINDOW_DAYS,
   caseChainFor,
   caseBundleFor,
@@ -537,10 +537,10 @@ describe("the §138 chain", () => {
         `${complaint.id} sent the notice after ${notice} days`,
       );
 
-      /* §138(c) — the offence is complete fifteen days after service, exactly. */
+      /* §138(c) — the cause of action arises the day after the fifteen days to pay (JUR-9). */
       assert.equal(
         daysBetween(chain.noticeServedOn, chain.accruedOn),
-        PAYMENT_WINDOW_DAYS,
+        CAUSE_OF_ACTION_DAYS,
         `${complaint.id} accrues at the wrong distance from service`,
       );
     }

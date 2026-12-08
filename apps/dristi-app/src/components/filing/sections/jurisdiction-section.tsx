@@ -330,7 +330,7 @@ export function JurisdictionSection() {
               }
               help={
                 limitation.causeDerived ? (
-                  t("jurisdictionSection_15DaysAfterTheDemandNotice", {
+                  t("jurisdictionSection_dayAfterThe15DaysToPay", {
                     toLongDate: toLongDate(serviceDate),
                   })
                 ) : limitation.derivedCause &&

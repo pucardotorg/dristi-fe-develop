@@ -3962,7 +3962,7 @@
   "joinJoinCaseDialog_chooseFile": "Choose file",
   "joinJoinCaseDialog_noFileChosenYet": "No file chosen yet",
   "joinJoinCaseDialog_opensInANewTab": "(opens in a new tab)",
-  "jurisdictionSection_15DaysAfterTheDemandNotice": "15 days after the demand notice was served on {toLongDate}.",
+  "jurisdictionSection_dayAfterThe15DaysToPay": "The day after the 15 days to pay ran out. The demand notice was served on {toLongDate}.",
   "jurisdictionSection_addMore": "Add more",
   "jurisdictionSection_anyOtherChequeDishonourComplaintPending": "Any other cheque dishonour complaint pending between the same parties?",
   "jurisdictionSection_bankBranch": "Bank branch",

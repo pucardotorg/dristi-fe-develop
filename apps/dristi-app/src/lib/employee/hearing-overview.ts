@@ -24,8 +24,8 @@ import {
   type CourtHearing,
 } from "./hearings";
 import {
+  CAUSE_OF_ACTION_DAYS,
   FILING_WINDOW_DAYS,
-  PAYMENT_WINDOW_DAYS,
   niWindowNote,
   type NiWindowStatus,
 } from "./ni-act";
@@ -508,7 +508,7 @@ type StatutoryChain = {
 function statutoryChain(filedOn: string, seed: number, late: boolean): StatutoryChain {
   const sinceAccrual = late ? 44 + (seed % 90) : 4 + (seed % 24);
   const accruedOn = shiftDay(filedOn, -sinceAccrual);
-  const noticeServedOn = shiftDay(accruedOn, -PAYMENT_WINDOW_DAYS);
+  const noticeServedOn = shiftDay(accruedOn, -CAUSE_OF_ACTION_DAYS);
   const noticeSentOn = shiftDay(noticeServedOn, -(2 + (seed % 4)));
   const noticeDays = 3 + (seed % 22);
   const returnedOn = shiftDay(noticeSentOn, -noticeDays);

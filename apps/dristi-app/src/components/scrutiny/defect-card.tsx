@@ -129,6 +129,14 @@ function OwnValue({
   const id = `own-${defect.n}`;
   const kind = targetControlKind(defect.target);
   const mark = focusTarget ? "" : undefined;
+  if (kind === "none") {
+    /* The form has no control to correct this, so the one thing to do is say why it stands. */
+    return (
+      <p className="text-body-compact text-muted-foreground">
+        {t("defectCard_cannotBeEditedHere")}
+      </p>
+    );
+  }
   if (kind === "yesno") {
     /* A yes/no is a group of two buttons, so it is titled rather than labelled. */
     return (
@@ -223,6 +231,8 @@ export function DefectCard({
   const t = useTranslations();
   const resolved = defectState(defect, value) === "resolved";
   const isDoc = defect.target.kind === "doc";
+  // Nothing here can be corrected: the one answer is to keep the filed value, with a reason.
+  const explainOnly = defect.target.kind === "field" && !!defect.target.explainOnly;
 
   /*
    * What the advocate is typing stays in the card until Save correction writes it to the
@@ -556,26 +566,28 @@ export function DefectCard({
                   one-line report. Without it the only way to finish was to click
                   somewhere else, which nobody trusts as "saved". */
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      onClick={() => {
-                        actions.setValue(draft);
-                        finish();
-                      }}
-                      disabled={!dirty || atReturn}
-                      className="flex-1"
-                    >
-                      {t("defectCard_saveCorrection")}
-                    </Button>
+                    {explainOnly ? null : (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          actions.setValue(draft);
+                          finish();
+                        }}
+                        disabled={!dirty || atReturn}
+                        className="flex-1"
+                      >
+                        {t("defectCard_saveCorrection")}
+                      </Button>
+                    )}
                     {/* Never forced to edit a value the advocate believes is right. Only
                     offered while the value is still the one scrutiny saw. */}
                     {!atReturn ? null : (
                       <Button
                         ref={keepRef}
                         type="button"
-                        variant="ghost"
+                        variant={explainOnly ? "outline" : "ghost"}
                         onClick={() => setKeeping(true)}
-                        className="shrink-0 text-muted-foreground"
+                        className={cn(explainOnly ? "flex-1" : "shrink-0 text-muted-foreground")}
                       >
                         {t("defectCard_keepAsFiled")}
                       </Button>

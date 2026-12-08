@@ -4,9 +4,11 @@ import { describe, it } from "node:test";
 import { blankAccused, createBlankDraft } from "./blank";
 import {
   CORRECTION_HYDRATION_VERSION,
+  answeredCorrections,
   buildCorrectionDefects,
   hydrateCorrectionDraft,
   isCorrectionDraft,
+  recordCorrectionBaselines,
 } from "./correction-draft";
 import type { CaseRead } from "./data/cases-api";
 import type { Corrections, CorrectionDefect } from "./data/repository";
@@ -75,11 +77,15 @@ describe("buildCorrectionDefects", () => {
     assert.equal(byN.get(1)?.ref, "CHQ-1[0]");
   });
 
-  it("leaves out documents and the auto-derived dates the form does not correct", () => {
+  it("leaves out a document no slot holds and a date the backend marked itself", () => {
     const draft = createBlankDraft("d2");
     const { defects } = buildCorrectionDefects(
       corrections({
-        flags: [defect({ ref: "JUR-9", label: "Cause of action" })], // derived, read-only
+        // Derived, read-only, and marked because an earlier date was flagged: the backend
+        // counts it answered once its source is, so it is neither asked about nor shown.
+        flags: [
+          defect({ ref: "JUR-9", section: "JUR", label: "Cause of action", autoMarked: true }),
+        ],
         documentIssues: [defect({ ref: "doc-1", kind: "document", label: "Scan" })],
       }),
       draft,
@@ -175,15 +181,17 @@ describe("buildCorrectionDefects — accused and witnesses", () => {
     assert.equal(defects[0]?.valueAtReturn, "rohan");
   });
 
-  it("leaves out an accused that is a company", () => {
+  it("can only keep as filed the name of a person summoned for a company", () => {
     const draft = createBlankDraft("d-acc2");
     draft.accused[0].type = "institution";
     draft.accused[0].caseParticipantIds = ["a"];
     const { defects } = buildCorrectionDefects(
-      corrections({ flags: [defect({ ref: "ACC-2[0]", label: "Full name" })] }),
+      corrections({ flags: [defect({ ref: "ACC-2[0]", section: "ACC", label: "Full name" })] }),
       draft,
     );
-    assert.equal(defects.length, 0);
+    assert.equal(defects.length, 1);
+    const target = defects[0]?.target;
+    assert.equal(target?.kind === "field" && target.explainOnly, true);
   });
 
   it("reads a witness's filed value as the baseline", () => {
@@ -294,5 +302,209 @@ describe("hydrateCorrectionDraft", () => {
     assert.equal(chequeSourceSlot(next, 0, "cheque-front")?.caseDocumentId, "doc-chq");
     assert.equal(chequeSourceSlot(next, 0, "return-memo")?.caseDocumentId, "doc-memo");
     assert.equal(noticeSourceSlot(next, 0, "demand-notice")?.caseDocumentId, "doc-ldn");
+  });
+});
+
+describe("a correction survives a reload", () => {
+  const dateFlag = (over: Partial<CorrectionDefect> = {}) =>
+    defect({ id: "flag-1", ref: "CHQ-1[0]", label: "Date on cheque", ...over });
+
+  function chequeDraft(date: string) {
+    const draft = createBlankDraft("d-reload");
+    draft.cheques[0].dateOnCheque = date;
+    return draft;
+  }
+
+  it("keeps the value scrutiny saw once the filer has corrected the field", () => {
+    const seen = chequeDraft("2026-05-14");
+    const flags = corrections({ flags: [dateFlag()] });
+    // First look: the baseline is recorded on the draft.
+    const recorded = recordCorrectionBaselines(flags, seen);
+    assert.deepEqual(recorded.correctionBaseline, { "flag-1": "2026-05-14" });
+    // The filer corrects the date, and the screen is reloaded: the draft now holds the new date.
+    const reloaded = {
+      ...recorded,
+      cheques: [{ ...recorded.cheques[0], dateOnCheque: "2026-05-02" }],
+    };
+    const { defects } = buildCorrectionDefects(flags, reloaded);
+    assert.equal(defects[0]?.valueAtReturn, "2026-05-14");
+  });
+
+  it("is not recorded over once it is there, so a later look keeps the first value", () => {
+    const flags = corrections({ flags: [dateFlag()] });
+    const once = recordCorrectionBaselines(flags, chequeDraft("2026-05-14"));
+    const edited = { ...once, cheques: [{ ...once.cheques[0], dateOnCheque: "2026-05-02" }] };
+    assert.equal(recordCorrectionBaselines(flags, edited), edited);
+  });
+
+  it("starts a later round from that round's values, since its flags are new", () => {
+    const first = recordCorrectionBaselines(
+      corrections({ flags: [dateFlag()] }),
+      chequeDraft("2026-05-14"),
+    );
+    const corrected = { ...first, cheques: [{ ...first.cheques[0], dateOnCheque: "2026-05-02" }] };
+    const second = recordCorrectionBaselines(
+      corrections({ flags: [dateFlag({ id: "flag-2" })] }),
+      corrected,
+    );
+    assert.equal(second.correctionBaseline?.["flag-1"], "2026-05-14");
+    assert.equal(second.correctionBaseline?.["flag-2"], "2026-05-02");
+  });
+
+  it("reads a flag already answered as corrected, when first seen, as changed", () => {
+    // A draft rebuilt mid-round: the original is gone, so it is recorded as empty — which differs.
+    const draft = chequeDraft("2026-05-02");
+    const flags = corrections({ flags: [dateFlag({ answerKind: "CORRECTED" })] });
+    const recorded = recordCorrectionBaselines(flags, draft);
+    assert.equal(recorded.correctionBaseline?.["flag-1"], "");
+    assert.equal(buildCorrectionDefects(flags, recorded).defects[0]?.valueAtReturn, "");
+  });
+
+  it("records nothing for a flag the form cannot correct", () => {
+    const draft = chequeDraft("2026-05-14");
+    const flags = corrections({ flags: [defect({ id: "f", ref: "ZZZ-1[0]" })] });
+    assert.equal(recordCorrectionBaselines(flags, draft), draft);
+  });
+
+  it("brings back a flag kept as filed, with the reason given", () => {
+    const flags = corrections({
+      flags: [dateFlag({ answerKind: "EXPLAINED", answer: "  the date is correct " })],
+    });
+    const { defects } = buildCorrectionDefects(flags, chequeDraft("2026-05-14"));
+    assert.deepEqual(defects[0]?.resolution, {
+      how: "kept",
+      value: "2026-05-14",
+      reason: "the date is correct",
+      at: "",
+    });
+  });
+
+  it("does not mark an unanswered flag, or a corrected one, as kept", () => {
+    const draft = chequeDraft("2026-05-14");
+    for (const answerKind of [undefined, null, "CORRECTED"]) {
+      const flags = corrections({ flags: [dateFlag({ answerKind })] });
+      assert.equal(buildCorrectionDefects(flags, draft).defects[0]?.resolution, undefined);
+    }
+  });
+
+  it("lists what the backend already holds as answered", () => {
+    const draft = chequeDraft("2026-05-02");
+    const flags = corrections({
+      flags: [
+        dateFlag({ id: "kept", ref: "CHQ-1[0]", answerKind: "EXPLAINED", answer: "right" }),
+        dateFlag({ id: "done", ref: "CHQ-9[0]", answerKind: "CORRECTED" }),
+        dateFlag({ id: "open", ref: "CHQ-8[0]" }),
+      ],
+    });
+    draft.cheques[0].returnDate = "2026-05-09";
+    const { defects, byN } = buildCorrectionDefects(flags, draft);
+    const answered = answeredCorrections(defects, byN, draft);
+    assert.deepEqual([...answered.keptReasons], [[1, "right"]]);
+    assert.deepEqual([...answered.correctedValues], [[2, "2026-05-09"]]);
+  });
+});
+
+describe("a flag the form cannot correct", () => {
+  const draft = () => createBlankDraft("d-explain");
+
+  it("still gets a card, which can only keep the filed value", () => {
+    // The advocate's name is picked from a directory, not typed: nothing here to edit.
+    const { defects, byN } = buildCorrectionDefects(
+      corrections({
+        flags: [
+          defect({
+            id: "f-adv",
+            ref: "ADV-4[0]",
+            section: "ADV",
+            label: "Full name",
+            note: "check",
+          }),
+        ],
+      }),
+      draft(),
+    );
+    assert.equal(defects.length, 1);
+    assert.deepEqual(defects[0]?.target, {
+      kind: "field",
+      step: "advocate",
+      instance: 0,
+      field: "ADV-4",
+      label: "Full name",
+      sectionLabel: "ADV",
+      explainOnly: true,
+    });
+    // It has no value of its own, so it is always the value scrutiny saw.
+    assert.equal(defects[0]?.valueAtReturn, "");
+    assert.equal(byN.get(1)?.id, "f-adv");
+  });
+
+  it("is placed by the backend's section, so the affidavit (ref PRY-4) is not the prayer", () => {
+    const step = (section: string, ref: string) => {
+      const { defects } = buildCorrectionDefects(
+        corrections({ flags: [defect({ ref, section })] }),
+        draft(),
+      );
+      const target = defects[0]?.target;
+      return target?.kind === "field" ? target.step : null;
+    };
+    assert.equal(step("AFF", "PRY-4[0]"), "affidavit");
+    assert.equal(step("PRY", "PRY-2[0]"), "adr-prayer");
+    assert.equal(step("LIT", "LIT-3[0]"), "complainant");
+    assert.equal(step("WIT", "WIT-5[0]"), "witnesses");
+    assert.equal(step("JUR", "JUR-12"), "jurisdiction");
+  });
+
+  it("is not made for a flag the backend marked itself", () => {
+    const { defects } = buildCorrectionDefects(
+      corrections({
+        flags: [defect({ ref: "JUR-10", section: "JUR", label: "Filing date", autoMarked: true })],
+      }),
+      draft(),
+    );
+    assert.equal(defects.length, 0);
+  });
+
+  it("is not made for a section the screen has no step for", () => {
+    const { defects } = buildCorrectionDefects(
+      corrections({ flags: [defect({ ref: "ZZZ-1[0]", section: "ZZZ" })] }),
+      draft(),
+    );
+    assert.equal(defects.length, 0);
+  });
+
+  it("comes back kept, with its reason, when it was kept before", () => {
+    const { defects } = buildCorrectionDefects(
+      corrections({
+        flags: [
+          defect({
+            ref: "ADV-4[0]",
+            section: "ADV",
+            answerKind: "EXPLAINED",
+            answer: "the name is right",
+          }),
+        ],
+      }),
+      draft(),
+    );
+    assert.equal(defects[0]?.resolution?.how, "kept");
+    assert.equal(defects[0]?.resolution?.reason, "the name is right");
+  });
+
+  it("is not given a baseline to remember", () => {
+    const d = draft();
+    const flags = corrections({ flags: [defect({ id: "f", ref: "ADV-4[0]", section: "ADV" })] });
+    assert.equal(recordCorrectionBaselines(flags, d), d);
+  });
+
+  it("takes the form's words for where it sits, when given them", () => {
+    const { defects } = buildCorrectionDefects(
+      corrections({ flags: [defect({ ref: "LIT-3[1]", section: "LIT" })] }),
+      draft(),
+      {
+        section: (target) =>
+          target.kind === "field" ? `Complainant ${(target.instance ?? 0) + 1}` : undefined,
+      },
+    );
+    assert.equal(defects[0]?.target.sectionLabel, "Complainant 2");
   });
 });

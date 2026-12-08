@@ -74,13 +74,28 @@ export const TARGETABLE_FIELDS = {
 /** The steps a *field* defect may name. Document defects target the intake step. */
 export type TargetableStep = keyof typeof TARGETABLE_FIELDS;
 
+/**
+ * Steps whose flags can only be kept as filed, never corrected here: their sections carry no
+ * fields a defect can find (the advocate is picked from a directory, the prayer and affidavit
+ * are rich text). A defect on one is `explainOnly`.
+ */
+export const EXPLAIN_ONLY_STEPS = ["advocate", "adr-prayer", "affidavit"] as const;
+export type ExplainOnlyStep = (typeof EXPLAIN_ONLY_STEPS)[number];
+
 export const TARGETABLE_STEPS = Object.keys(TARGETABLE_FIELDS) as TargetableStep[];
 
 /** Is this a target the form can actually render a frame for? */
 export function isTargetable(target: DefectTarget): boolean {
-  if (target.kind === "doc") return true;
-  const fields: readonly string[] | undefined = TARGETABLE_FIELDS[target.step];
+  // A document has its slot; an explain-only flag has no field to find, only its card.
+  if (target.kind === "doc" || target.explainOnly) return true;
+  const fields: readonly string[] | undefined = isTargetableStep(target.step)
+    ? TARGETABLE_FIELDS[target.step]
+    : undefined;
   return !!fields?.includes(target.field);
+}
+
+function isTargetableStep(step: string): step is TargetableStep {
+  return step in TARGETABLE_FIELDS;
 }
 
 function rowFor(draft: FilingDraft, target: DefectTarget): Row | undefined {
@@ -124,6 +139,8 @@ export function intakeSlot(draft: FilingDraft, slotKey: string) {
  */
 export function readTarget(draft: FilingDraft, target: DefectTarget): string | undefined {
   if (target.kind === "doc") return intakeSlot(draft, target.slotKey)?.file?.id;
+  // Nothing here can be corrected, so it is always the value scrutiny saw: empty, and unchanged.
+  if (target.explainOnly) return "";
   const row = rowFor(draft, target);
   if (!row) return undefined;
   const value = row[target.field];
@@ -162,10 +179,19 @@ const DATE_FIELDS = new Set([
  * same kind the flagged field uses, so a corrected date is picked and a corrected amount
  * is typed in rupees rather than both being loose text.
  */
-export type TargetControlKind = "amount" | "date" | "address" | "gender" | "yesno" | "text";
+export type TargetControlKind =
+  | "amount"
+  | "date"
+  | "address"
+  | "gender"
+  | "yesno"
+  | "text"
+  /** Nothing to edit: the flag can only be kept as filed. */
+  | "none";
 
 export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (target.kind !== "field") return "text";
+  if (target.explainOnly) return "none";
   if (ADDRESS_FIELDS.has(target.field)) return "address";
   if (target.field === "gender") return "gender";
   if (target.field === "differentlyAbled") return "yesno";
@@ -217,7 +243,7 @@ export function decodeAddress(value: string): Address | null {
 
 /** Write a corrected value at this target. */
 export function writeTarget(draft: FilingDraft, target: DefectTarget, value: string): void {
-  if (target.kind !== "field") return;
+  if (target.kind !== "field" || target.explainOnly) return;
   const row = rowFor(draft, target);
   if (!row) return;
   if (ADDRESS_FIELDS.has(target.field)) {

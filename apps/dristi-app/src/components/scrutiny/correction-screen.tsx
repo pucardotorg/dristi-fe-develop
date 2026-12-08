@@ -616,6 +616,17 @@ export function CorrectionScreen({
         : undefined,
   });
 
+  /*
+   * An explain-only flag has no field in the form to mark, so on its step the record would show
+   * nothing at all — and the value being asked about is the one thing the filer needs to see.
+   * That step is shown in full, as with "Show full filing", whatever the toggle says.
+   */
+  const wholeStep =
+    showAll ||
+    defects.some(
+      (d) => d.target.kind === "field" && !!d.target.explainOnly && d.target.step === step,
+    );
+
   const correction: CorrectionValue = {
     step,
     defectAt: (s, instance, field) =>
@@ -636,7 +647,7 @@ export function CorrectionScreen({
     activeDefect,
     setActiveDefect,
     instanceRequest,
-    showAll,
+    showAll: wholeStep,
     registerReplace,
     replaceFor,
   };
@@ -1173,18 +1184,18 @@ export function CorrectionScreen({
                      flagged ones are what the eye finds. One rule here rather than in each
                      section, because only some sections build their fields with
                      `FormField` — the rest stayed at full strength (owner, 2026-10-13). */
-                    showAll && "[&_[data-slot=field]]:opacity-45!",
+                    wholeStep && "[&_[data-slot=field]]:opacity-45!",
                     // A field inside another field is already receded with it: no second step.
-                    showAll && "[&_[data-slot=field]_[data-slot=field]]:opacity-100!",
+                    wholeStep && "[&_[data-slot=field]_[data-slot=field]]:opacity-100!",
                     // A flagged field, or a field holding one, stays at full strength.
-                    showAll && "[&_[data-defect]_[data-slot=field]]:opacity-100!",
-                    showAll && "[&_[data-slot=field]:has([data-defect])]:opacity-100!",
+                    wholeStep && "[&_[data-defect]_[data-slot=field]]:opacity-100!",
+                    wholeStep && "[&_[data-slot=field]:has([data-defect])]:opacity-100!",
                     /* Flagged-only mode: the fields hide themselves (`FormField` returns
                      null), and these rules retire what they leave behind — section cards
                      none of them are in, and group headings ("The parties") whose every
                      card just went. An empty white panel is not a shorter form. */
-                    !showAll && "[&_[data-slot=card]:not(:has([data-defect]))]:hidden",
-                    !showAll && "[&_section:not(:has([data-defect]))]:hidden",
+                    !wholeStep && "[&_[data-slot=card]:not(:has([data-defect]))]:hidden",
+                    !wholeStep && "[&_section:not(:has([data-defect]))]:hidden",
                     queueColumn && "px-4 pt-6 sm:px-6",
                   )}
                 >
@@ -1200,7 +1211,7 @@ export function CorrectionScreen({
                       here is cheaper than a banner over an unchanged e-filing form. */}
                     <p className="flex items-start gap-2 text-caption text-muted-foreground">
                       <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                      {showAll
+                      {wholeStep
                         ? tr("correctionScreen_theFilingAsScrutinyReceivedIt")
                         : tr("correctionScreen_theFlaggedPartsOfTheFiling")}
                     </p>

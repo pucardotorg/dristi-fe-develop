@@ -16,7 +16,11 @@ import { syncIntakeCounts } from "./blank";
 import { chequesFromCase, jurisdictionFromCase, noticesFromCase } from "./case-details-read";
 import { accusedFromCase, complainantsFromCase, witnessesFromCase } from "./case-read";
 import { linkDocumentSlots, slotForFlaggedDocument } from "./correction-documents";
-import { accusedRowForOrdinal, fieldTargetForRef } from "./correction-targets";
+import {
+  accusedRowForOrdinal,
+  explainOnlyTargetForRef,
+  fieldTargetForRef,
+} from "./correction-targets";
 import type { CaseDocumentRead, CaseRead } from "./data/cases-api";
 import type { CorrectionDefect, Corrections } from "./data/repository";
 import { caseDocumentRefId } from "./files";
@@ -118,25 +122,118 @@ function linkSourceDocuments(read: CaseRead, draft: FilingDraft): void {
 }
 
 /**
+ * The target a field flag points at on this draft. A flag the form has no control to correct
+ * still gets one — an explain-only target, whose card can only keep the filed value with a reason
+ * — so the round can be completed; without a card it never could be (`E09022`). The exception is
+ * a flag the backend marked itself (a date down the chain): it counts that answered once its
+ * source is, so the filer is never asked about it, and neither is it shown.
+ */
+function fieldDefectTarget(item: CorrectionDefect, draft: FilingDraft): DefectTarget | null {
+  const explainOnly = () =>
+    item.autoMarked ? null : explainOnlyTargetForRef(item.ref, item.label, item.section);
+  const target = fieldTargetForRef(item.ref, item.label, item.section);
+  if (!target) return explainOnly();
+  if (target.kind === "field" && target.step === "accused") {
+    // The flag's index counts accused people; the form's rows are accused parties.
+    const row = accusedRowForOrdinal(draft, target.instance ?? 0);
+    // A person summoned for a company has no plain name of their own to correct.
+    if (row === undefined) return explainOnly();
+    target.instance = row;
+  }
+  return target;
+}
+
+/** Every flag the screen turns into a card, fields and documents alike. */
+function flagsOf(corrections: Corrections): CorrectionDefect[] {
+  return [...corrections.flags, ...corrections.documentIssues];
+}
+
+/**
+ * Remember the value each flagged field has *now*, for the flags the draft has not yet recorded.
+ *
+ * A field counts as corrected once it differs from the value scrutiny saw, and the draft holds the
+ * corrected value as soon as it is typed — so read back after a reload the corrected value *is*
+ * the one that was seen, every correction looks undone, and the only ways out are to edit again
+ * or to "keep as filed", which would pass the corrected value off as the filed one. Recording the
+ * value the first time a flag is seen, in the draft that is kept, is what a reload reads instead.
+ *
+ * A flag the case already shows as corrected when it is first seen (a draft rebuilt mid-round)
+ * has no original left to record. It is recorded as empty, which reads as changed — right for a
+ * field that was corrected — and the screen offers no Undo for it, since Undo would write the
+ * unknown original back. Returns the same draft when nothing is new.
+ */
+export function recordCorrectionBaselines(
+  corrections: Corrections,
+  draft: FilingDraft,
+): FilingDraft {
+  const known = draft.correctionBaseline ?? {};
+  const added: Record<string, string> = {};
+  for (const item of flagsOf(corrections)) {
+    if (item.kind !== "field" || item.id in known) continue;
+    const target = fieldDefectTarget(item, draft);
+    // Nothing of an explain-only flag can change, so it has no value to remember.
+    if (!target || (target.kind === "field" && target.explainOnly)) continue;
+    const current = readTarget(draft, target);
+    if (current === undefined) continue;
+    added[item.id] = item.answerKind === "CORRECTED" ? "" : current;
+  }
+  return Object.keys(added).length > 0
+    ? { ...draft, correctionBaseline: { ...known, ...added } }
+    : draft;
+}
+
+/**
+ * What the backend already holds as answered, so the screen can show it as answered after a
+ * reload: the reason sent with each flag kept as filed (by defect number), and the value each
+ * corrected flag stands at — the screen records both as already sent, so neither is sent again.
+ */
+export function answeredCorrections(
+  defects: Defect[],
+  byN: Map<number, CorrectionDefect>,
+  draft: FilingDraft,
+): { keptReasons: Map<number, string>; correctedValues: Map<number, string> } {
+  const keptReasons = new Map<number, string>();
+  const correctedValues = new Map<number, string>();
+  for (const defect of defects) {
+    const flag = byN.get(defect.n);
+    if (!flag || defect.target.kind !== "field") continue;
+    if (flag.answerKind === "EXPLAINED") keptReasons.set(defect.n, flag.answer ?? "");
+    if (flag.answerKind === "CORRECTED") {
+      const value = readTarget(draft, defect.target);
+      if (value !== undefined) correctedValues.set(defect.n, value);
+    }
+  }
+  return { keptReasons, correctedValues };
+}
+
+/**
  * The backend corrections as the correction screen's `Defect[]`: each field flag the form can
- * render, with the filed value (read from the hydrated draft) as the baseline the screen
- * measures a change against. Documents and fields with no form control are left out here.
+ * render, with the filed value as the baseline the screen measures a change against (the one
+ * recorded when the flag was first seen, else what the draft holds), and each document flag,
+ * pointing at the slot that holds the document. Fields with no form control are left out.
+ *
+ * A flag the filer already answered by keeping the value as filed comes back as kept, with the
+ * reason they gave, so a reload does not reopen it.
  *
  * `byN` maps each defect's number back to its backend flag (ref + flag id), so a commit can
  * route the edit or the keep to the right backend call.
  *
- * `labelFor` lets the caller replace the backend's terse flag label with the form's own label
- * for a field (so a correction reads "Date of cause of action", as the form does, not the
- * officer's "Cause of action"); it returns `undefined` to keep the backend label.
+ * `labels` lets the caller put the form's own words on a field in place of the backend's: a
+ * `label` for the field (so a correction reads "Date of delivery", as the form does, not the
+ * officer's "Delivery of demand notice") and a `section` for where it sits ("Cheque 1", not the
+ * backend's "CHQ"). Each returns `undefined` to keep what the backend sent.
  */
 export function buildCorrectionDefects(
   corrections: Corrections,
   draft: FilingDraft,
-  labelFor?: (target: DefectTarget) => string | undefined,
+  labels?: {
+    label?: (target: DefectTarget) => string | undefined;
+    section?: (target: DefectTarget) => string | undefined;
+  },
 ): { defects: Defect[]; byN: Map<number, CorrectionDefect> } {
   const defects: Defect[] = [];
   const byN = new Map<number, CorrectionDefect>();
-  for (const item of [...corrections.flags, ...corrections.documentIssues]) {
+  for (const item of flagsOf(corrections)) {
     if (item.kind === "document") {
       // The flag names the document; the slot that holds it is where it is replaced. One the
       // form has no slot for (a custom "other" document) is left out, as an unmapped field is.
@@ -163,18 +260,31 @@ export function buildCorrectionDefects(
       continue;
     }
     if (item.kind !== "field") continue;
-    const target = fieldTargetForRef(item.ref, item.label, item.section);
+    const target = fieldDefectTarget(item, draft);
     if (!target) continue;
-    if (target.kind === "field" && target.step === "accused") {
-      // The flag's index counts accused people; the form's rows are accused parties.
-      const row = accusedRowForOrdinal(draft, target.instance ?? 0);
-      if (row === undefined) continue;
-      target.instance = row;
-    }
-    const better = labelFor?.(target);
-    if (better && target.kind === "field") target.label = better;
+    const betterLabel = labels?.label?.(target);
+    if (betterLabel && target.kind === "field") target.label = betterLabel;
+    const betterSection = labels?.section?.(target);
+    if (betterSection && target.kind === "field") target.sectionLabel = betterSection;
     const n = defects.length + 1;
-    defects.push({ n, target, note: item.note, valueAtReturn: readTarget(draft, target) });
+    const valueAtReturn = draft.correctionBaseline?.[item.id] ?? readTarget(draft, target);
+    const reason = (item.answer ?? "").trim();
+    defects.push({
+      n,
+      target,
+      note: item.note,
+      valueAtReturn,
+      ...(item.answerKind === "EXPLAINED"
+        ? {
+            resolution: {
+              how: "kept" as const,
+              value: (valueAtReturn ?? "").trim(),
+              ...(reason ? { reason } : {}),
+              at: "",
+            },
+          }
+        : {}),
+    });
     byN.set(n, item);
   }
   return { defects, byN };

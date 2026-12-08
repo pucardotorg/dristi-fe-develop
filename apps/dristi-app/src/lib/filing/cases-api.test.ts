@@ -461,6 +461,66 @@ describe("listReturnedFilings", () => {
   });
 });
 
+describe("getCorrections — an answered flag", () => {
+  it("carries how it was answered and what the filer said", async () => {
+    const { cases } = setup(() =>
+      Response.json({
+        open: true,
+        flags: [
+          {
+            id: "f1",
+            target_type: "FIELD",
+            target_ref: "CHQ-1[0]",
+            target_label: "Cheque date",
+            section_id: "CHQ",
+            reason_code: "",
+            note: "",
+            response: { kind: "EXPLAINED", note: "the date is correct" },
+          },
+        ],
+        document_issues: [],
+      }),
+    );
+    const c = await cases.getCorrections("c-1");
+    assert.equal(c?.flags[0]?.answerKind, "EXPLAINED");
+    assert.equal(c?.flags[0]?.answer, "the date is correct");
+  });
+});
+
+describe("getCorrections — a flag the backend marked itself", () => {
+  it("says so, so the screen does not ask the filer about it", async () => {
+    const { cases } = setup(() =>
+      Response.json({
+        open: true,
+        flags: [
+          {
+            id: "a",
+            target_type: "FIELD",
+            target_ref: "JUR-9",
+            target_label: "Cause of action",
+            section_id: "JUR",
+            auto_marked_by: "f0",
+          },
+          {
+            id: "b",
+            target_type: "FIELD",
+            target_ref: "CHQ-1[0]",
+            target_label: "Date",
+            section_id: "CHQ",
+            auto_marked_by: null,
+          },
+        ],
+        document_issues: [],
+      }),
+    );
+    const c = await cases.getCorrections("c-1");
+    assert.deepEqual(
+      c?.flags.map((f) => f.autoMarked),
+      [true, false],
+    );
+  });
+});
+
 describe("getCorrections", () => {
   it("maps flagged fields and document issues, with reason codes as labels", async () => {
     const { cases } = setup(() =>
@@ -507,6 +567,8 @@ describe("getCorrections", () => {
         reason: null,
         note: "Wrong date",
         answer: null,
+        answerKind: null,
+        autoMarked: false,
       },
     ]);
     assert.deepEqual(c.documentIssues, [
@@ -519,6 +581,8 @@ describe("getCorrections", () => {
         reason: "Blurry / unreadable",
         note: "",
         answer: null,
+        answerKind: null,
+        autoMarked: false,
       },
     ]);
   });

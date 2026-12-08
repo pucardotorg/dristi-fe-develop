@@ -103,8 +103,10 @@ type CorrectionItemBody = {
   section_id?: unknown;
   reason_code?: unknown;
   note?: unknown;
+  /** The flag this one was marked because of (a date down the chain), or `null`. */
+  auto_marked_by?: unknown;
   /** The filer's answer, when one has been given. */
-  response?: { note?: unknown } | null;
+  response?: { kind?: unknown; note?: unknown } | null;
 };
 /** The corrections payload. */
 type CorrectionsBody = {
@@ -144,6 +146,8 @@ function toCorrectionDefect(item: CorrectionItemBody): CorrectionDefect {
     reason: REASON_LABEL[code] ?? null,
     note: typeof item.note === "string" ? item.note : "",
     answer,
+    answerKind: typeof item.response?.kind === "string" ? item.response.kind : null,
+    autoMarked: typeof item.auto_marked_by === "string",
   };
 }
 

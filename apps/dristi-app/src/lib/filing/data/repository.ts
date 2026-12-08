@@ -108,6 +108,18 @@ export type CorrectionDefect = {
   note: string;
   /** The filer's answer so far — the explanation they gave — or `null` while unanswered. */
   answer: string | null;
+  /**
+   * How the flag was answered, as the backend names it (`CORRECTED`, `EXPLAINED`,
+   * `REUPLOADED` …), or `null`/absent while unanswered. Lets the screen show an answer given
+   * earlier — before a reload — as an answer. The sandbox leaves it out.
+   */
+  answerKind?: string | null;
+  /**
+   * Marked by the backend because an earlier date in the chain was flagged, not flagged by the
+   * officer. The backend counts it answered once its source is, so the filer is never asked
+   * about it. The sandbox leaves it out.
+   */
+  autoMarked?: boolean;
 };
 
 /** Where a submitted correction left the case. */

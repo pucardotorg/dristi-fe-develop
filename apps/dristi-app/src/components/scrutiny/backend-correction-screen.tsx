@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 
 import { isNotIntegratedError } from "@/lib/data/source";
 import { notify } from "@/components/feedback";
-import { buildCorrectionDefects } from "@/lib/filing/correction-draft";
+import { answeredCorrections, buildCorrectionDefects } from "@/lib/filing/correction-draft";
 import { parseFieldRef } from "@/lib/filing/correction-targets";
 import { replaceFlaggedDocument, saveCorrectionField } from "@/lib/filing/correction-save";
 import { getCaseFilingRepository } from "@/lib/filing/data";
@@ -43,6 +43,15 @@ type Loaded = {
   byN: Map<number, CorrectionDefect>;
 };
 type Status = "loading" | "ready" | "not-found" | "error" | "not-connected";
+
+/**
+ * A resolution as one string, to tell one already sent to the backend from a new one. The screen
+ * commits as typing pauses and with every change still pending each time, so without it a change
+ * would be sent again on each commit.
+ */
+function signatureOf(r: { how: string; value?: string; reason?: string }): string {
+  return `${r.how}:${r.value ?? ""}:${r.reason ?? ""}`;
+}
 
 /** The draft with one party's saved body replaced — what a write to the case just left there. */
 function withSavedBody(
@@ -87,18 +96,47 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
   }, [caseId]);
 
   /**
-   * Show a correction with the form's own label for the field, not the officer's terser flag
-   * label (so LDN-6 reads "Date of delivery", as the demand-notice form does, rather than
-   * "Delivery of demand notice"). Other fields keep the backend label.
+   * Show a correction in the form's own words, not the backend's. The field: LDN-6 reads "Date of
+   * delivery", as the demand-notice form says it, rather than "Delivery of demand notice". The
+   * place it sits: "Cheque 1", as the sandbox shows it, rather than the backend's section code
+   * ("CHQ"). Anything else keeps what the backend sent.
    */
-  const fieldLabel = React.useCallback(
-    (target: DefectTarget): string | undefined => {
-      if (target.kind !== "field") return undefined;
-      if (target.step === "demand-notice" && target.field === "deliveryDate") {
-        return t("demandNoticeSection_dateOfDelivery");
-      }
-      return undefined;
-    },
+  const labels = React.useMemo(
+    () => ({
+      label: (target: DefectTarget): string | undefined => {
+        if (target.kind !== "field") return undefined;
+        if (target.step === "demand-notice" && target.field === "deliveryDate") {
+          return t("demandNoticeSection_dateOfDelivery");
+        }
+        return undefined;
+      },
+      section: (target: DefectTarget): string | undefined => {
+        if (target.kind !== "field") return undefined;
+        const n = String((target.instance ?? 0) + 1);
+        switch (target.step) {
+          case "complainant":
+            return t("correctionSection_complainantN", { n });
+          case "accused":
+            return t("correctionSection_accusedN", { n });
+          case "witnesses":
+            return t("correctionSection_witnessN", { n });
+          case "advocate":
+            return t("correctionSection_advocateN", { n });
+          case "cheque":
+            return t("correctionSection_chequeN", { n });
+          case "demand-notice":
+            return t("correctionSection_demandNoticeN", { n });
+          case "jurisdiction":
+            return t("correctionSection_jurisdiction");
+          case "adr-prayer":
+            return t("correctionSection_prayer");
+          case "affidavit":
+            return t("correctionSection_affidavit");
+          default:
+            return undefined;
+        }
+      },
+    }),
     [t],
   );
 
@@ -112,9 +150,17 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           setStatus("not-found");
           return;
         }
-        const draft = await ensureCorrectionDraft(caseId, profile ?? null);
+        const draft = await ensureCorrectionDraft(caseId, profile ?? null, corrections);
         if (cancelled) return;
-        const { defects, byN } = buildCorrectionDefects(corrections, draft, fieldLabel);
+        const { defects, byN } = buildCorrectionDefects(corrections, draft, labels);
+        // What the backend already holds as answered, so a reload neither reopens it nor sends
+        // it again: a keep's reason (needed to send it again after a party write overwrites it)
+        // and the value a corrected field stands at.
+        const answered = answeredCorrections(defects, byN, draft);
+        for (const [n, reason] of answered.keptReasons) keptRef.current.set(n, reason);
+        for (const [n, value] of answered.correctedValues) {
+          committedRef.current.set(n, signatureOf({ how: "edited", value }));
+        }
         setLoaded({
           draftId: correctionDraftId(caseId),
           task: buildTask(caseId, defects),
@@ -130,7 +176,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [caseId, profile, fieldLabel]);
+  }, [caseId, profile, labels]);
 
   /**
    * The write path the screen uses in api mode: edits are saved to the case (the backend
@@ -150,9 +196,6 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
       notify.error(t("returnedCorrection_couldNotSaveTheCorrection"), {
         description: caseFilingErrorMessage(error),
       });
-    const signatureOf = (r: { how: string; value?: string; reason?: string }) =>
-      `${r.how}:${r.value ?? ""}:${r.reason ?? ""}`;
-
     return {
       async commit(changes, draft, update) {
         // Which parties this commit wrote (by the backend's record, `LIT[0]`, `ACC[1]`), and the

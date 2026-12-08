@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { createBlankDraft, blankAccused } from "./blank";
-import { accusedRowForOrdinal, fieldTargetForRef, parseFieldRef } from "./correction-targets";
+import {
+  accusedRowForOrdinal,
+  explainOnlyTargetForRef,
+  fieldTargetForRef,
+  parseFieldRef,
+} from "./correction-targets";
 
 describe("parseFieldRef", () => {
   it("splits a ref into its field id and 0-based ordinal", () => {
@@ -107,5 +112,36 @@ describe("accusedRowForOrdinal", () => {
     assert.equal(accusedRowForOrdinal(d, 0), undefined);
     assert.equal(accusedRowForOrdinal(d, 1), undefined);
     assert.equal(accusedRowForOrdinal(d, 9), undefined);
+  });
+});
+
+describe("explainOnlyTargetForRef", () => {
+  it("points at the step of the backend's section, not of the ref", () => {
+    const step = (ref: string, section: string) => {
+      const target = explainOnlyTargetForRef(ref, "L", section);
+      return target?.kind === "field" ? target.step : null;
+    };
+    assert.equal(step("LIT-3[0]", "LIT"), "complainant");
+    assert.equal(step("ADV-2[0]", "ADV"), "advocate");
+    assert.equal(step("PRY-4[0]", "AFF"), "affidavit");
+    assert.equal(step("PRY-2[0]", "PRY"), "adr-prayer");
+    assert.equal(step("JUR-12", "JUR"), "jurisdiction");
+  });
+
+  it("is marked explain-only and carries the officer's label", () => {
+    assert.deepEqual(explainOnlyTargetForRef("WIT-5[2]", "Mobile number", "WIT"), {
+      kind: "field",
+      step: "witnesses",
+      instance: 2,
+      field: "WIT-5",
+      label: "Mobile number",
+      sectionLabel: "WIT",
+      explainOnly: true,
+    });
+  });
+
+  it("is null for a ref or a section it does not know", () => {
+    assert.equal(explainOnlyTargetForRef("junk", "L", "LIT"), null);
+    assert.equal(explainOnlyTargetForRef("LIT-3[0]", "L", "ZZZ"), null);
   });
 });

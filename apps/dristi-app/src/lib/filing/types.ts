@@ -693,6 +693,13 @@ export type FilingDraft = {
    * the case's documents on their slots, the witnesses), so it is rebuilt from the case.
    */
   correctionHydration?: number;
+  /**
+   * A correction's working copy only: the value each flagged field had when the screen first
+   * saw its flag, by flag id (flags are per round, so a later round starts from its own
+   * values). A field counts as corrected once it differs from this, and the draft holds the
+   * corrected value from then on — so it cannot be read back from the draft after a reload.
+   */
+  correctionBaseline?: Record<string, string>;
 };
 
 /* ──────────────────────────── Signing package (backend) ─────────────────────────── */

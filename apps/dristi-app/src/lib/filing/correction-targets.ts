@@ -12,7 +12,7 @@
  */
 
 import type { DefectTarget } from "@/lib/tasks/types";
-import type { TargetableStep } from "./targets";
+import type { ExplainOnlyStep, TargetableStep } from "./targets";
 import type { FilingDraft } from "./types";
 
 /**
@@ -97,4 +97,43 @@ export function accusedRowForOrdinal(draft: FilingDraft, ordinal: number): numbe
     seen += people;
   }
   return undefined;
+}
+
+/** The step a backend section sits on, for a flag the form cannot correct. */
+const SECTION_STEP: Record<string, TargetableStep | ExplainOnlyStep> = {
+  LIT: "complainant",
+  ADV: "advocate",
+  ACC: "accused",
+  CHQ: "cheque",
+  LDN: "demand-notice",
+  JUR: "jurisdiction",
+  // The affidavit's own ref is `PRY-4`, so the step is the section's, not the ref's.
+  PRY: "adr-prayer",
+  AFF: "affidavit",
+  WIT: "witnesses",
+};
+
+/**
+ * The target for a flag the form has no control to correct. Its card can only keep the filed
+ * value, with a reason — so the round can still be completed, and scrutiny reads that as a
+ * contested answer. `null` for a section the screen has no step for.
+ */
+export function explainOnlyTargetForRef(
+  ref: string,
+  label: string,
+  sectionId: string,
+): DefectTarget | null {
+  const parsed = parseFieldRef(ref);
+  const step = SECTION_STEP[sectionId];
+  if (!parsed || !step) return null;
+  return {
+    kind: "field",
+    step,
+    instance: parsed.instance,
+    // No field of the form to point at: the backend's own id for it.
+    field: parsed.fieldId,
+    label,
+    sectionLabel: sectionId,
+    explainOnly: true,
+  };
 }

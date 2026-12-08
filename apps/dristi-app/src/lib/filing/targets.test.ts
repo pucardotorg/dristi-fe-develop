@@ -232,3 +232,27 @@ describe("accused and witness targets", () => {
     assert.equal(d.witnesses[0].fullName, "raj kumar");
   });
 });
+
+describe("an explain-only target", () => {
+  const advocate: DefectTarget = {
+    kind: "field",
+    step: "advocate",
+    instance: 0,
+    field: "ADV-4",
+    label: "Full name",
+    sectionLabel: "Advocate 1",
+    explainOnly: true,
+  };
+
+  it("has nothing to edit", () => {
+    assert.equal(targetControlKind(advocate), "none");
+    assert.ok(isTargetable(advocate));
+  });
+
+  it("always reads as the value scrutiny saw, and cannot be written", () => {
+    const d = draft();
+    assert.equal(readTarget(d, advocate), "");
+    writeTarget(d, advocate, "changed");
+    assert.equal(readTarget(d, advocate), "");
+  });
+});

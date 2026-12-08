@@ -16,7 +16,7 @@
  * `lib/auth/http.ts` for the one call it makes.
  */
 
-import { api, isApiError } from "@/lib/api";
+import { api, isApiError, type ApiClient } from "@/lib/api";
 import { AuthError } from "@/lib/auth";
 
 import { allActions } from "../actions";
@@ -48,6 +48,12 @@ type EstablishmentBody = {
 
 type MyCourtRolesBody = {
   establishments?: unknown;
+};
+
+/** `POST /sessions/` — only the field court sign-in reads. */
+type SessionBody = {
+  /** True for an employee account (spec 0042). */
+  is_employee?: unknown;
 };
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -105,9 +111,15 @@ function toEstablishments(body: MyCourtRolesBody): CourtEstablishment[] {
 }
 
 export class HttpCourtRolesRepository implements CourtRolesRepository {
+  constructor(private readonly client: ApiClient = api) {}
+
   async signIn(mobile: string, password: string): Promise<CourtIdentity> {
+    let session: SessionBody;
     try {
-      await api.post("sessions", { mobile_number: toBackendMobile(mobile), password });
+      session = await this.client.post<SessionBody>("sessions", {
+        mobile_number: toBackendMobile(mobile),
+        password,
+      });
     } catch (error) {
       if (isApiError(error) && error.kind === "http") {
         // A 403 that is a failed CSRF check is a deployment fault, not a credential one.
@@ -122,10 +134,18 @@ export class HttpCourtRolesRepository implements CourtRolesRepository {
       throw new AuthError("unavailable", { cause: error });
     }
 
+    // Only an employee account holds court access (spec 0042): a citizen's would sign in
+    // to an empty court. Say so, and end the session it opened. A response without the
+    // flag (a backend before spec 0042) carries on and is judged by its court access.
+    if (session?.is_employee === false) {
+      await this.client.delete("sessions").catch(() => undefined);
+      throw new AuthError("not-employee");
+    }
+
     // The session is live now. Court access decides the courtroom picker; the name is
     // cosmetic, so a failure to read it falls back to the number rather than failing.
     const [summary, name] = await Promise.all([
-      api.get<MyCourtRolesBody>("court-roles/me"),
+      this.client.get<MyCourtRolesBody>("court-roles/me"),
       this.displayName(mobile),
     ]);
 
@@ -133,13 +153,13 @@ export class HttpCourtRolesRepository implements CourtRolesRepository {
   }
 
   async currentActions(): Promise<CourtActionCode[]> {
-    const summary = await api.get<MyCourtRolesBody>("court-roles/me");
+    const summary = await this.client.get<MyCourtRolesBody>("court-roles/me");
     return [...allActions(toEstablishments(summary))];
   }
 
   private async displayName(mobile: string): Promise<string> {
     try {
-      const me = await api.get<{ name?: unknown }>("users/me");
+      const me = await this.client.get<{ name?: unknown }>("users/me");
       const name = text(me?.name).trim();
       return name || mobile;
     } catch {

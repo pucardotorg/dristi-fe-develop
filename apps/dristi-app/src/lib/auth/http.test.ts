@@ -174,6 +174,46 @@ describe("HttpAuthService.signIn", () => {
       "unavailable",
     );
   });
+
+  it("sends an employee account to the court sign-in and ends its session", async () => {
+    const { auth, calls } = setup((call) =>
+      call.method === "DELETE"
+        ? new Response(null, { status: 204 })
+        : Response.json({
+            user_id: "u9",
+            registration_status: "COMPLETE",
+            next: null,
+            is_employee: true,
+            meta: META,
+          }),
+    );
+    assert.equal(
+      (await authError(auth.signIn({ mobile: "9876543210", password: "a long secret" }))).code,
+      "employee-account",
+    );
+    assert.deepEqual(
+      calls.map((call) => [call.method, call.url]),
+      [
+        ["POST", "/api/v1/sessions"],
+        ["DELETE", "/api/v1/sessions"],
+      ],
+    );
+  });
+
+  it("signs a citizen in as before when the flag is false", async () => {
+    const { auth, calls } = setup(() =>
+      Response.json({
+        user_id: "u1",
+        registration_status: "COMPLETE",
+        next: null,
+        is_employee: false,
+        meta: META,
+      }),
+    );
+    const state = await auth.signIn({ mobile: "9876543210", password: "a long secret" });
+    assert.equal(state.userId, "u1");
+    assert.equal(calls.length, 1);
+  });
 });
 
 describe("HttpAuthService.completeRegistration", () => {

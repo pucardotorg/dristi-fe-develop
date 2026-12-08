@@ -148,6 +148,15 @@ export class SandboxScrutinyRepository implements ScrutinyRepository {
     return savedFlagsOf({ ...entry, flags: entry.flags.filter((f) => createdIds.has(f.flagId)) });
   }
 
+  /**
+   * The sandbox's returned rounds are fixtures with no backend flag ids, so the workbench
+   * drafts a raise again there as a new flag (`draftFlag`) and never calls this. Refuse as
+   * the backend refuses a flag that was not sent back in the previous round.
+   */
+  async raiseAgain(): Promise<SavedFlagMap> {
+    throw new Error("Only a flag sent back in the previous round can be raised again.");
+  }
+
   async editFlag(caseId: string, flagId: string, input: FlagEdit): Promise<void> {
     const flag = draftsFor(caseId).flags.find((f) => f.flagId === flagId);
     if (!flag) throw new Error("Only a draft flag can be edited.");

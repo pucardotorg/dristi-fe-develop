@@ -17,6 +17,10 @@ function defect(over: Partial<CorrectionDefect>): CorrectionDefect {
     reason: null,
     note: "",
     answer: null,
+    answered: false,
+    answerKind: null,
+    directAnswers: ["explained"],
+    autoMarkedBy: null,
     ...over,
   };
 }
@@ -69,16 +73,51 @@ describe("buildCorrectionDefects", () => {
     assert.equal(byN.get(1)?.ref, "CHQ-1[0]");
   });
 
-  it("leaves out documents and fields the form has no control for", () => {
+  it("leaves out documents and fields the form has no control for, and lists them", () => {
     const draft = createBlankDraft("d2");
-    const { defects } = buildCorrectionDefects(
+    const { defects, unshown } = buildCorrectionDefects(
       corrections({
-        flags: [defect({ ref: "LDN-6[0]", label: "Delivery" })], // no form field
-        documentIssues: [defect({ ref: "doc-1", kind: "document", label: "Scan" })],
+        flags: [
+          defect({ id: "f-ldn", ref: "LDN-6[0]", label: "Delivery" }), // no form field
+          defect({ id: "f-acc", ref: "ACC-2[1]", label: "Full name" }), // a party field
+          defect({ id: "f-oath", ref: "oath-1", kind: "oath", label: "Oath" }),
+        ],
+        documentIssues: [defect({ id: "f-doc", ref: "doc-1", kind: "document", label: "Scan" })],
       }),
       draft,
     );
     assert.equal(defects.length, 0);
+    // The backend refuses a resubmit while any of these is unanswered (E09022), so the
+    // screen keeps them to name when it is refused.
+    assert.deepEqual(
+      unshown.map((item) => item.id),
+      ["f-ldn", "f-acc", "f-oath", "f-doc"],
+    );
+  });
+
+  it("opens a flag already kept as filed as kept, with its explanation", () => {
+    const draft = createBlankDraft("d5");
+    draft.cheques[0].amount = "50000";
+    const { defects } = buildCorrectionDefects(
+      corrections({
+        flags: [
+          defect({
+            id: "flag-kept",
+            ref: "CHQ-3[0]",
+            answered: true,
+            answerKind: "explained",
+            answer: "The amount matches the cheque.",
+          }),
+          // Kept once, then unanswered again: opens without a resolution.
+          defect({ id: "flag-reopened", ref: "CHQ-1[0]" }),
+        ],
+      }),
+      draft,
+    );
+    assert.equal(defects[0]?.resolution?.how, "kept");
+    assert.equal(defects[0]?.resolution?.reason, "The amount matches the cheque.");
+    assert.equal(defects[0]?.resolution?.value, "50000");
+    assert.equal(defects[1]?.resolution, undefined);
   });
 });
 

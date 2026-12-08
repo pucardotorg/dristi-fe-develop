@@ -71,7 +71,16 @@ const AFTER_SIGN_IN_FOR: Partial<Record<CourtRole, string>> = {
 };
 
 /** What went wrong at the server, kept as a cause rather than a frozen message. */
-type ServerError = "bad-credentials" | "no-access" | "unavailable";
+type ServerError = "bad-credentials" | "no-access" | "not-employee" | "unavailable";
+
+/** The sign-in failure → what the screen says about it. */
+function serverErrorOf(error: unknown): ServerError {
+  if (!isAuthError(error)) return "unavailable";
+  if (error.code === "invalid-credentials") return "bad-credentials";
+  // A citizen account: only an employee account holds court access (spec 0042).
+  if (error.code === "not-employee") return "not-employee";
+  return "unavailable";
+}
 
 export function CourtSignInBlock() {
   const t = useTranslations();
@@ -134,11 +143,7 @@ export function CourtSignInBlock() {
       setPostingId(posts[0].id);
     } catch (error) {
       setPending(false);
-      setServerError(
-        isAuthError(error) && error.code === "invalid-credentials"
-          ? "bad-credentials"
-          : "unavailable",
-      );
+      setServerError(serverErrorOf(error));
     }
   }
 
@@ -298,7 +303,9 @@ export function CourtSignInBlock() {
                       ? t("courtSignInBlock_thatNumberOrPasswordIsNotRight")
                       : serverError === "no-access"
                         ? t("courtSignInBlock_noCourtAccessForThisAccount")
-                        : t("courtSignInBlock_couldNotReachTheCourtService")}
+                        : serverError === "not-employee"
+                          ? t("courtSignInBlock_notACourtStaffAccount")
+                          : t("courtSignInBlock_couldNotReachTheCourtService")}
                   </p>
                 ) : null}
 

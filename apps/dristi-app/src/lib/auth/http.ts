@@ -87,6 +87,8 @@ type AccountStateBody = {
   next?: unknown;
   role?: unknown;
   application_number?: unknown;
+  /** True for an employee account (spec 0042); `POST /sessions` carries it. */
+  is_employee?: unknown;
 };
 
 type RejectedRegistrationBody = {
@@ -215,12 +217,12 @@ export class HttpAuthService implements AuthService {
 
   async signIn(credentials: Credentials): Promise<AccountState> {
     const { mobile, ...secret } = credentials;
+    let body: AccountStateBody;
     try {
-      const body = await this.client.post<AccountStateBody>("sessions", {
+      body = await this.client.post<AccountStateBody>("sessions", {
         mobile_number: toBackendMobile(mobile),
         ...secret,
       });
-      return toAccountState(body);
     } catch (error) {
       // 403 here is an advocate or clerk still awaiting approval: older deployments
       // send it without the E01013 code, so the status covers them too.
@@ -230,6 +232,14 @@ export class HttpAuthService implements AuthService {
         403: "approval-pending",
       });
     }
+    // An employee account has no citizen role and no home here (spec 0042); it works at
+    // the court sign-in. End the session it just opened rather than leave a session this
+    // portal cannot use.
+    if (body?.is_employee === true) {
+      await this.client.delete("sessions").catch(() => undefined);
+      throw new AuthError("employee-account");
+    }
+    return toAccountState(body);
   }
 
   async getCurrentAccount(): Promise<CurrentAccount> {

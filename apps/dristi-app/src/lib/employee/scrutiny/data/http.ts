@@ -24,9 +24,13 @@ import type {
   Filing,
   FlagDraft,
   FlagEdit,
+  FlagRaiseAgain,
   FlatField,
   GroupIcon,
   QueueOwner,
+  ReturnAnswer,
+  ReturnedItem,
+  ReturnRound,
   SavedFlagMap,
   ScrutinyCase,
   SectionDef,
@@ -131,6 +135,8 @@ type BundleBody = {
   no?: unknown;
   kind?: unknown;
   name?: unknown;
+  /** Null for a generated document (the complaint, its affidavit): a page of the signed
+   *  complaint, not an upload. */
   document_id?: unknown;
   poor_scan?: unknown;
 };
@@ -144,6 +150,25 @@ type FlagBody = {
   /** The flag linked to this one — the document flag of a field flag, or its field. */
   linked_flag?: unknown;
 };
+/** The filer's answer to a flag (`FlagResponseSerializer`). */
+type ResponseBody = {
+  kind?: unknown;
+  note?: unknown;
+  /** The upload that replaced a flagged document (`REUPLOADED`). */
+  document_id?: unknown;
+  responded_at?: unknown;
+};
+/** A flag the previous round sent back (`RaisedLastRoundSerializer`). */
+type RaisedLastRoundBody = FlagBody & {
+  target_label?: unknown;
+  value_at_flag?: unknown;
+  /** Every response, oldest first; the latest answer stands. */
+  responses?: unknown;
+  /** The flag that marked this one through the date chain. */
+  auto_marked_by?: unknown;
+  /** Its draft on this round when the officer raised it again, else null. */
+  raised_again_flag_id?: unknown;
+};
 type DetailBody = {
   case?: {
     id?: unknown;
@@ -156,22 +181,61 @@ type DetailBody = {
   sections?: unknown;
   bundle?: unknown;
   checklist?: unknown;
-  flags?: { draft?: unknown } | null;
+  flags?: { draft?: unknown; raised_last_round?: unknown } | null;
   workflow_version?: unknown;
 };
 
-/** A filed value may arrive as a string, number or null; the row shows a string. */
+/** Coded values the party fields carry, in the words the row shows. */
+const VALUE_LABEL: Record<string, string> = {
+  INDIVIDUAL: "Individual",
+  INSTITUTION: "Institution",
+};
+
+/** The parts of an address the backend sends, in the order a postal line reads them. */
+const ADDRESS_PARTS = ["line1", "city", "district", "state", "pincode"] as const;
+
+/**
+ * A filed value → the string the row shows. The date facts arrive as strings, but the
+ * party, prayer and affidavit fields (spec 0024 §7.2) also carry booleans (`LIT-1`
+ * party-in-person), addresses (`{line1, city, …}`) and lists (an accused's addresses, the
+ * parties an advocate acts for).
+ */
 function fieldValue(value: unknown): string {
   if (value === null || value === undefined) return "";
-  return typeof value === "string" ? value : String(value);
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "string") return VALUE_LABEL[value] ?? value;
+  if (typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(fieldValue).filter(Boolean).join("; ");
+  if (typeof value === "object") {
+    const address = value as Record<string, unknown>;
+    return ADDRESS_PARTS.map((part) => fieldValue(address[part]))
+      .filter(Boolean)
+      .join(", ");
+  }
+  return String(value);
 }
 
+/** The PRD field id of a ref: `LIT-4[1]` → `LIT-4`. */
+function fieldIdOf(ref: string): string {
+  const at = ref.indexOf("[");
+  return at === -1 ? ref : ref.slice(0, at);
+}
+
+/** Prose the officer reads as a paragraph: the prayer, the affidavits, a witness's purpose. */
+const LONG_FIELDS = new Set(["PRY-1", "PRY-2", "PRY-3", "PRY-4", "LIT-27", "WIT-3"]);
+/** Identifiers read character by character: a Bar registration, a CIN or PAN. */
+const IDENT_FIELDS = new Set(["ADV-3", "LIT-18a"]);
+
 function toField(body: FieldBody): Field {
+  const ref = text(body.ref);
   const doc = text(body.source_document_id);
+  const fieldId = fieldIdOf(ref);
   return {
-    id: text(body.ref),
+    id: ref,
     label: text(body.label),
     value: fieldValue(body.value),
+    ...(LONG_FIELDS.has(fieldId) ? { long: true } : {}),
+    ...(IDENT_FIELDS.has(fieldId) ? { ident: true } : {}),
     // The backend names the source document but cannot serve its content yet, so there
     // is a `doc` to point at but no `region`/`thumb` to show.
     ...(doc ? { doc } : {}),
@@ -182,10 +246,10 @@ function toField(body: FieldBody): Field {
  * The 4 tabs the workbench shows, and which of the backend's granular sections
  * (`scrutiny/ports.py` `SECTIONS`) fold into each as groups — the same shape the sandbox
  * builds in `caseFromDraft` (Parties, Case details, Evidence, Affidavit). The backend
- * sends up to 9 flat sections (Litigant, Advocate, Accused, Cheque, Legal demand notice,
- * Jurisdiction and limitation, Prayer, Witnesses, Documents); each becomes a group under
- * its tab. There is no affidavit section in the backend view yet, so that tab stays empty
- * (and is dropped) until there is.
+ * sends up to 10 flat sections (Litigant, Advocate, Accused, Cheque, Legal demand notice,
+ * Jurisdiction and limitation, Prayer, Witnesses, Affidavit, Documents); each becomes a
+ * group under its tab. A party section sends one group per party ("Complainant 1",
+ * "Accused 2"), so each party is its own group. A tab with no group is dropped.
  */
 type TabId = "party" | "case" | "evid" | "aff";
 
@@ -205,6 +269,7 @@ const SECTION_TAB: Record<string, TabId> = {
   JUR: "case",
   PRY: "case",
   WIT: "evid",
+  AFF: "aff",
   DCM: "evid",
 };
 
@@ -217,6 +282,7 @@ const SECTION_ICON: Record<string, GroupIcon> = {
   JUR: "scale",
   PRY: "memo",
   WIT: "userSearch",
+  AFF: "memo",
   DCM: "doc",
 };
 
@@ -258,9 +324,18 @@ function toSections(raw: unknown, documentsGroup: FieldGroupDef | null): Section
 
 const BUNDLE_KIND: Record<string, BundleDocKind> = { GENERATED: "generated", SCAN: "scan" };
 
+/**
+ * The bundle id of a generated document. It has no document id (it is a page of the
+ * signed complaint), so it is keyed by its bundle number instead — never a UUID, so it
+ * cannot collide with an upload's id.
+ */
+function generatedDocId(no: number): string {
+  return `generated-${no}`;
+}
+
 function toBundleDoc(body: BundleBody): BundleDoc {
   return {
-    id: text(body.document_id),
+    id: text(body.document_id) || generatedDocId(num(body.no)),
     name: text(body.name),
     kind: BUNDLE_KIND[text(body.kind)] ?? "scan",
     no: num(body.no),
@@ -271,7 +346,7 @@ function toBundleDoc(body: BundleBody): BundleDoc {
 }
 
 /**
- * Evidence › Documents, built from the bundle: one row per case document, linked to its
+ * Evidence › Documents, built from the bundle: one row per uploaded document, linked to its
  * bundle page (`docrow`/`docRow`) so selecting it opens that document — which shows
  * "preview not available yet" until the backend can serve its content. The backend emits
  * no `DCM` field section, so this is where the officer sees the document list.
@@ -286,9 +361,12 @@ function documentRows(bundle: BundleDoc[]): {
   group: FieldGroupDef;
   docRow: Record<string, string>;
 } | null {
-  if (!bundle.length) return null;
+  // Only uploads get a row: a generated document cannot be flagged (E09013 — the officer
+  // flags its fields instead), so it stays in the bundle to read but not in the list.
+  const uploads = bundle.filter((doc) => doc.kind !== "generated");
+  if (!uploads.length) return null;
   const docRow: Record<string, string> = {};
-  const fields: Field[] = bundle.map((doc) => {
+  const fields: Field[] = uploads.map((doc) => {
     const rowId = docRowId(doc.id);
     docRow[doc.id] = rowId;
     return {
@@ -377,6 +455,111 @@ function buildSavedFlags(drafts: FlagBody[], docRow: Record<string, string>): Sa
   return out;
 }
 
+/**
+ * The flags a draft or a raise again created → the screen's `SavedFlagMap`. Each document
+ * flag maps to its row by the same `d-<id>` convention as the detail, so the field and its
+ * linked document resolve to the ids the screen uses.
+ */
+function savedFlagsFromCreated(created: FlagBody[]): SavedFlagMap {
+  const docRow: Record<string, string> = {};
+  for (const flag of created) {
+    if (flag.target_type !== "DOCUMENT") continue;
+    const ref = text(flag.target_ref);
+    if (ref) docRow[ref] = docRowId(ref);
+  }
+  return buildSavedFlags(created, docRow);
+}
+
+/** The backend's answer kinds → the workbench's, in the advocate side's terms. An oath's
+ *  "record again at signing" has no row here, so it is not mapped. */
+const RETURN_ANSWER: Record<string, ReturnAnswer> = {
+  CORRECTED: "edited",
+  REUPLOADED: "replaced",
+  EXPLAINED: "kept",
+};
+
+/** "2026-06-09T10:00:00+05:30" → "9 Jun 2026", in court time; empty when unreadable. */
+function courtDate(value: unknown): string {
+  const at = typeof value === "string" ? new Date(value) : null;
+  if (!at || Number.isNaN(at.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(at);
+}
+
+/** The latest of the responses that answer a flag (a re-recorded oath is a record, not an
+ *  answer, and is not mapped). */
+function latestAnswer(flag: RaisedLastRoundBody): ResponseBody | null {
+  const responses = Array.isArray(flag.responses) ? (flag.responses as ResponseBody[]) : [];
+  for (let i = responses.length - 1; i >= 0; i--) {
+    if (RETURN_ANSWER[text(responses[i].kind)]) return responses[i];
+  }
+  return null;
+}
+
+/**
+ * The previous round's send-back and its answers (`flags.raised_last_round`) → the
+ * workbench's `ReturnRound`: the Changes tab, the "was" values and "Raise again". `null`
+ * on a first scrutiny.
+ *
+ * Each item sits on the row the screen shows now. A field keeps its ref. A re-uploaded
+ * document sits on the upload that replaced it, which is the one on the case now. Items
+ * with no row here (sections, oaths) and items with no answer of their own (a date the
+ * chain marked, answered with its source) are left out. They still settle at the
+ * officer's decision like every other flag.
+ *
+ * The detail does not say who sent the case back or when, so those stay empty. The case
+ * was resubmitted on the day of the latest answer, by the case's advocate.
+ */
+function toReturnRound(
+  raw: unknown,
+  roundNumber: number,
+  docRow: Record<string, string>,
+  advocate: string,
+): ReturnRound | null {
+  const flags = Array.isArray(raw) ? (raw as RaisedLastRoundBody[]) : [];
+  const items: ReturnedItem[] = [];
+  let lastAnswered = "";
+  for (const flag of flags) {
+    const answer = latestAnswer(flag);
+    if (!answer) continue;
+    const kind = RETURN_ANSWER[text(answer.kind)];
+    let fieldId = "";
+    if (flag.target_type === "FIELD") {
+      fieldId = text(flag.target_ref);
+    } else if (flag.target_type === "DOCUMENT") {
+      fieldId = docRow[text(answer.document_id)] ?? docRow[text(flag.target_ref)] ?? "";
+    }
+    if (!fieldId || !kind) continue;
+    const respondedAt = text(answer.responded_at);
+    if (respondedAt > lastAnswered) lastAnswered = respondedAt;
+    const flagId = text(flag.id);
+    items.push({
+      fieldId,
+      note: text(flag.note),
+      // The value as flagged; a document flag has none, so its name stands for it.
+      was:
+        flag.target_type === "DOCUMENT" ? text(flag.target_label) : fieldValue(flag.value_at_flag),
+      answer: kind,
+      ...(kind === "kept" && text(answer.note) ? { reason: text(answer.note) } : {}),
+      answered: courtDate(respondedAt),
+      ...(flagId ? { flagId } : {}),
+    });
+  }
+  if (!items.length) return null;
+  return {
+    round: roundNumber,
+    sentBack: "",
+    sentBackBy: "",
+    resubmitted: courtDate(lastAnswered),
+    resubmittedBy: advocate,
+    items,
+  };
+}
+
 /** The backend detail payload → the workbench's `ScrutinyCase`. */
 function toScrutinyCase(body: DetailBody): ScrutinyCase {
   const detailCase = body.case ?? {};
@@ -419,7 +602,13 @@ function toScrutinyCase(body: DetailBody): ScrutinyCase {
     history: [],
     historySummary: text(round.summary),
     historyRound: num(round.number) || 1,
-    returned: null,
+    // On a re-scrutiny, what the previous round sent back and how the advocate answered.
+    returned: toReturnRound(
+      body.flags?.raised_last_round,
+      num(round.number) || 1,
+      docRow,
+      text(detailCase.advocate),
+    ),
     // The optimistic-lock version the send-back sends back as `If-Match`, and the flags the
     // officer has drafted but not yet sent — so reopening the case resumes the work.
     workflowVersion: typeof body.workflow_version === "number" ? body.workflow_version : null,
@@ -482,16 +671,18 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
       `scrutiny/${encodeURIComponent(caseId)}/flags/`,
       payload,
     );
-    const list = Array.isArray(created) ? created : [];
-    // Map each created document flag to its row by the same `d-<id>` convention as the
-    // detail, so the field and its linked document resolve to the ids the screen uses.
-    const docRow: Record<string, string> = {};
-    for (const flag of list) {
-      if (flag.target_type !== "DOCUMENT") continue;
-      const ref = text(flag.target_ref);
-      if (ref) docRow[ref] = docRowId(ref);
-    }
-    return buildSavedFlags(list, docRow);
+    return savedFlagsFromCreated(Array.isArray(created) ? created : []);
+  }
+
+  async raiseAgain(caseId: string, flagId: string, input: FlagRaiseAgain): Promise<SavedFlagMap> {
+    const body: Record<string, unknown> = {};
+    if (input.note !== undefined) body.note = input.note;
+    if (input.reason !== undefined) body.reason_code = reasonCode(input.reason);
+    const created = await this.client.post<FlagBody[]>(
+      `scrutiny/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}/raise-again/`,
+      body,
+    );
+    return savedFlagsFromCreated(Array.isArray(created) ? created : []);
   }
 
   async editFlag(caseId: string, flagId: string, input: FlagEdit): Promise<void> {

@@ -12,6 +12,7 @@ import {
   applySaveFlag as applySaveFlagRaw,
   applyUndoAccept,
   planFlagWrites,
+  returnedFlagIds,
   seedState,
   survivingPartner,
   uncheckedCount,
@@ -422,5 +423,101 @@ describe("planFlagWrites", () => {
       flagId: "f2",
       input: { note: "fix", reason: "Blurry / unreadable" },
     });
+  });
+
+  it("a returned row's first save raises the sent-back flag again", () => {
+    const prior: PriorFlag = { ...NONE, returnedFlagId: "prev-1" };
+    const ops = planFlagWrites(field(), draft({ text: " still wrong " }), prior);
+    assert.deepEqual(ops, [
+      { kind: "raise-again", flagId: "prev-1", input: { note: "still wrong" } },
+    ]);
+  });
+
+  it("a returned document row is raised again with its reason", () => {
+    const prior: PriorFlag = { ...NONE, returnedFlagId: "prev-d" };
+    const ops = planFlagWrites(
+      field({ id: "d-doc9", docrow: "doc9" }),
+      draft({ text: "", reason: "Blurry / unreadable" }),
+      prior,
+    );
+    assert.deepEqual(ops, [
+      {
+        kind: "raise-again",
+        flagId: "prev-d",
+        input: { note: "", reason: "Blurry / unreadable" },
+      },
+    ]);
+  });
+
+  it("a raise again with a linked document raises that again too, when it was sent back", () => {
+    const linked = { rowId: "d-doc9", docId: "doc9", reason: "Page missing", note: " x " };
+    const sentBackToo: PriorFlag = {
+      ...NONE,
+      returnedFlagId: "prev-1",
+      returnedFlagOfDoc: { doc9: "prev-d" },
+    };
+    assert.deepEqual(planFlagWrites(field(), draft({ text: "n", linked }), sentBackToo)[1], {
+      kind: "raise-again",
+      flagId: "prev-d",
+      input: { note: "x", reason: "Page missing" },
+    });
+    // A document not sent back last round is a new document flag of its own.
+    const notSentBack: PriorFlag = { ...NONE, returnedFlagId: "prev-1" };
+    assert.deepEqual(planFlagWrites(field(), draft({ text: "n", linked }), notSentBack)[1], {
+      kind: "create",
+      input: {
+        target: "document",
+        ref: "doc9",
+        note: "x",
+        reason: "Page missing",
+        documentIssue: null,
+      },
+    });
+  });
+
+  it("a returned row already raised again is edited, not raised a second time", () => {
+    const prior: PriorFlag = { ...NONE, fieldFlagId: "draft-1", returnedFlagId: "prev-1" };
+    const ops = planFlagWrites(field(), draft({ text: "sharper" }), prior);
+    assert.deepEqual(ops, [{ kind: "edit", flagId: "draft-1", input: { note: "sharper" } }]);
+  });
+});
+
+describe("returnedFlagIds", () => {
+  it("indexes the returned rows' flags by row and by document; fixtures have none", () => {
+    const fieldById = {
+      "CHQ-1[0]": field({ id: "CHQ-1[0]" }),
+      "d-doc9": field({ id: "d-doc9", docrow: "doc9" }),
+    };
+    const round = {
+      round: 2,
+      sentBack: "",
+      sentBackBy: "",
+      resubmitted: "",
+      resubmittedBy: "",
+      items: [
+        {
+          fieldId: "CHQ-1[0]",
+          note: "",
+          was: "",
+          answer: "edited" as const,
+          answered: "",
+          flagId: "p1",
+        },
+        {
+          fieldId: "d-doc9",
+          note: "",
+          was: "",
+          answer: "replaced" as const,
+          answered: "",
+          flagId: "p2",
+        },
+        { fieldId: "c1-name", note: "", was: "", answer: "kept" as const, answered: "" },
+      ],
+    };
+    assert.deepEqual(returnedFlagIds(round, fieldById), {
+      byRow: { "CHQ-1[0]": "p1", "d-doc9": "p2" },
+      byDoc: { doc9: "p2" },
+    });
+    assert.deepEqual(returnedFlagIds(null, fieldById), { byRow: {}, byDoc: {} });
   });
 });

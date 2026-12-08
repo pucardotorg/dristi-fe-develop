@@ -9,6 +9,7 @@ import {
   documentPatch,
   isCaseNotYetSaved,
 } from "./data/cases-api";
+import { isUnansweredFlagsError } from "./data/correction-errors";
 import { createCaseFilingApi } from "./data/http";
 
 const META = {
@@ -507,6 +508,10 @@ describe("getCorrections", () => {
         reason: null,
         note: "Wrong date",
         answer: null,
+        answered: false,
+        answerKind: null,
+        directAnswers: [],
+        autoMarkedBy: null,
       },
     ]);
     assert.deepEqual(c.documentIssues, [
@@ -519,8 +524,118 @@ describe("getCorrections", () => {
         reason: "Blurry / unreadable",
         note: "",
         answer: null,
+        answered: false,
+        answerKind: null,
+        directAnswers: [],
+        autoMarkedBy: null,
       },
     ]);
+  });
+
+  it("reads whether each flag is answered from its status, not from its last response", async () => {
+    const response = (kind: string, note = "") => ({
+      kind,
+      note,
+      value_after: null,
+      document_id: null,
+      responded_at: "2026-12-07T10:00:00+05:30",
+      contested: kind === "EXPLAINED",
+    });
+    const { cases } = setup(() =>
+      Response.json({
+        open: true,
+        mode: "MARKED",
+        round: 2,
+        comment: "",
+        flags: [
+          {
+            id: "kept",
+            target_type: "FIELD",
+            target_ref: "CHQ-3[0]",
+            status: "RESPONDED",
+            response: response("EXPLAINED", "Matches the cheque."),
+            answers: ["EXPLAINED"],
+          },
+          // Corrected, then the value was put back: the response stays, the flag is open.
+          {
+            id: "put-back",
+            target_type: "FIELD",
+            target_ref: "CHQ-1[0]",
+            status: "RAISED",
+            response: response("CORRECTED"),
+            answers: ["EXPLAINED"],
+          },
+          {
+            id: "oath",
+            target_type: "OATH",
+            target_ref: "oath-1",
+            status: "RESPONDED",
+            response: response("WILL_RERECORD"),
+            answers: ["WILL_RERECORD", "EXPLAINED"],
+          },
+        ],
+        document_issues: [],
+      }),
+    );
+    const c = await cases.getCorrections("c-1");
+    assert.ok(c);
+    const [kept, putBack, oath] = c.flags;
+    assert.equal(kept?.answered, true);
+    assert.equal(kept?.answerKind, "explained");
+    assert.equal(kept?.answer, "Matches the cheque.");
+    assert.equal(putBack?.answered, false);
+    assert.equal(putBack?.answerKind, null);
+    assert.equal(putBack?.answer, null);
+    assert.equal(oath?.kind, "oath");
+    assert.equal(oath?.answered, true);
+    assert.equal(oath?.answerKind, "will-rerecord");
+    assert.equal(oath?.answer, null);
+    assert.deepEqual(oath?.directAnswers, ["will-rerecord", "explained"]);
+  });
+
+  it("counts a date the chain marked as answered once its source is", async () => {
+    const { cases } = setup(() =>
+      Response.json({
+        open: true,
+        mode: "MARKED",
+        round: 2,
+        comment: "",
+        flags: [
+          {
+            id: "src",
+            target_type: "FIELD",
+            target_ref: "CHQ-8[0]",
+            status: "RESPONDED",
+            response: { kind: "CORRECTED", note: "" },
+          },
+          {
+            id: "down",
+            target_type: "FIELD",
+            target_ref: "CHQ-9[0]",
+            status: "RAISED",
+            auto_marked_by: "src",
+          },
+          {
+            id: "orphan",
+            target_type: "FIELD",
+            target_ref: "JUR-10",
+            status: "RAISED",
+            auto_marked_by: "missing",
+          },
+        ],
+        document_issues: [],
+      }),
+    );
+    const c = await cases.getCorrections("c-1");
+    assert.ok(c);
+    assert.deepEqual(
+      c.flags.map((flag) => [flag.id, flag.answered, flag.autoMarkedBy]),
+      [
+        ["src", true, null],
+        ["down", true, "src"],
+        ["orphan", false, "missing"],
+      ],
+    );
   });
 
   it("answers null (not found), not an error, on a 404", async () => {
@@ -545,6 +660,50 @@ describe("explainFlag / submitCorrections", () => {
     const result = await cases.submitCorrections("c-1");
     assert.ok(calls[0].url.includes("/corrections/submit"));
     assert.deepEqual(result, { caseStatus: "PENDING_SIGN" });
+  });
+
+  it("posts a flagged oath's re-record answer to its rerecord endpoint", async () => {
+    const { cases, calls } = setup(() => Response.json({ kind: "WILL_RERECORD" }, { status: 201 }));
+    await cases.rerecordOath("c-1", "flag-oath");
+    assert.equal(calls[0].method, "POST");
+    assert.ok(calls[0].url.includes("/cases/c-1/corrections/flag-oath/rerecord"));
+  });
+
+  it("refuses a resubmit with unanswered flags as UnansweredFlagsError, naming them", async () => {
+    const ids = ["11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"];
+    const { cases } = setup(() =>
+      Response.json(
+        {
+          errors: [
+            {
+              code: "E09022",
+              message: `Answer every flag before resubmitting. 2 not answered: ${ids.join(", ")}.`,
+            },
+          ],
+          meta: META,
+        },
+        { status: 409 },
+      ),
+    );
+    await assert.rejects(cases.submitCorrections("c-1"), (error: unknown) => {
+      assert.ok(isUnansweredFlagsError(error));
+      assert.deepEqual(error.flagIds, ids);
+      return true;
+    });
+  });
+
+  it("passes any other refusal through unchanged", async () => {
+    const { cases } = setup(() =>
+      Response.json(
+        { errors: [{ code: "E09012", message: "Make a change before resubmitting." }] },
+        { status: 409 },
+      ),
+    );
+    await assert.rejects(cases.submitCorrections("c-1"), (error: unknown) => {
+      assert.ok(error instanceof ApiError);
+      assert.ok(error.hasCode("E09012"));
+      return true;
+    });
   });
 });
 

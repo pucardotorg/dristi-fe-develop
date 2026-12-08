@@ -73,10 +73,13 @@ import type {
   WitnessInput,
 } from "./cases-api";
 import { ADVOCATE_SEARCH_MIN_LENGTH } from "./cases-api";
+import { E_FLAGS_UNANSWERED, flagIdsInMessage, UnansweredFlagsError } from "./correction-errors";
 import type {
   CaseFilingRepository,
+  CorrectionAnswerKind,
   CorrectionDefect,
   CorrectionDefectKind,
+  CorrectionDirectAnswer,
   Corrections,
   CorrectionsSubmitResult,
   FilingRepository,
@@ -102,8 +105,14 @@ type CorrectionItemBody = {
   section_id?: unknown;
   reason_code?: unknown;
   note?: unknown;
-  /** The filer's answer, when one has been given. */
-  response?: { note?: unknown } | null;
+  /** `RAISED` until answered, `RESPONDED` once answered (the latest answer decides). */
+  status?: unknown;
+  /** The date flag that marked this one through the date chain. */
+  auto_marked_by?: unknown;
+  /** The latest answer given, even if a later change unanswered the flag again. */
+  response?: { kind?: unknown; note?: unknown } | null;
+  /** The answers the filer may give directly: `EXPLAINED`, and `WILL_RERECORD` on an oath. */
+  answers?: unknown;
 };
 /** The corrections payload. */
 type CorrectionsBody = {
@@ -130,10 +139,36 @@ const DEFECT_KIND: Record<string, CorrectionDefectKind> = {
   OATH: "oath",
 };
 
+/** `ResponseKind` → how the filer answered. `RERECORDED` is a record made at re-signing,
+ *  not an answer, so it never reaches the correction screen. */
+const ANSWER_KIND: Record<string, CorrectionAnswerKind> = {
+  CORRECTED: "corrected",
+  REUPLOADED: "reuploaded",
+  WILL_RERECORD: "will-rerecord",
+  EXPLAINED: "explained",
+};
+
+/** The direct answers the backend offers on an item, in the screen's words. */
+function toDirectAnswers(value: unknown): CorrectionDirectAnswer[] {
+  if (!Array.isArray(value)) return [];
+  const out: CorrectionDirectAnswer[] = [];
+  for (const code of value) {
+    if (code === "EXPLAINED") out.push("explained");
+    else if (code === "WILL_RERECORD") out.push("will-rerecord");
+  }
+  return out;
+}
+
 function toCorrectionDefect(item: CorrectionItemBody): CorrectionDefect {
   const code = typeof item.reason_code === "string" ? item.reason_code : "";
+  // The latest answer stays on the item even after a change unanswers it (a value put
+  // back), so the status — not the presence of a response — says whether it is answered.
+  const responded = item.status === "RESPONDED";
+  const answerKind = responded ? (ANSWER_KIND[String(item.response?.kind)] ?? null) : null;
   const answer =
-    item.response && typeof item.response.note === "string" ? item.response.note : null;
+    answerKind === "explained" && typeof item.response?.note === "string"
+      ? item.response.note
+      : null;
   return {
     id: typeof item.id === "string" ? item.id : "",
     ref: typeof item.target_ref === "string" ? item.target_ref : "",
@@ -143,11 +178,34 @@ function toCorrectionDefect(item: CorrectionItemBody): CorrectionDefect {
     reason: REASON_LABEL[code] ?? null,
     note: typeof item.note === "string" ? item.note : "",
     answer,
+    answered: responded,
+    answerKind,
+    directAnswers: toDirectAnswers(item.answers),
+    autoMarkedBy: typeof item.auto_marked_by === "string" ? item.auto_marked_by : null,
   };
 }
 
 function toCorrectionList(value: unknown): CorrectionDefect[] {
   return Array.isArray(value) ? (value as CorrectionItemBody[]).map(toCorrectionDefect) : [];
+}
+
+/**
+ * A date the chain marked counts as answered once its source is (the backend's
+ * `unanswered_flags`): the filing's own date-order checks make the filer fix it if it no
+ * longer fits. Applied over the whole send-back, since the source may sit in either list.
+ */
+function answerChainedDates(items: CorrectionDefect[]): void {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const answered = (item: CorrectionDefect, seen: Set<string>): boolean => {
+    if (item.answered) return true;
+    if (!item.autoMarkedBy || seen.has(item.id)) return false;
+    seen.add(item.id);
+    const source = byId.get(item.autoMarkedBy);
+    return source !== undefined && answered(source, seen);
+  };
+  for (const item of items) {
+    if (!item.answered && answered(item, new Set())) item.answered = true;
+  }
 }
 
 /** The number of items a send-back flagged, 0 when the corrections read is unavailable. */
@@ -257,12 +315,15 @@ export function createCaseFilingApi(client: ApiClient = api) {
         const body = await client.get<CorrectionsBody>(
           `cases/${encodeURIComponent(caseId)}/corrections/`,
         );
+        const flags = toCorrectionList(body?.flags);
+        const documentIssues = toCorrectionList(body?.document_issues);
+        answerChainedDates([...flags, ...documentIssues]);
         return {
           open: body?.open === true,
           round: typeof body?.round === "number" ? body.round : null,
           comment: typeof body?.comment === "string" ? body.comment : "",
-          flags: toCorrectionList(body?.flags),
-          documentIssues: toCorrectionList(body?.document_issues),
+          flags,
+          documentIssues,
         };
       } catch (error) {
         // No such case for this filer is a real answer, not a failure to retry.
@@ -294,12 +355,27 @@ export function createCaseFilingApi(client: ApiClient = api) {
       );
     },
 
+    /** Answer a flagged oath: its complainant records it again at signing. */
+    async rerecordOath(caseId: string, flagId: string): Promise<void> {
+      await client.post(
+        `cases/${encodeURIComponent(caseId)}/corrections/${encodeURIComponent(flagId)}/rerecord/`,
+      );
+    },
+
     /** Submit the answered corrections; the case goes on to be signed again. */
     async submitCorrections(caseId: string): Promise<CorrectionsSubmitResult> {
-      const body = await client.post<{ case_status?: unknown }>(
-        `cases/${encodeURIComponent(caseId)}/corrections/submit/`,
-      );
-      return { caseStatus: typeof body?.case_status === "string" ? body.case_status : "" };
+      try {
+        const body = await client.post<{ case_status?: unknown }>(
+          `cases/${encodeURIComponent(caseId)}/corrections/submit/`,
+        );
+        return { caseStatus: typeof body?.case_status === "string" ? body.case_status : "" };
+      } catch (error) {
+        // Every flag sent back at Scrutiny must be answered first; say which are left.
+        if (isApiError(error) && error.hasCode(E_FLAGS_UNANSWERED)) {
+          throw new UnansweredFlagsError(flagIdsInMessage(error.message), error.message);
+        }
+        throw error;
+      }
     },
 
     /** Attach a file to the case (creating the case, if this is its first save). */

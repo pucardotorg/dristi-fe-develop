@@ -39,36 +39,56 @@ in orientation docs until PUCAR confirms them.
   where there is no content. The real viewer (scans, read regions, poor-scan warnings)
   needs either a `GET` that streams a document by id or a signed/download URL on the
   document metadata — to confirm with the backend team.
-- **The detail's field view is only the §138 date facts.** The backend's
-  `scrutiny/ports.py` `fields()` builds its catalogue solely from cheque / return-memo /
-  legal-demand-notice evidence dates plus jurisdiction & limitation dates (`CHQ`/`LDN`/
-  `JUR`) — it emits **no** Litigant/Advocate/Accused (Parties), Prayer, Witnesses or
-  Documents (`DCM`) field sections, even when the case has complainant/accused
-  participants (confirmed against a real `UNDER_SCRUTINY` case: catalogue `{CHQ, LDN, JUR}`
-  only, yet 2 participants exist). So against the backend:
-  - **Case details** is built from the `CHQ`/`LDN`/`JUR` fields.
-  - **Evidence › Documents** is built from the detail's `bundle` (every case document),
-    not from a field section — each row links to its bundle page.
-  - **Parties** and **Affidavit** have no source in the response (only `case.parties`, a
-    `"A v. B"` string; no affidavit field, bundle item or `case` key), so those tabs do
-    not appear. Surfacing Parties from `CaseParticipant`, and the generated affidavit in
-    the bundle (spec 0024), is a backend change — tracked in the backend note. The sandbox
-    still shows all four tabs from the full e-filing draft.
+- **The detail's field view now covers parties, prayer and the affidavit** (dristi-be
+  #425, spec 0024 §7.2). Besides the `CHQ`/`LDN`/`JUR` date facts, the backend sends the
+  complainants (with any POA holder), advocates, accused and witnesses, one group per party
+  ("Complainant 1", "Accused 2"), plus `PRY` (prayer) and a new `AFF` (affidavit,
+  `PRY-4`) section. Witnesses' fields come as `WIT`. So against the backend:
+  - **Parties** is built from `LIT`/`ADV`/`ACC`; **Case details** from `CHQ`/`LDN`/`JUR`/
+    `PRY`; **Evidence** from `WIT` plus the Documents list; **Affidavit** from `AFF`.
+  - Party values are not all strings: booleans read "Yes"/"No", an address reads as one
+    postal line (the police station is left off), a list (an accused's addresses, an
+    advocate's clients) is joined with "; ", and `INDIVIDUAL`/`INSTITUTION` read as words.
+    These words are made in the data layer, like the other backend-built text in
+    `scrutiny/data/http.ts`, so they are English only for now.
+  - **Evidence › Documents** is built from the detail's `bundle`, uploads only. The bundle
+    now starts with the generated documents (the complaint and its affidavit, pages of the
+    signed complaint at `GET /cases/{id}/complaint-pdf/`), which have no document id and
+    cannot be flagged (`E09013`). They stay in the bundle, keyed `generated-<no>`, and get
+    no Documents row. They show "preview not available yet" like every backend document.
 - **The detail payload omits header fields the queue row carries** — case type, stage, the
   holding officer, the reason and age — and gives the parties as one `"A v. B"` string
   rather than a structured complainant/accused. The backend-built case leaves these empty
   for now; whether the detail should grow them (or the screen should read them from the
   queue row) is open.
-- **Flagging and send-back are wired; forward, register and re-scrutiny are not yet.**
+- **Flagging, send-back and re-scrutiny's raise again are wired; forward and register are
+  not yet.**
   The officer's flags now persist as they are raised (`POST /scrutiny/{id}/flags/`, with
   the composer's "Save both" mapping to the backend's `document_issue`), an edit or a
   withdrawal reaches the backend, and "Send back to advocate" raises every draft and sends
   the case to the filer (`POST …/send-back`, guarded by the detail's `workflow_version` as
   `If-Match`; a stale case asks the officer to reload). Reopening a case shows the drafts
   already on the round. Still deferred to later slices: Forward and Register (they still
-  settle in the UI without a backend call), the re-scrutiny "accept / raise again" path
-  against carried flags, and any UI for the detail's advisory `alerts`. The sandbox mirrors
-  the write path in memory for `npm run dev:sandbox`.
+  settle in the UI without a backend call) and any UI for the detail's advisory `alerts`.
+  The sandbox mirrors the write path in memory for `npm run dev:sandbox`.
+  - **Re-scrutiny follows the backend's flag rule (dristi-be #434/#435, spec 0024 §4.5).**
+    A new round no longer copies the previous round's flags, and there is no "resolve" or
+    "carried" any more. The detail's `flags.raised_last_round` (what was sent back, each
+    with the filer's answer) becomes the workbench's returned round: the Changes tab,
+    each row's "was" value and its "Raise again". Raise again on a returned row calls
+    `POST /scrutiny/{id}/flags/{flag_id}/raise-again/`, which creates a draft edited and
+    withdrawn like any other. A linked document is raised again too when it was sent back,
+    else flagged afresh (so after a reload that pair may show unlinked, as with a document
+    added while editing). Leaving a row alone is accepting it: every answered flag not
+    raised again resolves at the officer's decision, so "accept" makes no call.
+  - What the returned round leaves out: the detail does not say who sent the case back or
+    when, so those stay empty. "Resubmitted" is the day of the latest answer and "by" is
+    the case's advocate. Items with no row in the workbench (sections, oaths) and dates the
+    chain marked (answered with their source, no answer of their own) are not listed;
+    they still settle at the decision. The case history endpoint
+    (`GET /scrutiny/{id}/history/`) has the send-back date if it is wanted.
+  - For when Forward and Register are wired: they are refused while any draft exists, new
+    or raised again (`E09006 FLAGS_MARKED`), and `acknowledge_open_items` is gone.
   - Small product decision, pending confirmation: the officer **claims the case on their
     first flag** (the workbench calls `start` lazily before the first draft), not on merely
     opening it — so reading a file does not take it off another officer's desk. The
@@ -77,6 +97,48 @@ in orientation docs until PUCAR confirms them.
     posted as its own document flag (the backend's "Save both" links the two only when both
     are drafted together), so after a reload that pair shows unlinked. Raising both at once
     links them correctly.
+
+## Correcting a returned filing
+
+- **Every flag must be answered before resubmitting** (dristi-be #435, spec 0024 §5.3).
+  After a send back at Scrutiny, `POST /cases/{id}/corrections/submit/` is refused with
+  `E09022 FLAGS_UNANSWERED`, naming the flags, until each is answered. Before, unanswered
+  items went on to re-scrutiny. An answer is a changed value, a re-uploaded document, a
+  keep-as-filed note, or (oaths only) "record again at signing"
+  (`POST …/corrections/{flag_id}/rerecord/`). Changing a value back to what was flagged, or
+  putting the flagged document back, unanswers the flag. A date the chain marked counts as
+  answered once its source is. The repository now reads `answered`, `answerKind` and the
+  allowed direct answers per item, offers `rerecordOath`, and turns `E09022` into an
+  `UnansweredFlagsError` with the flag ids.
+- **The correction screen still shows only the flags it has a form control for:** the
+  cheque, return-memo, notice and jurisdiction dates and the cheque amount. Flags on party
+  fields, the prayer, the affidavit, documents, whole sections and oaths are not shown,
+  so a filing flagged on any of them cannot be resubmitted from the screen yet. When the
+  backend refuses, the screen names those items so the filer knows why. Showing them (at
+  least as keep-as-filed with a note, and the oath's "record again at signing" choice) is
+  a design change to `correction-screen.tsx`, still to do.
+- **A flag corrected on an earlier visit opens as unanswered.** The screen measures a change
+  against the value the case holds when the screen opens, not the value the officer
+  flagged (the corrections payload does not carry it). A keep-as-filed answer is restored
+  from the backend. A correction is not, so the filer would have to keep it or change it
+  again, though the backend already counts it answered.
+
+## Employee accounts and sign-in
+
+- **Court sign-in needs an employee account** (dristi-be #417 and #447, spec 0042). Only
+  an account marked `is_employee` holds court access, and `POST /sessions/` now says
+  which it is. Court sign-in refuses a non-employee account by name and ends its session.
+  A backend that does not send the flag yet is judged by its court access, as before.
+  Employees skip the citizen terms gate on the backend, so court sign-in needs nothing
+  for terms.
+- **An employee on the citizen sign-in is sent to the court sign-in.** An employee
+  account has no citizen role, so the citizen portal has no home for it (before, it got
+  "couldn't reach the server"). The session is ended and the screen links to
+  `/employee/login`. Smallest reasonable choice: turning them away rather than letting
+  one account use both portals. To confirm with product.
+- Not done here: choosing and switching courtroom after sign-in is already the
+  sign-in's courtroom picker (spec 0042 §6). An administrator password reset and email
+  or username login are out of the backend's scope too.
 
 ## Evidence still needed
 

@@ -59,8 +59,10 @@ import {
   type UploadedCaseDocument,
   type WitnessInput,
 } from "./cases-api";
+import { UnansweredFlagsError } from "./correction-errors";
 import type {
   CaseFilingRepository,
+  CorrectionAnswerKind,
   Corrections,
   CorrectionsSubmitResult,
   FilingRepository,
@@ -70,6 +72,14 @@ import type {
 } from "./repository";
 import { CASE_TYPE } from "../options";
 import { getRepository as getTasksRepository } from "@/lib/tasks/data";
+import type { Resolution } from "@/lib/tasks/types";
+
+/** The tasks demo's `Resolution.how` → the correction answer it stands for. */
+const SANDBOX_ANSWER_KIND: Record<Resolution["how"], CorrectionAnswerKind> = {
+  edited: "corrected",
+  kept: "explained",
+  replaced: "reuploaded",
+};
 
 const DB_NAME = "dristi-efiling";
 const DB_VERSION = 1;
@@ -534,8 +544,13 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       section: defect.target.sectionLabel,
       reason: null,
       note: defect.note,
-      // Only the "keep as filed" answer is modelled here; its reason is the explanation.
-      answer: defect.resolution?.reason ?? null,
+      // The tasks demo records edits, keeps and replacements; a keep's reason is the
+      // explanation. Oaths are not flagged in the demo, so no item offers re-recording.
+      answer: defect.resolution?.how === "kept" ? (defect.resolution.reason ?? null) : null,
+      answered: !!defect.resolution,
+      answerKind: defect.resolution ? SANDBOX_ANSWER_KIND[defect.resolution.how] : null,
+      directAnswers: ["explained" as const],
+      autoMarkedBy: null,
     });
     return {
       open: task.status === "open",
@@ -576,11 +591,19 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     await tasksRepo.putTasks(next);
   }
 
-  /** Submit the answered corrections; refuse an empty one, as the backend does. */
+  /** The demo flags no oaths, so there is nothing to record again; refuse as the backend
+   *  refuses re-recording on a flag that is not an oath. */
+  async rerecordOath(): Promise<void> {
+    throw new Error("Only a flagged oath can be recorded again.");
+  }
+
+  /** Submit the answered corrections; refuse while any item is unanswered, as the backend
+   *  does after a scrutiny send-back. */
   async submitCorrections(caseId: string): Promise<CorrectionsSubmitResult> {
     const task = (await getTasksRepository().listTasks()).find((t) => t.id === caseId);
-    const answered = task?.returned?.defects.some((d) => d.resolution) ?? false;
-    if (!answered) throw new Error("Answer at least one item before resubmitting.");
+    const defects = task?.returned?.defects ?? [];
+    const unanswered = defects.filter((d) => !d.resolution).map((d) => String(d.n));
+    if (!defects.length || unanswered.length) throw new UnansweredFlagsError(unanswered);
     return { caseStatus: "PENDING_SIGN" };
   }
 

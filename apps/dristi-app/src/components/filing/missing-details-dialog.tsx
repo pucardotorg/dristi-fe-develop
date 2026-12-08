@@ -4,7 +4,7 @@ import * as React from "react";
 import { TriangleAlertIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { getStep, type StepId } from "@/lib/filing/steps";
+import { stepTitle, type StepId } from "@/lib/filing/steps";
 import type { FilingDraft } from "@/lib/filing/types";
 import {
   participantSteps,
@@ -86,7 +86,7 @@ export function MissingDetailsDialog({
                         onGoTo(step);
                       }}
                     >
-                      {t("previewSection_goToTitle", { title: getStep(step).title })}
+                      {t("previewSection_goToTitle", { title: stepTitle(step, draft.caseType) })}
                     </Button>
                   ) : null}
                 </li>

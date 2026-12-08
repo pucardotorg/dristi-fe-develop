@@ -42,7 +42,7 @@ export function NewFiling({ caseType = "s138" }: NewFilingProps) {
     void (async () => {
       let caseId: string;
       try {
-        ({ caseId } = await getCaseFilingRepository().startDraft());
+        ({ caseId } = await getCaseFilingRepository().startDraft(caseType));
       } catch (err) {
         setError(caseFilingErrorMessage(err));
         return;

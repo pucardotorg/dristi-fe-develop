@@ -68,8 +68,11 @@ export type NewEvidence = {
 };
 
 export interface CaseFilingRepository {
-  /** Open a cheque bounce draft; its id is the case id for the life of the filing. */
-  startDraft(): Promise<{ caseId: string }>;
+  /**
+   * Open a draft of a case type (a cheque bounce when none is given); its id is the case
+   * id for the life of the filing.
+   */
+  startDraft(caseType?: FilingDraft["caseType"]): Promise<{ caseId: string }>;
 
   /** Attach a file to the case (creating the case, if this is its first save). */
   uploadDocument(

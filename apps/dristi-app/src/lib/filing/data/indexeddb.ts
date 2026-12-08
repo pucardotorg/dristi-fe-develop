@@ -301,6 +301,8 @@ export type SandboxCase = {
   details: Record<string, Record<string, unknown>>;
   affidavit: string | null;
   documents: SandboxDocument[];
+  /** Which complaint the case is; missing on cases stored before it was kept: a cheque bounce. */
+  caseType?: FilingDraft["caseType"];
   /** `PENDING_SIGN` once frozen for signing; missing means a draft (cases stored before). */
   status?: "DRAFT_IN_PROGRESS" | "PENDING_SIGN";
   /** How many times the case has been frozen for signing. */
@@ -554,7 +556,7 @@ function sandboxSummary(c: SandboxCase): CaseSummary {
   const updatedAt = c.updatedAt ?? c.createdAt ?? new Date(0).toISOString();
   return {
     id: c.caseId,
-    caseType: "s138",
+    caseType: c.caseType ?? "s138",
     status: c.status ?? "DRAFT_IN_PROGRESS",
     partyTitle: complainant && accused ? `${complainant} vs ${accused}` : null,
     causeOfActionDate: typeof cause === "string" && cause ? cause : null,
@@ -637,13 +639,14 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     }
   }
 
-  async startDraft(): Promise<{ caseId: string }> {
+  async startDraft(caseType: FilingDraft["caseType"] = "s138"): Promise<{ caseId: string }> {
     const account = await this.account().catch(() => null);
     return this.serial(async () => {
       const caseId = newId();
       const now = new Date().toISOString();
       await this.store.put({
         ...emptyCase(caseId),
+        caseType,
         createdBy: account?.mobile || undefined,
         createdAt: now,
         updatedAt: now,
@@ -1203,7 +1206,13 @@ function missingPieces(c: SandboxCase): ValidationError[] {
   if (of("ACCUSED").length === 0) {
     errors.push({ field: "participants.accused", message: "Add at least one accused." });
   }
-  for (const need of REQUIRED_EVIDENCE) {
+  // A PSS Act case has no cheque: its mandate and failed debits take the cheque's place
+  // (PSS §4), and the form's own checks hold those, so only the notice is asked for here.
+  const evidenceNeeded =
+    c.caseType === "pss25"
+      ? REQUIRED_EVIDENCE.filter((need) => need.type === "LEGAL_DEMAND_NOTICE")
+      : REQUIRED_EVIDENCE;
+  for (const need of evidenceNeeded) {
     if (!c.evidence.some((e) => e.evidence_type === need.type)) {
       errors.push({ field: need.field, message: need.message });
     }

@@ -28,6 +28,9 @@ import type {
   FlatField,
   GroupIcon,
   QueueOwner,
+  ReturnAnswer,
+  ReturnedItem,
+  ReturnRound,
   SavedFlagMap,
   ScrutinyCase,
   SectionDef,
@@ -146,6 +149,38 @@ type FlagBody = {
   /** The flag linked to this one — the document flag of a field flag, or its field. */
   linked_flag?: unknown;
 };
+
+/** One flag the previous round raised, with the filer's responses (`RaisedLastRoundSerializer`). */
+type RaisedFlagBody = {
+  target_type?: unknown;
+  target_ref?: unknown;
+  note?: unknown;
+  value_at_flag?: unknown;
+  /** The flag this one was auto-marked from (chain-marked date), or `null`. */
+  auto_marked_by?: unknown;
+  responses?: unknown;
+};
+
+/** One filer response on a raised flag (`FlagResponseSerializer`). */
+type FlagResponseBody = {
+  kind?: unknown;
+  note?: unknown;
+  responded_at?: unknown;
+};
+
+/** One entry in the round history (`HistoryEntrySerializer`). */
+type HistoryEntryBody = {
+  kind?: unknown;
+  at?: unknown;
+  text?: unknown;
+  round?: unknown;
+};
+
+/** The full history response (`HistorySerializer`). */
+type HistoryBody = {
+  entries?: unknown;
+};
+
 type DetailBody = {
   case?: {
     id?: unknown;
@@ -158,7 +193,7 @@ type DetailBody = {
   sections?: unknown;
   bundle?: unknown;
   checklist?: unknown;
-  flags?: { draft?: unknown } | null;
+  flags?: { draft?: unknown; raised_last_round?: unknown } | null;
   workflow_version?: unknown;
 };
 
@@ -434,8 +469,94 @@ function buildSavedFlags(drafts: FlagBody[], docRow: Record<string, string>): Sa
   return out;
 }
 
+/** An ISO datetime string → "9 Jun 2026" (the format the history panel shows). */
+function isoToDate(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Backend `ResponseKind` → the screen's `ReturnAnswer` ("edited" / "kept" / "replaced"). */
+const RESPONSE_ANSWER: Record<string, ReturnAnswer> = {
+  CORRECTED: "edited",
+  REUPLOADED: "replaced",
+  EXPLAINED: "kept",
+};
+
+/**
+ * Build the previous round's send-back info from the detail's `raised_last_round` and the
+ * round history, so the Changes tab can show what the advocate corrected, kept or re-uploaded.
+ *
+ * Chain-marked flags (auto_marked_by set) and non-FIELD/DOCUMENT targets are skipped: the
+ * officer's workbench has no row for them, and the backend counts them answered once their
+ * source is — so they need no card and cannot be raised again from here.
+ */
+function toReturnRound(
+  raised: RaisedFlagBody[],
+  round: number,
+  advocate: string,
+  history: HistoryBody | null,
+): ReturnRound | null {
+  const items: ReturnedItem[] = [];
+  for (const flag of raised) {
+    // Chain-marked flags are answered automatically; they have no row in the workbench.
+    if (typeof flag.auto_marked_by === "string") continue;
+    const type = text(flag.target_type);
+    if (type !== "FIELD" && type !== "DOCUMENT") continue;
+    const ref = text(flag.target_ref);
+    if (!ref) continue;
+    // DOCUMENT rows live under Evidence → Documents, keyed by `d-{uuid}` in fieldById.
+    const fieldId = type === "DOCUMENT" ? docRowId(ref) : ref;
+    const responses = Array.isArray(flag.responses) ? (flag.responses as FlagResponseBody[]) : [];
+    const lastResponse = responses[responses.length - 1];
+    if (!lastResponse) continue;
+    const kind = text(lastResponse.kind);
+    const answer: ReturnAnswer = RESPONSE_ANSWER[kind] ?? "edited";
+    const reasonText = text(lastResponse.note);
+    items.push({
+      fieldId,
+      note: text(flag.note),
+      // Format the JSON value_at_flag the same way a live field value is formatted, so the
+      // word-diff has matching token boundaries. Documents store null; they show no Before text.
+      was: type === "FIELD" ? normalizeValue(flag.value_at_flag).text : "",
+      answer,
+      ...(reasonText && answer === "kept" ? { reason: reasonText } : {}),
+      answered: isoToDate(lastResponse.responded_at),
+    });
+  }
+  if (!items.length) return null;
+
+  const rawEntries = history && history.entries;
+  const entries = Array.isArray(rawEntries) ? (rawEntries as HistoryEntryBody[]) : [];
+  const prevRound = round - 1;
+
+  const sentBackEntry = entries.find(
+    (e) => text(e.kind) === "SENT_BACK" && num(e.round) === prevRound,
+  );
+  // "Scrutiny started · Officer Name" — the name follows the last " · " in the STARTED entry.
+  const startedEntry = entries.find(
+    (e) => text(e.kind) === "STARTED" && num(e.round) === prevRound,
+  );
+  const resubmittedEntry = entries.find(
+    (e) => text(e.kind) === "RESUBMITTED" && num(e.round) === round,
+  );
+
+  const startedText = text(startedEntry?.text);
+  const sentBackBy = startedText.includes(" · ") ? (startedText.split(" · ").pop() ?? "") : "";
+
+  return {
+    round,
+    sentBack: isoToDate(sentBackEntry?.at),
+    sentBackBy,
+    resubmitted: isoToDate(resubmittedEntry?.at),
+    resubmittedBy: advocate,
+    items,
+  };
+}
+
 /** The backend detail payload → the workbench's `ScrutinyCase`. */
-function toScrutinyCase(body: DetailBody): ScrutinyCase {
+function toScrutinyCase(body: DetailBody, history: HistoryBody | null = null): ScrutinyCase {
   const detailCase = body.case ?? {};
   const round = body.round ?? {};
   const bundle = Array.isArray(body.bundle) ? (body.bundle as BundleBody[]).map(toBundleDoc) : [];
@@ -444,6 +565,13 @@ function toScrutinyCase(body: DetailBody): ScrutinyCase {
   const sections = toSections(body.sections, documents?.group ?? null);
   const allFields = flatten(sections);
   const drafts = Array.isArray(body.flags?.draft) ? (body.flags.draft as FlagBody[]) : [];
+  const raisedLastRound = Array.isArray(body.flags?.raised_last_round)
+    ? (body.flags.raised_last_round as RaisedFlagBody[])
+    : [];
+  const roundNumber = num(round.number) || 1;
+  const advocate = text(detailCase.advocate);
+  const returned =
+    roundNumber > 1 ? toReturnRound(raisedLastRound, roundNumber, advocate, history) : null;
   const filing: Filing = {
     no: text(detailCase.filing_number) || text(detailCase.id),
     caseId: text(detailCase.id) || undefined,
@@ -471,12 +599,13 @@ function toScrutinyCase(body: DetailBody): ScrutinyCase {
     // opens the document (and selecting a flagged field points at its source document).
     docRow,
     checks: Array.isArray(body.checklist) ? (body.checklist as unknown[]).map(text) : [],
-    // The round history is a separate endpoint (`/scrutiny/{id}/history/`), not wired yet;
-    // the summary line the detail carries stands in for now.
+    // The full round history is a separate endpoint; the summary the detail carries stands
+    // in until it is wired. `returned` now comes from `raised_last_round` in the detail plus
+    // the history endpoint (fetched in parallel by `getCaseDetail` when the round is > 1).
     history: [],
     historySummary: text(round.summary),
-    historyRound: num(round.number) || 1,
-    returned: null,
+    historyRound: roundNumber,
+    returned,
     // The optimistic-lock version the send-back sends back as `If-Match`, and the flags the
     // officer has drafted but not yet sent — so reopening the case resumes the work.
     workflowVersion: typeof body.workflow_version === "number" ? body.workflow_version : null,
@@ -500,8 +629,15 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
 
   async getCaseDetail(caseId: string): Promise<ScrutinyCase | null> {
     try {
-      const body = await this.client.get<DetailBody>(`scrutiny/${encodeURIComponent(caseId)}`);
-      return toScrutinyCase(body);
+      // Fetch the detail and history in parallel. The history endpoint is best-effort: a
+      // failure leaves dates and officer names empty but does not block the workbench.
+      const [body, history] = await Promise.all([
+        this.client.get<DetailBody>(`scrutiny/${encodeURIComponent(caseId)}`),
+        this.client
+          .get<HistoryBody>(`scrutiny/${encodeURIComponent(caseId)}/history`)
+          .catch(() => null),
+      ]);
+      return toScrutinyCase(body, history);
     } catch (error) {
       // A 404 is a real answer — no case has that id — not a failure to retry.
       if (isApiError(error) && error.kind === "http" && error.status === 404) return null;

@@ -99,7 +99,7 @@ describe("uploadDocument", () => {
       caseDocumentId: "doc-1",
       documentType: "BOUNCED_CHEQUE",
     });
-    assert.equal(calls[0].url, "/api/v1/cases/c0ffee/documents");
+    assert.equal(calls[0].url, "/api/v1/cases/c0ffee/case-documents");
     assert.ok(calls[0].raw instanceof FormData);
     const form = calls[0].raw as FormData;
     assert.equal(form.get("document_type"), "BOUNCED_CHEQUE");
@@ -136,7 +136,7 @@ describe("uploadDocument", () => {
       Response.json({ case_id: "a/b", case_document_id: "d", meta: META }, { status: 201 }),
     );
     await cases.uploadDocument("a/b", new Blob(["x"]), "x.pdf", "RETURN_MEMO");
-    assert.equal(calls[0].url, "/api/v1/cases/a%2Fb/documents");
+    assert.equal(calls[0].url, "/api/v1/cases/a%2Fb/case-documents");
   });
 });
 
@@ -153,8 +153,8 @@ describe("document links", () => {
 
   it("patches a saved document's link and details", async () => {
     const { cases, calls } = setup(() => Response.json({ meta: META }));
-    await cases.updateDocument("doc/1", { case_participant_id: "p-1" });
-    assert.equal(calls[0].url, "/api/v1/case-documents/doc%2F1");
+    await cases.updateDocument("case-1", "doc/1", { case_participant_id: "p-1" });
+    assert.equal(calls[0].url, "/api/v1/cases/case-1/case-documents/doc%2F1");
     assert.equal(calls[0].method, "PATCH");
     assert.deepEqual(calls[0].body, { case_participant_id: "p-1" });
   });
@@ -201,8 +201,8 @@ describe("document links", () => {
 describe("deleteDocument", () => {
   it("deletes the case document by its own id", async () => {
     const { cases, calls } = setup(() => new Response(null, { status: 204 }));
-    await cases.deleteDocument("doc-1");
-    assert.equal(calls[0].url, "/api/v1/case-documents/doc-1");
+    await cases.deleteDocument("case-1", "doc-1");
+    assert.equal(calls[0].url, "/api/v1/cases/case-1/case-documents/doc-1");
     assert.equal(calls[0].method, "DELETE");
   });
 });
@@ -242,7 +242,7 @@ describe("parties", () => {
         ? new Response(null, { status: 204 })
         : Response.json({ case_participant_id: "p1", meta: META }),
     );
-    await cases.updateParticipant("p1", {
+    await cases.updateParticipant("case-1", "p1", {
       name_at_filing: "Asha",
       gender_at_filing: null,
       age_at_filing: null,
@@ -251,10 +251,10 @@ describe("parties", () => {
       is_party_in_person: false,
       additional_details: {},
     });
-    await cases.removeParticipant("p1");
-    assert.equal(calls[0].url, "/api/v1/case-participants/p1");
+    await cases.removeParticipant("case-1", "p1");
+    assert.equal(calls[0].url, "/api/v1/cases/case-1/case-participants/p1");
     assert.equal(calls[0].method, "PATCH");
-    assert.equal(calls[1].url, "/api/v1/case-participants/p1");
+    assert.equal(calls[1].url, "/api/v1/cases/case-1/case-participants/p1");
     assert.equal(calls[1].method, "DELETE");
   });
 });
@@ -305,8 +305,8 @@ describe("advocates", () => {
 
   it("ends a representation by its own id", async () => {
     const { cases, calls } = setup(() => new Response(null, { status: 204 }));
-    await cases.endRepresentation("r1");
-    assert.equal(calls[0].url, "/api/v1/representations/r1");
+    await cases.endRepresentation("case-1", "r1");
+    assert.equal(calls[0].url, "/api/v1/cases/case-1/representations/r1");
     assert.equal(calls[0].method, "DELETE");
   });
 });
@@ -340,8 +340,8 @@ describe("PoA holders", () => {
 
   it("revokes a mandate by its own id", async () => {
     const { cases, calls } = setup(() => new Response(null, { status: 204 }));
-    await cases.revokePoaMandate("m1");
-    assert.equal(calls[0].url, "/api/v1/poa-mandates/m1");
+    await cases.revokePoaMandate("case-1", "m1");
+    assert.equal(calls[0].url, "/api/v1/cases/case-1/poa-mandates/m1");
     assert.equal(calls[0].method, "DELETE");
   });
 });
@@ -551,8 +551,8 @@ describe("explainFlag / submitCorrections", () => {
 describe("replaceDocument", () => {
   it("posts the new file to the document's replace endpoint", async () => {
     const { cases, calls } = setup(() => Response.json({ case_document_id: "doc-1" }));
-    await cases.replaceDocument("doc-1", new Blob(["x"]), "new.pdf");
+    await cases.replaceDocument("case-1", "doc-1", new Blob(["x"]), "new.pdf");
     assert.equal(calls[0].method, "POST");
-    assert.ok(calls[0].url.includes("/case-documents/doc-1/replace"));
+    assert.ok(calls[0].url.includes("/cases/case-1/case-documents/doc-1/replace"));
   });
 });

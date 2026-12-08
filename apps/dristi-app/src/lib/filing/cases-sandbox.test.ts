@@ -193,7 +193,7 @@ describe("the sandbox case", () => {
       additional_details: {},
     });
 
-    await api.removeParticipant(first.participantId);
+    await api.removeParticipant(caseId, first.participantId);
     const read = await api.getCase(caseId);
     assert.deepEqual(
       read.participants.map((p) => [p.role, p.ordinal, p.name_at_filing]),
@@ -216,7 +216,7 @@ describe("the sandbox case", () => {
       represented_participant_ids: [c.participantId],
       additional_details: {},
     });
-    await api.revokePoaMandate(holder.mandateIds[0]);
+    await api.revokePoaMandate(caseId, holder.mandateIds[0]);
     const read = await api.getCase(caseId);
     assert.equal(
       read.participants.some((p) => p.role === "POA_HOLDER"),
@@ -233,7 +233,7 @@ describe("the sandbox case", () => {
     await api.addEvidence(caseId, { evidenceType: "RETURN_MEMO", evidenceInfo: {} });
     const two = await cheque("000102");
     assert.deepEqual([one.ordinal, two.ordinal], [1, 2]);
-    await api.deleteEvidence(one.caseEvidenceId);
+    await api.deleteEvidence(caseId, one.caseEvidenceId);
     const three = await cheque("000103");
     assert.equal(three.ordinal, 3);
   });
@@ -259,9 +259,11 @@ describe("the sandbox case", () => {
     assert.equal(caseFilingErrorMessage(refusedPaper), caseFilingCopy.noticeLinkFailed);
 
     const scan = await api.uploadDocument(caseId, file, "cheque.png", "BOUNCED_CHEQUE");
-    await api.updateEvidence(cheque.caseEvidenceId, { caseDocumentId: scan.caseDocumentId });
+    await api.updateEvidence(caseId, cheque.caseEvidenceId, {
+      caseDocumentId: scan.caseDocumentId,
+    });
     assert.equal((await api.getCase(caseId)).evidence[0].case_document_id, scan.caseDocumentId);
-    await api.deleteDocument(scan.caseDocumentId);
+    await api.deleteDocument(caseId, scan.caseDocumentId);
     assert.equal((await api.getCase(caseId)).evidence[0].case_document_id, null);
   });
 

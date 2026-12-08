@@ -217,7 +217,7 @@ export function AdvocateSection() {
 
   const removeAdvocate = (index: number) => {
     if (advocates.length <= 1) return;
-    removeAdvocateFromCase(advocates[index]);
+    removeAdvocateFromCase(draft.caseId, advocates[index]);
     update((d) => {
       d.advocates.splice(index, 1);
     });

@@ -586,8 +586,8 @@ export class SandboxCaseFiling implements CaseFilingRepository {
 
   /** The sandbox correction demo runs through the tasks-based screen, so there is no
    *  document store to write here; validate the inputs and succeed. */
-  async replaceDocument(caseDocumentId: string, file: Blob): Promise<void> {
-    if (!caseDocumentId || file.size === 0) {
+  async replaceDocument(caseId: string, caseDocumentId: string, file: Blob): Promise<void> {
+    if (!caseId || !caseDocumentId || file.size === 0) {
       throw new Error("A replacement file is required.");
     }
   }
@@ -617,7 +617,11 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async updateDocument(caseDocumentId: string, patch: CaseDocumentPatch): Promise<void> {
+  async updateDocument(
+    _caseId: string,
+    caseDocumentId: string,
+    patch: CaseDocumentPatch,
+  ): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.documents.some((d) => d.case_document_id === caseDocumentId);
@@ -640,7 +644,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async deleteDocument(caseDocumentId: string): Promise<void> {
+  async deleteDocument(_caseId: string, caseDocumentId: string): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.documents.some((d) => d.case_document_id === caseDocumentId);
@@ -700,7 +704,11 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async updateParticipant(caseParticipantId: string, patch: ParticipantPatch): Promise<void> {
+  async updateParticipant(
+    _caseId: string,
+    caseParticipantId: string,
+    patch: ParticipantPatch,
+  ): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.participants.some((p) => p.case_participant_id === caseParticipantId);
@@ -775,7 +783,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async removeParticipant(caseParticipantId: string): Promise<void> {
+  async removeParticipant(_caseId: string, caseParticipantId: string): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.participants.some((p) => p.case_participant_id === caseParticipantId);
@@ -845,7 +853,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async endRepresentation(representationId: string): Promise<void> {
+  async endRepresentation(_caseId: string, representationId: string): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) =>
         c.representations.some((r) => r.representation_id === representationId);
@@ -882,7 +890,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async revokePoaMandate(mandateId: string): Promise<void> {
+  async revokePoaMandate(_caseId: string, mandateId: string): Promise<void> {
     return this.serial(async () => {
       const holds = (c: SandboxCase) => c.poaMandates.some((m) => m.poa_mandate_id === mandateId);
       const c = await this.owner("PoA mandate", holds);
@@ -926,6 +934,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
   }
 
   async updateEvidence(
+    _caseId: string,
     caseEvidenceId: string,
     patch: { evidenceInfo?: EvidenceInfo; caseDocumentId?: string | null },
   ): Promise<SavedEvidence> {
@@ -941,7 +950,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async deleteEvidence(caseEvidenceId: string): Promise<void> {
+  async deleteEvidence(_caseId: string, caseEvidenceId: string): Promise<void> {
     return this.serial(async () => {
       const c = await this.owner("evidence", holdsEvidence(caseEvidenceId));
       c.evidence = c.evidence.filter((e) => e.case_evidence_id !== caseEvidenceId);

@@ -120,7 +120,7 @@ export function AccusedSection() {
     const i = draft.accused.findIndex((x) => x.id === id);
     if (i < 0) return;
     const fallback = draft.accused[i + 1] ?? draft.accused[i - 1];
-    removePartyFromCase(draft.accused[i]);
+    removePartyFromCase(draft.caseId, draft.accused[i]);
     update((d) => {
       d.accused.splice(i, 1);
     });

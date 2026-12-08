@@ -34,13 +34,13 @@ export async function saveCorrectionField(
     // CHQ-8/CHQ-9 are the return memo's dates; the rest are the cheque leaf's.
     if (fieldId === "CHQ-8" || fieldId === "CHQ-9") {
       if (!cheque.returnMemoEvidenceId) return false;
-      await api.updateEvidence(cheque.returnMemoEvidenceId, {
+      await api.updateEvidence(caseId, cheque.returnMemoEvidenceId, {
         evidenceInfo: returnMemoEvidenceInfo(cheque),
       });
       return true;
     }
     if (!cheque.chequeEvidenceId) return false;
-    await api.updateEvidence(cheque.chequeEvidenceId, {
+    await api.updateEvidence(caseId, cheque.chequeEvidenceId, {
       evidenceInfo: chequeEvidenceInfo(draft.cheques, instance),
     });
     return true;
@@ -49,7 +49,7 @@ export async function saveCorrectionField(
   if (fieldId.startsWith("LDN")) {
     const notice = draft.notices[instance];
     if (!notice?.noticeEvidenceId) return false;
-    await api.updateEvidence(notice.noticeEvidenceId, {
+    await api.updateEvidence(caseId, notice.noticeEvidenceId, {
       evidenceInfo: demandNoticeEvidenceInfo(notice),
     });
     return true;

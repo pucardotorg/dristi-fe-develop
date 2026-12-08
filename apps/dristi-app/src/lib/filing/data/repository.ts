@@ -171,22 +171,31 @@ export interface CaseFilingRepository {
     meta?: CaseDocumentMeta,
   ): Promise<UploadedCaseDocument>;
   /** Change a saved document's link or details; the file and its type never change. */
-  updateDocument(caseDocumentId: string, patch: CaseDocumentPatch): Promise<void>;
+  updateDocument(caseId: string, caseDocumentId: string, patch: CaseDocumentPatch): Promise<void>;
   /**
    * Replace a flagged document's file with a new upload
-   * (`POST /case-documents/{id}/replace`). The backend records the re-upload against the
-   * flag on that document, so a correction resolves without any extra call.
+   * (`POST /cases/{caseId}/case-documents/{id}/replace/`). The backend records the re-upload
+   * against the flag on that document, so a correction resolves without any extra call.
    */
-  replaceDocument(caseDocumentId: string, file: Blob, fileName: string): Promise<void>;
+  replaceDocument(
+    caseId: string,
+    caseDocumentId: string,
+    file: Blob,
+    fileName: string,
+  ): Promise<void>;
   /** Take a document off the case. */
-  deleteDocument(caseDocumentId: string): Promise<void>;
+  deleteDocument(caseId: string, caseDocumentId: string): Promise<void>;
 
   /** Add a complainant, an accused or a witness (creating the case on its first save). */
   addParty(caseId: string, role: PartyRole, party: PartyInput | WitnessInput): Promise<AddedParty>;
   /** Change the case's copy of a party's details. */
-  updateParticipant(caseParticipantId: string, patch: ParticipantPatch): Promise<void>;
+  updateParticipant(
+    caseId: string,
+    caseParticipantId: string,
+    patch: ParticipantPatch,
+  ): Promise<void>;
   /** Take a party off the case; the rest of their role is renumbered. */
-  removeParticipant(caseParticipantId: string): Promise<void>;
+  removeParticipant(caseId: string, caseParticipantId: string): Promise<void>;
 
   /** Approved advocates whose name or Bar number contains `query`. */
   searchAdvocates(query: string, signal?: AbortSignal): Promise<FoundAdvocate[]>;
@@ -197,23 +206,24 @@ export interface CaseFilingRepository {
     clientParticipantIds: string[],
   ): Promise<string[]>;
   /** End a representation. */
-  endRepresentation(representationId: string): Promise<void>;
+  endRepresentation(caseId: string, representationId: string): Promise<void>;
 
   /** Put a PoA holder on the case, with one mandate per party they act for. */
   addPoaHolder(caseId: string, holder: PoaHolderInput): Promise<AddedPoaHolder>;
   /** Revoke a mandate; revoking a holder's last one takes the holder off the case too. */
-  revokePoaMandate(mandateId: string): Promise<void>;
+  revokePoaMandate(caseId: string, mandateId: string): Promise<void>;
 
   /** Add a cheque, return memo or demand notice (creating the case on its first save). */
   addEvidence(caseId: string, input: NewEvidence, signal?: AbortSignal): Promise<SavedEvidence>;
   /** Change an evidence row's fields or linked document (`null` unlinks it). */
   updateEvidence(
+    caseId: string,
     caseEvidenceId: string,
     patch: { evidenceInfo?: EvidenceInfo; caseDocumentId?: string | null },
     signal?: AbortSignal,
   ): Promise<SavedEvidence>;
   /** Take an evidence row off the case. */
-  deleteEvidence(caseEvidenceId: string): Promise<void>;
+  deleteEvidence(caseId: string, caseEvidenceId: string): Promise<void>;
 
   /** Replace one case-details section (creating the case on its first save). */
   saveDetails(

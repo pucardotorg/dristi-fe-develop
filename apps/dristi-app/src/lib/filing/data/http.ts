@@ -10,23 +10,23 @@
  *   - `createCaseFilingApi` (`CaseFilingRepository`): the backend case each step saves to.
  *
  *   startDraft          POST   /cases                       { case_type }  → draft_session_id
- *   uploadDocument      POST   /cases/{id}/documents        multipart: file, document_type,
+ *   uploadDocument      POST   /cases/{id}/case-documents   multipart: file, document_type,
  *                                                            is_digital?, display_name?,
  *                                                            case_participant_id?,
  *                                                            case_evidence_id?
- *   updateDocument      PATCH  /case-documents/{case_document_id}  link and details
- *   deleteDocument      DELETE /case-documents/{case_document_id}
+ *   updateDocument      PATCH  /cases/{id}/case-documents/{case_document_id}  link and details
+ *   deleteDocument      DELETE /cases/{id}/case-documents/{case_document_id}
  *   addParty            POST   /cases/{id}/complainants | /accused | /witnesses
- *   updateParticipant   PATCH  /case-participants/{case_participant_id}
- *   removeParticipant   DELETE /case-participants/{case_participant_id}
+ *   updateParticipant   PATCH  /cases/{id}/case-participants/{case_participant_id}
+ *   removeParticipant   DELETE /cases/{id}/case-participants/{case_participant_id}
  *   searchAdvocates     GET    /advocates?search=           → approved advocates, with their id
  *   addAdvocate         POST   /cases/{id}/advocates        { advocate_id, client_participant_ids }
- *   endRepresentation   DELETE /representations/{representation_id}
+ *   endRepresentation   DELETE /cases/{id}/representations/{representation_id}
  *   addPoaHolder        POST   /cases/{id}/poa-holders
- *   revokePoaMandate    DELETE /poa-mandates/{poa_mandate_id}
+ *   revokePoaMandate    DELETE /cases/{id}/poa-mandates/{poa_mandate_id}
  *   addEvidence         POST   /cases/{id}/evidence
- *   updateEvidence      PATCH  /case-evidence/{case_evidence_id}
- *   deleteEvidence      DELETE /case-evidence/{case_evidence_id}
+ *   updateEvidence      PATCH  /cases/{id}/case-evidence/{case_evidence_id}
+ *   deleteEvidence      DELETE /cases/{id}/case-evidence/{case_evidence_id}
  *   saveDetails         PUT    /cases/{id}/details/{section}
  *   saveAffidavit       PUT    /cases/{id}/affidavit
  *   validateCase        POST   /cases/{id}/validate
@@ -280,10 +280,18 @@ export function createCaseFilingApi(client: ApiClient = api) {
     },
 
     /** Replace a flagged document's file; the backend records the re-upload against its flag. */
-    async replaceDocument(caseDocumentId: string, file: Blob, fileName: string): Promise<void> {
+    async replaceDocument(
+      caseId: string,
+      caseDocumentId: string,
+      file: Blob,
+      fileName: string,
+    ): Promise<void> {
       const form = new FormData();
       form.append("file", file, fileName);
-      await client.post(`case-documents/${encodeURIComponent(caseDocumentId)}/replace`, form);
+      await client.post(
+        `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}/replace`,
+        form,
+      );
     },
 
     /** Submit the answered corrections; the case goes on to be signed again. */
@@ -311,7 +319,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
       if (meta.caseParticipantId) form.append("case_participant_id", meta.caseParticipantId);
       if (meta.caseEvidenceId) form.append("case_evidence_id", meta.caseEvidenceId);
       const body = await client.post<CaseDocumentBody>(
-        `cases/${encodeURIComponent(caseId)}/documents`,
+        `cases/${encodeURIComponent(caseId)}/case-documents`,
         form,
         { timeoutMs: UPLOAD_TIMEOUT_MS },
       );
@@ -329,13 +337,22 @@ export function createCaseFilingApi(client: ApiClient = api) {
      * Change a saved document's link or details. The file and its type cannot change, so
      * this is how a document uploaded before its complainant was saved is linked to them.
      */
-    async updateDocument(caseDocumentId: string, patch: CaseDocumentPatch): Promise<void> {
-      await client.patch(`case-documents/${encodeURIComponent(caseDocumentId)}`, patch);
+    async updateDocument(
+      caseId: string,
+      caseDocumentId: string,
+      patch: CaseDocumentPatch,
+    ): Promise<void> {
+      await client.patch(
+        `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}`,
+        patch,
+      );
     },
 
     /** Remove a document from the case. The stored file itself is kept by the backend. */
-    async deleteDocument(caseDocumentId: string): Promise<void> {
-      await client.delete(`case-documents/${encodeURIComponent(caseDocumentId)}`);
+    async deleteDocument(caseId: string, caseDocumentId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}`,
+      );
     },
 
     /** Add a complainant, an accused or a witness (creating the case on its first save). */
@@ -355,13 +372,22 @@ export function createCaseFilingApi(client: ApiClient = api) {
       };
     },
 
-    async updateParticipant(caseParticipantId: string, patch: ParticipantPatch): Promise<void> {
-      await client.patch(`case-participants/${encodeURIComponent(caseParticipantId)}`, patch);
+    async updateParticipant(
+      caseId: string,
+      caseParticipantId: string,
+      patch: ParticipantPatch,
+    ): Promise<void> {
+      await client.patch(
+        `cases/${encodeURIComponent(caseId)}/case-participants/${encodeURIComponent(caseParticipantId)}`,
+        patch,
+      );
     },
 
     /** Remove a party; the backend renumbers the rest of the role. */
-    async removeParticipant(caseParticipantId: string): Promise<void> {
-      await client.delete(`case-participants/${encodeURIComponent(caseParticipantId)}`);
+    async removeParticipant(caseId: string, caseParticipantId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/case-participants/${encodeURIComponent(caseParticipantId)}`,
+      );
     },
 
     /**
@@ -410,8 +436,10 @@ export function createCaseFilingApi(client: ApiClient = api) {
     },
 
     /** End a representation. The backend keeps the row as the record of who acted when. */
-    async endRepresentation(representationId: string): Promise<void> {
-      await client.delete(`representations/${encodeURIComponent(representationId)}`);
+    async endRepresentation(caseId: string, representationId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/representations/${encodeURIComponent(representationId)}`,
+      );
     },
 
     /** Put a PoA holder on the case, with one mandate per party they act for. */
@@ -432,8 +460,10 @@ export function createCaseFilingApi(client: ApiClient = api) {
     },
 
     /** Revoke a mandate. Revoking a holder's last one takes the holder off the case too. */
-    async revokePoaMandate(mandateId: string): Promise<void> {
-      await client.delete(`poa-mandates/${encodeURIComponent(mandateId)}`);
+    async revokePoaMandate(caseId: string, mandateId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/poa-mandates/${encodeURIComponent(mandateId)}`,
+      );
     },
 
     /**
@@ -467,6 +497,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
      * null` to unlink a document; leave it out to keep the current link.
      */
     async updateEvidence(
+      caseId: string,
       caseEvidenceId: string,
       patch: { evidenceInfo?: EvidenceInfo; caseDocumentId?: string | null },
       signal?: AbortSignal,
@@ -476,7 +507,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
       if (patch.caseDocumentId !== undefined) body.case_document_id = patch.caseDocumentId;
       return toSavedEvidence(
         await client.patch<CaseEvidenceBody>(
-          `case-evidence/${encodeURIComponent(caseEvidenceId)}`,
+          `cases/${encodeURIComponent(caseId)}/case-evidence/${encodeURIComponent(caseEvidenceId)}`,
           body,
           { signal },
         ),
@@ -484,8 +515,10 @@ export function createCaseFilingApi(client: ApiClient = api) {
     },
 
     /** Remove an evidence row from the case. */
-    async deleteEvidence(caseEvidenceId: string): Promise<void> {
-      await client.delete(`case-evidence/${encodeURIComponent(caseEvidenceId)}`);
+    async deleteEvidence(caseId: string, caseEvidenceId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/case-evidence/${encodeURIComponent(caseEvidenceId)}`,
+      );
     },
 
     /**

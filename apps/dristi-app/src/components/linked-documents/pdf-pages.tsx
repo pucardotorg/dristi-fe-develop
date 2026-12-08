@@ -49,6 +49,8 @@ export function PdfPages({
     (async () => {
       try {
         const lib = await pdfjs();
+        /* Unmounted while pdf.js loaded: start nothing (review on PR #93). */
+        if (cancelled) return;
         const task = lib.getDocument({ url: src });
         destroy = () => task.destroy();
         const next = await task.promise;

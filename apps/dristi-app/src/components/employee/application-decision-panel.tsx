@@ -207,7 +207,9 @@ export function ApplicationDecisionPanel({
    * The order for the panel's answer, right under the choice (owner, 2026-11-30): the
    * court's words, signed or sent from there, the full order screen a link away
    * (`ApplicationQuickOrder`). Shown once the answer is complete (a date picked where one
-   * is needed). Without a case to frame the order, a button to the order screen.
+   * is needed). Without a case to frame the order, a button to the order screen that
+   * carries the answers there; the footer then has none, so the panel never shows two
+   * buttons of that name doing different things (review on PR #93).
    */
   function act(complete: boolean, request: QuickOrderRequest): React.ReactNode {
     if (!complete) return null;
@@ -263,16 +265,17 @@ export function ApplicationDecisionPanel({
      (Owner, 2026-11-30: one button where "Open in order screen" and "Pass a different
      order instead" both went to the same place.) */
   const quickRef = React.useRef<QuickOrderHandle>(null);
-  const differentOrder = mayDraft ? (
-    <Button
-      type="button"
-      variant="ghost"
-      className="w-full"
-      onClick={() => (quickRef.current ? quickRef.current.openInOrderScreen() : openOrder())}
-    >
-      {t("applicationQuickOrder_openInOrderScreen")}
-    </Button>
-  ) : null;
+  const differentOrder =
+    mayDraft && record ? (
+      <Button
+        type="button"
+        variant="ghost"
+        className="w-full"
+        onClick={() => (quickRef.current ? quickRef.current.openInOrderScreen() : openOrder())}
+      >
+        {t("applicationQuickOrder_openInOrderScreen")}
+      </Button>
+    ) : null;
 
   let body: React.ReactNode = null;
   let footer: React.ReactNode = null;

@@ -30,7 +30,7 @@ import { useFiling } from "@/lib/filing/store";
 import { useCaseDocuments } from "@/lib/filing/use-case-documents";
 import { notify } from "@/components/feedback";
 import { useFieldPolicy } from "@/components/filing/field-policy";
-import type { CaseDocument, DocumentGroup } from "@/lib/filing/types";
+import type { CaseDocument, DocumentGroup, DocumentTip } from "@/lib/filing/types";
 import { REGISTER_CARDS_ONLY, REGISTER_TABLE_ONLY } from "@/components/cases/register-layout";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -57,6 +57,13 @@ import { pickErrorMessage, useFilePicker } from "@/components/filing/use-file-pi
 import { useTranslations } from "next-intl";
 
 export function DocumentsSection() {
+  /** The PRD's tooltip text for each tip a row can carry (`DCM-P2`, `DCM-5`, `DCM-P3`). */
+  const DOCUMENT_TIPS = {
+    "return-memo": "documentsSection_tipReturnMemo",
+    "delivery-proof": "documentsSection_tipDeliveryProof",
+    "representative-authority": "documentsSection_tipRepresentativeAuthority",
+  } as const satisfies Record<DocumentTip, string>;
+
   const t = useTranslations();
   const { draft, update, hrefFor } = useFiling();
   const router = useRouter();
@@ -233,6 +240,12 @@ export function DocumentsSection() {
             </span>
             {doc.intakeKey && doc.file ? (
               <span className="text-caption text-muted-foreground">
+                {doc.tip ? (
+                  <>
+                    {" "}
+                    <LabelTip>{t(DOCUMENT_TIPS[doc.tip])}</LabelTip>
+                  </>
+                ) : null}
                 {t("documentsSection_providedAtCaseIntake")}
               </span>
             ) : null}

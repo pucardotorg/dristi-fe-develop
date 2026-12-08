@@ -16,7 +16,7 @@ import {
   PSS_FINAL_RELIEF_TEMPLATE,
   PSS_INTERIM_RELIEF_TEMPLATE,
 } from "./options";
-import { documentGroupForParty, intakeSlots, resolveIntakeSlot } from "./selectors";
+import { documentGroupForParty, intakeSlots, isDelayed, resolveIntakeSlot } from "./selectors";
 import { WALK_ORDER } from "./steps";
 import type {
   Accused,
@@ -30,6 +30,7 @@ import type {
   Contact,
   DemandNotice,
   DocumentGroup,
+  DocumentTip,
   FailedDebit,
   FilingDraft,
   Intake,
@@ -561,16 +562,39 @@ export function intakeOtherPartyDoc(partyN: number, index: number): IntakeSlot {
 }
 
 export function intakeSupporting(): IntakeSlot[] {
-  return [
-    {
-      key: "sl",
-      docType: "supporting",
-      label: "Loan agreement / invoice / ledger",
-      desc: "Anything that records the debt, if available.",
-      required: false,
-      file: null,
-    },
-  ];
+  return [debtProofSlot("sl"), delayProofSlot()];
+}
+
+/** Proof of the debt or liability (`DCM-7`): optional, and listed on every filing. */
+function debtProofSlot(key: string): IntakeSlot {
+  return {
+    key,
+    docType: "supporting",
+    label: "Proof of debt / liability",
+    desc: "A loan agreement, invoice, ledger or anything else that records the debt.",
+    required: false,
+    file: null,
+  };
+}
+
+/**
+ * Proof of the reasons for delay (`DCM-8`): optional, and listed only when the complaint is
+ * filed late. The upload step shows it only then too (`intakeSlotShown`).
+ */
+function delayProofSlot(): IntakeSlot {
+  return {
+    key: "sdl",
+    docType: "delay-proof",
+    label: "Proof of reasons for delay",
+    desc: "Papers that support the reason the complaint is late.",
+    required: false,
+    file: null,
+  };
+}
+
+/** Whether the upload step shows a supporting slot: the delay proof only on a late filing. */
+export function intakeSlotShown(draft: FilingDraft, slot: IntakeSlot): boolean {
+  return slot.docType !== "delay-proof" || !!slot.file || isDelayed(draft);
 }
 
 /**
@@ -603,7 +627,25 @@ export function intakePssSupporting(): IntakeSlot[] {
       required: false,
       file: null,
     },
+    debtProofSlot("pdl"),
+    delayProofSlot(),
   ];
+}
+
+/**
+ * Give a draft started before the list of documents had them the proof of debt and the
+ * proof of reasons for delay (`DCM-7`, `DCM-8`). True when anything changed.
+ */
+function addDebtAndDelaySlots(draft: FilingDraft): boolean {
+  const supporting = draft.intake.supporting;
+  const taken = new Set(intakeSlots(draft.intake).map((s) => s.key));
+  const missing = [
+    ...(supporting.some((s) => s.docType === "supporting") ? [] : [debtProofSlot("pdl")]),
+    ...(supporting.some((s) => s.docType === "delay-proof") ? [] : [delayProofSlot()]),
+  ];
+  if (missing.length === 0) return false;
+  supporting.push(...uniqueSlotKeys(missing, taken));
+  return true;
 }
 
 /** The case's supporting slots for its case type. */
@@ -659,6 +701,7 @@ type DocSpec = {
   name: string;
   required: boolean;
   intakeKey?: string;
+  tip?: DocumentTip;
 };
 
 function docRow(
@@ -685,6 +728,7 @@ function docRow(
     digital: existing?.digital ?? false,
     intakeKey: spec.intakeKey,
     custom: false,
+    ...(spec.tip ? { tip: spec.tip } : {}),
   };
 }
 
@@ -735,6 +779,7 @@ function authoritySpec(c: Complainant, party: IntakeGroup | undefined): DocSpec 
     name: "Authority of the representative",
     required: c.type === "institution",
     intakeKey: key,
+    tip: "representative-authority",
   };
 }
 
@@ -776,10 +821,11 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
   const instrumentSpecs: DocSpec[] = pss
     ? [
         ...(mandateListed(draft) ? [mandateSpec(draft, supportingKey("debit-mandate"))] : []),
-        ...draft.intake.cheques.map((g) => ({
+        ...draft.intake.cheques.map((g): DocSpec => ({
           name: manyCheques ? `Return memo: failed debit ${g.n}` : "Return memo",
           required: true,
           intakeKey: keyIn(g, "return-memo"),
+          tip: "return-memo",
         })),
       ]
     : draft.intake.cheques.flatMap((g) => {
@@ -803,10 +849,16 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
         },
       ].filter((spec) => !!spec.intakeKey)
     : [];
+  // A file already uploaded keeps its row after the answer that listed it changes, so it
+  // is never hidden while still saved on the case.
+  const hasFile = (key: string | undefined) => !!(key && resolveSlot(key)?.file);
+  const debtKey = supportingKey("supporting");
+  const delayKey = supportingKey("delay-proof");
   const caseSpecs: DocSpec[] = [
     ...instrumentSpecs,
-    ...draft.intake.notices.flatMap((g) => {
+    ...draft.intake.notices.flatMap((g, i): DocSpec[] => {
       const sfx = manyNotices ? ` ${g.n}` : "";
+      const replyKey = keyIn(g, "notice-reply");
       return [
         { name: `Demand notice${sfx}`, required: true, intakeKey: keyIn(g, "demand-notice") },
         {
@@ -815,19 +867,27 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
           intakeKey: keyIn(g, "dispatch-proof"),
         },
         {
-          // Optional: the backend's completeness check does not require it (PRD DCM-5).
+          // Required for a PSS Act case only (DCM-5); a Section 138 case may file without it.
           name: `Proof of delivery of demand notice (AD card)${sfx}`,
-          required: false,
+          required: pss,
           intakeKey: keyIn(g, "delivery-proof"),
+          tip: "delivery-proof",
         },
-        {
-          name: `Reply to the demand notice${sfx}`,
-          required: false,
-          intakeKey: keyIn(g, "notice-reply"),
-        },
+        // Only when the accused replied to this notice (DCM-6).
+        ...(draft.notices[i]?.replied === "yes" || hasFile(replyKey)
+          ? [{ name: `Reply to the demand notice${sfx}`, required: false, intakeKey: replyKey }]
+          : []),
       ];
     }),
+    // Proof of debt on every filing (DCM-7), then a PSS case's loan papers.
+    ...(debtKey
+      ? [{ name: "Proof of debt / liability", required: false, intakeKey: debtKey }]
+      : []),
     ...loanSpecs,
+    // Proof of the reasons for delay, only when the complaint is late (DCM-8).
+    ...(delayKey && (isDelayed(draft) || hasFile(delayKey))
+      ? [{ name: "Proof of reasons for delay", required: false, intakeKey: delayKey }]
+      : []),
   ];
   const prevCase = prevGroups.get("case");
   groups.push({
@@ -852,7 +912,10 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
     const prev = party ? documentGroupForParty(draft.documents, party) : prevGroups.get(id);
     const specs: DocSpec[] = [
       { name: "Identity proof: complainant", required: true, intakeKey: keyIn(party, "id-proof") },
-      { name: "Power of attorney", required: c.poa === "yes", intakeKey: keyIn(party, "poa") },
+      // One per PoA holder (DCM-11): listed only when the complainant acts through one.
+      ...(c.poa === "yes" || hasFile(keyIn(party, "poa"))
+        ? [{ name: "Power of attorney", required: c.poa === "yes", intakeKey: keyIn(party, "poa") }]
+        : []),
       ...(poaHolderIdListed(c, party) ? [poaHolderIdSpec(c, party)] : []),
       ...(authorityListed(c, party) ? [authoritySpec(c, party)] : []),
       { name: "Vakalatnama", required: c.pip !== "yes", intakeKey: keyIn(party, "vakalatnama") },
@@ -1026,6 +1089,8 @@ export function migrateDraft(draft: FilingDraft): FilingDraft {
   const addedPoaHolderIds = addPoaHolderIdSlots(draft.intake);
   // So are a PSS Act draft's own documents.
   const movedPssIntake = migratePssIntake(draft);
+  // And the proof of debt and of the reasons for delay (`DCM-7`, `DCM-8`).
+  const addedDebtAndDelay = addDebtAndDelaySlots(draft);
   draft.complainants ??= [blankComplainant()];
   draft.advocates ??= [blankAdvocate()];
   draft.accused ??= [blankAccused()];
@@ -1050,6 +1115,7 @@ export function migrateDraft(draft: FilingDraft): FilingDraft {
   if (
     addedPoaHolderIds ||
     movedPssIntake ||
+    addedDebtAndDelay ||
     groupCount() !== groupsBefore ||
     draft.complainants.length !== complainantsBefore
   )

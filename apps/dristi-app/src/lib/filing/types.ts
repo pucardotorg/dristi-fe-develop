@@ -109,7 +109,9 @@ export type IntakeDocType =
   /** PSS Act: the loan agreement or sanction letter (`DCM-P5`). */
   | "loan-agreement"
   /** PSS Act: what lets a person file for an institution complainant (`DCM-P3`). */
-  | "representative-authority";
+  | "representative-authority"
+  /** Why the complaint is late, listed only when it is (`DCM-8`). */
+  | "delay-proof";
 
 /** A file kept in this browser and also saved to the backend case as a case document. */
 export type SyncedFile = {
@@ -492,7 +494,12 @@ export type CaseDocument = SyncedFile & {
   /** Mirrors an intake slot (by key) — replacing it there updates here. */
   intakeKey?: string;
   custom?: boolean;
+  /** Which of the PRD's document tooltips the row carries, if any. */
+  tip?: DocumentTip;
 };
+
+/** The PRD's tooltips on the list of documents (`DCM-P2`, `DCM-5`, `DCM-P3`). */
+export type DocumentTip = "return-memo" | "delivery-proof" | "representative-authority";
 
 export type DocumentGroup = { id: string; title: string; docs: CaseDocument[] };
 

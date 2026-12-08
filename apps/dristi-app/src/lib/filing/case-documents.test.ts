@@ -79,9 +79,10 @@ describe("caseUploadFor", () => {
 
   it("leaves the tick out for a slot the list does not show", () => {
     const draft = twoChequeDraft();
-    assert.deepEqual(caseUploadFor(draft, { kind: "slot", key: "sl" }), {
-      documentType: "PROOF_OF_TRANSACTION",
-      meta: { isDigital: undefined },
+    // The proof of reasons for delay is listed only on a late filing (`DCM-8`).
+    assert.deepEqual(caseUploadFor(draft, { kind: "slot", key: "sdl" }), {
+      documentType: "OTHER_SUPPORTING_DOCUMENT",
+      meta: { isDigital: undefined, displayName: "Proof of reasons for delay" },
     });
   });
 
@@ -393,8 +394,9 @@ describe("unsavedRows", () => {
     const cheque2 = draft.intake.cheques[1].slots[0];
     cheque2.file = FILE;
     cheque2.syncError = "Offline";
-    // The supporting slot is not on the list of documents, so the list never offers it.
-    const supporting = draft.intake.supporting[0];
+    // The delay proof is not on the list of an in-time filing, so the list never offers it.
+    const supporting = draft.intake.supporting.find((s) => s.docType === "delay-proof");
+    assert.ok(supporting);
     supporting.file = FILE;
     supporting.syncError = "Offline";
 

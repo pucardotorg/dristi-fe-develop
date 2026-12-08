@@ -99,10 +99,11 @@ const NOTICE_PAPER_TYPES: ReadonlySet<IntakeDocType> = new Set([
   "notice-reply",
 ]);
 
-/** PSS Act documents the backend has no type for: sent as other supporting documents, named. */
+/** Documents the backend has no type for: sent as other supporting documents, named. */
 const NAMED_SLOT_TYPES: ReadonlySet<IntakeDocType> = new Set([
   "debit-mandate",
   "representative-authority",
+  "delay-proof",
 ]);
 
 const savedAs: ParticipantIdOf = (c) => c.caseParticipantIds?.[0];

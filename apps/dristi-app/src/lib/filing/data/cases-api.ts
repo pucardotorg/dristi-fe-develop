@@ -69,6 +69,8 @@ const DOCUMENT_TYPE: Record<IntakeDocType, CaseDocumentType> = {
   "loan-statement": "PROOF_OF_DEBT",
   "loan-agreement": "PROOF_OF_DEBT",
   "representative-authority": "OTHER_SUPPORTING_DOCUMENT",
+  // The backend has no type for the proof of the reasons for delay either (`DCM-8`).
+  "delay-proof": "OTHER_SUPPORTING_DOCUMENT",
 };
 
 export function caseDocumentType(docType: IntakeDocType): CaseDocumentType {

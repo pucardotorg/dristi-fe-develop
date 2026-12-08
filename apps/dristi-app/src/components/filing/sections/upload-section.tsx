@@ -23,6 +23,7 @@ import {
   intakeNoticeGroup,
   intakeOtherPartyDoc,
   intakePartyGroup,
+  intakeSlotShown,
   uniqueSlotKeys,
   type CaseRecordKind,
 } from "@/lib/filing/blank";
@@ -211,7 +212,9 @@ export function UploadSection() {
     });
 
   /* Supporting documents are a panel of their own, so they get their own drop target. */
-  const supportingKeys = intake.supporting.filter((s) => !s.file).map((s) => s.key);
+  // The proof of the reasons for delay is asked for only on a late filing (`DCM-8`).
+  const shownSupporting = intake.supporting.filter((s) => intakeSlotShown(draft, s));
+  const supportingKeys = shownSupporting.filter((s) => !s.file).map((s) => s.key);
   const supporting = useDropTarget({
     onFiles: (dropped) => dropIntoKeys(supportingKeys, dropped),
   });
@@ -462,7 +465,7 @@ export function UploadSection() {
           ) : null}
 
           {/* ── Supporting ── */}
-          {intake.supporting.length > 0 ? (
+          {shownSupporting.length > 0 ? (
             <section className="flex flex-col gap-4">
               <h2 className="text-caption font-semibold text-muted-foreground">
                 {t(copy.supporting)}
@@ -474,7 +477,7 @@ export function UploadSection() {
                 className={cn("transition-shadow", supporting.isOver && "ring-3 ring-focus-ring")}
               >
                 <CardContent className="flex flex-col gap-4">
-                  {intake.supporting.map((slot) => (
+                  {shownSupporting.map((slot) => (
                     <IntakeSlotRow
                       key={slot.key}
                       // A mandate the filer said is not filed is not asked for (`MND-9`).

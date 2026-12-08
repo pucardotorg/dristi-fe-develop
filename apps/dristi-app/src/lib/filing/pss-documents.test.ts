@@ -43,11 +43,41 @@ describe("a PSS Act draft's list of documents (brief §8)", () => {
       "Return memo *",
       "Demand notice *",
       "Proof of dispatch of demand notice (postal receipt) *",
-      "Proof of delivery of demand notice (AD card)",
-      "Reply to the demand notice",
+      // Required for a PSS Act case (DCM-5).
+      "Proof of delivery of demand notice (AD card) *",
+      "Proof of debt / liability",
       "Loan account statement",
       "Loan agreement or sanction letter",
     ]);
+  });
+
+  it("lists the reply only when the accused replied, or a file is there (DCM-6)", () => {
+    const draft = pssDraft();
+    assert.ok(!names(draft).includes("Reply to the demand notice"));
+    draft.notices[0].replied = "yes";
+    assert.ok(names(draft).includes("Reply to the demand notice"));
+  });
+
+  it("lists the proof of reasons for delay only on a late filing (DCM-8)", () => {
+    const draft = pssDraft();
+    draft.notices[0].delivered = "yes";
+    draft.notices[0].deliveryDate = "2026-10-20";
+    draft.jurisdiction.filingDate = "2026-11-20";
+    assert.ok(!names(draft).includes("Proof of reasons for delay"));
+    // Cause of action 5 Nov → due 5 Dec → filed 8 Dec is late.
+    draft.jurisdiction.filingDate = "2026-12-08";
+    assert.equal(names(draft).at(-1), "Proof of reasons for delay");
+  });
+
+  it("carries the PRD's tooltips on the return memo, delivery proof and authority", () => {
+    const draft = pssDraft();
+    draft.complainants[0].type = "institution";
+    const groups = buildDocumentGroups(draft);
+    const tipOf = (name: string) =>
+      groups.flatMap((g) => g.docs).find((d) => d.name.startsWith(name))?.tip;
+    assert.equal(tipOf("Return memo"), "return-memo");
+    assert.equal(tipOf("Proof of delivery"), "delivery-proof");
+    assert.equal(tipOf("Authority of the representative"), "representative-authority");
   });
 
   it("numbers one return memo per failed debit (DCM-P2)", () => {
@@ -75,24 +105,37 @@ describe("a PSS Act draft's list of documents (brief §8)", () => {
 
   it("asks an institution complainant for the representative's authority (DCM-P3)", () => {
     const draft = pssDraft();
+    draft.complainants[0].type = "individual";
     assert.deepEqual(names(draft, "complainant-1"), [
       "Identity proof: complainant *",
-      "Power of attorney",
       "Vakalatnama *",
     ]);
     draft.complainants[0].type = "institution";
     assert.deepEqual(names(draft, "complainant-1"), [
       "Identity proof: complainant *",
-      "Power of attorney",
       "Authority of the representative *",
       "Vakalatnama *",
     ]);
   });
 
-  it("leaves a Section 138 draft's list as it was", () => {
+  it("lists the power of attorney only for a complainant acting through one (DCM-11)", () => {
+    const draft = pssDraft();
+    assert.ok(!names(draft, "complainant-1").some((n) => n.startsWith("Power of attorney")));
+    draft.complainants[0].poa = "yes";
+    assert.ok(names(draft, "complainant-1").includes("Power of attorney *"));
+  });
+
+  it("starts every PSS Act complainant as an institution, a Section 138 one as an individual (LIT-2)", () => {
+    assert.equal(createBlankDraft("p", null, "pss25").complainants[0].type, "institution");
+    assert.equal(createBlankDraft("c").complainants[0].type, "individual");
+  });
+
+  it("keeps a Section 138 draft's cheque rows, with proof of delivery optional", () => {
     const draft = createBlankDraft("d2");
     draft.complainants[0].type = "institution";
     assert.deepEqual(names(draft).slice(0, 2), ["Cheque *", "Cheque return memo *"]);
+    assert.ok(names(draft).includes("Proof of delivery of demand notice (AD card)"));
+    assert.ok(names(draft).includes("Proof of debt / liability"));
     assert.ok(!names(draft).some((n) => n.startsWith("Debit mandate") || n.startsWith("Loan")));
     assert.ok(!names(draft, "complainant-1").some((n) => n.startsWith("Authority")));
   });
@@ -153,7 +196,8 @@ describe("a PSS Act draft started before its documents were built", () => {
     );
     assert.deepEqual(
       draft.intake.supporting.map((s) => s.docType),
-      ["debit-mandate", "loan-statement", "loan-agreement"],
+      // Then the proof of debt and of the reasons for delay every draft now has (DCM-7, DCM-8).
+      ["debit-mandate", "loan-statement", "loan-agreement", "supporting", "delay-proof"],
     );
     assert.ok(draft.intake.parties[0].slots.some((s) => s.docType === "representative-authority"));
     assert.equal(draft.documents[0].docs[0].name, "Debit mandate");

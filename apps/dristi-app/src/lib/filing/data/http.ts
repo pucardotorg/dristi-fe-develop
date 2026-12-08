@@ -333,6 +333,16 @@ export function createCaseFilingApi(client: ApiClient = api) {
       };
     },
 
+    /** The file behind a saved document, streamed from the case for the source-document panel. */
+    async openDocument(caseId: string, caseDocumentId: string): Promise<Blob> {
+      const file = await client.get<Blob>(
+        `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}/stream`,
+        { responseType: "blob" },
+      );
+      if (!(file instanceof Blob)) throw unexpected("document");
+      return file;
+    },
+
     /**
      * Change a saved document's link or details. The file and its type cannot change, so
      * this is how a document uploaded before its complainant was saved is linked to them.

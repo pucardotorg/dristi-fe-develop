@@ -592,6 +592,12 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     }
   }
 
+  /** Source documents in the sandbox come from this browser's own uploads (the slot's file),
+   *  not a backend stream, so the preview never asks the repository for one. */
+  async openDocument(): Promise<Blob> {
+    throw new Error("Document streaming is not available in the sandbox.");
+  }
+
   async uploadDocument(
     caseId: string,
     file: Blob,

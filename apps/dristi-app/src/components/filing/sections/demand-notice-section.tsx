@@ -419,6 +419,11 @@ export function DemandNoticeSection() {
           onClick: () => setSourceDoc(doc),
         }))}
         file={sourceSlot?.file ?? null}
+        backendDoc={
+          sourceSlot?.caseDocumentId && draft.caseId
+            ? { caseId: draft.caseId, caseDocumentId: sourceSlot.caseDocumentId }
+            : undefined
+        }
         uploadHref={hrefFor("upload")}
         imageAlt={`Uploaded ${sourceSlot?.label ?? "document"}`}
         note={t("demandNoticeSection_shownFromYourUploadedDocument")}

@@ -8,7 +8,7 @@
 
 import * as React from "react";
 
-import { getRepository } from "./data";
+import { getCaseFilingRepository, getRepository } from "./data";
 import type { StoredFileRef } from "./types";
 
 export function isPdfRef(ref: StoredFileRef | null | undefined): boolean {
@@ -201,46 +201,77 @@ export type FilePreview =
 /**
  * A displayable picture of a stored file: the image itself, page 1 of a PDF, or nothing
  * (unsupported type). `fileUrl` is the raw object URL for "open original".
+ *
+ * The file comes from this browser's own upload (`ref`), or — when the draft was hydrated
+ * from the backend and holds no local blob — from the case via `source`
+ * (`caseId`/`caseDocumentId`), streamed through the repository. `ref` still carries the
+ * name/type hints when both are present.
  */
-export function useFilePreview(ref: StoredFileRef | null | undefined): FilePreview {
+export function useFilePreview(
+  ref: StoredFileRef | null | undefined,
+  source?: { caseId: string; caseDocumentId: string } | null,
+): FilePreview {
   const id = ref?.id ?? null;
   const type = ref?.type ?? "";
   const ext = ref?.ext ?? "";
-  // Keyed by file id so a new ref reads as "loading" without resetting state in the effect.
-  const [result, setResult] = React.useState<{ id: string; preview: FilePreview } | null>(null);
+  const caseId = source?.caseId ?? null;
+  const docId = source?.caseDocumentId ?? null;
+  // A local upload is keyed by its file id; a backend document by its case-document id.
+  const key = id ?? (docId ? `doc:${docId}` : null);
+  // Keyed so a new file reads as "loading" without resetting state in the effect.
+  const [result, setResult] = React.useState<{ key: string; preview: FilePreview } | null>(null);
 
   React.useEffect(() => {
-    if (!id) return;
+    if (!key) return;
     let cancelled = false;
+    let created: string | null = null;
     (async () => {
-      const blob = await getFileBlob(id);
-      if (cancelled) return;
+      let blob: Blob | null = null;
+      let fileUrl: string | null = null;
+      if (id) {
+        blob = await getFileBlob(id);
+        if (blob) fileUrl = await getFileUrl(id);
+      } else if (caseId && docId) {
+        try {
+          blob = await getCaseFilingRepository().openDocument(caseId, docId);
+        } catch {
+          blob = null;
+        }
+        if (blob) {
+          created = URL.createObjectURL(blob);
+          fileUrl = created;
+        }
+      }
+      if (cancelled) {
+        if (created) URL.revokeObjectURL(created);
+        return;
+      }
       if (!blob) {
-        setResult({ id, preview: { status: "missing" } });
+        setResult({ key, preview: { status: "missing" } });
         return;
       }
-      const fileUrl = await getFileUrl(id);
-      if (cancelled) return;
-      if (type.startsWith("image/")) {
-        setResult({ id, preview: { status: "ready", kind: "image", imageUrl: fileUrl, fileUrl } });
+      const mime = type || blob.type || "";
+      if (mime.startsWith("image/")) {
+        setResult({ key, preview: { status: "ready", kind: "image", imageUrl: fileUrl, fileUrl } });
         return;
       }
-      if (type === "application/pdf" || ext === "PDF") {
-        const page = await renderPdfFirstPage(blob, { cacheId: id });
+      if (mime === "application/pdf" || ext === "PDF") {
+        const page = await renderPdfFirstPage(blob, { cacheId: key });
         if (cancelled) return;
         setResult({
-          id,
+          key,
           preview: { status: "ready", kind: "pdf", imageUrl: page?.dataUrl ?? null, fileUrl },
         });
         return;
       }
-      setResult({ id, preview: { status: "ready", kind: "other", imageUrl: null, fileUrl } });
+      setResult({ key, preview: { status: "ready", kind: "other", imageUrl: null, fileUrl } });
     })();
     return () => {
       cancelled = true;
+      if (created) URL.revokeObjectURL(created);
     };
-  }, [id, type, ext]);
+  }, [key, id, type, ext, caseId, docId]);
 
-  if (!id) return { status: "missing" };
-  return result && result.id === id ? result.preview : { status: "loading" };
+  if (!key) return { status: "missing" };
+  return result && result.key === key ? result.preview : { status: "loading" };
 }

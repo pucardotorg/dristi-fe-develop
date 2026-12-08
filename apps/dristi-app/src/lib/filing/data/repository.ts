@@ -170,6 +170,13 @@ export interface CaseFilingRepository {
     documentType: CaseDocumentType,
     meta?: CaseDocumentMeta,
   ): Promise<UploadedCaseDocument>;
+  /**
+   * The file behind a saved document
+   * (`GET /cases/{caseId}/case-documents/{caseDocumentId}/stream/`), for showing the uploaded
+   * scan beside the form (the "View source document" panel) when the draft was hydrated from
+   * the backend rather than uploaded in this browser.
+   */
+  openDocument(caseId: string, caseDocumentId: string): Promise<Blob>;
   /** Change a saved document's link or details; the file and its type never change. */
   updateDocument(caseId: string, caseDocumentId: string, patch: CaseDocumentPatch): Promise<void>;
   /**

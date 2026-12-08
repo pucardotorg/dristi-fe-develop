@@ -186,6 +186,25 @@ export function renderPdfFirstPage(
   return p;
 }
 
+/* ─────────────────────── Documents the case holds, not this browser ─────────────────────── */
+
+const CASE_DOCUMENT_REF_PREFIX = "case-document:";
+
+/**
+ * The id a draft gives the file of a document that lives on the backend case and not in this
+ * browser (a draft hydrated for a correction). It stands in for a stored upload's id, so a
+ * slot can show the document's name and size and a flag can name "the file scrutiny saw";
+ * `useFilePreview` streams it from the case instead of reading the local store.
+ */
+export function caseDocumentRefId(caseDocumentId: string): string {
+  return `${CASE_DOCUMENT_REF_PREFIX}${caseDocumentId}`;
+}
+
+/** Whether a file id names a document held on the case rather than a local upload. */
+export function isCaseDocumentRefId(fileId: string): boolean {
+  return fileId.startsWith(CASE_DOCUMENT_REF_PREFIX);
+}
+
 /* ───────────────────────────── Preview hook ────────────────────────────── */
 
 export type FilePreview =
@@ -211,7 +230,8 @@ export function useFilePreview(
   ref: StoredFileRef | null | undefined,
   source?: { caseId: string; caseDocumentId: string } | null,
 ): FilePreview {
-  const id = ref?.id ?? null;
+  // A document held on the case has no local blob, whatever stands in for it on the draft.
+  const id = ref && !isCaseDocumentRefId(ref.id) ? ref.id : null;
   const type = ref?.type ?? "";
   const ext = ref?.ext ?? "";
   const caseId = source?.caseId ?? null;

@@ -32,6 +32,7 @@
 import * as React from "react";
 import { CircleCheckIcon, CircleDashedIcon, RefreshCwIcon, Undo2Icon } from "lucide-react";
 
+import { GENDER_OPTIONS } from "@/lib/filing/options";
 import { decodeAddress, encodeAddress, targetControlKind } from "@/lib/filing/targets";
 import { defectState, resolutionLabel } from "@/lib/tasks/defects";
 import type { Defect } from "@/lib/tasks/types";
@@ -44,8 +45,9 @@ import { Field, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui
 import { Textarea } from "@/components/ui/textarea";
 import { AddressFields } from "@/components/filing/address-fields";
 import { DateField } from "@/components/filing/date-field";
-import { PrefixInput, TextField } from "@/components/filing/inputs";
+import { OptionSelect, PrefixInput, TextField } from "@/components/filing/inputs";
 import { CorrectionSuspended } from "@/components/filing/posture";
+import { YesNoChoice } from "@/components/filing/yes-no-choice";
 import { useTranslations } from "next-intl";
 
 /* ───────────────────────────── Pacing ───────────────────────────── */
@@ -123,9 +125,24 @@ function OwnValue({
   onChange: (value: string) => void;
   focusTarget: boolean;
 }) {
+  const t = useTranslations();
   const id = `own-${defect.n}`;
   const kind = targetControlKind(defect.target);
   const mark = focusTarget ? "" : undefined;
+  if (kind === "yesno") {
+    /* A yes/no is a group of two buttons, so it is titled rather than labelled. */
+    return (
+      <Field className="gap-3">
+        <FieldTitle className="text-body-compact">{defect.target.label}</FieldTitle>
+        <YesNoChoice
+          value={value === "yes" || value === "no" ? value : ""}
+          onValueChange={onChange}
+          ariaLabel={defect.target.label}
+          name={id}
+        />
+      </Field>
+    );
+  }
   if (kind === "address") {
     /* The form's own address block (line, PIN with its district/state lookup, city, state),
        outside the correction posture that would otherwise hide it as an unflagged field. The
@@ -152,6 +169,15 @@ function OwnValue({
       </FieldLabel>
       {kind === "date" ? (
         <DateField id={id} value={value} onChange={onChange} />
+      ) : kind === "gender" ? (
+        <OptionSelect
+          id={id}
+          value={value}
+          onValueChange={onChange}
+          options={GENDER_OPTIONS}
+          placeholder={t("complainantSection_select")}
+          ariaLabel={defect.target.label}
+        />
       ) : kind === "amount" ? (
         <PrefixInput
           id={id}

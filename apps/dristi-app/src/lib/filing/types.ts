@@ -116,6 +116,13 @@ export type SyncedFile = {
   linkedParticipantId?: string;
   /** The demand notice's evidence row a saved notice paper is linked to, once it is. */
   linkedEvidenceId?: string;
+  /**
+   * A correction round only: this file replaced the document scrutiny flagged. Names the
+   * flagged document (the flag points at it, however many times it is replaced since) and the
+   * local file already sent for it, so reopening the screen neither loses the flag nor sends
+   * the same file again.
+   */
+  correctionReplacement?: { flaggedDocumentId: string; fileId: string };
 };
 
 export type IntakeSlot = SyncedFile & {
@@ -680,6 +687,12 @@ export type FilingDraft = {
    * carried over from an earlier round (`OTH-5`, `SCR-14`).
    */
   scrutinyReturn?: { resubmittedAt: string | null; signingFrom?: string };
+  /**
+   * A correction's working copy only: which version of `hydrateCorrectionDraft` built it. A
+   * draft built by an older one lacks something the screen now reads (the parties on their own,
+   * the case's documents on their slots, the witnesses), so it is rebuilt from the case.
+   */
+  correctionHydration?: number;
 };
 
 /* ──────────────────────────── Signing package (backend) ─────────────────────────── */

@@ -1,11 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createBlankDraft } from "./blank";
-import { buildCorrectionDefects, hydrateCorrectionDraft } from "./correction-draft";
+import { blankAccused, createBlankDraft } from "./blank";
+import {
+  CORRECTION_HYDRATION_VERSION,
+  buildCorrectionDefects,
+  hydrateCorrectionDraft,
+  isCorrectionDraft,
+} from "./correction-draft";
 import type { CaseRead } from "./data/cases-api";
 import type { Corrections, CorrectionDefect } from "./data/repository";
-import { chequeSourceSlot, noticeSourceSlot } from "./selectors";
+import { caseDocumentRefId } from "./files";
+import { chequeSourceSlot, intakeSlots, noticeSourceSlot } from "./selectors";
 
 function defect(over: Partial<CorrectionDefect>): CorrectionDefect {
   return {
@@ -82,7 +88,126 @@ describe("buildCorrectionDefects", () => {
   });
 });
 
+describe("buildCorrectionDefects — a flagged document", () => {
+  /** A draft whose complainant holds an identity proof on the case. */
+  function draftWithIdProof() {
+    const draft = createBlankDraft("d-doc");
+    draft.complainants[0].caseParticipantIds = ["p-1"];
+    const slot = intakeSlots(draft.intake).find((s) => s.docType === "id-proof");
+    assert.ok(slot);
+    slot.caseDocumentId = "doc-1";
+    return { draft, slot };
+  }
+
+  it("points at the slot that holds the document, with the scan scrutiny saw as the baseline", () => {
+    const { draft, slot } = draftWithIdProof();
+    const { defects, byN } = buildCorrectionDefects(
+      corrections({
+        documentIssues: [
+          defect({
+            id: "flag-d",
+            ref: "doc-1",
+            kind: "document",
+            label: "Identity proof",
+            reason: "Blurry / unreadable",
+            note: "cannot read the number",
+          }),
+        ],
+      }),
+      draft,
+    );
+    assert.equal(defects.length, 1);
+    assert.deepEqual(defects[0]?.target, {
+      kind: "doc",
+      step: "upload",
+      slotKey: slot.key,
+      label: "Identity proof",
+      sectionLabel: "Documents",
+    });
+    // The reason and the officer's words together are the whole instruction.
+    assert.equal(defects[0]?.note, "Blurry / unreadable — cannot read the number");
+    // Not whatever the slot holds now, so a replacement still reads as one after a reload.
+    assert.equal(defects[0]?.valueAtReturn, caseDocumentRefId("doc-1"));
+    assert.equal(byN.get(1)?.id, "flag-d");
+  });
+
+  it("is still found after the document has been replaced", () => {
+    const { draft, slot } = draftWithIdProof();
+    slot.caseDocumentId = "doc-2";
+    slot.correctionReplacement = { flaggedDocumentId: "doc-1", fileId: "local-1" };
+    const { defects } = buildCorrectionDefects(
+      corrections({
+        documentIssues: [defect({ ref: "doc-1", kind: "document", label: "Identity proof" })],
+      }),
+      draft,
+    );
+    assert.equal(defects.length, 1);
+  });
+
+  it("leaves out a document the form has no slot for", () => {
+    const { draft } = draftWithIdProof();
+    const { defects } = buildCorrectionDefects(
+      corrections({ documentIssues: [defect({ ref: "unknown-doc", kind: "document" })] }),
+      draft,
+    );
+    assert.equal(defects.length, 0);
+  });
+});
+
+describe("buildCorrectionDefects — accused and witnesses", () => {
+  it("translates a flag on the third accused person to the row that holds them", () => {
+    const draft = createBlankDraft("d-acc");
+    draft.accused = [blankAccused(), blankAccused()];
+    draft.accused[0].type = "institution";
+    draft.accused[0].caseParticipantIds = ["a", "b"];
+    draft.accused[1].type = "individual";
+    draft.accused[1].name = "rohan";
+    draft.accused[1].caseParticipantIds = ["c"];
+    const { defects } = buildCorrectionDefects(
+      corrections({
+        flags: [defect({ ref: "ACC-2[2]", label: "Full name", section: "Accused 3" })],
+      }),
+      draft,
+    );
+    assert.equal(defects.length, 1);
+    const target = defects[0]?.target;
+    assert.equal(target?.kind === "field" && target.instance, 1);
+    assert.equal(defects[0]?.valueAtReturn, "rohan");
+  });
+
+  it("leaves out an accused that is a company", () => {
+    const draft = createBlankDraft("d-acc2");
+    draft.accused[0].type = "institution";
+    draft.accused[0].caseParticipantIds = ["a"];
+    const { defects } = buildCorrectionDefects(
+      corrections({ flags: [defect({ ref: "ACC-2[0]", label: "Full name" })] }),
+      draft,
+    );
+    assert.equal(defects.length, 0);
+  });
+
+  it("reads a witness's filed value as the baseline", () => {
+    const draft = createBlankDraft("d-wit");
+    draft.witnesses[0].designation = "Manager";
+    const { defects } = buildCorrectionDefects(
+      corrections({ flags: [defect({ ref: "WIT-4[0]", label: "Designation" })] }),
+      draft,
+    );
+    assert.equal(defects[0]?.valueAtReturn, "Manager");
+  });
+});
+
 describe("hydrateCorrectionDraft", () => {
+  it("is stamped with the hydration version, so an older draft is rebuilt", () => {
+    const next = hydrateCorrectionDraft(EMPTY_CASE, createBlankDraft("d-ver"), null);
+    assert.equal(next.correctionHydration, CORRECTION_HYDRATION_VERSION);
+  });
+
+  it("recognises a correction draft by its id", () => {
+    assert.equal(isCorrectionDraft({ id: "corr-abc" }), true);
+    assert.equal(isCorrectionDraft({ id: "abc" }), false);
+  });
+
   it("returns a draft without throwing on an empty case", () => {
     const draft = createBlankDraft("d3");
     const next = hydrateCorrectionDraft(EMPTY_CASE, draft, null);

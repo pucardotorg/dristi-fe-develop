@@ -9,14 +9,13 @@
  */
 
 import { createBlankDraft } from "./blank";
-import { hydrateCorrectionDraft } from "./correction-draft";
+import {
+  CORRECTION_HYDRATION_VERSION,
+  correctionDraftId,
+  hydrateCorrectionDraft,
+} from "./correction-draft";
 import { getCaseFilingRepository, getRepository } from "./data";
 import type { FilingDraft, UserProfile } from "./types";
-
-/** The browser draft id a correction uses for a case — stable, so reopening reuses it. */
-export function correctionDraftId(caseId: string): string {
-  return `corr-${caseId}`;
-}
 
 /** Ensure the correction draft exists (hydrated from the backend case), and return it. */
 export async function ensureCorrectionDraft(
@@ -25,16 +24,19 @@ export async function ensureCorrectionDraft(
 ): Promise<FilingDraft> {
   const draftId = correctionDraftId(caseId);
   const repo = getRepository();
+  const cases = getCaseFilingRepository();
   const existing = await repo.getDraft(draftId);
-  // A draft built before the parties were hydrated from the case alone still carries the blank
-  // starter complainant (no saved id) ahead of the real one, so a correction on complainant 0
-  // reads an empty row. Every complainant of a hydrated draft is on the case, so rebuild it.
-  const stale = existing?.complainants.some((c) => !c.caseParticipantIds?.length) ?? false;
-  if (existing && !stale) return existing;
 
-  const read = await getCaseFilingRepository().getCase(caseId);
+  // A draft built by an older hydration lacks something the screen now reads (the parties on
+  // their own, the case's documents on their slots, the witnesses), so it is rebuilt from the
+  // case. Nothing is lost: what a correction changes is written to the case as it is made.
+  if (existing?.correctionHydration === CORRECTION_HYDRATION_VERSION) return existing;
+
+  // Not best-effort: a flagged document is found through this list, and a screen that quietly
+  // lost it would be one the filer can never finish.
+  const [read, documents] = await Promise.all([cases.getCase(caseId), cases.listDocuments(caseId)]);
   const base: FilingDraft = { ...createBlankDraft(draftId, profile), caseId };
-  const hydrated = hydrateCorrectionDraft(read, base, profile);
+  const hydrated = hydrateCorrectionDraft(read, base, profile, documents);
   await repo.putDraft(hydrated);
   return hydrated;
 }

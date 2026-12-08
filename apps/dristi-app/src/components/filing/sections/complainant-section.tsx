@@ -426,7 +426,12 @@ export function ComplainantSection() {
                       placeholder={t("complainantSection_select")}
                     />
                   </FormField>
-                  <FormField asGroup label={t("complainantSection_differentlyAbled")} optional>
+                  <FormField
+                    asGroup
+                    label={t("complainantSection_differentlyAbled")}
+                    name="differentlyAbled"
+                    optional
+                  >
                     <YesNoChoice
                       value={c.differentlyAbled}
                       onValueChange={(v) =>

@@ -186,3 +186,49 @@ describe("an address target", () => {
     assert.equal(decodeAddress("[1,2]")?.line1, "");
   });
 });
+
+describe("choice targets", () => {
+  const complainant = (field: string): DefectTarget => ({
+    kind: "field",
+    step: "complainant",
+    instance: 0,
+    field,
+    label: field,
+    sectionLabel: "Complainant 1",
+  });
+
+  it("are edited with a select (gender) and a yes/no (differently abled)", () => {
+    assert.equal(targetControlKind(complainant("gender")), "gender");
+    assert.equal(targetControlKind(complainant("differentlyAbled")), "yesno");
+    assert.equal(targetControlKind(complainant("name")), "text");
+  });
+
+  it("read and write on the complainant", () => {
+    const d = draft();
+    writeTarget(d, complainant("gender"), "female");
+    writeTarget(d, complainant("differentlyAbled"), "no");
+    assert.equal(d.complainants[0].gender, "female");
+    assert.equal(readTarget(d, complainant("differentlyAbled")), "no");
+  });
+});
+
+describe("accused and witness targets", () => {
+  it("point at the right row of the draft", () => {
+    const d = draft();
+    d.witnesses[0].fullName = "raj";
+    d.accused[0].name = "rohan";
+    const witness: DefectTarget = {
+      kind: "field",
+      step: "witnesses",
+      instance: 0,
+      field: "fullName",
+      label: "Full name",
+      sectionLabel: "Witness 1",
+    };
+    const accused: DefectTarget = { ...witness, step: "accused", field: "name" };
+    assert.equal(readTarget(d, witness), "raj");
+    assert.equal(readTarget(d, accused), "rohan");
+    writeTarget(d, witness, "raj kumar");
+    assert.equal(d.witnesses[0].fullName, "raj kumar");
+  });
+});

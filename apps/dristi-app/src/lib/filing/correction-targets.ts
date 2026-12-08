@@ -5,13 +5,15 @@
  *
  * The backend flags fields by a court ref (`CHQ-1[0]`, `JUR-9`) — field id + 0-based
  * ordinal; this maps the ones the filing form can render to their `{step, instance, field}`.
- * Fields the form has no control for (a notice's delivery/return, the delay prayer) map to
- * `null`: the screen shows those read-only, to keep as filed with an explanation. Pure, so
- * it is tested without the form.
+ * A flag whose field the form has no plain control for maps to `null` and is left out of the
+ * correction screen: there is no card for it, so the filer can neither correct it nor keep it
+ * as filed, and the backend refuses to resubmit while a flag is unanswered (`E09022`). That is
+ * the gap `FIELD_TARGET` below documents field by field. Pure, so it is tested without the form.
  */
 
 import type { DefectTarget } from "@/lib/tasks/types";
 import type { TargetableStep } from "./targets";
+import type { FilingDraft } from "./types";
 
 /**
  * Backend field id → the filing form step and field key it is edited by.
@@ -23,8 +25,22 @@ import type { TargetableStep } from "./targets";
  * safe for submit — the filer corrects the source date and these follow.
  */
 const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
+  // Complainant. Mobile (`LIT-3`, verified by OTP), the party-in-person / type / PoA toggles and
+  // the permanent address are not correctable here.
+  "LIT-4": { step: "complainant", field: "name" },
   "LIT-5": { step: "complainant", field: "age" },
+  "LIT-5a": { step: "complainant", field: "gender" },
+  "LIT-5b": { step: "complainant", field: "differentlyAbled" },
+  "LIT-6": { step: "complainant", field: "email" },
   "LIT-9": { step: "complainant", field: "res" },
+  // Accused: only the name is a plain field of the form (an accused has no age; the email and
+  // addresses sit inside lists of contacts and address blocks).
+  "ACC-2": { step: "accused", field: "name" },
+  // Witnesses.
+  "WIT-1": { step: "witnesses", field: "fullName" },
+  "WIT-2": { step: "witnesses", field: "age" },
+  "WIT-3": { step: "witnesses", field: "prove" },
+  "WIT-4": { step: "witnesses", field: "designation" },
   "CHQ-1": { step: "cheque", field: "dateOnCheque" },
   "CHQ-3": { step: "cheque", field: "amount" },
   "CHQ-8": { step: "cheque", field: "presentDate" },
@@ -35,7 +51,7 @@ const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
 
 /** The field id and 0-based ordinal of a ref like `CHQ-1[0]`, or `null` if it is not one. */
 export function parseFieldRef(ref: string): { fieldId: string; instance: number } | null {
-  const match = /^([A-Z]+-\d+)(?:\[(\d+)\])?$/.exec(ref);
+  const match = /^([A-Z]+-\d+[a-z]?)(?:\[(\d+)\])?$/.exec(ref);
   if (!match) return null;
   return { fieldId: match[1] ?? "", instance: match[2] !== undefined ? Number(match[2]) : 0 };
 }
@@ -62,4 +78,23 @@ export function fieldTargetForRef(
     label,
     sectionLabel,
   };
+}
+
+/**
+ * The accused row (index into `draft.accused`) that holds the accused a flag's record index
+ * names. The backend numbers every accused participant in turn (`ACC-2[1]` is the second), while
+ * the form keeps one row per accused *party* — and a company is one row for everyone summoned
+ * for it. So the index is walked across the rows' participants. `undefined` when it falls in a
+ * company, whose name is not the plain field a person's is, or in no row at all.
+ */
+export function accusedRowForOrdinal(draft: FilingDraft, ordinal: number): number | undefined {
+  let seen = 0;
+  for (const [row, accused] of draft.accused.entries()) {
+    const people = accused.caseParticipantIds?.length ?? 0;
+    if (ordinal < seen + people) {
+      return accused.type === "individual" && people === 1 ? row : undefined;
+    }
+    seen += people;
+  }
+  return undefined;
 }

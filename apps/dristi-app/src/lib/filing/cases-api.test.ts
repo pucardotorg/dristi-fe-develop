@@ -555,4 +555,90 @@ describe("replaceDocument", () => {
     assert.equal(calls[0].method, "POST");
     assert.ok(calls[0].url.includes("/cases/case-1/case-documents/doc-1/replace"));
   });
+
+  it("returns the document that took its place, for a further replacement to name", async () => {
+    const { cases } = setup(() =>
+      Response.json(
+        { case_document_id: "doc-2", document_type: "PROOF_OF_DISPATCH", meta: META },
+        { status: 201 },
+      ),
+    );
+    assert.deepEqual(await cases.replaceDocument("case-1", "doc-1", new Blob(["x"]), "n.pdf"), {
+      caseId: "case-1",
+      caseDocumentId: "doc-2",
+      documentType: "PROOF_OF_DISPATCH",
+    });
+  });
+
+  it("refuses a response that names no new document", async () => {
+    const { cases } = setup(() => Response.json({ meta: META }, { status: 201 }));
+    await assert.rejects(cases.replaceDocument("case-1", "doc-1", new Blob(["x"]), "n.pdf"));
+  });
+});
+
+describe("listDocuments", () => {
+  const row = (id: string, extra: Record<string, unknown> = {}) => ({
+    case_document_id: id,
+    document_type: "IDENTITY_PROOF",
+    case_participant_id: null,
+    case_evidence_id: null,
+    file_name: `${id}.pdf`,
+    file_size: 10,
+    ...extra,
+  });
+
+  it("reads each document with what it is linked to", async () => {
+    const { cases, calls } = setup(() =>
+      Response.json({
+        count: 2,
+        next: null,
+        previous: null,
+        results: [row("d1", { case_participant_id: "p1" }), row("d2", { case_evidence_id: "e1" })],
+        meta: META,
+      }),
+    );
+    assert.deepEqual(await cases.listDocuments("case-1"), [
+      {
+        caseDocumentId: "d1",
+        documentType: "IDENTITY_PROOF",
+        caseParticipantId: "p1",
+        caseEvidenceId: null,
+        fileName: "d1.pdf",
+        fileSize: 10,
+      },
+      {
+        caseDocumentId: "d2",
+        documentType: "IDENTITY_PROOF",
+        caseParticipantId: null,
+        caseEvidenceId: "e1",
+        fileName: "d2.pdf",
+        fileSize: 10,
+      },
+    ]);
+    assert.ok(calls[0].url.startsWith("/api/v1/cases/case-1/case-documents"));
+  });
+
+  it("follows the pages — the backend lists twenty at a time", async () => {
+    const { cases, calls } = setup((call) =>
+      call.url.includes("page=2")
+        ? Response.json({ count: 2, next: null, results: [row("d2")], meta: META })
+        : Response.json({
+            count: 2,
+            next: "http://backend/case-documents/?page=2",
+            results: [row("d1")],
+            meta: META,
+          }),
+    );
+    const documents = await cases.listDocuments("case-1");
+    assert.deepEqual(
+      documents.map((d) => d.caseDocumentId),
+      ["d1", "d2"],
+    );
+    assert.equal(calls.length, 2);
+  });
+
+  it("refuses a body that is not a page", async () => {
+    const { cases } = setup(() => Response.json({ meta: META }));
+    await assert.rejects(cases.listDocuments("case-1"));
+  });
 });

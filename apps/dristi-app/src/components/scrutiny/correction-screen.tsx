@@ -263,6 +263,16 @@ export function CorrectionScreen({
   const defects = React.useMemo(
     () =>
       recorded.map((d) => {
+        if (backend && d.target.kind === "doc") {
+          // Against the backend nothing writes a resolution back onto the task, so a replaced
+          // document is read off the draft: its slot holds a file other than the one scrutiny saw.
+          const file = intakeSlot(draft, d.target.slotKey)?.file;
+          const next: Resolution | undefined =
+            file && file.id !== d.valueAtReturn
+              ? { how: "replaced", at: d.resolution?.at ?? "", replacement: file }
+              : undefined;
+          return sameResolution(d.resolution, next) ? d : { ...d, resolution: next };
+        }
         const keep = keeps[d.n];
         if (keep === undefined) return d;
         const next = intendedResolution(
@@ -274,7 +284,7 @@ export function CorrectionScreen({
         );
         return sameResolution(d.resolution, next) ? d : { ...d, resolution: next };
       }),
-    [recorded, keeps, reasons, draft],
+    [recorded, keeps, reasons, draft, backend],
   );
 
   /* ── Where we are ────────────────────────────────────────────────── */

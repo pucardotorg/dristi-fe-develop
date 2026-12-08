@@ -60,6 +60,7 @@ import type {
   AddedPoaHolder,
   CaseDocumentMeta,
   CaseDocumentPatch,
+  CaseDocumentRead,
   CaseDocumentType,
   CaseRead,
   EvidenceInfo,
@@ -175,6 +176,19 @@ const PDF_TIMEOUT_MS = 60_000;
 
 type DraftSessionBody = { draft_session_id?: unknown };
 type CaseDocumentBody = { case_id?: unknown; case_document_id?: unknown; document_type?: unknown };
+
+/** One row of `GET /cases/{id}/case-documents/`. */
+type CaseDocumentListBody = {
+  case_document_id?: unknown;
+  document_type?: unknown;
+  case_participant_id?: unknown;
+  case_evidence_id?: unknown;
+  file_name?: unknown;
+  file_size?: unknown;
+};
+
+/** A case with more pages of documents than this is cut off, not looped on for ever. */
+const DOCUMENT_LIST_MAX_PAGES = 20;
 type ParticipantBody = { case_participant_id?: unknown; institution_id?: unknown };
 type AdvocateCreatedBody = { representation_ids?: unknown };
 type PoaHolderCreatedBody = {
@@ -285,13 +299,20 @@ export function createCaseFilingApi(client: ApiClient = api) {
       caseDocumentId: string,
       file: Blob,
       fileName: string,
-    ): Promise<void> {
+    ): Promise<UploadedCaseDocument> {
       const form = new FormData();
       form.append("file", file, fileName);
-      await client.post(
+      const body = await client.post<CaseDocumentBody>(
         `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}/replace`,
         form,
+        { timeoutMs: UPLOAD_TIMEOUT_MS },
       );
+      if (typeof body?.case_document_id !== "string") throw unexpected("document");
+      return {
+        caseId,
+        caseDocumentId: body.case_document_id,
+        documentType: typeof body.document_type === "string" ? body.document_type : "",
+      };
     },
 
     /** Submit the answered corrections; the case goes on to be signed again. */
@@ -331,6 +352,32 @@ export function createCaseFilingApi(client: ApiClient = api) {
         caseDocumentId: body.case_document_id,
         documentType: typeof body.document_type === "string" ? body.document_type : documentType,
       };
+    },
+
+    /** The case's active documents, every page of them (the backend lists twenty at a time). */
+    async listDocuments(caseId: string): Promise<CaseDocumentRead[]> {
+      const documents: CaseDocumentRead[] = [];
+      for (let page = 1; page <= DOCUMENT_LIST_MAX_PAGES; page += 1) {
+        const body = await client.get<Page<CaseDocumentListBody>>(
+          `cases/${encodeURIComponent(caseId)}/case-documents`,
+          { query: { page } },
+        );
+        if (!Array.isArray(body?.results)) throw unexpected("document list");
+        for (const row of body.results) {
+          if (typeof row?.case_document_id !== "string") continue;
+          documents.push({
+            caseDocumentId: row.case_document_id,
+            documentType: typeof row.document_type === "string" ? row.document_type : "",
+            caseParticipantId:
+              typeof row.case_participant_id === "string" ? row.case_participant_id : null,
+            caseEvidenceId: typeof row.case_evidence_id === "string" ? row.case_evidence_id : null,
+            fileName: typeof row.file_name === "string" ? row.file_name : "",
+            fileSize: typeof row.file_size === "number" ? row.file_size : 0,
+          });
+        }
+        if (!body.next) break;
+      }
+      return documents;
     },
 
     /** The file behind a saved document, streamed from the case for the source-document panel. */

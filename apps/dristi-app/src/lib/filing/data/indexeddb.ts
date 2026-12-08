@@ -38,6 +38,7 @@ import {
   type AddressRead,
   type CaseDocumentMeta,
   type CaseDocumentPatch,
+  type CaseDocumentRead,
   type CaseDocumentType,
   type CaseRead,
   type ContactLists,
@@ -586,10 +587,45 @@ export class SandboxCaseFiling implements CaseFilingRepository {
 
   /** The sandbox correction demo runs through the tasks-based screen, so there is no
    *  document store to write here; validate the inputs and succeed. */
-  async replaceDocument(caseId: string, caseDocumentId: string, file: Blob): Promise<void> {
+  async replaceDocument(
+    caseId: string,
+    caseDocumentId: string,
+    file: Blob,
+  ): Promise<UploadedCaseDocument> {
     if (!caseId || !caseDocumentId || file.size === 0) {
       throw new Error("A replacement file is required.");
     }
+    return this.serial(async () => {
+      const holds = (c: SandboxCase) =>
+        c.documents.some((d) => d.case_document_id === caseDocumentId);
+      const c = await this.owner("document", holds);
+      const doc = c.documents.find((d) => d.case_document_id === caseDocumentId);
+      if (!doc) throw notFound("document");
+      // As the backend does: the replacement keeps the type and the links, and whatever
+      // evidence row pointed at the old file now points at the new one.
+      const replacement = newId();
+      doc.case_document_id = replacement;
+      for (const e of c.evidence) {
+        if (e.case_document_id === caseDocumentId) e.case_document_id = replacement;
+      }
+      await this.store.put(c);
+      return { caseId, caseDocumentId: replacement, documentType: doc.document_type };
+    });
+  }
+
+  /** The sandbox keeps no file names or sizes for what it holds; the list carries the rest. */
+  async listDocuments(caseId: string): Promise<CaseDocumentRead[]> {
+    return this.serial(async () => {
+      const c = await this.forRead(caseId);
+      return c.documents.map((d) => ({
+        caseDocumentId: d.case_document_id,
+        documentType: d.document_type,
+        caseParticipantId: d.case_participant_id,
+        caseEvidenceId: d.case_evidence_id,
+        fileName: d.display_name ?? d.document_type,
+        fileSize: 0,
+      }));
+    });
   }
 
   /** Source documents in the sandbox come from this browser's own uploads (the slot's file),

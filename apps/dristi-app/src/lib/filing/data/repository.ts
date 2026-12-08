@@ -23,6 +23,7 @@ import type {
   AddedPoaHolder,
   CaseDocumentMeta,
   CaseDocumentPatch,
+  CaseDocumentRead,
   CaseDocumentType,
   CaseRead,
   EvidenceInfo,
@@ -171,6 +172,11 @@ export interface CaseFilingRepository {
     meta?: CaseDocumentMeta,
   ): Promise<UploadedCaseDocument>;
   /**
+   * The case's active documents (`GET /cases/{caseId}/case-documents/`), each with what it is
+   * linked to — so a draft hydrated from the case can put every document on its form slot.
+   */
+  listDocuments(caseId: string): Promise<CaseDocumentRead[]>;
+  /**
    * The file behind a saved document
    * (`GET /cases/{caseId}/case-documents/{caseDocumentId}/stream/`), for showing the uploaded
    * scan beside the form (the "View source document" panel) when the draft was hydrated from
@@ -183,13 +189,14 @@ export interface CaseFilingRepository {
    * Replace a flagged document's file with a new upload
    * (`POST /cases/{caseId}/case-documents/{id}/replace/`). The backend records the re-upload
    * against the flag on that document, so a correction resolves without any extra call.
+   * Returns the new document (it keeps the type and the links; a further replacement names it).
    */
   replaceDocument(
     caseId: string,
     caseDocumentId: string,
     file: Blob,
     fileName: string,
-  ): Promise<void>;
+  ): Promise<UploadedCaseDocument>;
   /** Take a document off the case. */
   deleteDocument(caseId: string, caseDocumentId: string): Promise<void>;
 

@@ -46,7 +46,9 @@ export const TARGETABLE_FIELDS = {
     "returnDate",
     "returnReason",
   ],
-  complainant: ["name", "age", "email", "res"],
+  complainant: ["name", "age", "email", "gender", "differentlyAbled", "res"],
+  accused: ["name"],
+  witnesses: ["fullName", "designation", "age", "prove"],
   "demand-notice": [
     "natureDebt",
     "natureDebtOther",
@@ -89,6 +91,10 @@ function rowFor(draft: FilingDraft, target: DefectTarget): Row | undefined {
       return draft.cheques[i] as unknown as Row;
     case "complainant":
       return draft.complainants[i] as unknown as Row;
+    case "accused":
+      return draft.accused[i] as unknown as Row;
+    case "witnesses":
+      return draft.witnesses[i] as unknown as Row;
     case "demand-notice":
       return draft.notices[i] as unknown as Row;
     case "jurisdiction":
@@ -156,11 +162,13 @@ const DATE_FIELDS = new Set([
  * same kind the flagged field uses, so a corrected date is picked and a corrected amount
  * is typed in rupees rather than both being loose text.
  */
-export type TargetControlKind = "amount" | "date" | "address" | "text";
+export type TargetControlKind = "amount" | "date" | "address" | "gender" | "yesno" | "text";
 
 export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (target.kind !== "field") return "text";
   if (ADDRESS_FIELDS.has(target.field)) return "address";
+  if (target.field === "gender") return "gender";
+  if (target.field === "differentlyAbled") return "yesno";
   if (AMOUNT_FIELDS.has(target.field)) return "amount";
   if (DATE_FIELDS.has(target.field)) return "date";
   return "text";

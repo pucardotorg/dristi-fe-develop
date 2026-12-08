@@ -182,7 +182,7 @@ export function WitnessesSection() {
             </FormField>
 
             <HalfWidth>
-              <FormField label={t("witnessesSection_age")} optional>
+              <FormField label={t("witnessesSection_age")} name="age" optional>
                 <TextField
                   value={w.age}
                   onChange={(v) => setField("age", v)}
@@ -192,7 +192,7 @@ export function WitnessesSection() {
               </FormField>
             </HalfWidth>
 
-            <FormField label={t("witnessesSection_whatWillThisWitnessProve")} optional>
+            <FormField label={t("witnessesSection_whatWillThisWitnessProve")} name="prove" optional>
               <Textarea
                 value={w.prove}
                 onChange={(e) => setField("prove", e.target.value)}

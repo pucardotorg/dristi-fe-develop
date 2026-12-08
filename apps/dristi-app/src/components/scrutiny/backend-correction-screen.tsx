@@ -9,12 +9,15 @@ import { isNotIntegratedError } from "@/lib/data/source";
 import { notify } from "@/components/feedback";
 import { buildCorrectionDefects } from "@/lib/filing/correction-draft";
 import { parseFieldRef } from "@/lib/filing/correction-targets";
-import { saveCorrectionField } from "@/lib/filing/correction-save";
+import { replaceFlaggedDocument, saveCorrectionField } from "@/lib/filing/correction-save";
 import { getCaseFilingRepository } from "@/lib/filing/data";
-import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
+import { caseFilingErrorMessage, type PartyRole } from "@/lib/filing/data/cases-api";
 import type { CorrectionDefect } from "@/lib/filing/data/repository";
-import { correctionDraftId, ensureCorrectionDraft } from "@/lib/filing/ensure-correction-draft";
+import { correctionDraftId } from "@/lib/filing/correction-draft";
+import { ensureCorrectionDraft } from "@/lib/filing/ensure-correction-draft";
+import { getFileBlob } from "@/lib/filing/files";
 import { useProfile } from "@/lib/filing/profile";
+import { intakeSlots } from "@/lib/filing/selectors";
 import { FilingProvider } from "@/lib/filing/store";
 import type { FilingDraft } from "@/lib/filing/types";
 import type { Case, Defect, DefectTarget, Task } from "@/lib/tasks/types";
@@ -40,6 +43,18 @@ type Loaded = {
   byN: Map<number, CorrectionDefect>;
 };
 type Status = "loading" | "ready" | "not-found" | "error" | "not-connected";
+
+/** The draft with one party's saved body replaced — what a write to the case just left there. */
+function withSavedBody(
+  draft: FilingDraft,
+  party: { role: PartyRole; row: number; savedBody: string },
+): FilingDraft {
+  const set = <T extends { savedBodies?: string[] }>(rows: T[]): T[] =>
+    rows.map((row, i) => (i === party.row ? { ...row, savedBodies: [party.savedBody] } : row));
+  if (party.role === "complainants") return { ...draft, complainants: set(draft.complainants) };
+  if (party.role === "accused") return { ...draft, accused: set(draft.accused) };
+  return { ...draft, witnesses: set(draft.witnesses) };
+}
 
 /**
  * Mount the correction screen against a real backend case — the "Returned from scrutiny"
@@ -140,9 +155,10 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
 
     return {
       async commit(changes, draft, update) {
-        // Which complainants this commit wrote, and the draft as the case now holds it, so a
-        // second edit to the same party in this pass compares against the first's body.
-        const written = new Set<number>();
+        // Which parties this commit wrote (by the backend's record, `LIT[0]`, `ACC[1]`), and the
+        // draft as the case now holds it, so a second edit to the same party in this pass
+        // compares against the first's body.
+        const written = new Set<string>();
         let working = draft;
 
         // Edits first. A party is written whole, and that write answers *every* open flag on
@@ -155,17 +171,12 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           const signature = signatureOf(resolution);
           if (committed.get(change.n) === signature) continue;
           try {
-            await saveCorrectionField(repo, caseId, flag.ref, working, (instance, savedBody) => {
-              written.add(instance);
-              working = {
-                ...working,
-                complainants: working.complainants.map((c, i) =>
-                  i === instance ? { ...c, savedBodies: [savedBody] } : c,
-                ),
-              };
+            await saveCorrectionField(repo, caseId, flag.ref, working, (party) => {
+              written.add(`${party.section}[${party.record}]`);
+              working = withSavedBody(working, party);
               update((d) => {
-                const complainant = d.complainants[instance];
-                if (complainant) complainant.savedBodies = [savedBody];
+                const row: { savedBodies?: string[] } | undefined = d[party.role][party.row];
+                if (row) row.savedBodies = [party.savedBody];
               });
             });
             committed.set(change.n, signature);
@@ -174,8 +185,45 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           }
         }
 
+        // Then the documents. A flagged document is replaced on the case with the file the
+        // filer chose for its slot; the backend records the re-upload against the flag. The
+        // change is claimed before it is awaited, since the screen can commit again before the
+        // upload has finished, and given back if it fails so the next commit tries again.
+        for (const change of changes) {
+          const flag = byN.get(change.n);
+          const resolution = change.resolution;
+          if (!flag || resolution?.how !== "replaced") continue;
+          const signature = `replaced:${resolution.replacement?.id ?? ""}`;
+          if (committed.get(change.n) === signature) continue;
+          committed.set(change.n, signature);
+          try {
+            await replaceFlaggedDocument(
+              repo,
+              caseId,
+              flag.ref,
+              working,
+              getFileBlob,
+              (slotKey, replacement) =>
+                update((d) => {
+                  const slot = intakeSlots(d.intake).find((s) => s.key === slotKey);
+                  if (!slot) return;
+                  // The document now there, so a further replacement names it; and what it
+                  // answers, so the flag is still found and the file is not sent twice.
+                  slot.caseDocumentId = replacement.caseDocumentId;
+                  slot.correctionReplacement = {
+                    flaggedDocumentId: replacement.flaggedDocumentId,
+                    fileId: replacement.fileId,
+                  };
+                }),
+            );
+          } catch (error) {
+            committed.delete(change.n);
+            failed(error);
+          }
+        }
+
         // Then the keeps. A change with no backend flag (a form-only target) or none at all
-        // (reverted) has nothing to persist; a replaced document is not wired here yet.
+        // (reverted) has nothing to persist.
         const explained = new Set<number>();
         for (const change of changes) {
           const flag = byN.get(change.n);
@@ -199,8 +247,8 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           if (explained.has(n)) continue;
           const flag = byN.get(n);
           const parsed = flag ? parseFieldRef(flag.ref) : null;
-          if (!flag || !parsed?.fieldId.startsWith("LIT") || !written.has(parsed.instance))
-            continue;
+          if (!flag || !parsed) continue;
+          if (!written.has(`${parsed.fieldId.split("-")[0]}[${parsed.instance}]`)) continue;
           try {
             await repo.explainFlag(caseId, flag.id, reason);
           } catch (error) {

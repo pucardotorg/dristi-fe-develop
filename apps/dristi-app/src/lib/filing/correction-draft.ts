@@ -4,22 +4,49 @@
  *
  * The screen reads a fully-populated filing *draft* (by `DefectTarget`) and a list of FE
  * `Defect`s. Here we (1) hydrate a draft with the case's values at the flagged sections, and
- * (2) turn the backend corrections into the `Defect[]` the screen reads — field flags the
- * form can render, with their filed value as the baseline. Documents and fields the form has
- * no control for are assembled by a later step. Pure, so it is tested without the screen.
+ * the case's documents on their slots, and (2) turn the backend corrections into the
+ * `Defect[]` the screen reads — field flags the form can render, with their filed value as the
+ * baseline, and document flags pointing at the slot that holds the document. Fields the form
+ * has no control for are left out. Pure, so it is tested without the screen.
  */
 
-import type { Defect, DefectTarget } from "@/lib/tasks/types";
+import type { Defect, DefectTarget, DocTarget } from "@/lib/tasks/types";
 
 import { syncIntakeCounts } from "./blank";
 import { chequesFromCase, jurisdictionFromCase, noticesFromCase } from "./case-details-read";
-import { accusedFromCase, complainantsFromCase } from "./case-read";
-import { fieldTargetForRef } from "./correction-targets";
-import type { CaseRead } from "./data/cases-api";
+import { accusedFromCase, complainantsFromCase, witnessesFromCase } from "./case-read";
+import { linkDocumentSlots, slotForFlaggedDocument } from "./correction-documents";
+import { accusedRowForOrdinal, fieldTargetForRef } from "./correction-targets";
+import type { CaseDocumentRead, CaseRead } from "./data/cases-api";
 import type { CorrectionDefect, Corrections } from "./data/repository";
+import { caseDocumentRefId } from "./files";
 import { chequeSourceSlot, noticeSourceSlot } from "./selectors";
 import { readTarget } from "./targets";
 import type { FilingDraft, UserProfile } from "./types";
+
+const CORRECTION_DRAFT_PREFIX = "corr-";
+
+/**
+ * Which version of `hydrateCorrectionDraft` built a draft (`FilingDraft.correctionHydration`).
+ * Raise it when hydration starts to fill something the screen reads, and every draft built
+ * before is rebuilt from the case the next time it is opened.
+ *   2 — the parties come from the case alone;  3 — the case's documents on their slots, witnesses.
+ */
+export const CORRECTION_HYDRATION_VERSION = 3;
+
+/** The browser draft id a correction uses for a case — stable, so reopening reuses it. */
+export function correctionDraftId(caseId: string): string {
+  return `${CORRECTION_DRAFT_PREFIX}${caseId}`;
+}
+
+/**
+ * Whether a draft is a correction's working copy of a case. A correction changes the case only
+ * through its own writes — it replaces a flagged document, never deletes and re-adds it — so the
+ * filing code that would delete or upload a document on a file change checks this first.
+ */
+export function isCorrectionDraft(draft: Pick<FilingDraft, "id">): boolean {
+  return draft.id.startsWith(CORRECTION_DRAFT_PREFIX);
+}
 
 /**
  * Put the backend case's filed values on a draft, at the sections a scrutiny flag can point
@@ -30,6 +57,7 @@ export function hydrateCorrectionDraft(
   read: CaseRead,
   draft: FilingDraft,
   profile: UserProfile | null,
+  documents: CaseDocumentRead[] = [],
 ): FilingDraft {
   const next: FilingDraft = {
     ...draft,
@@ -41,12 +69,15 @@ export function hydrateCorrectionDraft(
     // the blank row: an empty field, beside a stray "Complainant 1" tab.
     complainants: orStarter(complainantsFromCase(read, [], profile).parties, draft.complainants),
     accused: orStarter(accusedFromCase(read, []).parties, draft.accused),
+    witnesses: orStarter(witnessesFromCase(read, []).parties, draft.witnesses),
+    correctionHydration: CORRECTION_HYDRATION_VERSION,
   };
   jurisdictionFromCase(read, next);
   // Grow the upload groups to match the cheques and notices just added, then point each
   // source slot at the scan the case already holds.
   syncIntakeCounts(next);
   linkSourceDocuments(read, next);
+  linkDocumentSlots(documents, next);
   return next;
 }
 
@@ -106,9 +137,40 @@ export function buildCorrectionDefects(
   const defects: Defect[] = [];
   const byN = new Map<number, CorrectionDefect>();
   for (const item of [...corrections.flags, ...corrections.documentIssues]) {
+    if (item.kind === "document") {
+      // The flag names the document; the slot that holds it is where it is replaced. One the
+      // form has no slot for (a custom "other" document) is left out, as an unmapped field is.
+      const slot = slotForFlaggedDocument(draft, item.ref);
+      if (!slot) continue;
+      const target: DocTarget = {
+        kind: "doc",
+        step: "upload",
+        slotKey: slot.key,
+        label: item.label || slot.label,
+        sectionLabel: "Documents",
+      };
+      const n = defects.length + 1;
+      defects.push({
+        n,
+        target,
+        // What was wrong with the scan, then the officer's words — the whole instruction.
+        note: [item.reason, item.note].filter(Boolean).join(" — "),
+        // The file scrutiny saw, as the slot named it — not whatever the slot holds now, so
+        // the screen still knows it was replaced after a reload.
+        valueAtReturn: caseDocumentRefId(item.ref),
+      });
+      byN.set(n, item);
+      continue;
+    }
     if (item.kind !== "field") continue;
     const target = fieldTargetForRef(item.ref, item.label, item.section);
     if (!target) continue;
+    if (target.kind === "field" && target.step === "accused") {
+      // The flag's index counts accused people; the form's rows are accused parties.
+      const row = accusedRowForOrdinal(draft, target.instance ?? 0);
+      if (row === undefined) continue;
+      target.instance = row;
+    }
     const better = labelFor?.(target);
     if (better && target.kind === "field") target.label = better;
     const n = defects.length + 1;

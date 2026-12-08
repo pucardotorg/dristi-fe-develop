@@ -36,6 +36,8 @@ import { StatusLine } from "@/components/ui/status-line";
 
 type ScreenState =
   | { status: "checking" }
+  /** Answered, and on the way to Sign, which shows the result. */
+  | { status: "leaving" }
   | { status: "done"; result: PaymentFinish }
   | { status: "error"; notConnected: boolean };
 
@@ -68,14 +70,14 @@ export function PaymentReturnScreen() {
     finishCasePayment(paymentId, controller.signal).then(
       (result) => {
         if (controller.signal.aborted) return;
+        // Answered first, so the note's removal below never reads as "nothing to check".
+        setState(result.draftId ? { status: "leaving" } : { status: "done", result });
         // The person is back and the payment answered for: the note has done its job.
         removeLocalStorageValue(PENDING_PAYMENT_KEY);
         if (result.draftId) {
           const query = new URLSearchParams({ [PAYMENT_RESULT_PARAM]: result.payment.id });
           router.replace(`${stepHref(result.draftId, "sign")}?${query}`);
-          return;
         }
-        setState({ status: "done", result });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
@@ -91,7 +93,7 @@ export function PaymentReturnScreen() {
   let body: React.ReactNode;
   if (missing) {
     body = <StatusLine tone="warning">{t("paymentReturn_noPayment")}</StatusLine>;
-  } else if (state.status === "checking") {
+  } else if (state.status === "checking" || state.status === "leaving") {
     body = (
       <p role="status" className="flex items-center gap-3 text-body text-muted-foreground">
         <Spinner className="size-5" />
@@ -124,7 +126,7 @@ export function PaymentReturnScreen() {
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-8 md:py-12">
       <h1 className="text-title-l font-semibold">{t("paymentReturn_title")}</h1>
       {body}
-      {state.status !== "checking" || missing ? (
+      {state.status === "done" || state.status === "error" || missing ? (
         <div>
           <Button asChild variant="outline">
             <Link href={FILINGS_HOME}>{t("esignComplete_backToFilings")}</Link>

@@ -9,7 +9,7 @@
  * no control for are assembled by a later step. Pure, so it is tested without the screen.
  */
 
-import type { Defect } from "@/lib/tasks/types";
+import type { Defect, DefectTarget } from "@/lib/tasks/types";
 
 import { syncIntakeCounts } from "./blank";
 import { chequesFromCase, jurisdictionFromCase, noticesFromCase } from "./case-details-read";
@@ -35,8 +35,12 @@ export function hydrateCorrectionDraft(
     ...draft,
     cheques: chequesFromCase(read, draft.cheques),
     notices: noticesFromCase(read, draft.notices),
-    complainants: complainantsFromCase(read, draft.complainants, profile).parties,
-    accused: accusedFromCase(read, draft.accused).parties,
+    // The parties are the case's alone. Merged against the blank draft's starter row (as the
+    // filing step does for typing not yet saved), that untouched row stayed first and pushed
+    // the real party to index 1 — so a correction aimed at complainant 0 (`LIT-5[0]`) read
+    // the blank row: an empty field, beside a stray "Complainant 1" tab.
+    complainants: orStarter(complainantsFromCase(read, [], profile).parties, draft.complainants),
+    accused: orStarter(accusedFromCase(read, []).parties, draft.accused),
   };
   jurisdictionFromCase(read, next);
   // Grow the upload groups to match the cheques and notices just added, then point each
@@ -44,6 +48,11 @@ export function hydrateCorrectionDraft(
   syncIntakeCounts(next);
   linkSourceDocuments(read, next);
   return next;
+}
+
+/** The case's parties, or the draft's own starter row when the case has none (the form needs one). */
+function orStarter<T>(fromCase: T[], starter: T[]): T[] {
+  return fromCase.length > 0 ? fromCase : starter;
 }
 
 /**
@@ -84,10 +93,15 @@ function linkSourceDocuments(read: CaseRead, draft: FilingDraft): void {
  *
  * `byN` maps each defect's number back to its backend flag (ref + flag id), so a commit can
  * route the edit or the keep to the right backend call.
+ *
+ * `labelFor` lets the caller replace the backend's terse flag label with the form's own label
+ * for a field (so a correction reads "Date of cause of action", as the form does, not the
+ * officer's "Cause of action"); it returns `undefined` to keep the backend label.
  */
 export function buildCorrectionDefects(
   corrections: Corrections,
   draft: FilingDraft,
+  labelFor?: (target: DefectTarget) => string | undefined,
 ): { defects: Defect[]; byN: Map<number, CorrectionDefect> } {
   const defects: Defect[] = [];
   const byN = new Map<number, CorrectionDefect>();
@@ -95,6 +109,8 @@ export function buildCorrectionDefects(
     if (item.kind !== "field") continue;
     const target = fieldTargetForRef(item.ref, item.label, item.section);
     if (!target) continue;
+    const better = labelFor?.(target);
+    if (better && target.kind === "field") target.label = better;
     const n = defects.length + 1;
     defects.push({ n, target, note: item.note, valueAtReturn: readTarget(draft, target) });
     byN.set(n, item);

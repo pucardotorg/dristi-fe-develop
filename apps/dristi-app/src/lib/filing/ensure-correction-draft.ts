@@ -26,7 +26,11 @@ export async function ensureCorrectionDraft(
   const draftId = correctionDraftId(caseId);
   const repo = getRepository();
   const existing = await repo.getDraft(draftId);
-  if (existing) return existing;
+  // A draft built before the parties were hydrated from the case alone still carries the blank
+  // starter complainant (no saved id) ahead of the real one, so a correction on complainant 0
+  // reads an empty row. Every complainant of a hydrated draft is on the case, so rebuild it.
+  const stale = existing?.complainants.some((c) => !c.caseParticipantIds?.length) ?? false;
+  if (existing && !stale) return existing;
 
   const read = await getCaseFilingRepository().getCase(caseId);
   const base: FilingDraft = { ...createBlankDraft(draftId, profile), caseId };

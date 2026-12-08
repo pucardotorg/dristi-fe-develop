@@ -69,11 +69,11 @@ describe("buildCorrectionDefects", () => {
     assert.equal(byN.get(1)?.ref, "CHQ-1[0]");
   });
 
-  it("leaves out documents and fields the form has no control for", () => {
+  it("leaves out documents and the auto-derived dates the form does not correct", () => {
     const draft = createBlankDraft("d2");
     const { defects } = buildCorrectionDefects(
       corrections({
-        flags: [defect({ ref: "LDN-6[0]", label: "Delivery" })], // no form field
+        flags: [defect({ ref: "JUR-9", label: "Cause of action" })], // derived, read-only
         documentIssues: [defect({ ref: "doc-1", kind: "document", label: "Scan" })],
       }),
       draft,
@@ -88,6 +88,51 @@ describe("hydrateCorrectionDraft", () => {
     const next = hydrateCorrectionDraft(EMPTY_CASE, draft, null);
     assert.ok(Array.isArray(next.cheques));
     assert.ok(Array.isArray(next.notices));
+  });
+
+  it("builds the parties from the case alone, with no blank starter row ahead of them", () => {
+    const participant = (
+      role: "COMPLAINANT" | "ACCUSED",
+      id: string,
+      name: string,
+      age: number | null,
+    ): CaseRead["participants"][number] => ({
+      case_participant_id: id,
+      person_id: null,
+      institution_id: null,
+      role,
+      ordinal: 1,
+      name_at_filing: name,
+      gender_at_filing: null,
+      age_at_filing: age,
+      designation_at_filing: null,
+      institution: null,
+      disability_status: null,
+      permanent_address: null,
+      is_party_in_person: false,
+      resides_within_jurisdiction: null,
+      contact_details_unknown_declared: false,
+      party_in_person_affidavit: null,
+      additional_details: {},
+      updated_at: "2026-12-08T00:00:00Z",
+      mobile_numbers: [],
+      email_addresses: [],
+      addresses: [],
+    });
+    const read: CaseRead = {
+      ...EMPTY_CASE,
+      participants: [
+        participant("COMPLAINANT", "c-1", "complainant sohan", 22),
+        participant("ACCUSED", "a-1", "acc rohan", null),
+      ],
+    };
+    const next = hydrateCorrectionDraft(read, createBlankDraft("d5"), null);
+    // Complainant 0 is the real one (a correction on `LIT-5[0]` reads its age), not a blank row.
+    assert.equal(next.complainants.length, 1);
+    assert.equal(next.complainants[0]?.name, "complainant sohan");
+    assert.equal(next.complainants[0]?.age, "22");
+    assert.equal(next.accused.length, 1);
+    assert.equal(next.accused[0]?.name, "acc rohan");
   });
 
   it("points the source slots at the scans the case already links", () => {

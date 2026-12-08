@@ -13,7 +13,7 @@ describe("parseFieldRef", () => {
 });
 
 describe("fieldTargetForRef", () => {
-  it("maps the cheque, memo, notice and jurisdiction fields the form can render", () => {
+  it("maps the litigant, cheque and notice fields the form can edit", () => {
     assert.deepEqual(fieldTargetForRef("CHQ-1[0]", "Date on cheque", "Cheque 1"), {
       kind: "field",
       step: "cheque",
@@ -30,15 +30,19 @@ describe("fieldTargetForRef", () => {
       label: "Date of return",
       sectionLabel: "Cheque 2",
     });
-    const ldn = fieldTargetForRef("LDN-2[0]", "Dispatch", "Notice");
-    assert.equal(ldn?.kind === "field" && ldn.field, "dispatchDate");
-    const jur = fieldTargetForRef("JUR-9", "Cause", "Jurisdiction");
-    assert.equal(jur?.kind === "field" && jur.field, "causeDate");
+    const ldnDispatch = fieldTargetForRef("LDN-2[0]", "Dispatch", "Notice");
+    assert.equal(ldnDispatch?.kind === "field" && ldnDispatch.field, "dispatchDate");
+    const ldnDelivery = fieldTargetForRef("LDN-6[0]", "Delivery", "Notice");
+    assert.equal(ldnDelivery?.kind === "field" && ldnDelivery.field, "deliveryDate");
+    const age = fieldTargetForRef("LIT-5[0]", "Age", "Complainant 1");
+    assert.equal(age?.kind === "field" && age.field, "age");
   });
 
-  it("is null for fields the form has no control for, and for non-refs", () => {
-    assert.equal(fieldTargetForRef("LDN-6[0]", "Delivery", "Notice"), null); // no form field
-    assert.equal(fieldTargetForRef("JUR-11", "Delay", "Jurisdiction"), null); // derived
+  it("is null for the derived dates and for fields the form has no control for", () => {
+    // Cause of action / filing date / delay are auto-computed and read-only, not corrected.
+    assert.equal(fieldTargetForRef("JUR-9", "Cause of action", "Jurisdiction"), null);
+    assert.equal(fieldTargetForRef("JUR-10", "Filing date", "Jurisdiction"), null);
+    assert.equal(fieldTargetForRef("JUR-11", "Delay", "Jurisdiction"), null);
     assert.equal(fieldTargetForRef("ZZZ-9[0]", "", ""), null);
     assert.equal(fieldTargetForRef("junk", "", ""), null);
   });

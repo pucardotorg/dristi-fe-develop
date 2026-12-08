@@ -16,7 +16,7 @@ import { correctionDraftId, ensureCorrectionDraft } from "@/lib/filing/ensure-co
 import { useProfile } from "@/lib/filing/profile";
 import { FilingProvider } from "@/lib/filing/store";
 import type { FilingDraft } from "@/lib/filing/types";
-import type { Case, Defect, Task } from "@/lib/tasks/types";
+import type { Case, Defect, DefectTarget, Task } from "@/lib/tasks/types";
 import { CorrectionScreen, type CorrectionBackend } from "@/components/scrutiny/correction-screen";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,6 +67,22 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
     committedRef.current = new Map();
   }, [caseId]);
 
+  /**
+   * Show a correction with the form's own label for the field, not the officer's terser flag
+   * label (so LDN-6 reads "Date of delivery", as the demand-notice form does, rather than
+   * "Delivery of demand notice"). Other fields keep the backend label.
+   */
+  const fieldLabel = React.useCallback(
+    (target: DefectTarget): string | undefined => {
+      if (target.kind !== "field") return undefined;
+      if (target.step === "demand-notice" && target.field === "deliveryDate") {
+        return t("demandNoticeSection_dateOfDelivery");
+      }
+      return undefined;
+    },
+    [t],
+  );
+
   React.useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -79,7 +95,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         }
         const draft = await ensureCorrectionDraft(caseId, profile ?? null);
         if (cancelled) return;
-        const { defects, byN } = buildCorrectionDefects(corrections, draft);
+        const { defects, byN } = buildCorrectionDefects(corrections, draft, fieldLabel);
         setLoaded({
           draftId: correctionDraftId(caseId),
           task: buildTask(caseId, defects),
@@ -95,7 +111,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [caseId, profile]);
+  }, [caseId, profile, fieldLabel]);
 
   /**
    * The write path the screen uses in api mode: edits are saved to the case (the backend

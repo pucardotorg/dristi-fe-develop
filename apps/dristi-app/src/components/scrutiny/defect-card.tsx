@@ -32,18 +32,20 @@
 import * as React from "react";
 import { CircleCheckIcon, CircleDashedIcon, RefreshCwIcon, Undo2Icon } from "lucide-react";
 
-import { targetControlKind } from "@/lib/filing/targets";
+import { decodeAddress, encodeAddress, targetControlKind } from "@/lib/filing/targets";
 import { defectState, resolutionLabel } from "@/lib/tasks/defects";
 import type { Defect } from "@/lib/tasks/types";
-import type { StoredFileRef } from "@/lib/filing/types";
+import type { Address, StoredFileRef } from "@/lib/filing/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { RESOLVE_IN_PLACE } from "@/components/chrome/motion";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { AddressFields } from "@/components/filing/address-fields";
 import { DateField } from "@/components/filing/date-field";
 import { PrefixInput, TextField } from "@/components/filing/inputs";
+import { CorrectionSuspended } from "@/components/filing/posture";
 import { useTranslations } from "next-intl";
 
 /* ───────────────────────────── Pacing ───────────────────────────── */
@@ -107,6 +109,8 @@ function WhyFlagged({ defect }: { defect: Defect }) {
 
 /* ───────────────────────── The fix ───────────────────────── */
 
+const NO_ADDRESS: Address = { line1: "", city: "", district: "", state: "", pin: "" };
+
 /** The control the field itself uses, so a date is picked and an amount is in rupees. */
 function OwnValue({
   defect,
@@ -122,6 +126,23 @@ function OwnValue({
   const id = `own-${defect.n}`;
   const kind = targetControlKind(defect.target);
   const mark = focusTarget ? "" : undefined;
+  if (kind === "address") {
+    /* The form's own address block (line, PIN with its district/state lookup, city, state),
+       outside the correction posture that would otherwise hide it as an unflagged field. The
+       whole address is the one value: it is written back as a string (`encodeAddress`). */
+    return (
+      <Field className="gap-3">
+        <FieldTitle className="text-body-compact">{defect.target.label}</FieldTitle>
+        <CorrectionSuspended>
+          <AddressFields
+            value={decodeAddress(value) ?? NO_ADDRESS}
+            onChange={(next) => onChange(encodeAddress(next))}
+            idPrefix={id}
+          />
+        </CorrectionSuspended>
+      </Field>
+    );
+  }
   return (
     <Field className="gap-2">
       {/* Labelled with the field's own name. "Your value" named nothing — this is the

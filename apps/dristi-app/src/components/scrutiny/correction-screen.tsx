@@ -53,6 +53,7 @@ import { cn } from "@/lib/utils";
 import { useFiling } from "@/lib/filing/store";
 import { intakeSlot, readTarget, writeTarget } from "@/lib/filing/targets";
 import type { FilingDraft, StepId, StoredFileRef } from "@/lib/filing/types";
+import type { DraftUpdate } from "@/lib/filing/use-case-documents";
 import type { Ctx } from "@/lib/tasks/transitions";
 import { refile, resolveDefect } from "@/lib/tasks/transitions";
 import { useProfile } from "@/lib/filing/profile";
@@ -196,8 +197,11 @@ export type CorrectionChange = { n: number; resolution: Resolution | undefined }
  * store as before — so this prop is the only thing that switches the write path.
  */
 export type CorrectionBackend = {
-  /** Persist the committed changes: edits saved to the case, keeps explained. */
-  commit(changes: CorrectionChange[], draft: FilingDraft): Promise<void>;
+  /**
+   * Persist the committed changes: edits saved to the case, keeps explained. `update` lets it
+   * record on the draft what the case now holds (a party written whole).
+   */
+  commit(changes: CorrectionChange[], draft: FilingDraft, update: DraftUpdate): Promise<void>;
   /** Submit the corrections; the case goes on to be signed again. */
   submit(): Promise<void>;
 };
@@ -347,13 +351,13 @@ export function CorrectionScreen({
     // Against the backend: edits are saved to the case and keeps explained; the case
     // resolves the flags itself. In the sandbox: record the resolutions on the task.
     if (backend) {
-      void backend.commit(pending, draft);
+      void backend.commit(pending, draft, update);
       return;
     }
     void act(task.id, (t, c: Ctx) =>
       pending.reduce((acc, ch) => resolveDefect(acc, c, ch.n, ch.resolution), t),
     );
-  }, [act, pending, task.id, backend, draft]);
+  }, [act, pending, task.id, backend, draft, update]);
 
   /* So a timer and a blur handler both reach the latest one without re-subscribing. */
   const commitRef = React.useRef(commit);
@@ -610,7 +614,9 @@ export function CorrectionScreen({
           d.target.kind === "field" &&
           d.target.step === s &&
           (d.target.instance ?? 0) === instance &&
-          d.target.field === field,
+          // A defect on a structured field (the address, `res`) covers each of its parts
+          // (`res.line1`, `res.city` …), which is how the form names them.
+          (d.target.field === field || field.startsWith(`${d.target.field}.`)),
       ) ?? null,
     defectForSlot: (s, slotKey) =>
       defects.find(

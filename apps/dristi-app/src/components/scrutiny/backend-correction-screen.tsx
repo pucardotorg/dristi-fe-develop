@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { isNotIntegratedError } from "@/lib/data/source";
 import { notify } from "@/components/feedback";
 import { buildCorrectionDefects } from "@/lib/filing/correction-draft";
+import { parseFieldRef } from "@/lib/filing/correction-targets";
 import { saveCorrectionField } from "@/lib/filing/correction-save";
 import { getCaseFilingRepository } from "@/lib/filing/data";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
@@ -63,8 +64,11 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
    * the case changes.
    */
   const committedRef = React.useRef(new Map<number, string>());
+  /** The reason sent with each flag the filer kept as filed, by defect number (see `commit`). */
+  const keptRef = React.useRef(new Map<number, string>());
   React.useEffect(() => {
     committedRef.current = new Map();
+    keptRef.current = new Map();
   }, [caseId]);
 
   /**
@@ -124,31 +128,83 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
     const repo = getCaseFilingRepository();
     const { byN } = loaded;
     const committed = committedRef.current;
+    const kept = keptRef.current;
+    const failed = (error: unknown) =>
+      // Show the backend's own reason (a validation or scope error the filer can fix, or a
+      // reachability message), not a blanket "couldn't save".
+      notify.error(t("returnedCorrection_couldNotSaveTheCorrection"), {
+        description: caseFilingErrorMessage(error),
+      });
+    const signatureOf = (r: { how: string; value?: string; reason?: string }) =>
+      `${r.how}:${r.value ?? ""}:${r.reason ?? ""}`;
+
     return {
-      async commit(changes, draft) {
+      async commit(changes, draft, update) {
+        // Which complainants this commit wrote, and the draft as the case now holds it, so a
+        // second edit to the same party in this pass compares against the first's body.
+        const written = new Set<number>();
+        let working = draft;
+
+        // Edits first. A party is written whole, and that write answers *every* open flag on
+        // the party as corrected — a kept one too, since an explained flag still counts as
+        // open to it — so a keep must come after, never before.
         for (const change of changes) {
           const flag = byN.get(change.n);
           const resolution = change.resolution;
-          // No backend flag (a form-only target) or a reverted change: nothing to persist.
-          if (!flag || !resolution) continue;
-          const signature = `${resolution.how}:${resolution.value ?? ""}:${resolution.reason ?? ""}`;
+          if (!flag || resolution?.how !== "edited") continue;
+          const signature = signatureOf(resolution);
           if (committed.get(change.n) === signature) continue;
           try {
-            if (resolution.how === "kept") {
-              await repo.explainFlag(caseId, flag.id, resolution.reason ?? "");
-            } else if (resolution.how === "edited") {
-              await saveCorrectionField(repo, caseId, flag.ref, draft);
-            } else {
-              // "replaced": document re-uploads are not wired into this retrofit yet.
-              continue;
-            }
+            await saveCorrectionField(repo, caseId, flag.ref, working, (instance, savedBody) => {
+              written.add(instance);
+              working = {
+                ...working,
+                complainants: working.complainants.map((c, i) =>
+                  i === instance ? { ...c, savedBodies: [savedBody] } : c,
+                ),
+              };
+              update((d) => {
+                const complainant = d.complainants[instance];
+                if (complainant) complainant.savedBodies = [savedBody];
+              });
+            });
             committed.set(change.n, signature);
           } catch (error) {
-            // Show the backend's own reason (a validation or scope error the filer can fix,
-            // or a reachability message), not a blanket "couldn't save".
-            notify.error(t("returnedCorrection_couldNotSaveTheCorrection"), {
-              description: caseFilingErrorMessage(error),
-            });
+            failed(error);
+          }
+        }
+
+        // Then the keeps. A change with no backend flag (a form-only target) or none at all
+        // (reverted) has nothing to persist; a replaced document is not wired here yet.
+        const explained = new Set<number>();
+        for (const change of changes) {
+          const flag = byN.get(change.n);
+          const resolution = change.resolution;
+          if (!flag || resolution?.how !== "kept") continue;
+          const signature = signatureOf(resolution);
+          if (committed.get(change.n) === signature) continue;
+          try {
+            await repo.explainFlag(caseId, flag.id, resolution.reason ?? "");
+            committed.set(change.n, signature);
+            kept.set(change.n, resolution.reason ?? "");
+            explained.add(change.n);
+          } catch (error) {
+            failed(error);
+          }
+        }
+
+        // A party written above has just answered the flags the filer kept earlier on it as
+        // corrected; send each explanation again so it stands.
+        for (const [n, reason] of kept) {
+          if (explained.has(n)) continue;
+          const flag = byN.get(n);
+          const parsed = flag ? parseFieldRef(flag.ref) : null;
+          if (!flag || !parsed?.fieldId.startsWith("LIT") || !written.has(parsed.instance))
+            continue;
+          try {
+            await repo.explainFlag(caseId, flag.id, reason);
+          } catch (error) {
+            failed(error);
           }
         }
       },

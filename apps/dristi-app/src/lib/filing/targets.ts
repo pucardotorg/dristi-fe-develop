@@ -20,7 +20,7 @@
  */
 
 import type { DefectTarget } from "@/lib/tasks/types";
-import type { FilingDraft, StepId } from "./types";
+import type { Address, FilingDraft, StepId } from "./types";
 
 type Row = Record<string, unknown>;
 
@@ -46,7 +46,7 @@ export const TARGETABLE_FIELDS = {
     "returnDate",
     "returnReason",
   ],
-  complainant: ["name", "age", "email"],
+  complainant: ["name", "age", "email", "res"],
   "demand-notice": [
     "natureDebt",
     "natureDebtOther",
@@ -121,6 +121,10 @@ export function readTarget(draft: FilingDraft, target: DefectTarget): string | u
   const row = rowFor(draft, target);
   if (!row) return undefined;
   const value = row[target.field];
+  if (ADDRESS_FIELDS.has(target.field)) {
+    const address = toAddress(value);
+    return address ? encodeAddress(address) : undefined;
+  }
   return typeof value === "string" ? value : undefined;
 }
 
@@ -130,6 +134,14 @@ export function readTarget(draft: FilingDraft, target: DefectTarget): string | u
  * number, which is exactly the comparison a defect exists to make easy.
  */
 const AMOUNT_FIELDS = new Set(["amount", "claimAmount"]);
+
+/**
+ * Fields whose value is an `Address` (line, city, district, state, PIN), not a string. A
+ * defect's value is one string, compared with what scrutiny saw to tell whether the filer
+ * changed it, so an address travels as a canonical string (`encodeAddress`) and is parsed back
+ * on write — the whole resolution model stays as it is for every other field.
+ */
+const ADDRESS_FIELDS = new Set(["res"]);
 const DATE_FIELDS = new Set([
   "dateOnCheque",
   "presentDate",
@@ -144,13 +156,55 @@ const DATE_FIELDS = new Set([
  * same kind the flagged field uses, so a corrected date is picked and a corrected amount
  * is typed in rupees rather than both being loose text.
  */
-export type TargetControlKind = "amount" | "date" | "text";
+export type TargetControlKind = "amount" | "date" | "address" | "text";
 
 export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (target.kind !== "field") return "text";
+  if (ADDRESS_FIELDS.has(target.field)) return "address";
   if (AMOUNT_FIELDS.has(target.field)) return "amount";
   if (DATE_FIELDS.has(target.field)) return "date";
   return "text";
+}
+
+function textOf(raw: object, key: string): string {
+  const value: unknown = key in raw ? Reflect.get(raw, key) : "";
+  return typeof value === "string" ? value : "";
+}
+
+/** An `Address` from any object carrying its five parts, or `null` when it is not one. */
+function toAddress(raw: unknown): Address | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  return {
+    line1: textOf(raw, "line1"),
+    city: textOf(raw, "city"),
+    district: textOf(raw, "district"),
+    state: textOf(raw, "state"),
+    pin: textOf(raw, "pin"),
+  };
+}
+
+/**
+ * An address as the one string a defect compares. The key order is fixed and nothing is
+ * trimmed — it is rewritten on every keystroke, and trimming would swallow a space typed
+ * between two words.
+ */
+export function encodeAddress(address: Address): string {
+  return JSON.stringify({
+    line1: address.line1,
+    city: address.city,
+    district: address.district,
+    state: address.state,
+    pin: address.pin,
+  });
+}
+
+/** The address an `encodeAddress` string holds, or `null` if it holds none. */
+export function decodeAddress(value: string): Address | null {
+  try {
+    return toAddress(JSON.parse(value));
+  } catch {
+    return null;
+  }
 }
 
 /** Write a corrected value at this target. */
@@ -158,6 +212,11 @@ export function writeTarget(draft: FilingDraft, target: DefectTarget, value: str
   if (target.kind !== "field") return;
   const row = rowFor(draft, target);
   if (!row) return;
+  if (ADDRESS_FIELDS.has(target.field)) {
+    const address = decodeAddress(value);
+    if (address) row[target.field] = address;
+    return;
+  }
   row[target.field] = value;
   // A corrected IFSC retires whatever the last registry lookup filled from it.
   if (target.step === "cheque" && target.field === "ifsc") row.ifscFetched = false;

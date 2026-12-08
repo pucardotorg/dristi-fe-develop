@@ -24,6 +24,7 @@ import type { TargetableStep } from "./targets";
  */
 const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
   "LIT-5": { step: "complainant", field: "age" },
+  "LIT-9": { step: "complainant", field: "res" },
   "CHQ-1": { step: "cheque", field: "dateOnCheque" },
   "CHQ-3": { step: "cheque", field: "amount" },
   "CHQ-8": { step: "cheque", field: "presentDate" },

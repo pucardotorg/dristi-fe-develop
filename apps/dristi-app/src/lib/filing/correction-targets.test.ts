@@ -36,6 +36,8 @@ describe("fieldTargetForRef", () => {
     assert.equal(ldnDelivery?.kind === "field" && ldnDelivery.field, "deliveryDate");
     const age = fieldTargetForRef("LIT-5[0]", "Age", "Complainant 1");
     assert.equal(age?.kind === "field" && age.field, "age");
+    const address = fieldTargetForRef("LIT-9[0]", "Residential address", "Complainant 1");
+    assert.equal(address?.kind === "field" && address.field, "res");
   });
 
   it("is null for the derived dates and for fields the form has no control for", () => {

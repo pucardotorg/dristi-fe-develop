@@ -13,8 +13,8 @@ import { TriangleAlertIcon } from "lucide-react";
 
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 
-import { blankComplainant } from "@/lib/filing/blank";
-import { ENTITY_TYPES, GENDER_OPTIONS } from "@/lib/filing/options";
+import { newComplainant } from "@/lib/filing/blank";
+import { GENDER_OPTIONS, INSTITUTION_TYPES } from "@/lib/filing/options";
 import {
   advocateMobileClashes,
   firstComplainantClash,
@@ -243,7 +243,7 @@ export function ComplainantSection() {
 
   const addComplainant = () => {
     update((d) => {
-      d.complainants.push(blankComplainant());
+      d.complainants.push(newComplainant(d.caseType));
     });
     setActiveIndex(complainants.length);
   };
@@ -549,7 +549,7 @@ export function ComplainantSection() {
                     <OptionSelect
                       value={c.entType}
                       onValueChange={(v) => set("entType", v)}
-                      options={ENTITY_TYPES}
+                      options={INSTITUTION_TYPES}
                       placeholder={t("complainantSection_selectType")}
                     />
                   </FormField>

@@ -1,14 +1,13 @@
 import { affidavitBody, htmlToParagraphs } from "@/components/filing/sections/preview/derive";
 import { addressToString, plural, rupees, toDisplayDate, toLongDate } from "@/lib/filing/format";
 import {
-  ACCUSED_ENTITY_TYPES,
-  ENTITY_TYPES,
   GENDER_OPTIONS,
   MODE_OF_SERVICE,
   NON_DELIVERY_REASONS,
   PAPER_FALLBACK_REASONS,
   PAYMENT_STATUS,
   RETURN_REASONS,
+  institutionTypeLabel,
   type Option,
 } from "@/lib/filing/options";
 import {
@@ -352,7 +351,7 @@ function complainantGroups(draft: FilingDraft): FieldGroupDef[] {
         {
           id: `${p}-ent-type`,
           label: "Type of entity",
-          value: shown(c.entType && optionLabel(ENTITY_TYPES, c.entType)),
+          value: shown(c.entType && institutionTypeLabel(c.entType)),
         },
         { id: `${p}-ent-name`, label: "Entity name", value: shown(c.entName) },
         {
@@ -457,7 +456,7 @@ function accusedGroups(draft: FilingDraft): FieldGroupDef[] {
       fields.push({
         id: `${p}-ent-type`,
         label: "Type of entity",
-        value: shown(a.entType && optionLabel(ACCUSED_ENTITY_TYPES, a.entType)),
+        value: shown(a.entType && institutionTypeLabel(a.entType)),
       });
     }
     fields.push({

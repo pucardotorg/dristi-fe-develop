@@ -117,9 +117,23 @@ export function blankComplainant(): Complainant {
 }
 
 /** A litigant filing is the first complainant, so it starts with their account's name and contact. */
-function firstComplainant(profile?: UserProfile | null): Complainant {
+/**
+ * A complainant added to a draft: a PSS Act case starts each one as an institution, a
+ * Section 138 case as an individual (`LIT-2`).
+ */
+export function newComplainant(caseType?: FilingDraft["caseType"]): Complainant {
   const c = blankComplainant();
-  if (profile?.role !== "LITIGANT") return c;
+  if (caseType === "pss25") c.type = "institution";
+  return c;
+}
+
+function firstComplainant(
+  profile?: UserProfile | null,
+  caseType?: FilingDraft["caseType"],
+): Complainant {
+  // A litigant filing for themselves is still an individual Complainant 1 (`FIL-04`).
+  if (profile?.role !== "LITIGANT") return newComplainant(caseType);
+  const c = blankComplainant();
   c.name = profile.name;
   c.mobile = profile.mobile;
   c.email = profile.email;
@@ -365,7 +379,7 @@ export function syncIntakeCounts(draft: FilingDraft): void {
     draft.intake.parties,
     draft.complainants,
     (n) => intakePartyGroup(n, draft.caseType),
-    blankComplainant,
+    () => newComplainant(draft.caseType),
   );
 }
 
@@ -884,7 +898,7 @@ export function createBlankDraft(
       parties: [intakePartyGroup(1, caseType)],
       supporting: intakeSupportingFor(caseType),
     },
-    complainants: [firstComplainant(profile)],
+    complainants: [firstComplainant(profile, caseType)],
     advocates: [blankAdvocate(profile)],
     accused: [blankAccused()],
     cheques: [blankCheque()],

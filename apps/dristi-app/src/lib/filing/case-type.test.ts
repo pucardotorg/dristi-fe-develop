@@ -39,7 +39,8 @@ describe("the breadcrumb's name for a draft", () => {
 
   it("switches to the parties once they are typed", () => {
     const draft = createBlankDraft("d1", null, "pss25");
-    draft.complainants[0].name = "Asha Finance";
+    // A PSS Act complainant starts as an institution (`LIT-2`), named by its entity name.
+    draft.complainants[0].entName = "Asha Finance";
     draft.accused[0].name = "Ravi Patel";
     assert.equal(draftBreadcrumbLabel(draft), "Asha Finance vs Ravi Patel");
   });

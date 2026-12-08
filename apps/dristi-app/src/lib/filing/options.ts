@@ -162,8 +162,38 @@ export const ACCUSED_ENTITY_TYPES: Option[] = [
 ];
 
 /**
- * The backend's code for each entity type in `ENTITY_TYPES` and `ACCUSED_ENTITY_TYPES`
- * (dristi-be `parties.models.EntityType`). A new option needs a code here too.
+ * Type of institution on the e-filing form, for a complainant and an accused alike
+ * (`LIT-17`, `ACC-4`), in the PRD's order. Values the older lists share keep their value,
+ * so a saved draft keeps its answer. Bulk filing and applications still use the lists
+ * above until they move to this one.
+ */
+export const INSTITUTION_TYPES: Option[] = [
+  { value: "one-person-company", label: "One-person company" },
+  { value: "unlimited-company", label: "Unlimited company" },
+  { value: "public-limited", label: "Public limited company" },
+  { value: "private-limited", label: "Private limited company" },
+  { value: "llp", label: "Limited liability partnership" },
+  { value: "proprietorship", label: "Sole proprietorship" },
+  { value: "huf", label: "Hindu Undivided Family (HUF)" },
+  { value: "partnership", label: "Partnership" },
+  { value: "psu", label: "Public Sector Undertaking (PSU)" },
+  { value: "ngo", label: "NGO" },
+  { value: "cooperative-society", label: "Cooperative societies" },
+  { value: "bank", label: "Bank" },
+  { value: "nbfc", label: "NBFC" },
+];
+
+/** An institution type's label from any of the lists, for a value saved from an older one. */
+export function institutionTypeLabel(value: string): string {
+  const all = [...INSTITUTION_TYPES, ...ENTITY_TYPES, ...ACCUSED_ENTITY_TYPES];
+  return all.find((o) => o.value === value)?.label ?? "";
+}
+
+/**
+ * The backend's code for each entity type in `ENTITY_TYPES`, `ACCUSED_ENTITY_TYPES` and
+ * `INSTITUTION_TYPES` (dristi-be `parties.models.EntityType`). A new option needs a code
+ * here too. The codes from `ONE_PERSON_COMPANY` on are proposed: the backend's enum does
+ * not have them yet, so it refuses them until engineering adds them.
  */
 export const ENTITY_TYPE_CODES: Record<string, string> = {
   proprietorship: "PROPRIETORSHIP",
@@ -173,6 +203,14 @@ export const ENTITY_TYPE_CODES: Record<string, string> = {
   "society-trust": "SOCIETY_TRUST",
   llp: "LLP",
   other: "OTHER_ENTITY",
+  "one-person-company": "ONE_PERSON_COMPANY",
+  "unlimited-company": "UNLIMITED_COMPANY",
+  huf: "HINDU_UNDIVIDED_FAMILY",
+  psu: "PUBLIC_SECTOR_UNDERTAKING",
+  ngo: "NGO",
+  "cooperative-society": "COOPERATIVE_SOCIETY",
+  bank: "BANK",
+  nbfc: "NBFC",
 };
 
 /* ───────────────────────────── Cheque & return memo ────────────────── */
@@ -202,13 +240,15 @@ export const MANDATE_TYPES: Option[] = [
   { value: "standing-instruction", label: "Standing instruction" },
 ];
 
-/**
- * `DBT-5`. Interim list: the brief names only the two reasons Section 25 squarely covers;
- * the full return-reason list is still to be supplied (open question Q-5).
- */
+/** `DBT-5`, in the PRD's order; the reasons after the first two are NPCI's NACH return reasons. */
 export const DEBIT_RETURN_REASONS: Option[] = [
   { value: "balance-insufficient", label: "Balance insufficient" },
   { value: "exceeds-arrangement", label: "Exceeds arrangement" },
+  { value: "account-closed", label: "Account closed, inoperative, dormant, blocked or frozen" },
+  { value: "no-such-account", label: "No such account" },
+  { value: "payment-stopped", label: "Payment stopped (by the accused or by court order)" },
+  { value: "mandate-cancelled", label: "Mandate cancelled or expired" },
+  { value: "holder-deceased", label: "Account holder deceased" },
   { value: "other", label: "Other" },
 ];
 

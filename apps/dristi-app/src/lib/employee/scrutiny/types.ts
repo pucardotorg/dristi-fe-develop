@@ -193,6 +193,17 @@ export interface FlagDraft {
   documentIssue: FlagDocumentIssue | null;
 }
 
+/**
+ * Raise again a flag the previous round sent back
+ * (`POST /scrutiny/{id}/flags/{flagId}/raise-again/`). It becomes a draft on this round,
+ * on the same target. An omitted note or reason keeps the one sent back.
+ */
+export interface FlagRaiseAgain {
+  note?: string;
+  /** A structured reason — only for a document flag. */
+  reason?: string | null;
+}
+
 /** A change to a draft flag's note or reason (`PATCH /scrutiny/{id}/flags/{flagId}`). */
 export interface FlagEdit {
   note?: string;
@@ -287,6 +298,12 @@ export interface ReturnedItem {
   reason?: string;
   /** "9 Jun 2026" — when the advocate answered it. */
   answered: string;
+  /**
+   * The backend flag that sent it back, so "Raise again" names it
+   * (`POST /scrutiny/{id}/flags/{flagId}/raise-again/`). Absent in the sandbox, whose
+   * returned rounds are fixtures; a raise again there is drafted as a new flag.
+   */
+  flagId?: string;
 }
 
 /**

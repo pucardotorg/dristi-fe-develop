@@ -24,9 +24,12 @@ const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
   "JUR-10": { step: "jurisdiction", field: "filingDate" },
 };
 
-/** The field id and 0-based ordinal of a ref like `CHQ-1[0]`, or `null` if it is not one. */
+/**
+ * The field id and 0-based ordinal of a ref like `CHQ-1[0]`, or `null` if it is not one. A
+ * PRD field id may end in a letter (`LIT-18a[0]`, a party's CIN or PAN).
+ */
 export function parseFieldRef(ref: string): { fieldId: string; instance: number } | null {
-  const match = /^([A-Z]+-\d+)(?:\[(\d+)\])?$/.exec(ref);
+  const match = /^([A-Z]+-\d+[a-z]?)(?:\[(\d+)\])?$/.exec(ref);
   if (!match) return null;
   return { fieldId: match[1] ?? "", instance: match[2] !== undefined ? Number(match[2]) : 0 };
 }

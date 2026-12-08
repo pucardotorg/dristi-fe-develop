@@ -17,6 +17,7 @@ import type {
   Filing,
   FlagDraft,
   FlagEdit,
+  FlagRaiseAgain,
   QueueOwner,
   SavedFlagMap,
   ScrutinyCase,
@@ -79,6 +80,19 @@ export interface ScrutinyRepository {
    * merges the whole map so its flag count matches what a send-back would raise.
    */
   draftFlag(caseId: string, input: FlagDraft): Promise<SavedFlagMap>;
+
+  /**
+   * Raise again an item the previous round sent back
+   * (`POST /scrutiny/{case_id}/flags/{flagId}/raise-again/`), where `flagId` is the
+   * returned item's flag (`ReturnedItem.flagId`). It becomes a draft on this round, edited
+   * and withdrawn like any other. An item the officer leaves alone needs no call: every
+   * answered flag not raised again is resolved when the officer sends back, forwards or
+   * registers (spec 0024 §4.5).
+   *
+   * Returns every flag it created, keyed by screen id, as `draftFlag` does: a date raised
+   * again also marks its downstream dates again.
+   */
+  raiseAgain(caseId: string, flagId: string, input: FlagRaiseAgain): Promise<SavedFlagMap>;
 
   /** Change a draft flag's note or reason (`PATCH /scrutiny/{case_id}/flags/{flagId}`). */
   editFlag(caseId: string, flagId: string, input: FlagEdit): Promise<void>;

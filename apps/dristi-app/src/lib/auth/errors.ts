@@ -36,6 +36,12 @@ export type AuthErrorCode =
   | "invalid-details"
   /** This build cannot complete that request yet (e.g. a role not integrated). */
   | "not-supported"
+  /** Court sign-in with an account that is not an employee's: only an employee account
+   *  holds court access (dristi-be spec 0042). The session is ended. */
+  | "not-employee"
+  /** Citizen sign-in with an employee account, which has no citizen home: it signs in at
+   *  the court sign-in instead (spec 0042). The session is ended. */
+  | "employee-account"
   /** The server could not be reached, timed out, or failed. Worth retrying. */
   | "unavailable";
 

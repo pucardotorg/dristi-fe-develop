@@ -87,6 +87,16 @@ export type ReturnedFiling = {
 /** What a scrutiny send-back flagged, as the filing side corrects it. */
 export type CorrectionDefectKind = "field" | "document" | "section" | "oath";
 
+/**
+ * How the filer answered a flag (spec 0024 §5.2): changed the value (`corrected`),
+ * re-uploaded the document (`reuploaded`), chose to record a flagged oath again at signing
+ * (`will-rerecord`), or kept it as filed with a note (`explained`).
+ */
+export type CorrectionAnswerKind = "corrected" | "reuploaded" | "will-rerecord" | "explained";
+
+/** The answers a filer gives directly, without changing the filing. */
+export type CorrectionDirectAnswer = "explained" | "will-rerecord";
+
 /** One flagged item the officer sent back. */
 export type CorrectionDefect = {
   /** The flag id (backend) or a stable id (sandbox). */
@@ -105,8 +115,23 @@ export type CorrectionDefect = {
   reason: string | null;
   /** The officer's note — the whole instruction. */
   note: string;
-  /** The filer's answer so far — the explanation they gave — or `null` while unanswered. */
+  /** The explanation the filer gave to keep it as filed, or `null` when it is not kept. */
   answer: string | null;
+  /**
+   * Whether the flag counts as answered for resubmitting. The backend decides this from the
+   * latest answer: changing a value back to what was flagged, or putting the flagged
+   * document back, unanswers it. A date the chain marked is answered with its source.
+   */
+  answered: boolean;
+  /** How it was answered, while it is answered; `null` otherwise. */
+  answerKind: CorrectionAnswerKind | null;
+  /**
+   * The answers the filer may give without changing the filing: every item may be kept as
+   * filed (`explained`); a flagged oath may also be recorded again at signing.
+   */
+  directAnswers: CorrectionDirectAnswer[];
+  /** The flag id of the date that marked this one (the date chain), or `null`. */
+  autoMarkedBy: string | null;
 };
 
 /** Where a submitted correction left the case. */
@@ -156,9 +181,16 @@ export interface CaseFilingRepository {
   explainFlag(caseId: string, flagId: string, note: string): Promise<void>;
 
   /**
+   * Answer a flagged oath by having its complainant record it again at signing
+   * (`POST /cases/{id}/corrections/{flagId}/rerecord/`). Only an oath flag takes it. It and
+   * `explainFlag` replace each other; the latest stands.
+   */
+  rerecordOath(caseId: string, flagId: string): Promise<void>;
+
+  /**
    * Submit the answered corrections (`POST /cases/{id}/corrections/submit/`): the case goes
-   * on to be signed again. Needs at least one answered item, or it is refused. Returns where
-   * the case went.
+   * on to be signed again. After a scrutiny send-back every flag must be answered, or it is
+   * refused with `UnansweredFlagsError` naming the ones left. Returns where the case went.
    */
   submitCorrections(caseId: string): Promise<CorrectionsSubmitResult>;
 

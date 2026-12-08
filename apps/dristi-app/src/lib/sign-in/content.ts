@@ -131,6 +131,10 @@ export const form = {
   /* After a code was accepted but sign-in still failed: the code is spent. */
   codeUsed: t("signIn_signInDidntFinishAndThat"),
 
+  /* A court employee's account, which signs in at the court sign-in (spec 0042). */
+  employeeAccount: t("signIn_thisIsACourtStaffAccount"),
+  goToCourtSignIn: t("signIn_goToCourtSignIn"),
+
   submitPassword: t("signIn_signIn"),
   submitOtp: t("signIn_sendOneTimeCode"),
 

@@ -168,7 +168,7 @@ test("http: maps the detail payload to a ScrutinyCase, no scan content on a back
   assert.equal(result.filing.no, "F/2026/009");
   assert.equal(result.party.complainant, "Asha R");
   assert.equal(result.party.accused, "Biju B");
-  // The 9 backend sections fold into the tabs: LIT → Parties; CHQ + JUR → Case details;
+  // The backend sections fold into the tabs: LIT → Parties; CHQ + JUR → Case details;
   // and the bundle builds Evidence › Documents (the backend sends no DCM field section).
   assert.deepEqual(
     result.sections.map((section) => section.title),
@@ -202,6 +202,149 @@ test("http: maps the detail payload to a ScrutinyCase, no scan content on a back
   assert.equal(result.bundle[0].src, undefined);
   assert.deepEqual(result.checks, ["Cheque amount matches the claim"]);
   assert.equal(result.historyRound, 2);
+});
+
+test("http: party, prayer and affidavit fields read as text, under their tabs", async () => {
+  const { client } = fakeClient({
+    case: { id: "c-7", parties: "Asha R v. Biju B" },
+    sections: [
+      {
+        id: "LIT",
+        title: "Litigant",
+        groups: [
+          {
+            title: "Complainant 1",
+            fields: [
+              { ref: "LIT-1[0]", label: "Party-in-person?", value: false },
+              { ref: "LIT-2[0]", label: "Complainant type", value: "INSTITUTION" },
+              { ref: "LIT-18a[0]", label: "CIN or PAN", value: "ABCDE1234F" },
+              {
+                ref: "LIT-21[0]",
+                label: "Institution address",
+                value: {
+                  line1: "12 MG Road",
+                  city: "Kochi",
+                  district: "",
+                  state: "Kerala",
+                  pincode: "682001",
+                  police_station: "Central",
+                },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        id: "ACC",
+        title: "Accused",
+        groups: [
+          {
+            title: "Accused 1",
+            fields: [
+              {
+                ref: "ACC-8[0]",
+                label: "Addresses",
+                value: [
+                  { line1: "1 Beach Rd", city: "Kollam" },
+                  { line1: "2 Hill St", city: "Kollam" },
+                ],
+              },
+              { ref: "ACC-3[0]", label: "Age", value: null },
+            ],
+          },
+        ],
+      },
+      {
+        id: "ADV",
+        title: "Advocate",
+        groups: [
+          {
+            title: "Advocate 1",
+            fields: [{ ref: "ADV-2[0]", label: "Advocate for", value: ["Asha R", "Ravi K"] }],
+          },
+        ],
+      },
+      {
+        id: "PRY",
+        title: "Prayer",
+        groups: [
+          {
+            title: "Prayer",
+            fields: [{ ref: "PRY-3", label: "Final relief", value: "Convict the accused." }],
+          },
+        ],
+      },
+      {
+        id: "AFF",
+        title: "Affidavit",
+        groups: [
+          {
+            title: "Affidavit",
+            fields: [{ ref: "PRY-4", label: "Affidavit", value: "I, Asha R, state…" }],
+          },
+        ],
+      },
+    ],
+    bundle: [],
+  });
+
+  const result = await new HttpScrutinyRepository(client).getCaseDetail("c-7");
+  assert.ok(result);
+  // The affidavit has a section of its own now, so its tab appears.
+  assert.deepEqual(
+    result.sections.map((section) => section.title),
+    ["Parties", "Case details", "Affidavit"],
+  );
+  // Each party is its own group under Parties.
+  const parties = result.sections.find((section) => section.id === "party");
+  assert.deepEqual(
+    parties?.groups.map((group) => group.title),
+    ["Complainant 1", "Accused 1", "Advocate 1"],
+  );
+  const value = (ref: string) => result.fieldById[ref]?.value;
+  assert.equal(value("LIT-1[0]"), "No");
+  assert.equal(value("LIT-2[0]"), "Institution");
+  assert.equal(value("LIT-21[0]"), "12 MG Road, Kochi, Kerala, 682001");
+  assert.equal(value("ACC-8[0]"), "1 Beach Rd, Kollam; 2 Hill St, Kollam");
+  assert.equal(value("ACC-3[0]"), "");
+  assert.equal(value("ADV-2[0]"), "Asha R; Ravi K");
+  // A CIN or PAN reads as an identifier; prayer and affidavit text as prose.
+  assert.equal(result.fieldById["LIT-18a[0]"]?.ident, true);
+  assert.equal(result.fieldById["PRY-3"]?.long, true);
+  assert.equal(result.fieldById["PRY-4"]?.long, true);
+  assert.equal(result.fieldById["PRY-4"]?.sectionId, "aff");
+});
+
+test("http: a generated bundle document is readable but has no Documents row", async () => {
+  const { client } = fakeClient({
+    case: { id: "c-8", parties: "A v. B" },
+    sections: [],
+    bundle: [
+      { no: 1, kind: "GENERATED", name: "Complaint", document_id: null, page: 1 },
+      { no: 2, kind: "GENERATED", name: "Affidavit", document_id: null, page: 4 },
+      { no: 3, kind: "SCAN", name: "Cheque", document_id: DOC_ID, page: null, poor_scan: false },
+    ],
+  });
+
+  const result = await new HttpScrutinyRepository(client).getCaseDetail("c-8");
+  assert.ok(result);
+  // Generated documents are keyed by their bundle number: unique, and never a key of the
+  // hand-authored showcase pages.
+  assert.deepEqual(
+    result.bundle.map((doc) => [doc.id, doc.kind]),
+    [
+      ["generated-1", "generated"],
+      ["generated-2", "generated"],
+      [DOC_ID, "scan"],
+    ],
+  );
+  // Only the upload gets a row: a generated document cannot be flagged (E09013).
+  const evidence = result.sections.find((section) => section.id === "evid");
+  assert.deepEqual(
+    evidence?.groups[0].fields.map((field) => field.docrow),
+    [DOC_ID],
+  );
+  assert.deepEqual(Object.keys(result.docRow), [DOC_ID]);
 });
 
 test("http: a 404 from the detail endpoint is not found, not an error", async () => {
@@ -423,4 +566,169 @@ test("sandbox: a flag persists, its linked document rides along, and send-back n
   await assert.rejects(repo.sendBack("sbx-empty", null));
   // The case with a draft sends back cleanly.
   await repo.sendBack("sbx-a", null);
+});
+
+test("http: a re-scrutiny's previous send-back becomes the returned round", async () => {
+  const NEW_DOC = "33333333-3333-3333-3333-333333333333";
+  const answer = (kind: string, at: string, extra: Record<string, unknown> = {}) => ({
+    kind,
+    note: "",
+    value_after: null,
+    document_id: null,
+    responded_at: at,
+    contested: kind === "EXPLAINED",
+    ...extra,
+  });
+  const { client } = fakeClient({
+    case: { id: "c-r", parties: "A v. B", advocate: "Adv. K. Nair" },
+    round: { number: 2, summary: "2 rounds" },
+    sections: [
+      {
+        id: "CHQ",
+        title: "Cheque",
+        groups: [
+          {
+            title: "Cheque 1",
+            fields: [
+              { ref: "CHQ-1[0]", label: "Date on cheque", value: "2026-05-14" },
+              { ref: "CHQ-3[0]", label: "Amount", value: 50000 },
+              { ref: "CHQ-9[0]", label: "Date of return", value: "2026-05-20" },
+            ],
+          },
+        ],
+      },
+    ],
+    bundle: [{ no: 1, kind: "SCAN", name: "Cheque", document_id: NEW_DOC, poor_scan: false }],
+    flags: {
+      draft: [],
+      raised_last_round: [
+        {
+          id: "p-date",
+          target_type: "FIELD",
+          target_ref: "CHQ-1[0]",
+          note: "Date reads 15 May.",
+          value_at_flag: "2026-05-13",
+          responses: [answer("CORRECTED", "2026-06-09T11:00:00+05:30")],
+          raised_again_flag_id: null,
+        },
+        {
+          id: "p-amt",
+          target_type: "FIELD",
+          target_ref: "CHQ-3[0]",
+          note: "Amount differs.",
+          value_at_flag: 50000,
+          // Explained, then a later answer: the latest stands.
+          responses: [
+            answer("CORRECTED", "2026-06-08T10:00:00+05:30"),
+            answer("EXPLAINED", "2026-06-09T10:00:00+05:30", { note: "Matches the cheque." }),
+          ],
+          raised_again_flag_id: null,
+        },
+        {
+          id: "p-doc",
+          target_type: "DOCUMENT",
+          target_ref: DOC_ID, // the upload that was flagged; since replaced
+          target_label: "Cheque",
+          note: "Blurry.",
+          value_at_flag: null,
+          responses: [answer("REUPLOADED", "2026-06-07T10:00:00+05:30", { document_id: NEW_DOC })],
+          raised_again_flag_id: null,
+        },
+        // A date the chain marked, answered with its source: no answer of its own.
+        {
+          id: "p-chain",
+          target_type: "FIELD",
+          target_ref: "CHQ-9[0]",
+          note: "",
+          auto_marked_by: "p-date",
+          responses: [],
+        },
+        // An oath has no row in the workbench.
+        {
+          id: "p-oath",
+          target_type: "OATH",
+          target_ref: "oath-1",
+          responses: [answer("WILL_RERECORD", "2026-06-09T12:00:00+05:30")],
+        },
+      ],
+    },
+  });
+
+  const result = await new HttpScrutinyRepository(client).getCaseDetail("c-r");
+  assert.ok(result?.returned, "a re-scrutiny carries its returned round");
+  assert.equal(result.returned.round, 2);
+  // Resubmitted on the day of the latest answer, by the case's advocate.
+  assert.equal(result.returned.resubmitted, "9 Jun 2026");
+  assert.equal(result.returned.resubmittedBy, "Adv. K. Nair");
+  assert.deepEqual(result.returned.items, [
+    {
+      fieldId: "CHQ-1[0]",
+      note: "Date reads 15 May.",
+      was: "2026-05-13",
+      answer: "edited",
+      answered: "9 Jun 2026",
+      flagId: "p-date",
+    },
+    {
+      fieldId: "CHQ-3[0]",
+      note: "Amount differs.",
+      was: "50000",
+      answer: "kept",
+      reason: "Matches the cheque.",
+      answered: "9 Jun 2026",
+      flagId: "p-amt",
+    },
+    // The re-uploaded document sits on the upload now on the case.
+    {
+      fieldId: `d-${NEW_DOC}`,
+      note: "Blurry.",
+      was: "Cheque",
+      answer: "replaced",
+      answered: "7 Jun 2026",
+      flagId: "p-doc",
+    },
+  ]);
+});
+
+test("http: a first scrutiny has no returned round", async () => {
+  const { client } = fakeClient({
+    case: { id: "c-f", parties: "A v. B" },
+    sections: [],
+    bundle: [],
+    flags: { draft: [], raised_last_round: [] },
+  });
+  const result = await new HttpScrutinyRepository(client).getCaseDetail("c-f");
+  assert.equal(result?.returned, null);
+});
+
+test("http: raiseAgain posts to the flag's raise-again endpoint and maps what it created", async () => {
+  const created = [
+    {
+      id: "d1",
+      target_type: "FIELD",
+      target_ref: "CHQ-8[0]",
+      note: "Still wrong",
+      reason_code: "",
+    },
+    // A date raised again marks its downstream date again.
+    { id: "d2", target_type: "FIELD", target_ref: "CHQ-9[0]", note: "", reason_code: "" },
+  ];
+  const { client, calls } = recordingClient(created);
+  const saved = await new HttpScrutinyRepository(client).raiseAgain("c1", "prev-1", {
+    note: "Still wrong",
+  });
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].path, "scrutiny/c1/flags/prev-1/raise-again/");
+  assert.deepEqual(calls[0].body, { note: "Still wrong" });
+  assert.deepEqual(Object.keys(saved), ["CHQ-8[0]", "CHQ-9[0]"]);
+  assert.equal(saved["CHQ-8[0]"]?.flagId, "d1");
+});
+
+test("http: raiseAgain on a document sends its reason as the backend code", async () => {
+  const { client, calls } = recordingClient([]);
+  await new HttpScrutinyRepository(client).raiseAgain("c1", "prev-d", {
+    note: "",
+    reason: "Wrong document",
+  });
+  assert.deepEqual(calls[0].body, { note: "", reason_code: "WRONG_DOCUMENT" });
 });

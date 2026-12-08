@@ -8,6 +8,8 @@ describe("parseFieldRef", () => {
     assert.deepEqual(parseFieldRef("CHQ-1[0]"), { fieldId: "CHQ-1", instance: 0 });
     assert.deepEqual(parseFieldRef("CHQ-9[2]"), { fieldId: "CHQ-9", instance: 2 });
     assert.deepEqual(parseFieldRef("JUR-9"), { fieldId: "JUR-9", instance: 0 });
+    // A PRD field id may end in a letter: a party's CIN or PAN.
+    assert.deepEqual(parseFieldRef("LIT-18a[1]"), { fieldId: "LIT-18a", instance: 1 });
     assert.equal(parseFieldRef("not a ref"), null);
   });
 });

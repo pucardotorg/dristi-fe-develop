@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ArrowLeftIcon, ArrowRightIcon, CircleAlertIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 
 import { BrandLockup } from "@/components/brand-lockup";
@@ -75,6 +76,8 @@ import { useTranslations } from "next-intl";
 
 const DIGITS = /\D/g;
 const RESEND_SECONDS = 30;
+/** Where a court employee signs in (`app/employee/login`). */
+const COURT_SIGN_IN = "/employee/login";
 
 /* Each step mounts fresh and slides in the way the person is travelling: forward from
    the right, back from the left. Enter only — an exit animation would need both panels
@@ -234,7 +237,7 @@ export function SignInBlock({
   /* What the backend said, as a copy key: `noMatch` sits on the credential field,
      `unavailable` above the button. Cleared by any change to what is being submitted. */
   const [serverError, setServerError] = React.useState<
-    "noMatch" | "unavailable" | "codeUsed" | null
+    "noMatch" | "unavailable" | "codeUsed" | "employeeAccount" | null
   >(null);
 
   const auth = getAuthService();
@@ -372,6 +375,13 @@ export function SignInBlock({
     } catch (error) {
       if (isAuthError(error) && error.code === "approval-pending") {
         setAwaitingApproval(true);
+        return;
+      }
+      /* A court employee's account has no citizen home; it signs in at the court
+         sign-in (spec 0042). The session it opened has been ended. */
+      if (isAuthError(error) && error.code === "employee-account") {
+        if (method === "otp") resetCode();
+        setServerError("employeeAccount");
         return;
       }
       /* The backend spends a code the moment it accepts it. If anything after that fails,
@@ -778,6 +788,17 @@ export function SignInBlock({
                         <Alert variant="destructive">
                           <CircleAlertIcon aria-hidden />
                           <AlertDescription>{pick(form.unavailable, locale)}</AlertDescription>
+                        </Alert>
+                      ) : null}
+                      {serverError === "employeeAccount" ? (
+                        <Alert variant="destructive">
+                          <CircleAlertIcon aria-hidden />
+                          <AlertDescription>
+                            {pick(form.employeeAccount, locale)}{" "}
+                            <Link href={COURT_SIGN_IN} className="font-medium underline">
+                              {pick(form.goToCourtSignIn, locale)}
+                            </Link>
+                          </AlertDescription>
                         </Alert>
                       ) : null}
 

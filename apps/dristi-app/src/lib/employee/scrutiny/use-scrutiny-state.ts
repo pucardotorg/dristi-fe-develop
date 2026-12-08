@@ -10,6 +10,7 @@ import type {
   Draft,
   FlagDraft,
   FlagEdit,
+  FlagRaiseAgain,
   FlatField,
   FlagMap,
   LinkedDoc,
@@ -252,6 +253,7 @@ export function seedState(caseData: ScrutinyCase): ScrutinyState {
 /** One write the repository must do to make the server match the composed draft. */
 export type FlagWrite =
   | { kind: "create"; input: FlagDraft }
+  | { kind: "raise-again"; flagId: string; input: FlagRaiseAgain }
   | { kind: "edit"; flagId: string; input: FlagEdit }
   | { kind: "withdraw"; flagId: string; id: string };
 
@@ -263,14 +265,23 @@ export interface PriorFlag {
   partnerRowId: string | null;
   /** That linked document flag's id. */
   partnerFlagId: string | undefined;
+  /**
+   * On a re-scrutiny, the previous round's flag that sent this row back
+   * (`ReturnedItem.flagId`). Its first save is then a raise again of that flag, not a new
+   * flag (spec 0024 §4.5).
+   */
+  returnedFlagId?: string;
+  /** The same, for each bundle document sent back last round: document id → flag id. */
+  returnedFlagOfDoc?: Record<string, string>;
 }
 
 /**
  * The minimal set of writes a save needs, by diffing what is saved against the draft. A new
  * item is one `create` (its linked document rides along as the backend's "Save both"); an
  * edit is a note/reason change on the field and, as the officer added, kept or dropped the
- * linked document, a `create`, `edit` or `withdraw` of its flag. Pure, so the orchestration
- * is testable without a server.
+ * linked document, a `create`, `edit` or `withdraw` of its flag. An item the previous round
+ * sent back is raised again instead of created, and so is a linked document that was sent
+ * back too. Pure, so the orchestration is testable without a server.
  */
 export function planFlagWrites(field: FlatField, draft: Draft, prior: PriorFlag): FlagWrite[] {
   const note = draft.text.trim();
@@ -283,6 +294,37 @@ export function planFlagWrites(field: FlatField, draft: Draft, prior: PriorFlag)
       flagId: prior.fieldFlagId,
       input: docrow ? { note, reason: draft.reason } : { note },
     });
+  } else if (prior.returnedFlagId) {
+    ops.push({
+      kind: "raise-again",
+      flagId: prior.returnedFlagId,
+      input: docrow ? { note, reason: draft.reason } : { note },
+    });
+    // A raise again takes no "Save both", so its linked document is its own write: raised
+    // again too when it was sent back last round, else a new document flag.
+    const linked = draft.linked;
+    if (!docrow && linked) {
+      const linkedNote = linked.note.trim();
+      const docFlagId = prior.returnedFlagOfDoc?.[linked.docId];
+      ops.push(
+        docFlagId
+          ? {
+              kind: "raise-again",
+              flagId: docFlagId,
+              input: { note: linkedNote, reason: linked.reason },
+            }
+          : {
+              kind: "create",
+              input: {
+                target: "document",
+                ref: linked.docId,
+                note: linkedNote,
+                reason: linked.reason,
+                documentIssue: null,
+              },
+            },
+      );
+    }
   } else {
     ops.push({
       kind: "create",
@@ -333,6 +375,26 @@ export function planFlagWrites(field: FlatField, draft: Draft, prior: PriorFlag)
   return ops;
 }
 
+/**
+ * The previous round's flag ids behind a re-scrutiny's returned rows: by row id, and by
+ * bundle document for a returned document row. Items without a flag id (the sandbox's
+ * fixtures) are left out, so a save there drafts a new flag as before.
+ */
+export function returnedFlagIds(
+  round: ReturnRound | null,
+  fieldById: Record<string, FlatField>,
+): { byRow: Record<string, string>; byDoc: Record<string, string> } {
+  const byRow: Record<string, string> = {};
+  const byDoc: Record<string, string> = {};
+  for (const item of round?.items ?? []) {
+    if (!item.flagId) continue;
+    byRow[item.fieldId] = item.flagId;
+    const docId = fieldById[item.fieldId]?.docrow;
+    if (docId) byDoc[docId] = item.flagId;
+  }
+  return { byRow, byDoc };
+}
+
 /** A write failure as a token the screens translate: the "not connected yet" case apart. */
 export function errorToken(error: unknown): WriteError {
   return isNotIntegratedError(error) ? "not-connected" : "generic";
@@ -374,6 +436,14 @@ export function useScrutinyState(caseData: ScrutinyCase) {
      once per case so the callbacks below keep a stable identity between renders. */
   const { fieldById, docRow } = caseData;
   const look = React.useMemo<ScrutinyLookups>(() => ({ fieldById, docRow }), [fieldById, docRow]);
+
+  /* On a re-scrutiny, the previous round's flag behind each returned row, so a save there
+     raises it again rather than creating a new flag. Empty on a first scrutiny and in the
+     sandbox, whose returned rounds carry no flag ids. */
+  const returnedFlags = React.useMemo(
+    () => returnedFlagIds(caseData.returned, fieldById),
+    [caseData.returned, fieldById],
+  );
 
   const patch = React.useCallback(
     (next: Partial<ScrutinyState>) => setState((s) => ({ ...s, ...next })),
@@ -474,12 +544,14 @@ export function useScrutinyState(caseData: ScrutinyCase) {
       fieldFlagId: s.flagIds[id],
       partnerRowId,
       partnerFlagId: partnerRowId ? s.flagIds[partnerRowId] : undefined,
+      returnedFlagId: returnedFlags.byRow[id],
+      returnedFlagOfDoc: returnedFlags.byDoc,
     };
     const ops = planFlagWrites(field, draft, prior);
 
     setState((st) => ({ ...st, saving: id, saveError: null }));
     try {
-      if (!started.current && ops.some((op) => op.kind === "create")) {
+      if (!started.current && ops.some((op) => op.kind === "create" || op.kind === "raise-again")) {
         await repo.startScrutiny(caseId);
         started.current = true;
       }
@@ -487,6 +559,8 @@ export function useScrutinyState(caseData: ScrutinyCase) {
       const withdrawn: string[] = [];
       for (const op of ops) {
         if (op.kind === "create") Object.assign(minted, await repo.draftFlag(caseId, op.input));
+        else if (op.kind === "raise-again")
+          Object.assign(minted, await repo.raiseAgain(caseId, op.flagId, op.input));
         else if (op.kind === "edit") await repo.editFlag(caseId, op.flagId, op.input);
         else {
           await repo.withdrawFlag(caseId, op.flagId);
@@ -512,7 +586,7 @@ export function useScrutinyState(caseData: ScrutinyCase) {
     } catch (error) {
       setState((st) => ({ ...st, saving: null, saveError: errorToken(error) }));
     }
-  }, [caseId, fieldById, look, repo]);
+  }, [caseId, fieldById, look, repo, returnedFlags]);
 
   /**
    * Withdraw a flag optimistically, then on the backend. Answers with the document item left

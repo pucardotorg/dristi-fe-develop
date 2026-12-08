@@ -81,23 +81,48 @@ function linkSourceDocuments(read: CaseRead, draft: FilingDraft): void {
  * The backend corrections as the correction screen's `Defect[]`: each field flag the form can
  * render, with the filed value (read from the hydrated draft) as the baseline the screen
  * measures a change against. Documents and fields with no form control are left out here.
+ * A flag already kept as filed (explained on an earlier visit) opens as kept, with its
+ * explanation, so the screen agrees with the backend that it is answered.
  *
  * `byN` maps each defect's number back to its backend flag (ref + flag id), so a commit can
- * route the edit or the keep to the right backend call.
+ * route the edit or the keep to the right backend call. `unshown` lists the flags the screen
+ * cannot render (documents, sections, oaths and fields with no form control). The backend
+ * refuses a resubmit while any of them is unanswered (spec 0024 §5.3, `E09022`).
  */
 export function buildCorrectionDefects(
   corrections: Corrections,
   draft: FilingDraft,
-): { defects: Defect[]; byN: Map<number, CorrectionDefect> } {
+): { defects: Defect[]; byN: Map<number, CorrectionDefect>; unshown: CorrectionDefect[] } {
   const defects: Defect[] = [];
   const byN = new Map<number, CorrectionDefect>();
+  const unshown: CorrectionDefect[] = [];
   for (const item of [...corrections.flags, ...corrections.documentIssues]) {
-    if (item.kind !== "field") continue;
-    const target = fieldTargetForRef(item.ref, item.label, item.section);
-    if (!target) continue;
+    const target =
+      item.kind === "field" ? fieldTargetForRef(item.ref, item.label, item.section) : null;
+    if (!target) {
+      unshown.push(item);
+      continue;
+    }
     const n = defects.length + 1;
-    defects.push({ n, target, note: item.note, valueAtReturn: readTarget(draft, target) });
+    const valueAtReturn = readTarget(draft, target);
+    const kept = item.answered && item.answerKind === "explained" && item.answer;
+    defects.push({
+      n,
+      target,
+      note: item.note,
+      valueAtReturn,
+      ...(kept
+        ? {
+            resolution: {
+              how: "kept" as const,
+              value: valueAtReturn ?? "",
+              reason: item.answer ?? "",
+              at: new Date().toISOString(),
+            },
+          }
+        : {}),
+    });
     byN.set(n, item);
   }
-  return { defects, byN };
+  return { defects, byN, unshown };
 }

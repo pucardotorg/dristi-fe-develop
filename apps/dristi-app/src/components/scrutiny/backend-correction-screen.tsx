@@ -10,6 +10,7 @@ import { notify } from "@/components/feedback";
 import { buildCorrectionDefects } from "@/lib/filing/correction-draft";
 import { saveCorrectionField } from "@/lib/filing/correction-save";
 import { getCaseFilingRepository } from "@/lib/filing/data";
+import { isUnansweredFlagsError } from "@/lib/filing/data/correction-errors";
 import type { CorrectionDefect } from "@/lib/filing/data/repository";
 import { correctionDraftId, ensureCorrectionDraft } from "@/lib/filing/ensure-correction-draft";
 import { useProfile } from "@/lib/filing/profile";
@@ -36,6 +37,8 @@ type Loaded = {
   kase: Case;
   /** Maps each defect's number back to its backend flag, for routing commits. */
   byN: Map<number, CorrectionDefect>;
+  /** Flags the screen cannot render, by flag id — named when a resubmit is refused. */
+  unshown: Map<string, CorrectionDefect>;
 };
 type Status = "loading" | "ready" | "not-found" | "error" | "not-connected";
 
@@ -78,12 +81,13 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         }
         const draft = await ensureCorrectionDraft(caseId, profile ?? null);
         if (cancelled) return;
-        const { defects, byN } = buildCorrectionDefects(corrections, draft);
+        const { defects, byN, unshown } = buildCorrectionDefects(corrections, draft);
         setLoaded({
           draftId: correctionDraftId(caseId),
           task: buildTask(caseId, defects),
           kase: buildCase(caseId, draft),
           byN,
+          unshown: new Map(unshown.map((item) => [item.id, item])),
         });
         setStatus("ready");
       } catch (error) {
@@ -105,7 +109,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
   const backend = React.useMemo<CorrectionBackend | undefined>(() => {
     if (!loaded) return undefined;
     const repo = getCaseFilingRepository();
-    const { byN } = loaded;
+    const { byN, unshown } = loaded;
     const committed = committedRef.current;
     return {
       async commit(changes, draft) {
@@ -135,7 +139,24 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         try {
           await repo.submitCorrections(caseId);
         } catch (error) {
-          notify.error(t("returnedCorrection_couldNotSubmitTryAgain"));
+          if (isUnansweredFlagsError(error)) {
+            // Every flag sent back must be answered first (spec 0024 §5.3). Some may be
+            // items this screen cannot show yet; name those, since the filer cannot find
+            // them here.
+            const hidden = error.flagIds.flatMap((id) => {
+              const item = unshown.get(id);
+              return item ? [item.label || item.ref] : [];
+            });
+            notify.error(
+              hidden.length
+                ? t("returnedCorrection_itemsNotOnThisScreen", { items: hidden.join(", ") })
+                : t("returnedCorrection_answerEveryItemFirst", {
+                    count: error.flagIds.length || "—",
+                  }),
+            );
+          } else {
+            notify.error(t("returnedCorrection_couldNotSubmitTryAgain"));
+          }
           throw error;
         }
       },

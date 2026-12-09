@@ -72,10 +72,7 @@ export function AdvocateSettingsProfile() {
         <SettingsRow label={t("advocateSettingsProfile_verification")}>
           <Badge variant="success">{t("advocateSettingsProfile_approved")}</Badge>
         </SettingsRow>
-        <SettingsRow
-          label={t("advocateSettingsProfile_mobileNumber")}
-          description={t("advocateSettingsProfile_usedToSignIn")}
-        >
+        <SettingsRow label={t("advocateSettingsProfile_mobileNumber")}>
           <span className="tabular-nums">{mobileDisplayValue(profile.mobile)}</span>
         </SettingsRow>
         <SettingsRow

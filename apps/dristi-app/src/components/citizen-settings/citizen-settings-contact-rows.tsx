@@ -19,10 +19,7 @@ export function CitizenSettingsContactRows() {
   const profile = useCitizenProfile();
   return (
     <>
-      <SettingsRow
-        label={t("citizenSettingsContactRows_mobileNumber")}
-        description={t("citizenSettingsContactRows_usedToSignIn")}
-      >
+      <SettingsRow label={t("citizenSettingsContactRows_mobileNumber")}>
         {profile.mobile ? (
           <span className="tabular-nums">{mobileDisplayValue(profile.mobile)}</span>
         ) : (

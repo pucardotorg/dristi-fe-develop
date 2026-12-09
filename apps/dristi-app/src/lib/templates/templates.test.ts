@@ -5,7 +5,9 @@ import {
   canHaveVariables,
   fitsCaseType,
   searchTemplates,
+  sortTemplates,
   templateNameTaken,
+  templatesForCaseTypes,
   templatesIn,
   templatesInPlaces,
   placesShown,
@@ -80,6 +82,47 @@ describe("templates", () => {
     assert.equal(templateNameTaken(LIST, "order", "  adjournment WITH costs "), true);
     assert.equal(templateNameTaken(LIST, "order", "Adjournment with costs", "a"), false);
     assert.equal(templateNameTaken(LIST, "statement", "Adjournment with costs"), false);
+  });
+
+  it("filters by Applies to as shown; nothing picked keeps every template", () => {
+    const list = [make("a", "order", "A", "all"), make("b", "order", "B", "s138")];
+    assert.deepEqual(
+      templatesForCaseTypes(list, []).map((t) => t.id),
+      ["a", "b"],
+    );
+    assert.deepEqual(
+      templatesForCaseTypes(list, ["s138"]).map((t) => t.id),
+      ["b"],
+    );
+    assert.deepEqual(
+      templatesForCaseTypes(list, ["all"]).map((t) => t.id),
+      ["a"],
+    );
+  });
+
+  it("sorts newest first, keeping undated templates in their order after the dated ones", () => {
+    const list = [
+      make("starter", "order", "Starter"),
+      { ...make("old", "order", "Old"), createdAt: "2026-12-01T10:00:00.000Z" },
+      make("legacy", "order", "Legacy"),
+      { ...make("new", "order", "New"), createdAt: "2026-12-09T10:00:00.000Z" },
+    ];
+    assert.deepEqual(
+      sortTemplates(list, "newest").map((t) => t.id),
+      ["new", "old", "starter", "legacy"],
+    );
+  });
+
+  it("sorts by name, ignoring case", () => {
+    const list = [
+      make("b", "order", "beta"),
+      make("a", "order", "Alpha"),
+      make("c", "order", "Gamma"),
+    ];
+    assert.deepEqual(
+      sortTemplates(list, "name").map((t) => t.id),
+      ["a", "b", "c"],
+    );
   });
 
   it("searches names and words", () => {

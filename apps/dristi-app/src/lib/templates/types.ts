@@ -27,4 +27,12 @@ export type Template = {
   mappings?: Record<string, string>;
   /** Additional details only: the one an empty filing box starts from. At most one. */
   isDefault?: boolean;
+  /**
+   * When it was made, as an ISO timestamp, so the newest can come first (stakeholder
+   * review, 9 Dec 2026). Absent on starters and on templates made before it existed.
+   */
+  createdAt?: string;
 };
+
+/** How Settings › Templates orders its list: newest first, or by name. */
+export type TemplateSort = "newest" | "name";

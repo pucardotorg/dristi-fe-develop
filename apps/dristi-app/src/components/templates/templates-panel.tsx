@@ -23,11 +23,16 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { LANDING, notify } from "@/components/feedback";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -47,14 +52,21 @@ import { deleteTemplate, loadTemplates } from "@/lib/templates/store";
 import {
   placesShown,
   searchTemplates,
+  sortTemplates,
   templatePreview,
+  templatesForCaseTypes,
   templatesInPlaces,
 } from "@/lib/templates/templates";
-import type { Template, TemplatePlace } from "@/lib/templates/types";
+import type {
+  Template,
+  TemplateCaseType,
+  TemplatePlace,
+  TemplateSort,
+} from "@/lib/templates/types";
 import { useTemplates } from "@/lib/templates/use-templates";
 import { cn } from "@/lib/utils";
 
-import { CASE_TYPE_LABEL, PLACE_COPY } from "./template-copy";
+import { CASE_TYPE_LABEL, CASE_TYPE_ORDER, PLACE_COPY } from "./template-copy";
 import { TemplateEditorDialog } from "./template-editor-dialog";
 
 export type TemplatesPanelProps = {
@@ -90,16 +102,55 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
   /* One place: its own words (“New order template”); several: the general ones. */
   const only = shown.length === 1 ? PLACE_COPY[shown[0]] : null;
 
-  /* Filtered from the Used in column's header (owner, 2026-12-01); nothing picked is all. */
+  /* One Filter beside the search (stakeholder review, 9 Dec 2026; owner: same row as the
+     search): Used in and Applies to, nothing picked is all, and the order. */
   const [picked, setPicked] = React.useState<TemplatePlace[]>([]);
-  const filtering = picked.length > 0;
+  const [casesPicked, setCasesPicked] = React.useState<TemplateCaseType[]>([]);
+  const [sort, setSort] = React.useState<TemplateSort>("newest");
+  const filtering = picked.length > 0 || casesPicked.length > 0;
+  /* A template just saved: the list opens on its page, and its row glows once. */
+  const [landed, setLanded] = React.useState<string | null>(null);
+  const [jumpTo, setJumpTo] = React.useState<string | null>(null);
 
   const searching = query.trim() !== "";
-  const matches = searchTemplates(templatesInPlaces(templates, placesShown(shown, picked)), query);
+  const matches = sortTemplates(
+    searchTemplates(
+      templatesForCaseTypes(templatesInPlaces(templates, placesShown(shown, picked)), casesPicked),
+      query,
+    ),
+    sort,
+  );
   const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+  /* Open the page the saved template is on, once it is in the list. A new one the search or
+     filters would hide clears them, so it is never saved out of sight. */
+  if (jumpTo) {
+    const at = matches.findIndex((template) => template.id === jumpTo);
+    if (at >= 0) {
+      setJumpTo(null);
+      setPage(Math.floor(at / pageSize) + 1);
+    } else if (templates.some((template) => template.id === jumpTo)) {
+      setQuery("");
+      setPicked([]);
+      setCasesPicked([]);
+    }
+  }
   const currentPage = Math.min(page, pageCount);
   const start = (currentPage - 1) * pageSize;
   const rows = matches.slice(start, start + pageSize);
+
+  function clearFilters() {
+    setPicked([]);
+    setCasesPicked([]);
+    setPage(1);
+  }
+
+  function saved(template: Template, isNew: boolean) {
+    notify.success(t(isNew ? "templates_templateSaved" : "templates_templateUpdated"));
+    setJumpTo(template.id);
+    setLanded(template.id);
+    // Long enough for the one glow; cleared so a later re-render cannot replay it.
+    window.setTimeout(() => setLanded((now) => (now === template.id ? null : now)), 2000);
+  }
 
   function open(next: Template | "new") {
     setEditing(next);
@@ -134,7 +185,29 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
 
   const body = (
     <>
-      {searchField}
+      <div className="flex flex-wrap items-center gap-2">
+        {searchField}
+        <TemplatesFilter
+          places={insert ? [] : shown}
+          picked={picked}
+          onPickedChange={(next) => {
+            setPicked(next);
+            setPage(1);
+          }}
+          casesPicked={casesPicked}
+          onCasesPickedChange={(next) => {
+            setCasesPicked(next);
+            setPage(1);
+          }}
+          sort={sort}
+          onSortChange={(next) => {
+            setSort(next);
+            setPage(1);
+          }}
+          onClear={clearFilters}
+          disabled={status !== "ready"}
+        />
+      </div>
 
       {/* How a template goes in, said only where it is inserted from. */}
       {insert ? (
@@ -172,18 +245,10 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
               <p className="text-body-compact text-muted-foreground">
                 {searching
                   ? t("templates_noMatch", { query: query.trim() })
-                  : t("templates_noneInPlacesPicked")}
+                  : t("templates_noneMatchFilters")}
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setPicked([]);
-                  setPage(1);
-                }}
-              >
-                {t("templates_clearUsedInFilter")}
+              <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                {t("templates_clearFilters")}
               </Button>
             </div>
           ) : rows.length === 0 ? (
@@ -202,14 +267,7 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
                     <TableHead className={TABLE_HEAD}>{t("templates_text")}</TableHead>
                     {insert ? null : (
                       <TableHead className={cn(TABLE_HEAD, "w-40")}>
-                        <UsedInFilter
-                          places={shown}
-                          picked={picked}
-                          onChange={(next) => {
-                            setPicked(next);
-                            setPage(1);
-                          }}
-                        />
+                        {t("templates_usedIn")}
                       </TableHead>
                     )}
                     <TableHead className={cn(TABLE_HEAD, "w-40")}>
@@ -227,7 +285,11 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
                     /* The row opens the editor; its name is the keyboard's way in. */
                     <TableRow
                       key={template.id}
-                      className={cn(tableRowClass(), "cursor-pointer")}
+                      className={cn(
+                        tableRowClass(),
+                        "cursor-pointer",
+                        landed === template.id && LANDING,
+                      )}
                       onClick={() => open(template)}
                     >
                       <TableCell className={cn(TABLE_CELL, "w-56 py-4 whitespace-normal")}>
@@ -349,6 +411,7 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
           template={editing === "new" ? undefined : editing}
           all={templates}
           onDelete={(template) => setDeleting(template)}
+          onSaved={saved}
         />
       ) : null}
 
@@ -383,64 +446,114 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
   );
 }
 
-/**
- * The Used in column's header is also its filter (owner, 2026-12-01): tick the places to
- * show. The count and the coloured icon say a filter is on, so a narrowed list never
- * passes for the whole one.
- */
-function UsedInFilter({
-  places,
-  picked,
-  onChange,
-}: {
+type TemplatesFilterProps = {
+  /** The places to filter between; none or one leaves Used in out. */
   places: readonly TemplatePlace[];
   picked: readonly TemplatePlace[];
-  onChange: (next: TemplatePlace[]) => void;
-}) {
+  onPickedChange: (next: TemplatePlace[]) => void;
+  casesPicked: readonly TemplateCaseType[];
+  onCasesPickedChange: (next: TemplateCaseType[]) => void;
+  sort: TemplateSort;
+  onSortChange: (next: TemplateSort) => void;
+  onClear: () => void;
+  disabled: boolean;
+};
+
+/**
+ * One Filter beside the search: Used in, Applies to and the order, in one menu
+ * (stakeholder review, 9 Dec 2026; the funnel on the Used in heading was easy to miss).
+ * The count says a filter is on, so a narrowed list never passes for the whole one.
+ */
+function TemplatesFilter({
+  places,
+  picked,
+  onPickedChange,
+  casesPicked,
+  onCasesPickedChange,
+  sort,
+  onSortChange,
+  onClear,
+  disabled,
+}: TemplatesFilterProps) {
   const t = useTranslations();
-  const on = picked.length > 0;
+  const count = picked.length + casesPicked.length;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
-          className="-ml-3 text-body-compact font-semibold text-muted-foreground"
-          aria-label={
-            on
-              ? t("templates_filterUsedInCount", { count: picked.length })
-              : t("templates_filterUsedIn")
-          }
+          variant="outline"
+          disabled={disabled}
+          aria-label={count > 0 ? t("templates_filterCount", { count }) : undefined}
         >
-          {t("templates_usedIn")}
-          {on ? (
+          <ListFilterIcon data-icon="inline-start" aria-hidden />
+          {t("templates_filter")}
+          {count > 0 ? (
             <Badge variant="info" className="tabular-nums">
-              {picked.length}
+              {count}
             </Badge>
           ) : null}
-          <ListFilterIcon aria-hidden className={cn(on && "text-primary")} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
-        {places.map((place) => (
-          <DropdownMenuCheckboxItem
-            key={place}
-            checked={picked.includes(place)}
-            onSelect={(event) => event.preventDefault()}
-            onCheckedChange={(checked) =>
-              onChange(checked ? [...picked, place] : picked.filter((value) => value !== place))
-            }
-          >
-            {t(PLACE_COPY[place].tab)}
-          </DropdownMenuCheckboxItem>
-        ))}
-        {on ? (
+      <DropdownMenuContent align="start" className="w-60">
+        {places.length > 1 ? (
+          <>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t("templates_usedIn")}</DropdownMenuLabel>
+              {places.map((place) => (
+                <DropdownMenuCheckboxItem
+                  key={place}
+                  checked={picked.includes(place)}
+                  onSelect={(event) => event.preventDefault()}
+                  onCheckedChange={(checked) =>
+                    onPickedChange(
+                      checked ? [...picked, place] : picked.filter((value) => value !== place),
+                    )
+                  }
+                >
+                  {t(PLACE_COPY[place].tab)}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("templates_appliesTo")}</DropdownMenuLabel>
+          {CASE_TYPE_ORDER.map((caseType) => (
+            <DropdownMenuCheckboxItem
+              key={caseType}
+              checked={casesPicked.includes(caseType)}
+              onSelect={(event) => event.preventDefault()}
+              onCheckedChange={(checked) =>
+                onCasesPickedChange(
+                  checked
+                    ? [...casesPicked, caseType]
+                    : casesPicked.filter((value) => value !== caseType),
+                )
+              }
+            >
+              {t(CASE_TYPE_LABEL[caseType])}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>{t("templates_sort")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={sort}
+          onValueChange={(value) => onSortChange(value === "name" ? "name" : "newest")}
+        >
+          <DropdownMenuRadioItem value="newest" onSelect={(event) => event.preventDefault()}>
+            {t("templates_sortNewest")}
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="name" onSelect={(event) => event.preventDefault()}>
+            {t("templates_sortName")}
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        {count > 0 ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => onChange([])}>
-              {t("templates_clearUsedInFilter")}
-            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onClear}>{t("templates_clearFilters")}</DropdownMenuItem>
           </>
         ) : null}
       </DropdownMenuContent>

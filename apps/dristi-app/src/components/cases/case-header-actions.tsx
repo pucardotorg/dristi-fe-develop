@@ -24,6 +24,7 @@ import { useCourtSession } from "@/components/employee/use-court-role";
 import { courtRoleLabel } from "@/lib/employee/content";
 import { rebaseCaseHref } from "@/lib/cases/case-reader";
 import { caseSectionHref } from "@/lib/cases/sections";
+import type { CaseRecord } from "@/lib/cases/types";
 import { DownloadCaseFileDialog } from "@/components/cases/download-case-file-dialog";
 import type { AccessCase } from "@/lib/access/content";
 import { useTranslations } from "next-intl";
@@ -58,12 +59,15 @@ const GENERATE_ORDER =
 const TABLET_WORD = "hidden sm:inline md:pointer-fine:hidden md:landscape:hidden";
 
 export function CaseHeaderActions({
+  record,
   accessCase,
   disposed = false,
   shareReadOnly = false,
   shareExtraPeople,
   orderHref,
 }: {
+  /** The case, for its case file (the download). */
+  record: CaseRecord;
   accessCase: AccessCase;
   /** A disposed case still takes applications and documents (certified
    *  copies, restoration, return of documents), but no fresh bail filings.
@@ -251,6 +255,7 @@ export function CaseHeaderActions({
       <DownloadCaseFileDialog
         open={downloadOpen}
         onOpenChange={setDownloadOpen}
+        record={record}
         caseNumber={accessCase.caseNumber}
         title={accessCase.title}
         court={accessCase.court}

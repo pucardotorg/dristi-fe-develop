@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useCaseRouter } from "@/components/cases/case-reader";
 import {
   ChevronDownIcon,
@@ -40,15 +40,13 @@ import {
   type CaseFileNode,
   type CaseFileView,
 } from "@/lib/cases/case-file";
-import { caseFileDigitalPane, caseFileRegisterDocumentId } from "@/lib/cases/case-file-digital";
+import { caseFileDigitalPane } from "@/lib/cases/case-file-digital";
 import { caseFileBaseId, caseFileTree, isMarkableCaseFileDoc } from "@/lib/cases/case-file-format";
-import { useSessionValue } from "@/lib/cases/demo-session";
-import { documentsFile } from "@/lib/cases/documents";
-import { evidenceMarksKey, parseEvidenceMarks } from "@/lib/cases/evidence-marks";
 import { MarkEvidenceDialog, useCanMarkEvidence } from "@/components/cases/mark-evidence-dialog";
 import { type ComplaintPane } from "@/lib/cases/complaint";
 import { type CaseFileDocument, type CaseRecord } from "@/lib/cases/types";
 import { useCaseFile } from "@/lib/cases/use-case-file";
+import { useCaseFileEvidence } from "@/lib/cases/use-case-file-evidence";
 import { useCourt } from "@/components/court/court-provider";
 import { PageOutcome, StatusLine } from "@/components/feedback";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -146,56 +144,18 @@ function CaseFileReady({
   const router = useCaseRouter();
   const { court } = useCourt();
 
-  /* Marking from the case file (DSB-20): a leaf that is a row of the
-     Documents register, not yet marked, for a seat that marks evidence. */
+  /* Marking from the case file (DSB-20): a document in a §1.2 category, not yet
+     marked, for a seat that marks evidence. */
   const canMark = useCanMarkEvidence();
-  const marksRaw = useSessionValue(evidenceMarksKey(record.id));
-  const marks = useMemo(() => parseEvidenceMarks(marksRaw), [marksRaw]);
-  const register = useMemo(() => {
-    try {
-      return documentsFile(record).documents.map((document) => ({
-        ...document,
-        evidenceNumber: marks[document.id] ?? document.evidenceNumber,
-      }));
-    } catch {
-      return [];
-    }
-  }, [record, marks]);
+  const evidence = useCaseFileEvidence(record);
+  const { targetFor: evidenceTarget, exhibitFor } = evidence;
   const [marking, setMarking] = useState<{ id: string; title: string } | null>(null);
-  /**
-   * What marking a document marks, and the number it already has. One that is a
-   * Documents row is marked there, so both places show it; anything else is marked as
-   * the case file item itself. A copy (CFL-04) resolves to the document it shows.
-   */
-  const evidenceTarget = useCallback(
-    (nodeId: string, title?: string) => {
-      const baseId = caseFileBaseId(nodeId);
-      const id = caseFileRegisterDocumentId(baseId);
-      const document = id ? register.find((item) => item.id === id) : undefined;
-      if (document) {
-        return {
-          key: document.id,
-          title: title ?? document.title,
-          number: document.evidenceNumber,
-        };
-      }
-      const key = `casefile:${baseId}`;
-      return { key, title: title ?? baseId, number: marks[key] ?? null };
-    },
-    [register, marks],
-  );
 
   /* The state's format (case-file.md §6.2), with each document's exhibit number in its
      name and Exhibits built from the numbers given (CFL-09, CFL-31). */
   const tree = useMemo(
-    () =>
-      caseFileTree(
-        court,
-        documents,
-        (id) => evidenceTarget(id).number ?? undefined,
-        (key, values) => t(key, values),
-      ),
-    [court, documents, evidenceTarget, t],
+    () => caseFileTree(court, documents, exhibitFor, (key, values) => t(key, values)),
+    [court, documents, exhibitFor, t],
   );
   const asked = findNode(tree, docId);
   const shownId = asked && !isCaseFileFolder(asked) ? docId : (firstLeaf(tree)?.id ?? docId);
@@ -358,7 +318,7 @@ function CaseFileReady({
         document={marking}
         /* Every number given in the case, from any tab: a submitted document
            marked from Documents is not in the case file's own list. */
-        taken={[...register.map((document) => document.evidenceNumber), ...Object.values(marks)]}
+        taken={evidence.taken}
         onOpenChange={(open) => {
           if (!open) setMarking(null);
         }}

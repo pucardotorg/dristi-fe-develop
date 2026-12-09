@@ -74,6 +74,11 @@ export type CaseBill =
    * for its receipt, when the bill had a demand.
    */
   | { kind: "filed"; payment: Payment | null }
+  /**
+   * Paid, but the case could not be filed yet (the backend refused, such as scrutiny not set
+   * up). The money is in; opening the window again tries filing again.
+   */
+  | { kind: "paid"; payment: Payment | null }
   /** The backend has not reached payment yet (signatures still outstanding there). */
   | { kind: "not-ready"; caseStatus: string }
   /** The bill cannot be drawn until these parts of the filing are put right. */
@@ -94,12 +99,23 @@ async function settledBill(
   const where = settled(bill);
   if (where === null) return null;
   if (where === "not-ready") return { kind: "not-ready", caseStatus: bill.caseStatus };
+  let filed = true;
   // Paid, but the case never heard: file it, as the backend's own notice would.
-  if (bill.caseStatus === PENDING_PAYMENT) await payments.fileAfterPayment(bill.caseId);
+  if (bill.caseStatus === PENDING_PAYMENT) {
+    try {
+      await payments.fileAfterPayment(bill.caseId);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      // The payment stands whatever filing says: show it as received, not as a failed bill.
+      console.warn("[payments] couldn't file the paid case", bill.caseId, error);
+      filed = false;
+    }
+  }
   const attempts = bill.demand
     ? await payments.listDemandPayments(bill.demand.demandId, signal)
     : [];
-  return { kind: "filed", payment: attempts.find((p) => p.status === "SUCCESS") ?? null };
+  const payment = attempts.find((p) => p.status === "SUCCESS") ?? null;
+  return filed ? { kind: "filed", payment } : { kind: "paid", payment };
 }
 
 /** Everything the pay dialog needs for one case. */

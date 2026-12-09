@@ -221,6 +221,20 @@ describe("loadCaseBill", () => {
     assert.ok(calls.includes("fileAfterPayment"));
   });
 
+  it("shows a paid bill as paid when filing it is refused", async () => {
+    const { repo } = fake([PAID_BILL], {
+      async fileAfterPayment() {
+        throw new Error("503 E09019");
+      },
+      async listDemandPayments() {
+        return [payment("SUCCESS")];
+      },
+    });
+    const result = await loadCaseBill("case-1", undefined, { payments: repo });
+    assert.equal(result.kind, "paid");
+    assert.equal(result.kind === "paid" && result.payment?.providerReference, "22264784");
+  });
+
   it("says a case still being signed is not ready", async () => {
     const { repo } = fake([{ ...BILL, caseStatus: "PENDING_SIGN", demand: null }]);
     assert.deepEqual(await loadCaseBill("case-1", undefined, { payments: repo }), {

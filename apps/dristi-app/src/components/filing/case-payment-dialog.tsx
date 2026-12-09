@@ -218,6 +218,30 @@ function CasePaymentBody({ caseId, onFiled, onBusyChange }: CasePaymentBodyProps
         {t("casePayment_couldNotLoad")}
       </StatusLine>
     );
+  } else if (state.bill.kind === "paid") {
+    // Interim until design's waiting window: not "filed", since the case isn't yet.
+    const { payment } = state.bill;
+    body = (
+      <StatusLine
+        tone="success"
+        title={t("casePayment_paidTitle")}
+        action={
+          <Button type="button" variant="outline" size="sm" onClick={reload}>
+            {t("casePayment_checkAgain")}
+          </Button>
+        }
+      >
+        {payment ? (
+          <p>
+            {t("casePayment_paidReceipt", {
+              amount: money(payment.amount),
+              reference: payment.providerReference ?? payment.paymentNumber,
+            })}
+          </p>
+        ) : null}
+        <p>{t("casePayment_filingPending")}</p>
+      </StatusLine>
+    );
   } else if (state.bill.kind === "not-ready") {
     body = (
       <StatusLine

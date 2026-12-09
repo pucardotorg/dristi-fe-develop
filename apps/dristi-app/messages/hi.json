@@ -5667,6 +5667,8 @@
   "settingsIntegrations_tryAgain": "Try again",
   "settingsIntegrations_useOtpByEmail": "Use the OTP sent by email to sign in.",
   "settingsIntegrations_useOtpBySms": "Use the OTP sent by SMS to sign in.",
+  "settingsPasswordInput_hidePassword": "Hide password",
+  "settingsPasswordInput_showPassword": "Show password",
   "settingsSections_accountType": "खाते का प्रकार",
   "settingsSections_digitalSignature": "डिजिटल हस्ताक्षर",
   "settingsSections_groupAccount": "खाता",

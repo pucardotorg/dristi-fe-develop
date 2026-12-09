@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 
 import { notify } from "@/components/feedback";
 import { MaskedOtp } from "@/components/registration/masked-otp";
+import { SettingsPasswordInput } from "@/components/settings/settings-password-input";
 import { useLocale } from "@/components/shell/locale";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +18,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { mobileDisplayValue } from "@/lib/cases/witnesses";
 import { newPasswordProblems, otpComplete } from "@/lib/citizen-settings/account";
 import { todayIso } from "@/lib/filing/format";
@@ -264,8 +264,7 @@ function NewPasswordStep({ hasPassword, onDone }: { hasPassword: boolean; onDone
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
       <Field data-invalid={tried && broken}>
         <FieldLabel>{t("citizenSettingsPasswordDialog_newPassword")}</FieldLabel>
-        <Input
-          type="password"
+        <SettingsPasswordInput
           autoComplete="new-password"
           autoFocus
           value={next}
@@ -308,8 +307,7 @@ function NewPasswordStep({ hasPassword, onDone }: { hasPassword: boolean; onDone
       </Field>
       <Field data-invalid={tried && problems.mismatch}>
         <FieldLabel>{t("citizenSettingsPasswordDialog_confirmNewPassword")}</FieldLabel>
-        <Input
-          type="password"
+        <SettingsPasswordInput
           autoComplete="new-password"
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}

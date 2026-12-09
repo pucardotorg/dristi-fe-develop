@@ -45,6 +45,7 @@ import {
   type CitizenSettingsLinkId,
   type CitizenSettingsSectionId,
 } from "@/lib/citizen-settings/settings-sections";
+import { withOrigin } from "@/lib/nav/origin";
 import { cn } from "@/lib/utils";
 
 import { AdvocateSettingsProfile } from "./advocate-settings-profile";
@@ -157,6 +158,10 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
     router.replace(`${pathname}?section=${id}`, { scroll: false });
   }
 
+  /* This exact view, for a link that leaves Settings to record as the way back. Built from
+     the state the screen already holds, so it needs no read of the address bar. */
+  const here = requested ? `${pathname}?section=${requested}` : pathname;
+
   function backToMenu() {
     setCameBack(true);
     setRequested(undefined);
@@ -232,7 +237,13 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
                           return (
                             <li key={link.id}>
                               <Link
-                                href={link.href}
+                                /* Office & access opens People inside the app: it records
+                                   this view, so People's breadcrumb reads Settings › People
+                                   and leads back here (owner, 9 Dec 2026). The help pages
+                                   are left as they were. */
+                                href={
+                                  link.id === "office" ? withOrigin(link.href, here) : link.href
+                                }
                                 className={cn(MENU_ROW, "text-muted-foreground")}
                               >
                                 <Icon aria-hidden className="size-4 shrink-0" />

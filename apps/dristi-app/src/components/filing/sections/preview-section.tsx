@@ -16,7 +16,6 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   PencilLineIcon,
-  PrinterIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 
@@ -26,6 +25,9 @@ import { useProfile } from "@/lib/filing/profile";
 import { sectionComplete, signatories } from "@/lib/filing/selectors";
 import { readyForSigning } from "@/lib/filing/case-esign";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
+import { useComplaintPdfDownload } from "@/lib/filing/use-complaint-pdf-download";
+import { notify } from "@/components/feedback";
+import { DownloadPdfButton } from "@/components/filing/download-pdf-button";
 import { neighbours, type StepId } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import type { FilingDraft } from "@/lib/filing/types";
@@ -484,12 +486,16 @@ export function PreviewSection() {
   );
   const incomplete = (Object.keys(panels) as PanelKey[]).filter((k) => !done(k));
 
-  /** The browser's print dialog — which is also how a PDF is saved. */
-  const printFile = () => {
-    if (typeof window !== "undefined") window.print();
-  };
-
   const signAhead = steps.includes("sign");
+  /*
+   * The backend's own PDF, saved as a file: printing the page would bring the screen around
+   * it. Only a draft saved to the backend has one (the same drafts that show it below).
+   */
+  const pdf = useComplaintPdfDownload(signAhead ? draft.caseId : undefined, (error) =>
+    notify.error(t("previewSection_couldntDownloadThePdf"), {
+      description: caseFilingErrorMessage(error),
+    }),
+  );
   const continueHref = next ? hrefFor(next) : undefined;
 
   /**
@@ -551,10 +557,15 @@ export function PreviewSection() {
                 {t("previewSection_complaintPdf")}
               </TabsTrigger>
             </TabsList>
-            <Button type="button" variant="outline" onClick={printFile} className="sm:mb-2">
-              <PrinterIcon data-icon="inline-start" aria-hidden />
-              {t("previewSection_printOrSaveAsPdf")}
-            </Button>
+            {pdf.download ? (
+              <DownloadPdfButton
+                onDownload={pdf.download}
+                downloading={pdf.downloading}
+                className="sm:mb-2"
+              >
+                {t("previewSection_downloadPdf")}
+              </DownloadPdfButton>
+            ) : null}
           </div>
 
           {/* ── Synopsis ── */}

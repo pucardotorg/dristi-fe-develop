@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Undo2Icon } from "lucide-react";
+import { ChevronDownIcon, Undo2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useCourtAccountSettings } from "@/components/employee/use-court-account-settings";
@@ -87,26 +87,25 @@ export function CourtSettingsRequestStatus({ status, className }: CourtSettingsR
           <dd className="wrap-break-word">{request.value}</dd>
           {request.reason ? (
             <>
-              <dt className="text-muted-foreground">{t("courtSettingsRequestStatus_reason")}</dt>
-              <dd className="flex flex-col items-start gap-1">
-                {showReason ? (
-                  <p id={reasonId} className="wrap-break-word">
-                    {request.reason}
-                  </p>
-                ) : null}
-                <Button
+              {/* The reason opens from a chevron, like a dropdown (stakeholder review C2,
+                  9 Dec 2026): closed by default, so the panel stays short. */}
+              <dt>
+                <button
                   type="button"
-                  variant="link"
-                  size="xs"
-                  className="h-auto px-0"
+                  className="-mx-1 inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-0"
                   aria-expanded={showReason}
-                  aria-controls={showReason ? reasonId : undefined}
+                  aria-controls={reasonId}
                   onClick={() => setShowReason((open) => !open)}
                 >
-                  {showReason
-                    ? t("courtSettingsRequestStatus_hideReason")
-                    : t("courtSettingsRequestStatus_showReason")}
-                </Button>
+                  {t("courtSettingsRequestStatus_reason")}
+                  <ChevronDownIcon
+                    aria-hidden
+                    className={cn("size-4 transition-transform", showReason && "rotate-180")}
+                  />
+                </button>
+              </dt>
+              <dd id={reasonId} hidden={!showReason} className="wrap-break-word">
+                {request.reason}
               </dd>
             </>
           ) : null}
@@ -125,9 +124,13 @@ export function CourtSettingsRequestStatus({ status, className }: CourtSettingsR
             focusCourtSettingsHeading();
           }}
         >
-          <AlertDialogHeader>
+          {/* pb-2: with no description, 24px above and below the mark and question, so the
+              pair sits in the middle of the white band, not high in it (Mohit, 9 Dec 2026). */}
+          <AlertDialogHeader className="pb-2">
             <ConfirmMark danger icon={Undo2Icon} />
-            <AlertDialogTitle>
+            {/* No description under it, so the title centres on the mark instead of sitting
+                in the description's row above it. */}
+            <AlertDialogTitle className="sm:row-span-2 sm:self-center">
               {t("courtSettingsRequestStatus_withdrawThisRequestQuestion")}
             </AlertDialogTitle>
           </AlertDialogHeader>

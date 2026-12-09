@@ -1161,6 +1161,9 @@ export function OrderEditorComposer({
         ) : panelOpen ? (
           <OrderCasePanel
             className="lg:sticky lg:top-(--order-panel-top) lg:h-(--order-panel-fill) lg:rounded-b-none lg:border-b-0"
+            /* An order screen knows its case only by number until its listing carries the
+               case's id; the sandbox finds a case by either. */
+            caseId={queue.caseNumber}
             links={draft.links}
             onLinksChange={(links) => setDraft((current) => ({ ...current, links }))}
             disabled={false}

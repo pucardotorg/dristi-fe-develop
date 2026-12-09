@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { LockIcon } from "lucide-react";
+import { LockIcon, PencilIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { SettingsCard } from "@/components/settings/settings-card";
@@ -13,6 +13,7 @@ import { detailsChangeStatus } from "@/lib/citizen-settings/account";
 
 import { AdvocateSettingsDetailsDialog } from "./advocate-settings-details-dialog";
 import { AdvocateSettingsDetailsStatus } from "./advocate-settings-details-status";
+import { CitizenSettingsEmailDialog } from "./citizen-settings-email-dialog";
 import { CitizenSettingsNotAdded } from "./citizen-settings-not-added";
 import {
   useAdvocateBarDetails,
@@ -23,8 +24,9 @@ import {
 /**
  * Who the advocate is, on one card with one way to change it (design review,
  * 2026-11-20). The name, Bar registration number and Bar Council ID card are what the
- * court approved the profile on, so they change together, by one request; the email
- * saves straight away; the mobile number does not change here for now.
+ * court approved the profile on, so they change together, by one request; the email has
+ * its own pencil and window and saves straight away (owner, 9 Dec 2026); the mobile number
+ * does not change here for now.
  */
 export function AdvocateSettingsProfile() {
   const t = useTranslations();
@@ -32,6 +34,7 @@ export function AdvocateSettingsProfile() {
   const bar = useAdvocateBarDetails();
   const [settings] = useCitizenAccountSettings();
   const [editing, setEditing] = React.useState(false);
+  const [editingEmail, setEditingEmail] = React.useState(false);
   const status = detailsChangeStatus(settings);
 
   return (
@@ -67,12 +70,26 @@ export function AdvocateSettingsProfile() {
         >
           <span className="tabular-nums">{mobileDisplayValue(profile.mobile)}</span>
         </SettingsRow>
-        <SettingsRow label={t("advocateSettingsProfile_email")}>
+        <SettingsRow
+          label={t("advocateSettingsProfile_email")}
+          action={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("advocateSettingsProfile_editEmail")}
+              onClick={() => setEditingEmail(true)}
+            >
+              <PencilIcon aria-hidden />
+            </Button>
+          }
+        >
           {profile.email || <CitizenSettingsNotAdded />}
         </SettingsRow>
       </SettingsCard>
 
       <AdvocateSettingsDetailsDialog open={editing} onOpenChange={setEditing} />
+      <CitizenSettingsEmailDialog open={editingEmail} onOpenChange={setEditingEmail} />
     </>
   );
 }

@@ -122,3 +122,18 @@ export interface ScrutinyRepository {
     courtroomId: string | null,
   ): Promise<void>;
 }
+
+/**
+ * Thrown by `sendBack` and `forward` when the case's optimistic-lock version is stale —
+ * the case moved under the officer since the detail was read.
+ */
+export class StaleVersionError extends Error {
+  constructor() {
+    super("The case was updated by someone else — reload before retrying.");
+    this.name = "StaleVersionError";
+  }
+}
+
+export function isStaleVersionError(error: unknown): error is StaleVersionError {
+  return error instanceof StaleVersionError;
+}

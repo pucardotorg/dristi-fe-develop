@@ -2,8 +2,8 @@
 
 import * as React from "react";
 
-import { isApiError } from "@/lib/api";
 import { isNotIntegratedError } from "@/lib/data/source";
+import { isStaleVersionError } from "./data/repository";
 import { getScrutinyRepository } from "@/lib/employee/scrutiny/data";
 import { canSaveDraft } from "@/lib/employee/scrutiny/field";
 import type {
@@ -341,8 +341,7 @@ export function errorToken(error: unknown): WriteError {
 /** A send-back failure as a token: the stale-case (412 / E08005) case told from the rest. */
 export function sendBackErrorToken(error: unknown): SendBackError {
   if (isNotIntegratedError(error)) return "not-connected";
-  // The optimistic lock was refused: the case moved since the detail was read.
-  if (isApiError(error) && (error.status === 412 || error.codes.includes("E08005"))) return "stale";
+  if (isStaleVersionError(error)) return "stale";
   return "generic";
 }
 

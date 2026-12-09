@@ -37,6 +37,7 @@ import type {
   SectionDef,
 } from "../types";
 import type { ScrutinyQueuePage, ScrutinyQueueParams, ScrutinyRepository } from "./repository";
+import { StaleVersionError } from "./repository";
 
 const DASH = "—";
 const BALLS: Ball[] = ["registry", "advocate", "closed"];
@@ -751,11 +752,15 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
   }
 
   async sendBack(caseId: string, expectedVersion: number | null): Promise<void> {
-    await this.client.post(`scrutiny/cases/${encodeURIComponent(caseId)}/send-back`, undefined, {
-      // The optimistic lock: the detail's version, refused if the case moved under the
-      // officer. The sandbox has no version, so `null` sends none.
-      headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined,
-    });
+    try {
+      await this.client.post(`scrutiny/cases/${encodeURIComponent(caseId)}/send-back`, undefined, {
+        headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined,
+      });
+    } catch (error) {
+      if (isApiError(error) && (error.status === 412 || error.codes.includes("E08005")))
+        throw new StaleVersionError();
+      throw error;
+    }
   }
 
   async forward(
@@ -764,10 +769,16 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
     registrationType: string,
     courtroomId: string | null,
   ): Promise<void> {
-    await this.client.post(
-      `scrutiny/cases/${encodeURIComponent(caseId)}/forward`,
-      { registration_type: registrationType, courtroom_id: courtroomId },
-      { headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined },
-    );
+    try {
+      await this.client.post(
+        `scrutiny/cases/${encodeURIComponent(caseId)}/forward`,
+        { registration_type: registrationType, courtroom_id: courtroomId },
+        { headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined },
+      );
+    } catch (error) {
+      if (isApiError(error) && (error.status === 412 || error.codes.includes("E08005")))
+        throw new StaleVersionError();
+      throw error;
+    }
   }
 }

@@ -85,7 +85,7 @@ import {
   type AccusedPlan,
   type BilledLine,
 } from "@/lib/filing/selectors";
-import { FILINGS_HOME, neighbours } from "@/lib/filing/steps";
+import { FILINGS_HOME, neighbours, signingLinkHref } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { useTasks } from "@/lib/tasks/store";
 import { refile } from "@/lib/tasks/transitions";
@@ -433,6 +433,7 @@ export function SignSection() {
   /** A reminder just went out — said once, then it goes quiet again. */
   const [reminded, setReminded] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
+  const [signingLinkCopied, setSigningLinkCopied] = React.useState(false);
 
   const remindTimer = React.useRef<number | null>(null);
   const payTimer = React.useRef<number | null>(null);
@@ -1026,6 +1027,36 @@ export function SignSection() {
   const noSignatories = everyone.length === 0;
 
   /*
+   * Against the backend nobody is sent a link, so the filer copies the complaint's signing
+   * link and sends it to the others who sign. It names the case only: each signs in with
+   * the mobile number given for them, and the backend says which signatory they are.
+   */
+  const copySigningLink = () => {
+    if (!draft.caseId) return;
+    try {
+      void navigator.clipboard?.writeText(appUrl(signingLinkHref(draft.caseId)));
+    } catch {
+      /* clipboard blocked: nothing else to do here */
+    }
+    setSigningLinkCopied(true);
+    window.setTimeout(() => setSigningLinkCopied(false), 1800);
+  };
+  const signingLink =
+    !IS_SANDBOX && caseEsign && signingPackage && !onPaper && othersOutstanding.length > 0 ? (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button type="button" variant="ghost" size="sm" onClick={copySigningLink}>
+            <CopyIcon data-icon="inline-start" aria-hidden />
+            {signingLinkCopied
+              ? tr("signSection_signingLinkCopied")
+              : tr("signSection_copySigningLink")}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-64">{tr("signSection_signingLinkHint")}</TooltipContent>
+      </Tooltip>
+    ) : null;
+
+  /*
    * Sandbox — no link is actually sent, so each person's link can be opened here to walk
    * their side, or everyone else can be marked done in one go.
    */
@@ -1199,7 +1230,7 @@ export function SignSection() {
         advocates={advocates}
         requested={requested}
         onPaper={onPaper}
-        action={sandboxLinks}
+        action={sandboxLinks ?? signingLink}
       />
       {signActions}
     </section>

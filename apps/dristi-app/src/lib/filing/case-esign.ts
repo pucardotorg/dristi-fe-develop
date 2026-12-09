@@ -150,7 +150,7 @@ export type EsignStart =
  */
 export async function beginCaseEsign(
   caseId: string,
-  draft: FilingDraft,
+  draft: FilingDraft | null,
   profile: UserProfile | null,
   signingMethod: string,
 ): Promise<EsignStart> {
@@ -206,30 +206,41 @@ export async function signCaseWithDsc(
     esign = getEsignRepository(),
     cases = getCaseFilingRepository(),
     signal,
+    onSigned,
   }: {
     esign?: Pick<EsignRepository, "signWithDscAgent" | "completeSigning">;
     cases?: Pick<CaseFilingRepository, "recordSignature">;
     signal?: AbortSignal;
+    /**
+     * The signature is made and stored, before it is recorded on the case: a failure after
+     * this is in recording it, not in signing.
+     */
+    onSigned?: () => void;
   } = {},
 ): Promise<boolean> {
   const pkcs7 = await esign.signWithDscAgent(request, signal);
   const transaction = await esign.completeSigning(request.transactionId, pkcs7);
   if (transaction.status !== "SUCCESS" || !transaction.signedFileId) return false;
+  onSigned?.();
   await cases.recordSignature(caseId, participantId, transaction.signedFileId);
   return true;
 }
 
-export type EsignFinish =
-  | { kind: "signed"; draftId: string | null }
+/**
+ * How the attempt ended. `caseId` is the case it signed; `draftId` this browser's draft of
+ * it, which a co-signer does not have: they go back to their signing link instead.
+ */
+export type EsignFinish = { caseId: string; draftId: string | null } & (
+  | { kind: "signed" }
   | {
       kind: "failed";
-      draftId: string | null;
       /** The attempt failed at C-DAC, ran out of time, or could not be recorded on the case. */
       reason: "declined" | "expired" | "not-recorded";
       failure?: SigningFailure;
     }
   /** Still not settled after waiting: the person can look again later. */
-  | { kind: "pending"; draftId: string | null };
+  | { kind: "pending" }
+);
 
 /** The local draft for a case, if this browser holds one. */
 async function draftForCase(caseId: string): Promise<FilingDraft | null> {
@@ -278,29 +289,30 @@ export async function finishCaseEsign(
   const transaction = await settledTransaction(transactionId, signal);
   const caseId = transaction.entityId;
   const draft = await draftForCase(caseId);
-  const draftId = draft?.id ?? null;
+  const where = { caseId, draftId: draft?.id ?? null };
 
-  if (transaction.status === "FAILURE") return { kind: "failed", draftId, reason: "declined" };
-  if (transaction.status === "EXPIRED") return { kind: "failed", draftId, reason: "expired" };
+  if (transaction.status === "FAILURE") return { ...where, kind: "failed", reason: "declined" };
+  if (transaction.status === "EXPIRED") return { ...where, kind: "failed", reason: "expired" };
   if (transaction.status !== "SUCCESS" || !transaction.signedFileId) {
-    return { kind: "pending", draftId };
+    return { ...where, kind: "pending" };
   }
 
   const cases = getCaseFilingRepository();
   const pkg = await cases.getSigningPackage(caseId, signal);
   // Recorded already (the page was reloaded): the signed copy is the current one.
-  if (pkg?.currentFileId === transaction.signedFileId) return { kind: "signed", draftId };
-  const signer = pkg && draft ? (nextSignature(pkg, draft, profile)?.signatory ?? null) : null;
-  // Without the draft, the only safe guess is a package with one signature left.
+  if (pkg?.currentFileId === transaction.signedFileId) return { ...where, kind: "signed" };
+  // The package's own marking (`isMe`) names the signer even without a draft (a co-signer).
+  const signer = pkg ? (nextSignature(pkg, draft, profile)?.signatory ?? null) : null;
+  // Without either, the only safe guess is a package with one signature left.
   const unsigned = pkg?.signatories.filter((s) => !s.hasSigned) ?? [];
   const participantId =
     signer?.caseParticipantId ?? (unsigned.length === 1 ? unsigned[0].caseParticipantId : null);
-  if (!participantId) return { kind: "failed", draftId, reason: "not-recorded" };
+  if (!participantId) return { ...where, kind: "failed", reason: "not-recorded" };
 
   try {
     await cases.recordSignature(caseId, participantId, transaction.signedFileId);
   } catch (error) {
-    return { kind: "failed", draftId, reason: "not-recorded", failure: signingFailure(error) };
+    return { ...where, kind: "failed", reason: "not-recorded", failure: signingFailure(error) };
   }
-  return { kind: "signed", draftId };
+  return { ...where, kind: "signed" };
 }

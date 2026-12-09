@@ -27,6 +27,17 @@ import type { StepId } from "./types";
 export type { StepId } from "./types";
 
 export const FILINGS_HOME = "/filings";
+
+/**
+ * A complaint's signing link, for someone else who signs it: the case, and, in the sandbox,
+ * which of its signatories (`as`). Against the backend they sign in with the mobile number
+ * given for them on the complaint, and the backend says which signatory they are.
+ */
+export function signingLinkHref(caseId: string, signatoryId?: string): string {
+  const query = new URLSearchParams({ draft: caseId });
+  if (signatoryId) query.set("as", signatoryId);
+  return `/sign?${query.toString()}`;
+}
 /** Creates a fresh draft and opens it. */
 export const NEW_FILING = "/filings/new";
 /** Placeholder for the PSS Act case type, which cannot be filed yet. */

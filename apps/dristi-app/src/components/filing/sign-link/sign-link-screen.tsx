@@ -63,6 +63,8 @@ import {
 import { useLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { ensureSampleDrafts } from "@/lib/filing/sample-drafts";
 import { FilingProvider, useFiling } from "@/lib/filing/store";
+import { CaseSignLink } from "@/components/filing/sign-link/case-sign-link";
+import { IS_SANDBOX } from "@/lib/data/source";
 import type { OathVideo, SignInstrument, Signatory } from "@/lib/filing/types";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -150,6 +152,11 @@ export function SignLinkScreen({ inShell = false }: { inShell?: boolean }) {
     ensureSampleDrafts().finally(() => setSeeded(true));
   }, []);
 
+  // Against the backend the link names the case only: the co-signer signs in with the
+  // number given for them, and the case's signing package says which signatory they are.
+  if (!IS_SANDBOX) {
+    return draftId ? <CaseSignLink caseId={draftId} /> : <LinkUnavailable inShell={inShell} />;
+  }
   if (!draftId || !signatoryId) return <LinkUnavailable inShell={inShell} />;
   if (!seeded) return <LinkLoading />;
   return (

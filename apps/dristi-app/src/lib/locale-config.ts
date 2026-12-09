@@ -8,12 +8,6 @@ export type SecondLanguage = "hi" | "gu" | "pa" | "ml";
 
 export const SECOND_LANGUAGE: SecondLanguage = "hi";
 
-/** The second languages Settings › Preferences offers (owner, 2026-11-25). */
-export const SECOND_LANGUAGES: readonly SecondLanguage[] = ["hi", "gu", "pa"];
-
-/** Every language Settings lays out in one row, English first (owner, 2026-11-25). */
-export const LANGUAGE_CHOICES: readonly ("en" | SecondLanguage)[] = ["en", ...SECOND_LANGUAGES];
-
 /**
  * Each language the app has a `Locale` for, named in its own script. The top bar names
  * languages as the backend does (`native_name`); this map serves the switches the

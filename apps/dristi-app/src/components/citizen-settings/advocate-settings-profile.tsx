@@ -13,6 +13,7 @@ import { detailsChangeStatus } from "@/lib/citizen-settings/account";
 
 import { AdvocateSettingsDetailsDialog } from "./advocate-settings-details-dialog";
 import { AdvocateSettingsDetailsStatus } from "./advocate-settings-details-status";
+import { AdvocateSettingsRequested } from "./advocate-settings-requested";
 import { CitizenSettingsEmailDialog } from "./citizen-settings-email-dialog";
 import { CitizenSettingsNotAdded } from "./citizen-settings-not-added";
 import {
@@ -36,6 +37,8 @@ export function AdvocateSettingsProfile() {
   const [editing, setEditing] = React.useState(false);
   const [editingEmail, setEditingEmail] = React.useState(false);
   const status = detailsChangeStatus(settings);
+  /* What the waiting request would change, shown in each detail's own row. */
+  const waiting = status?.state === "pending" ? status.change : undefined;
 
   return (
     <>
@@ -54,12 +57,17 @@ export function AdvocateSettingsProfile() {
         }
       >
         {status ? <AdvocateSettingsDetailsStatus status={status} /> : null}
-        <SettingsRow label={t("advocateSettingsProfile_fullName")}>{profile.name}</SettingsRow>
+        <SettingsRow label={t("advocateSettingsProfile_fullName")}>
+          {profile.name}
+          <AdvocateSettingsRequested value={waiting?.name} />
+        </SettingsRow>
         <SettingsRow label={t("advocateSettingsProfile_barRegistrationNo")}>
           <span className="tabular-nums">{bar.barNumber}</span>
+          <AdvocateSettingsRequested value={waiting?.barNumber} />
         </SettingsRow>
         <SettingsRow label={t("advocateSettingsProfile_barCouncilIdCard")}>
           {bar.barIdFileName || t("advocateSettingsProfile_onFile")}
+          <AdvocateSettingsRequested value={waiting?.barIdFileName} />
         </SettingsRow>
         <SettingsRow label={t("advocateSettingsProfile_verification")}>
           <Badge variant="success">{t("advocateSettingsProfile_approved")}</Badge>

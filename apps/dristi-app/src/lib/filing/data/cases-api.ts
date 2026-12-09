@@ -403,20 +403,6 @@ export type CaseRead = {
   status?: CaseStatus;
 };
 
-/** A document on the case, as `GET /cases/{id}/documents` lists it (`CaseDocumentSerializer`). */
-export type CaseDocumentRead = {
-  case_document_id: string;
-  document_type: string;
-  /** The participant it belongs to: a complainant's, or their PoA holder's, own document. */
-  case_participant_id: string | null;
-  /** The demand notice it belongs to: its proof of dispatch, proof of delivery or reply. */
-  case_evidence_id: string | null;
-  file_name: string;
-  file_size: number;
-  is_digital: boolean | null;
-  display_name: string | null;
-};
-
 /** One row of `GET /cases` (`CaseListItemSerializer`). */
 export type CaseListItem = {
   case_id: string;

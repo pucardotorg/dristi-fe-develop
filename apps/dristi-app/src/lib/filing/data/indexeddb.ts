@@ -880,10 +880,13 @@ export class SandboxCaseFiling implements CaseFilingRepository {
   async listDocuments(caseId: string): Promise<CaseDocumentRead[]> {
     const c = await this.forRead(caseId);
     return c.documents.map((d) => ({
-      ...d,
+      caseDocumentId: d.case_document_id,
+      documentType: d.document_type,
+      caseParticipantId: d.case_participant_id,
+      caseEvidenceId: d.case_evidence_id,
       // Uploaded before the sandbox kept them: a name the list can still show.
-      file_name: d.file_name ?? "Document",
-      file_size: d.file_size ?? 0,
+      fileName: d.file_name ?? "Document",
+      fileSize: d.file_size ?? 0,
     }));
   }
 

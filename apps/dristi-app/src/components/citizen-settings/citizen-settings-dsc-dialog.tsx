@@ -42,7 +42,6 @@ type CitizenSettingsDscDialogProps = {
  * one takes a moment and returns a sample certificate in the account holder's name.
  */
 export function CitizenSettingsDscDialog({ open, onOpenChange }: CitizenSettingsDscDialogProps) {
-  const t = useTranslations();
   /* A first DSC swaps Set up DSC, which opened this window, for Replace. */
   const kept = React.useRef(false);
   return (
@@ -62,12 +61,6 @@ export function CitizenSettingsDscDialog({ open, onOpenChange }: CitizenSettings
           focusCitizenSettingsHeading();
         }}
       >
-        <DialogHeader>
-          <DialogTitle>{t("citizenSettingsDscDialog_setUpDsc")}</DialogTitle>
-          <DialogDescription>
-            {t("citizenSettingsDscDialog_plugYourDscTokenIntoThis")}
-          </DialogDescription>
-        </DialogHeader>
         <DscSteps
           onKept={() => {
             kept.current = true;
@@ -111,9 +104,22 @@ function DscSteps({ onKept, onDone }: { onKept: () => void; onDone: () => void }
     onDone();
   }
 
+  /* Once the token is found the heading says so, and Find again looks once more in the
+     same window (stakeholder review A8, 9 Dec 2026). */
+  function findAgain() {
+    setFound(null);
+    detect();
+  }
+
   if (!found) {
     return (
       <>
+        <DialogHeader>
+          <DialogTitle>{t("citizenSettingsDscDialog_setUpDsc")}</DialogTitle>
+          <DialogDescription>
+            {t("citizenSettingsDscDialog_plugYourDscTokenIntoThis")}
+          </DialogDescription>
+        </DialogHeader>
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-8 text-center">
           <UsbIcon aria-hidden className="size-8 text-muted-foreground" />
           <p className="text-body-compact text-pretty text-muted-foreground" aria-live="polite">
@@ -137,6 +143,9 @@ function DscSteps({ onKept, onDone }: { onKept: () => void; onDone: () => void }
 
   return (
     <>
+      <DialogHeader>
+        <DialogTitle>{t("citizenSettingsDscDialog_dscFound")}</DialogTitle>
+      </DialogHeader>
       <DescriptionList aria-label={t("citizenSettingsDscDialog_certificate")}>
         <DescriptionRow>
           <DescriptionTerm>{t("citizenSettingsDscDialog_issuedTo")}</DescriptionTerm>
@@ -156,8 +165,8 @@ function DscSteps({ onKept, onDone }: { onKept: () => void; onDone: () => void }
         </DescriptionRow>
       </DescriptionList>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={() => setFound(null)}>
-          {t("common_back")}
+        <Button type="button" variant="outline" onClick={findAgain}>
+          {t("citizenSettingsDscDialog_findAgain")}
         </Button>
         <Button type="button" onClick={() => keep(found)}>
           {t("citizenSettingsDscDialog_useThisDsc")}

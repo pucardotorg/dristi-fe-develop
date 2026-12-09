@@ -162,7 +162,7 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
 
   /* Search first; it looks at names and text. */
   const searchField = (
-    <InputGroup className="w-full sm:max-w-xs">
+    <InputGroup className="w-full sm:min-w-0 sm:flex-1">
       <InputGroupAddon>
         <SearchIcon aria-hidden />
       </InputGroupAddon>
@@ -182,31 +182,35 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
 
   const body = (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* The search takes the row; Filter and Sort sit at its right end (owner, 9 Dec
+          2026). On a phone the search keeps the full width and the two go below it. */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         {searchField}
-        <TemplatesFilter
-          places={insert ? [] : shown}
-          picked={picked}
-          onPickedChange={(next) => {
-            setPicked(next);
-            setPage(1);
-          }}
-          casesPicked={casesPicked}
-          onCasesPickedChange={(next) => {
-            setCasesPicked(next);
-            setPage(1);
-          }}
-          onClear={clearFilters}
-          disabled={status !== "ready"}
-        />
-        <TemplatesSort
-          sort={sort}
-          onSortChange={(next) => {
-            setSort(next);
-            setPage(1);
-          }}
-          disabled={status !== "ready"}
-        />
+        <div className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
+          <TemplatesFilter
+            places={insert ? [] : shown}
+            picked={picked}
+            onPickedChange={(next) => {
+              setPicked(next);
+              setPage(1);
+            }}
+            casesPicked={casesPicked}
+            onCasesPickedChange={(next) => {
+              setCasesPicked(next);
+              setPage(1);
+            }}
+            onClear={clearFilters}
+            disabled={status !== "ready"}
+          />
+          <TemplatesSort
+            sort={sort}
+            onSortChange={(next) => {
+              setSort(next);
+              setPage(1);
+            }}
+            disabled={status !== "ready"}
+          />
+        </div>
       </div>
 
       {/* How a template goes in, said only where it is inserted from. */}

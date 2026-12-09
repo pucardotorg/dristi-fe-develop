@@ -17,7 +17,8 @@
  * signs the one way that was chosen.
  *
  * The paying half of the flow lives here too: fees → process and address → payment →
- * the case file number. The document itself is the shared court sheet Preview renders.
+ * the case file number. The document is the backend's PDF of the copy being signed once
+ * the case is locked for signing, and otherwise the shared court sheet Preview renders.
  *
  * Signing and payment are the one part of this flow with no real system behind them yet.
  * They are wired to the draft (who signed, in what mode, what was chosen, what was
@@ -27,7 +28,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { notify, OutcomeAmount, OutcomeHeader, OutcomeSummary } from "@/components/feedback";
 import {
   DescriptionDetails,
@@ -51,7 +52,17 @@ import {
 
 import { appUrl } from "@/lib/config";
 import { signingRules } from "@/lib/filing/config";
+import { lockForSigning, returnCaseToDraft as reopenCaseOnBackend } from "@/lib/filing/case-esign";
+import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { newCaseFileNumber, newPaymentRef } from "@/lib/filing/data";
+import {
+  applySigningPackage,
+  leavingSignAsks,
+  signedSlots,
+  signsOnBackend,
+  voidedSlots,
+} from "@/lib/filing/signing-package";
+import { useSigningPackage } from "@/lib/filing/use-signing-package";
 import { discardStoredFile } from "@/lib/filing/files";
 import { money, toLongDate } from "@/lib/filing/format";
 import {
@@ -78,7 +89,7 @@ import { FILINGS_HOME, neighbours } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { useTasks } from "@/lib/tasks/store";
 import { refile } from "@/lib/tasks/transitions";
-import type { Signatory } from "@/lib/filing/types";
+import type { SignInstrument, Signatory } from "@/lib/filing/types";
 import { IS_SANDBOX } from "@/lib/data/source";
 import { cn } from "@/lib/utils";
 import {
@@ -120,6 +131,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSourceDock } from "@/hooks/use-min-width";
 import { TOP_BAR_HEIGHT } from "@/components/filing/chrome";
 import { ConfirmDialog } from "@/components/filing/confirm-dialog";
+import { useBrowserBackGuard } from "@/components/filing/browser-back-guard";
 import { SectionNotice } from "@/components/filing/notices";
 import { FilingFooter } from "@/components/filing/filing-footer";
 import { FilingPageHeader } from "@/components/filing/filing-page-header";
@@ -127,7 +139,12 @@ import { FilingMain, useSourceRailSlot } from "@/components/filing/filing-shell"
 import { useCourt, useCourtText } from "@/components/court/court-provider";
 import { useLeaveGuard } from "@/components/filing/leave-guard";
 import { useTaskActions } from "@/components/tasks/use-task-actions";
-import { SignFlowDialog, type SignFlowStart } from "@/components/filing/sign-flow-dialog";
+import {
+  SignFlowDialog,
+  type CommitMode,
+  type SignFlowStart,
+} from "@/components/filing/sign-flow-dialog";
+import { ComplaintPdf } from "@/components/filing/sections/preview/complaint-pdf";
 import { CourtDocument } from "@/components/filing/sections/preview/court-document";
 import { useFilePicker } from "@/components/filing/use-file-picker";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
@@ -396,11 +413,21 @@ export function SignSection() {
   const slot = useSourceRailSlot();
 
   const [modal, setModal] = React.useState<ModalKey>(null);
+  /*
+   * Back from Aadhaar e-sign with the signature recorded (`?esign=signed`, set by the
+   * landing route): the signing window opens on its outcome, once, and the query is
+   * dropped so a reload does not announce it again.
+   */
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const [esignReturn] = React.useState(() => searchParams.get("esign") === "signed");
   /** The signing window, and the stage the complaint is actually at when it opens. */
-  const [flowOpen, setFlowOpen] = React.useState(false);
-  const [flowStart, setFlowStart] = React.useState<SignFlowStart>("choose");
-  /** Where the person asked to go while this version is out for signature. */
-  const [leaveTo, setLeaveTo] = React.useState<string | null>(null);
+  const [flowOpen, setFlowOpen] = React.useState(esignReturn);
+  const [flowStart, setFlowStart] = React.useState<SignFlowStart>(
+    esignReturn ? "status" : "choose",
+  );
+  /** How the person asked to leave while this version is out for signature. */
+  const [leaveTo, setLeaveTo] = React.useState<{ go: () => void } | null>(null);
   /** The other way round, asked only when there is an uploaded copy to discard. */
   const [digitalSwitchOpen, setDigitalSwitchOpen] = React.useState(false);
   /** A reminder just went out — said once, then it goes quiet again. */
@@ -442,6 +469,63 @@ export function SignSection() {
    */
   const requested = sign.requestedAt !== null;
   const onPaper = sign.mode === "upload";
+
+  /*
+   * A filing saved on the backend case is signed there. It arrives here as a checked draft;
+   * choosing a way to sign locks it and creates the copy everyone signs (`commitToSigning`),
+   * and Aadhaar e-sign signs that copy through C-DAC. A case with a copy is locked.
+   * The roster below is still the draft's; each slot whose backend signatories have all
+   * signed is marked signed here, so signatures made elsewhere (by another party, or on
+   * the return from C-DAC) show on arrival. A scrutiny correction stays the demo it is.
+   */
+  const caseEsign = signsOnBackend(draft);
+  const {
+    state: packageState,
+    clear: clearPackage,
+    adopt: adoptPackage,
+    refresh: refreshPackage,
+  } = useSigningPackage(caseEsign ? draft.caseId : undefined);
+  /*
+   * What made a signature the package newly shows. Aadhaar comes back through C-DAC and a
+   * fresh page; a DSC signs inside the window, which says so here before the package is
+   * read again (`afterSignature`). The effect below takes the note once that package shows
+   * a new signature. If the read fails, or shows none, the note is dropped here, so it can't
+   * label a signature noticed later.
+   */
+  const signedOnPage = React.useRef<SignInstrument | null>(null);
+  const afterSignature = React.useCallback(
+    async (instrument: SignInstrument) => {
+      signedOnPage.current = instrument;
+      const pkg = await refreshPackage();
+      const showsNewSignature = !!pkg && signedSlots(draft, pkg).some((slot) => !sign.signed[slot]);
+      if (!showsNewSignature) signedOnPage.current = null;
+    },
+    [refreshPackage, draft, sign.signed],
+  );
+  const signingPackage = packageState.status === "ready" ? packageState.pkg : null;
+  const newlySignedKey = (signingPackage ? signedSlots(draft, signingPackage) : [])
+    .filter((slot) => !sign.signed[slot])
+    .join(" ");
+  // Aadhaar marks the package no longer has: the case was returned to draft and prepared
+  // again, so this round starts unsigned (and the question how to sign is asked again).
+  const voidedKey = (signingPackage ? voidedSlots(draft, signingPackage) : []).join(" ");
+  // The draft already caught up with the package as it opened (`useCaseCatchUp`); this keeps
+  // it in line while the step is open, as signatures arrive.
+  React.useEffect(() => {
+    if (!signingPackage || (!newlySignedKey && !voidedKey)) return;
+    const at = new Date().toISOString();
+    const instrument = signedOnPage.current ?? "aadhaar";
+    signedOnPage.current = null;
+    update((d) => {
+      applySigningPackage(d, signingPackage, at, instrument);
+    });
+  }, [signingPackage, newlySignedKey, voidedKey, update]);
+
+  /** The window's outcome names the Aadhaar signature until it is first closed. */
+  const [returnOutcome, setReturnOutcome] = React.useState(esignReturn);
+  React.useEffect(() => {
+    if (esignReturn) router.replace(pathname);
+  }, [esignReturn, pathname, router]);
 
   /** The bill, derived from this draft — see `feeBill` for what makes it specific. */
   // The selected state's schedule (`CourtSwitch`); Kerala's is the default.
@@ -518,15 +602,99 @@ export function SignSection() {
    * other people are holding a task against this document, editing it makes them sign
    * something else. So the guard catches "asked but nobody has signed yet" too.
    */
-  const guardLeaving = React.useCallback(
-    (href: string) => {
-      if (filed || (!anySigned && !requested)) return false;
-      setLeaveTo(href);
+  /*
+   * A case locked for signing refuses every edit on the backend, so going back to edit
+   * returns it to draft first, once the question below is answered: signatures cleared,
+   * the signing copy dropped. A case not locked (no way to sign chosen yet) has nothing to
+   * lose and goes without asking. Refused while someone is mid-signature (E07039): the
+   * person stays. Until the package has been read, the case counts as locked.
+   */
+  const frozenOnBackend = caseEsign && !(packageState.status === "ready" && !packageState.pkg);
+  const returnCaseToDraft = React.useCallback(async (): Promise<boolean> => {
+    const caseId = draft.caseId;
+    if (!frozenOnBackend || !caseId) return true;
+    const result = await reopenCaseOnBackend(caseId);
+    if (result === "returned") {
+      // The package read on arrival is gone with the round. Kept, it would mark its
+      // signatures again the moment they are discarded, and the next visit would open on them.
+      clearPackage();
+      return true;
+    }
+    notify.error(
+      result === "someone-signing"
+        ? tr("signSection_someoneIsSigningNow")
+        : tr("signSection_couldntReopenTheCase"),
+    );
+    return false;
+  }, [draft.caseId, frozenOnBackend, tr, clearPackage]);
+
+  /**
+   * Every way off this step runs this first: the footer's Back, the steps rail and the
+   * browser's back button. `go` is how that way leaves. `false` means nothing stands in the
+   * way and the caller goes now; `true` means this took over, and `go` runs once the case
+   * is back in draft, or after the question below is answered, or not at all.
+   */
+  const askBeforeLeaving = React.useCallback(
+    (go: () => void) => {
+      if (filed) return false;
+      const asks = leavingSignAsks({
+        anySigned,
+        requested,
+        backendCase: caseEsign,
+        locked: frozenOnBackend,
+      });
+      if (!asks) {
+        // Nothing to lose: how to sign is asked again on the next visit.
+        if (requested) {
+          update((d) => {
+            d.sign.requestedAt = null;
+            d.sign.notified = {};
+          });
+        }
+        return false;
+      }
+      setLeaveTo({ go });
       return true;
     },
-    [filed, anySigned, requested, setLeaveTo],
+    [filed, anySigned, requested, caseEsign, frozenOnBackend, update, setLeaveTo],
+  );
+
+  /**
+   * A way to sign was chosen in the window: lock the case and create the copy everyone
+   * signs, before the window goes on. Turning to paper on a case locked for e-signing takes
+   * it back to draft first and locks it again, so the backend holds a copy for the way
+   * actually chosen (it will record that way once `submit-for-signing` takes one). Answers
+   * what to say when it could not, so the window stays on the choice.
+   */
+  const commitToSigning = async (mode: CommitMode): Promise<string | null> => {
+    const caseId = draft.caseId;
+    if (!caseEsign || !caseId) return null;
+    try {
+      if (mode === "upload" && !onPaper && frozenOnBackend) {
+        const reopened = await reopenCaseOnBackend(caseId);
+        if (reopened !== "returned") {
+          return reopened === "someone-signing"
+            ? tr("signSection_someoneIsSigningNow")
+            : tr("signSection_couldntReopenTheCase");
+        }
+        clearPackage();
+      }
+      adoptPackage(await lockForSigning(caseId));
+      return null;
+    } catch (error) {
+      return caseFilingErrorMessage(error);
+    }
+  };
+  const guardLeaving = React.useCallback(
+    (href: string) => askBeforeLeaving(() => router.push(href)),
+    [askBeforeLeaving, router],
   );
   useLeaveGuard(guardLeaving);
+  // The browser's back button too. Closing the tab or typing an address can't be caught,
+  // but needs nothing: the draft reopens on this step, so a frozen case is never edited.
+  useBrowserBackGuard(!!draft.caseId && !returned, (leave) => {
+    if (!askBeforeLeaving(leave)) leave();
+  });
 
   /**
    * Take this version of the complaint out of signature: signatures void, requests
@@ -555,11 +723,12 @@ export function SignSection() {
     for (const id of oathFiles) discardStoredFile(id);
   };
 
-  const confirmLeave = () => {
-    const href = leaveTo;
-    discardSignatures();
+  const confirmLeave = async () => {
+    const leaving = leaveTo;
     setLeaveTo(null);
-    if (href) router.push(href);
+    if (!(await returnCaseToDraft())) return;
+    discardSignatures();
+    leaving?.go();
   };
 
   // A filed draft must reach storage even if the tab closes on the success screen.
@@ -602,7 +771,16 @@ export function SignSection() {
    * The short delay is the point of it: the screen paints, the reader sees where they
    * are, and then the question arrives over it.
    */
-  const shouldAsk = !filed && !requested && !onPaper && everyone.length > 0 && !allSigned;
+  // A backend case is asked about only once it is known not to be locked: a locked case had
+  // its way to sign chosen already (perhaps in another tab or on another device).
+  const shouldAsk =
+    !esignReturn &&
+    !filed &&
+    !requested &&
+    !onPaper &&
+    everyone.length > 0 &&
+    !allSigned &&
+    !frozenOnBackend;
   /** Asked already on this visit — a close is not undone by a re-render. */
   const askedThisVisit = React.useRef(false);
   React.useEffect(() => {
@@ -628,9 +806,12 @@ export function SignSection() {
 
   /**
    * Back to e-signing. Nothing goes out until the choice is made in the window, so this
-   * only has something to undo when a copy was already uploaded or confirmed.
+   * only has something to undo when a copy was already uploaded or confirmed. A case locked
+   * for paper goes back to draft first; choosing "Sign digitally" then locks it again.
    */
-  const backToDigital = () => {
+  const backToDigital = async () => {
+    setDigitalSwitchOpen(false);
+    if (onPaper && frozenOnBackend && !(await returnCaseToDraft())) return;
     const copy = sign.signedCopy;
     update((d) => {
       d.sign.mode = "digital";
@@ -640,7 +821,6 @@ export function SignSection() {
       d.sign.signedCopy = null;
     });
     if (copy) discardStoredFile(copy.id);
-    setDigitalSwitchOpen(false);
     openFlow("choose");
   };
 
@@ -946,7 +1126,7 @@ export function SignSection() {
         onClick={() => {
           /* Only worth a question when there is something to discard. */
           if (sign.signedCopy || anySigned) setDigitalSwitchOpen(true);
-          else backToDigital();
+          else void backToDigital();
         }}
       >
         <SignatureIcon data-icon="inline-start" aria-hidden />
@@ -1093,16 +1273,36 @@ export function SignSection() {
           </Button>
         </div>
 
-        {/* Scrolls on its own, so it is focusable — a keyboard user must be able to
-            reach the scroll region to read the document. */}
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label={tr("signSection_complaintDocument")}
-          className="max-h-[calc(100vh-18rem)] overflow-y-auto rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <CourtDocument draft={draft} />
-        </div>
+        {/* The backend's PDF: for a case locked for signing, its copy, signatures and all,
+            fetched again whenever the package moves on (locked, a new copy, a new
+            signature); before that, the draft drawn as it stands. Without a backend case
+            (a local draft, a correction round) the sheet is the draft's own. */}
+        {caseEsign && packageState.status === "loading" ? (
+          <div className="flex items-center justify-center py-16">
+            <Spinner className="size-5 text-muted-foreground" />
+          </div>
+        ) : caseEsign && draft.caseId ? (
+          <ComplaintPdf
+            key={
+              signingPackage
+                ? `${signingPackage.currentFileId}:${signingPackage.signatories.filter((s) => s.hasSigned).length}`
+                : "draft"
+            }
+            caseId={draft.caseId}
+            validate={false}
+          />
+        ) : (
+          /* Scrolls on its own, so it is focusable — a keyboard user must be able to
+             reach the scroll region to read the document. */
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label={tr("signSection_complaintDocument")}
+            className="max-h-[calc(100vh-18rem)] overflow-y-auto rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <CourtDocument draft={draft} />
+          </div>
+        )}
       </FilingMain>
 
       {/* From xl the rail takes the shell's third column, beside the document. */}
@@ -1174,8 +1374,14 @@ export function SignSection() {
       <SignFlowDialog
         open={flowOpen}
         start={flowStart}
-        onOpenChange={setFlowOpen}
+        onOpenChange={(open) => {
+          setFlowOpen(open);
+          if (!open) setReturnOutcome(false);
+        }}
         onPrint={printFile}
+        justSigned={returnOutcome ? "aadhaar" : undefined}
+        onCommit={commitToSigning}
+        onSigned={afterSignature}
       />
 
       {/* ── Choose process & address ── */}
@@ -1618,7 +1824,7 @@ export function SignSection() {
         confirmLabel={tr("signSection_eSignInstead")}
         cancelLabel={tr("signSection_keepThePhysicalDocument")}
         icon={FileXIcon}
-        onConfirm={backToDigital}
+        onConfirm={() => void backToDigital()}
       />
     </>
   );

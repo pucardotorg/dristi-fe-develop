@@ -26,6 +26,7 @@ import {
   NATURE_OF_DEBT,
   PROCESS_OPTIONS,
 } from "./options";
+import { sectionOpened, type DraftProgress } from "./draft-progress";
 import { WALK_ORDER } from "./steps";
 import type {
   Accused,
@@ -33,6 +34,7 @@ import type {
   AddressBlock,
   Advocate,
   CaseDocument,
+  CaseSummary,
   ChequeDetails,
   Complainant,
   DemandNotice,
@@ -854,6 +856,11 @@ export function draftTitle(draft: FilingDraft): string {
   return "Untitled filing";
 }
 
+/** A listed case's title: the backend's "first complainant vs first accused" when set. */
+export function caseTitle(summary: CaseSummary): string {
+  return summary.partyTitle ?? "Untitled filing";
+}
+
 /** Whether a section has everything it needs — drives the sidebar progress. */
 export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
   switch (step) {
@@ -891,9 +898,12 @@ export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
     case "documents":
       return documentsProgress(draft.documents).remaining === 0;
     case "affidavit":
-      // Always composed from the case (the filer may edit it), so it is complete by
-      // default; `sectionState` still holds the tick back until the step has been opened.
-      return true;
+      // Composed from the case by default, so it is complete until the filer makes it their
+      // own. Once they do (`affidavitProvided`), it counts only with real text in it: an empty
+      // editor's `<p><br></p>` is no affidavit, and the backend's completeness check
+      // (`has_visible_text`) refuses it. `sectionState` still holds the tick back until the
+      // step has been opened.
+      return !draft.affidavitProvided || richTextFilled(draft.affidavit);
     case "preview":
       return WALK_ORDER.filter((s) => s !== "preview" && s !== "sign").every((s) =>
         sectionComplete(draft, s),
@@ -906,16 +916,6 @@ export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
 }
 
 /**
- * Whether the person has opened this section (`FilingDraft.visited`). A draft saved
- * before that was recorded is read as walked in order up to where it was left.
- */
-export function sectionOpened(draft: FilingDraft, step: StepId): boolean {
-  if (draft.visited) return draft.visited.includes(step);
-  const reached = WALK_ORDER.indexOf(draft.lastStep);
-  return WALK_ORDER.indexOf(step) <= reached;
-}
-
-/**
  * Where a section stands in the rail: `done` once it is complete and has been opened,
  * `started` once opened but not complete, and `untouched` before anyone opens it — a
  * section that happens to be complete by default (the pre-written prayer, the optional
@@ -923,9 +923,13 @@ export function sectionOpened(draft: FilingDraft, step: StepId): boolean {
  */
 export type SectionState = "done" | "started" | "untouched";
 
-export function sectionState(draft: FilingDraft, step: StepId): SectionState {
+export function sectionState(
+  draft: FilingDraft,
+  step: StepId,
+  progress: DraftProgress,
+): SectionState {
   if (step === "sign" && draft.status === "filed") return "done";
-  if (!sectionOpened(draft, step)) return "untouched";
+  if (!sectionOpened(progress, step)) return "untouched";
   return sectionComplete(draft, step) ? "done" : "started";
 }
 
@@ -948,9 +952,9 @@ export const PROGRESS_STEPS: StepId[] = [
 ];
 
 /** 0–100: share of the sections that ask for input which are done. */
-export function draftProgress(draft: FilingDraft): number {
+export function draftProgress(draft: FilingDraft, progress: DraftProgress): number {
   if (draft.status === "filed") return 100;
-  const done = PROGRESS_STEPS.filter((s) => sectionState(draft, s) === "done").length;
+  const done = PROGRESS_STEPS.filter((s) => sectionState(draft, s, progress) === "done").length;
   return Math.round((done / PROGRESS_STEPS.length) * 100);
 }
 

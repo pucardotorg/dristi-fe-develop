@@ -16,13 +16,14 @@
  */
 
 import type { EvidenceType } from "../evidence";
-import type { FilingDraft, StoredFileRef } from "../types";
+import type { CaseStatus, CaseSummary, FilingDraft, SigningPackage, StoredFileRef } from "../types";
 import type { ValidationResult } from "../validation";
 import type {
   AddedParty,
   AddedPoaHolder,
   CaseDocumentMeta,
   CaseDocumentPatch,
+  CaseDocumentRead,
   CaseDocumentType,
   CaseRead,
   EvidenceInfo,
@@ -79,16 +80,22 @@ export interface CaseFilingRepository {
     meta?: CaseDocumentMeta,
   ): Promise<UploadedCaseDocument>;
   /** Change a saved document's link or details; the file and its type never change. */
-  updateDocument(caseDocumentId: string, patch: CaseDocumentPatch): Promise<void>;
+  updateDocument(caseId: string, caseDocumentId: string, patch: CaseDocumentPatch): Promise<void>;
   /** Take a document off the case. */
-  deleteDocument(caseDocumentId: string): Promise<void>;
+  deleteDocument(caseId: string, caseDocumentId: string): Promise<void>;
+  /** Every document on the case, with its file's name and size and what it is linked to. */
+  listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]>;
 
   /** Add a complainant, an accused or a witness (creating the case on its first save). */
   addParty(caseId: string, role: PartyRole, party: PartyInput | WitnessInput): Promise<AddedParty>;
   /** Change the case's copy of a party's details. */
-  updateParticipant(caseParticipantId: string, patch: ParticipantPatch): Promise<void>;
+  updateParticipant(
+    caseId: string,
+    caseParticipantId: string,
+    patch: ParticipantPatch,
+  ): Promise<void>;
   /** Take a party off the case; the rest of their role is renumbered. */
-  removeParticipant(caseParticipantId: string): Promise<void>;
+  removeParticipant(caseId: string, caseParticipantId: string): Promise<void>;
 
   /** Approved advocates whose name or Bar number contains `query`. */
   searchAdvocates(query: string, signal?: AbortSignal): Promise<FoundAdvocate[]>;
@@ -99,23 +106,24 @@ export interface CaseFilingRepository {
     clientParticipantIds: string[],
   ): Promise<string[]>;
   /** End a representation. */
-  endRepresentation(representationId: string): Promise<void>;
+  endRepresentation(caseId: string, representationId: string): Promise<void>;
 
   /** Put a PoA holder on the case, with one mandate per party they act for. */
   addPoaHolder(caseId: string, holder: PoaHolderInput): Promise<AddedPoaHolder>;
   /** Revoke a mandate; revoking a holder's last one takes the holder off the case too. */
-  revokePoaMandate(mandateId: string): Promise<void>;
+  revokePoaMandate(caseId: string, mandateId: string): Promise<void>;
 
   /** Add a cheque, return memo or demand notice (creating the case on its first save). */
   addEvidence(caseId: string, input: NewEvidence, signal?: AbortSignal): Promise<SavedEvidence>;
   /** Change an evidence row's fields or linked document (`null` unlinks it). */
   updateEvidence(
+    caseId: string,
     caseEvidenceId: string,
     patch: { evidenceInfo?: EvidenceInfo; caseDocumentId?: string | null },
     signal?: AbortSignal,
   ): Promise<SavedEvidence>;
   /** Take an evidence row off the case. */
-  deleteEvidence(caseEvidenceId: string): Promise<void>;
+  deleteEvidence(caseId: string, caseEvidenceId: string): Promise<void>;
 
   /** Replace one case-details section (creating the case on its first save). */
   saveDetails(
@@ -131,4 +139,24 @@ export interface CaseFilingRepository {
   validateCase(caseId: string, signal?: AbortSignal): Promise<ValidationResult>;
   /** The parties, advocates, mandates, evidence, details and affidavit on the case. */
   getCase(caseId: string): Promise<CaseRead>;
+  /**
+   * The cases the signed-in person started that are in one of `statuses`, most recently
+   * changed first. Every page: a filer's list is short enough to read whole.
+   */
+  listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]>;
+
+  /* Signing (dristi-be PR 355). */
+
+  /** The complaint as a PDF, built from the saved case; refused while it is incomplete. */
+  getComplaintPdf(caseId: string, signal?: AbortSignal): Promise<Blob>;
+  /** Freeze the case for signing (`PENDING_SIGN`): every edit is refused until it returns. */
+  submitForSigning(caseId: string): Promise<void>;
+  /** The open signing package, or `null` when there is none (not frozen, or not prepared). */
+  getSigningPackage(caseId: string, signal?: AbortSignal): Promise<SigningPackage | null>;
+  /** Prepare the copy everyone signs (frozen cases only); the same package on a repeat call. */
+  prepareSigningPackage(caseId: string): Promise<SigningPackage>;
+  /** Record one participant's completed e-signature: the signed PDF becomes the current copy. */
+  recordSignature(caseId: string, caseParticipantId: string, signedFileId: string): Promise<void>;
+  /** Unfreeze the case for editing: every signature is cleared and the package is dropped. */
+  returnToDraft(caseId: string, reason: string): Promise<void>;
 }

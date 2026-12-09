@@ -632,9 +632,18 @@ export type FilingDraft = {
   /** `pss25` has no filing flow yet — such a draft opens the placeholder page. */
   caseType: "s138" | "pss25";
   status: "draft" | "filed";
-  /** Where the person last was — "Continue draft" resumes here. */
+  /**
+   * @deprecated Read and write progress with `useDraftProgress` (`lib/filing/draft-progress.ts`).
+   * Only the starting point for a draft this browser has saved no progress for (a sample,
+   * a bulk case, an older save): saved progress always wins.
+   *
+   * Where the person last was — "Continue draft" resumes here.
+   */
   lastStep: StepId;
   /**
+   * @deprecated Read and write progress with `useDraftProgress` (`lib/filing/draft-progress.ts`).
+   * Only the starting point for a draft this browser has saved no progress for.
+   *
    * Every section the person has opened. A section counts towards progress, and earns
    * its tick in the rail, only once it has been opened: some sections are complete before
    * anyone touches them (the prayer is pre-written, witnesses are optional), and a blank
@@ -655,11 +664,23 @@ export type FilingDraft = {
   witnesses: Witness[];
   /**
    * The affidavit as the filer edited it (HTML). Empty means it is still the standard
-   * text, which is composed from the case — see `affidavitBody`.
+   * text, which is composed from the case — see `affidavitBody` — *unless*
+   * `affidavitProvided` is set, when empty means the filer cleared it.
    */
   affidavit: string;
+  /**
+   * Whether the filer has given the affidavit its own value on the case (saved at least
+   * once as something other than the standard text) — including clearing it to empty. This
+   * tells a cleared affidavit (show it empty) from one never filled in (show the standard
+   * text), which otherwise look alike (both empty). Absent on older drafts: not provided.
+   */
+  affidavitProvided?: boolean;
   documents: DocumentGroup[];
   sign: SignState;
+  /**
+   * @deprecated Read and write progress with `useDraftProgress` (`lib/filing/draft-progress.ts`).
+   * Only the starting point for a draft this browser has saved no progress for.
+   */
   dismissed: DismissedNotices;
   createdAt: string;
   updatedAt: string;
@@ -674,7 +695,85 @@ export type FilingDraft = {
   scrutinyReturn?: { resubmittedAt: string | null; signingFrom?: string };
 };
 
-/* ─────────────────────────────────── Profile ────────────────────────────────────── */
+/* ──────────────────────────── Signing package (backend) ─────────────────────────── */
+
+/**
+ * One person who signs the complaint, as the backend's signing package lists them
+ * (`POST /cases/{id}/complaint-pdf`). Today that is each complainant and PoA holder.
+ */
+export type PackageSignatory = {
+  caseParticipantId: string;
+  name: string;
+  /** "Complainant 1", "PoA holder for Complainant 2". */
+  label: string;
+  hasSigned: boolean;
+  /**
+   * The signed-in person signs as this participant. Only when the backend says so; until
+   * it does, the app works it out from the draft (`mySignatories`).
+   */
+  isMe?: boolean;
+};
+
+/** Where one signatory's signature goes, as the backend computed it. */
+export type PackagePlaceholder = {
+  caseParticipantId: string;
+  /** 1-based page number. */
+  page: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  signerName: string;
+  reason: string;
+};
+
+/**
+ * The frozen copy of the complaint that every signatory signs, one signature on top of
+ * the last. `currentFileId` is what the next signer signs.
+ */
+export type SigningPackage = {
+  caseId: string;
+  signingRound: number;
+  status: string;
+  complaintFileId: string;
+  signingFileId: string;
+  currentFileId: string;
+  pageCount: number;
+  affidavitPage: number;
+  signatories: PackageSignatory[];
+  placeholders: PackagePlaceholder[];
+};
+
+/* ──────────────────────────────── The cases list ────────────────────────────────── */
+
+/** Where a backend case is in e-filing, in the backend's own words (`CaseStatus`). */
+export type CaseStatus =
+  | "DRAFT_IN_PROGRESS"
+  | "PENDING_SIGN"
+  | "PENDING_PAYMENT"
+  | "UNDER_SCRUTINY"
+  | "PENDING_CORRECTION"
+  | "PENDING_REGISTRATION"
+  | "REGISTERED";
+
+/**
+ * One of the signed-in person's cases, as the cases list shows it: enough for a row
+ * without reading the whole case.
+ */
+export type CaseSummary = {
+  id: string;
+  caseType: FilingDraft["caseType"];
+  status: CaseStatus;
+  /** "First complainant vs first accused"; `null` until both are on the case. */
+  partyTitle: string | null;
+  /** YYYY-MM-DD; `null` until the jurisdiction and limitation step is saved. */
+  causeOfActionDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+  filedAt: string | null;
+};
+
+/* ─────────────────────────────────── Profile────────────────────────────────────── */
 
 /**
  * The signed-in person, as far as this flow needs to know. A stand-in for the product's

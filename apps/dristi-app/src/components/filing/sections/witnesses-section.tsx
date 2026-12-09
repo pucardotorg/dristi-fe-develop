@@ -43,7 +43,7 @@ export function WitnessesSection() {
   const { draft, update, hrefFor } = useFiling();
   const advocateMobile = filingAdvocateMobile(useProfile().profile);
   const { prev, next } = neighbours("witnesses");
-  const { unsaved, retryUnsaved } = useCaseParties("witness");
+  const { unsaved, retryUnsaved, autosaveProps } = useCaseParties("witness");
 
   const [activeId, setActiveId] = React.useState(() => draft.witnesses[0]?.id ?? "");
   const [removeId, setRemoveId] = React.useState<string | null>(null);
@@ -94,7 +94,7 @@ export function WitnessesSection() {
     }
     const replacement = draft.witnesses.length === 1 ? blankWitness() : undefined;
     const fallback = replacement ?? draft.witnesses[i + 1] ?? draft.witnesses[i - 1];
-    removePartyFromCase(draft.witnesses[i]);
+    removePartyFromCase(draft.caseId, draft.witnesses[i]);
     update((d) => {
       if (replacement) d.witnesses.splice(i, 1, replacement);
       else d.witnesses.splice(i, 1);
@@ -105,7 +105,7 @@ export function WitnessesSection() {
 
   return (
     <>
-      <FilingMain>
+      <FilingMain {...autosaveProps}>
         <FilingPageHeader
           title={t("witnessesSection_witnesses")}
           description={t("witnessesSection_listTheWitnessesTheComplainantIntends")}

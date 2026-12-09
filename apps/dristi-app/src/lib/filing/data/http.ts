@@ -16,6 +16,7 @@
  *                                                            case_evidence_id?
  *   updateDocument      PATCH  /cases/{id}/case-documents/{case_document_id}  link and details
  *   deleteDocument      DELETE /cases/{id}/case-documents/{case_document_id}
+ *   listDocuments       GET    /cases/{id}/case-documents   → the case's documents, paged
  *   addParty            POST   /cases/{id}/complainants | /accused | /witnesses
  *   updateParticipant   PATCH  /cases/{id}/case-participants/{case_participant_id}
  *   removeParticipant   DELETE /cases/{id}/case-participants/{case_participant_id}
@@ -30,6 +31,7 @@
  *   saveDetails         PUT    /cases/{id}/details/{section}
  *   saveAffidavit       PUT    /cases/{id}/affidavit
  *   validateCase        POST   /cases/{id}/validate
+ *   listCases           GET    /cases?created_by=me&status= → the caller's cases, paged
  *   getCase             GET    /cases/{id}                  → participants, representations,
  *                                                            poa_mandates, evidence, details,
  *                                                            affidavit
@@ -53,7 +55,7 @@ import {
   toSigningPackage,
   type SigningPackageResponse,
 } from "../signing-package";
-import type { SigningPackage } from "../types";
+import type { CaseStatus, CaseSummary, SigningPackage } from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
 import type {
   AddedParty,
@@ -62,6 +64,7 @@ import type {
   CaseDocumentPatch,
   CaseDocumentRead,
   CaseDocumentType,
+  CaseListItem,
   CaseRead,
   EvidenceInfo,
   FoundAdvocate,
@@ -73,7 +76,7 @@ import type {
   UploadedCaseDocument,
   WitnessInput,
 } from "./cases-api";
-import { ADVOCATE_SEARCH_MIN_LENGTH } from "./cases-api";
+import { ADVOCATE_SEARCH_MIN_LENGTH, isCaseStatus, newestFirst, toCaseSummary } from "./cases-api";
 import type {
   CaseFilingRepository,
   CorrectionDefect,
@@ -177,6 +180,8 @@ export class HttpFilingRepository implements Partial<FilingRepository> {}
 const UPLOAD_TIMEOUT_MS = 60_000;
 /** The complaint is rendered on request, and the signing copy merged and stored. */
 const PDF_TIMEOUT_MS = 60_000;
+/** Pages of 20: a stop for a backend that keeps answering `next`, far above any filer's list. */
+const MAX_LIST_PAGES = 50;
 
 type DraftSessionBody = { draft_session_id?: unknown };
 type CaseDocumentBody = { case_id?: unknown; case_document_id?: unknown; document_type?: unknown };
@@ -359,12 +364,12 @@ export function createCaseFilingApi(client: ApiClient = api) {
     },
 
     /** The case's active documents, every page of them (the backend lists twenty at a time). */
-    async listDocuments(caseId: string): Promise<CaseDocumentRead[]> {
+    async listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]> {
       const documents: CaseDocumentRead[] = [];
       for (let page = 1; page <= DOCUMENT_LIST_MAX_PAGES; page += 1) {
         const body = await client.get<Page<CaseDocumentListBody>>(
           `cases/${encodeURIComponent(caseId)}/case-documents`,
-          { query: { page } },
+          { query: { page }, signal },
         );
         if (!Array.isArray(body?.results)) throw unexpected("document list");
         for (const row of body.results) {
@@ -713,7 +718,29 @@ export function createCaseFilingApi(client: ApiClient = api) {
         evidence: Array.isArray(body.evidence) ? body.evidence : [],
         details: detailSections(body.details),
         affidavit: typeof body.affidavit === "string" ? body.affidavit : null,
+        ...(isCaseStatus(body.status) ? { status: body.status } : {}),
       };
+    },
+
+    /**
+     * The caller's own cases in these statuses, every page. `created_by=me` is the only
+     * filter the backend takes, so a party who did not start the case is not listed yet.
+     */
+    async listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]> {
+      const query = new URLSearchParams({ created_by: "me" });
+      if (statuses.length) query.set("status", statuses.join(","));
+      const cases: CaseSummary[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        query.set("page", String(page));
+        const body = await client.get<Page<CaseListItem>>(`cases?${query}`, { signal });
+        if (!Array.isArray(body?.results)) throw unexpected("cases list");
+        for (const row of body.results) {
+          const summary = toCaseSummary(row);
+          if (summary) cases.push(summary);
+        }
+        if (!body.next) break;
+      }
+      return cases.sort(newestFirst);
     },
   } satisfies Partial<CaseFilingRepository>;
 }

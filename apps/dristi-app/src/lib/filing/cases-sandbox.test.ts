@@ -137,7 +137,7 @@ describe("the sandbox case", () => {
     await api.addParty(caseId, "witnesses", body);
     const [back] = witnessesFromCase(await api.getCase(caseId), []).parties;
     assert.deepEqual(wire(witnessBodies(back)), wire([body]));
-    await rejectsWith(api.addParty(caseId, "witnesses", body), 400, "E07032");
+    await rejectsWith(api.addParty(caseId, "witnesses", body), 400, "E07033");
     assert.equal(
       caseFilingErrorMessage(await api.addParty(caseId, "witnesses", body).catch((e) => e)),
       caseFilingCopy.witnessExists,
@@ -243,15 +243,15 @@ describe("the sandbox case", () => {
     const { caseId } = await api.startDraft();
     const file = new Blob(["scan"], { type: "image/png" });
     const cheque = await api.addEvidence(caseId, { evidenceType: "CHEQUE", evidenceInfo: {} });
-    // A scan never carries its evidence id (E07030).
+    // A scan never carries its evidence id (E07031).
     await rejectsWith(
       api.uploadDocument(caseId, file, "cheque.png", "BOUNCED_CHEQUE", {
         caseEvidenceId: cheque.caseEvidenceId,
       }),
       400,
-      "E07030",
+      "E07031",
     );
-    // A notice paper links only to a demand notice (E07029).
+    // A notice paper links only to a demand notice (E07030).
     const paper = api.uploadDocument(caseId, file, "dispatch.png", "PROOF_OF_DISPATCH", {
       caseEvidenceId: cheque.caseEvidenceId,
     });

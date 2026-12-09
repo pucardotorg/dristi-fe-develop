@@ -2,7 +2,7 @@ name: Build and push Docker image
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/rc1]
 
 env:
   REGISTRY: ghcr.io
@@ -36,8 +36,10 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=sha,prefix={{branch}}-
+            type=sha,prefix={{branch}}-,enable={{is_default_branch}}
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=release-rc1,enable=${{ github.ref == 'refs/heads/release/rc1' }}
+            type=sha,prefix=release-rc1-,enable=${{ github.ref == 'refs/heads/release/rc1' }}
 
       - name: Build and push Docker image
         id: push
@@ -52,7 +54,9 @@ jobs:
           cache-to: type=gha,mode=max
           # Demo data with real sign-in, as before the data-source switch. Change data
           # to api once the features this image serves are connected to the backend.
+          # CSP_IMAGE_ORIGINS: our image hosts (e.g. the CMS's), from the repo variable; unset allows images from the app only.
           build-args: |
             GIT_COMMIT_SHA=${{ github.sha }}
             NEXT_PUBLIC_DATA_SOURCE=sandbox
             NEXT_PUBLIC_AUTH_SOURCE=api
+            CSP_IMAGE_ORIGINS=${{ vars.CSP_IMAGE_ORIGINS }}

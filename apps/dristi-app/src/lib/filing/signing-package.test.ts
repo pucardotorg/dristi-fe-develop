@@ -5,11 +5,13 @@ import { ApiError } from "@/lib/api";
 
 import { blankComplainant, createBlankDraft } from "./blank";
 import {
+  applySigningPackage,
   leavingSignAsks,
   mySignatories,
   nextSignature,
   signedSlots,
   signingFailure,
+  signsOnBackend,
   slotFor,
   toSigningPackage,
   voidedSlots,
@@ -189,14 +191,60 @@ describe("voidedSlots", () => {
   });
 });
 
+describe("applySigningPackage", () => {
+  const at = "2026-12-07T10:00:00.000Z";
+
+  it("records how a signature made in this window was signed", () => {
+    const d = draft();
+    applySigningPackage(d, pkg(["p-asha"]), at, "dsc");
+    assert.deepEqual(d.sign.signed["sig-c-c1"], { at, with: "dsc" });
+  });
+
+  it("marks the package's signatures on a draft that has none (another device)", () => {
+    const d = draft();
+    assert.equal(applySigningPackage(d, pkg(["p-asha"]), at), true);
+    assert.deepEqual(d.sign.signed, { "sig-c-c1": { at, with: "aadhaar" } });
+    assert.equal(d.sign.mode, "digital");
+    assert.equal(d.sign.requestedAt, at);
+  });
+
+  it("keeps a mark already made, and changes nothing when the draft matches", () => {
+    const d = draft();
+    const earlier = "2026-12-01T09:00:00.000Z";
+    d.sign.signed["sig-c-c1"] = { at: earlier, with: "aadhaar" };
+    d.sign.requestedAt = earlier;
+    assert.equal(applySigningPackage(d, pkg(["p-asha"]), at), false);
+    assert.equal(d.sign.signed["sig-c-c1"].at, earlier);
+  });
+
+  it("clears marks a new round no longer has, and the request with the last of them", () => {
+    const d = draft();
+    d.sign.signed["sig-c-c1"] = { at, with: "aadhaar" };
+    d.sign.requestedAt = at;
+    assert.equal(applySigningPackage(d, pkg(), at), true);
+    assert.deepEqual(d.sign.signed, {});
+    assert.equal(d.sign.requestedAt, null);
+  });
+});
+
 describe("leavingSignAsks", () => {
   it("asks once someone has signed", () => {
     assert.equal(leavingSignAsks({ anySigned: true, requested: true, backendCase: true }), true);
     assert.equal(leavingSignAsks({ anySigned: true, requested: false, backendCase: false }), true);
   });
 
-  it("does not ask on the backend case when 'Sign digitally' was only chosen", () => {
-    assert.equal(leavingSignAsks({ anySigned: false, requested: true, backendCase: true }), false);
+  it("asks on the backend case once it is locked for signing", () => {
+    assert.equal(
+      leavingSignAsks({ anySigned: false, requested: false, backendCase: true, locked: true }),
+      true,
+    );
+  });
+
+  it("lets a backend case that is not locked go without asking", () => {
+    assert.equal(
+      leavingSignAsks({ anySigned: false, requested: true, backendCase: true, locked: false }),
+      false,
+    );
     assert.equal(leavingSignAsks({ anySigned: false, requested: false, backendCase: true }), false);
   });
 
@@ -206,6 +254,25 @@ describe("leavingSignAsks", () => {
       leavingSignAsks({ anySigned: false, requested: false, backendCase: false }),
       false,
     );
+  });
+});
+
+describe("signsOnBackend", () => {
+  it("signs on the backend once the draft is saved there", () => {
+    assert.equal(signsOnBackend({ caseId: "case-1", status: "draft" }), true);
+  });
+
+  it("keeps a local draft, a scrutiny correction and a filed case off the backend", () => {
+    assert.equal(signsOnBackend({ status: "draft" }), false);
+    assert.equal(
+      signsOnBackend({
+        caseId: "case-1",
+        status: "draft",
+        scrutinyReturn: { resubmittedAt: null },
+      }),
+      false,
+    );
+    assert.equal(signsOnBackend({ caseId: "case-1", status: "filed" }), false);
   });
 });
 
@@ -219,6 +286,16 @@ describe("signingFailure", () => {
     assert.equal(signingFailure(http(400, "E07038")), "stale-copy");
     assert.equal(signingFailure(http(503, "E03026")), "unavailable");
     assert.equal(signingFailure(http(403, "E03005")), "not-permitted");
+  });
+
+  it("reads the DSC completion's codes", () => {
+    assert.equal(signingFailure(http(400, "E03028")), "unavailable");
+    // A 403, but its own reason rather than the generic "not permitted".
+    assert.equal(signingFailure(http(403, "E03032")), "certificate-not-permitted");
+    assert.equal(signingFailure(http(400, "E03029")), "signature-mismatch");
+    assert.equal(signingFailure(http(400, "E03030")), "signature-mismatch");
+    assert.equal(signingFailure(http(400, "E03031")), "signature-mismatch");
+    assert.equal(signingFailure(http(400, "E03014")), "too-late");
   });
 
   it("falls back to the status, then to other", () => {

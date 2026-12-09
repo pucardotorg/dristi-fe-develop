@@ -14,6 +14,9 @@
 
 import * as React from "react";
 
+import { isApiError } from "@/lib/api";
+import { isNotIntegratedError } from "@/lib/data/source";
+
 import {
   caseUploadFor,
   findSynced,
@@ -30,6 +33,7 @@ import { isCorrectionDraft } from "./correction-draft";
 import { caseFilingErrorMessage, documentPatch, type CaseDocumentMeta } from "./data/cases-api";
 import { getCaseFilingRepository, storeUpload } from "./data";
 import { discardStoredFile, getFileBlob, isCaseDocumentRefId } from "./files";
+import { heldDocumentIds, rivalsInSlot } from "./intake-read";
 import { readability } from "./readability";
 import { findDocumentRow } from "./selectors";
 import { useFiling } from "./store";
@@ -114,7 +118,8 @@ async function linkDocument(latest: () => FilingDraft, update: DraftUpdate, link
   const caseId = latest().caseId;
   if (!caseId) return;
   const key = `${link.caseDocumentId}:${link.participantId ?? link.evidenceId}`;
-  if (linking.has(key)) return;
+  // A saved document means the case exists; without one there is nothing to link.
+  if (!caseId || linking.has(key)) return;
   linking.add(key);
   // Only the copy that was linked: a replaced file goes up with its own link.
   const sameCopy = (r: SyncedFile) => r.caseDocumentId === link.caseDocumentId;
@@ -213,6 +218,40 @@ function linkScan(caseId: string, evidenceId: string, caseDocumentId: string) {
     });
 }
 
+/**
+ * Take the other documents filling this slot off the case, once this one is saved there:
+ * two browsers that each uploaded to the slot would otherwise leave both on the case, and
+ * both go into the signing copy. The later upload wins. A document one of this browser's
+ * own slots holds is never taken; the other browser sees its slot change when it next
+ * reads the case.
+ */
+async function removeRivals(
+  caseId: string,
+  latest: () => FilingDraft,
+  slotKey: string,
+  keepId: string,
+) {
+  const cases = getCaseFilingRepository();
+  try {
+    const [read, documents] = await Promise.all([
+      cases.getCase(caseId),
+      cases.listDocuments(caseId),
+    ]);
+    const intake = latest().intake;
+    const held = heldDocumentIds(intake);
+    for (const id of rivalsInSlot(read, documents, intake, slotKey, keepId)) {
+      if (held.has(id)) continue;
+      await cases.deleteDocument(caseId, id).catch((error: unknown) => {
+        // Already gone: another browser took it off first.
+        if (!(isApiError(error) && error.status === 404)) throw error;
+      });
+    }
+  } catch (error) {
+    if (isNotIntegratedError(error)) return;
+    console.warn("[filing] couldn't take the slot's older document off the case", slotKey, error);
+  }
+}
+
 export function useCaseDocuments(): CaseDocuments {
   const { draft, update, latest } = useFiling();
   const caseId = draft.caseId;
@@ -268,6 +307,7 @@ export function useCaseDocuments(): CaseDocuments {
         }
         const scanOf = target.kind === "slot" ? scanEvidenceId(latest(), target.key) : undefined;
         if (scanOf) linkScan(caseId, scanOf, caseDocumentId);
+        if (target.kind === "slot") void removeRivals(caseId, latest, target.key, caseDocumentId);
       } catch (error) {
         if (!stillHere()) return;
         patch(target, (r) => {

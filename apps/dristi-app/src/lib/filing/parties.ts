@@ -146,7 +146,7 @@ function representative(rep: Representative): PersonInput {
   });
 }
 
-/** Each value once, in order, blanks dropped; the backend refuses a repeat (E07033). */
+/** Each value once, in order, blanks dropped; the backend refuses a repeat (E07034). */
 function unique(values: Array<string | undefined>, key = (v: string) => v): string[] {
   const seen = new Set<string>();
   return values.filter((v): v is string => {

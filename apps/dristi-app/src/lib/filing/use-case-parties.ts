@@ -100,7 +100,10 @@ export function savedParticipantIds(party: Party): string[] {
   return savedOf(party).caseParticipantIds ?? [];
 }
 
-/** Take a removed party off the backend case. A failure leaves it on the case. */
+/**
+ * Take a removed party off the backend case. A failure leaves it on the case. Without a
+ * case (`caseId` unset) nothing was saved, so there is nothing to take off.
+ */
 export function removePartyFromCase(caseId: string | undefined, party: Party) {
   const ids = savedParticipantIds(party);
   lastSaved.delete(party.id);

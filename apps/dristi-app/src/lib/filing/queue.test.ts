@@ -6,6 +6,8 @@ import { setSigningRules } from "./config";
 import { addDays, addMonths } from "./format";
 import {
   applyQueueFilters,
+  caseDraftRows,
+  causeClock,
   defaultSortFor,
   draftClock,
   draftRows,
@@ -22,7 +24,7 @@ import {
   type QueueRow,
 } from "./queue";
 import { signatories } from "./selectors";
-import type { FilingDraft } from "./types";
+import type { CaseSummary, FilingDraft } from "./types";
 
 const TODAY = "2026-08-31";
 
@@ -422,5 +424,47 @@ describe("returnedFilingRows", () => {
     ]);
     assert.equal(rows[0]?.parties, "c-2");
     assert.equal(rows[0]?.ref, "C-2");
+  });
+});
+
+describe("caseDraftRows — the Drafts tab from the backend case list", () => {
+  const summary: CaseSummary = {
+    id: "case-1",
+    caseType: "s138",
+    status: "DRAFT_IN_PROGRESS",
+    partyTitle: "Asha Menon vs Ravi Kumar",
+    causeOfActionDate: "2026-08-20",
+    createdAt: "2026-08-01T09:00:00Z",
+    updatedAt: "2026-08-30T09:00:00Z",
+    filedAt: null,
+  };
+
+  it("titles, dates and clocks a row from the list alone", () => {
+    const [row] = caseDraftRows([summary], TODAY);
+    assert.equal(row.parties, "Asha Menon vs Ravi Kumar");
+    assert.equal(row.progress?.savedOn, "30/08/2026");
+    const { dueOn, ...cell } = causeClock("2026-08-20", TODAY);
+    assert.deepEqual(row.info, cell);
+    assert.equal(row.urgencyAt, dueOn);
+  });
+
+  it("opens the draft where it was left, and cannot be discarded without a backend delete", () => {
+    const [row] = caseDraftRows([summary], TODAY);
+    assert.equal(row.action.href, "/filings/case-1");
+    assert.equal(row.discardable, false);
+  });
+
+  it("reads NA with no cause of action date, and Untitled before both sides are named", () => {
+    const [row] = caseDraftRows([{ ...summary, causeOfActionDate: null, partyTitle: null }], TODAY);
+    assert.equal(row.info.lead, NO_DEADLINE);
+    assert.equal(row.parties, "Untitled filing");
+  });
+});
+
+describe("causeClock agrees with draftClock", () => {
+  it("gives the same cell for the same cause of action and filing date", () => {
+    const draft = dueIn(5);
+    const { causeDate, filingDate } = draft.jurisdiction;
+    assert.deepEqual(causeClock(causeDate, filingDate), draftClock(draft));
   });
 });

@@ -40,7 +40,10 @@ function savedOf(advocate: Advocate): SavedAdvocate {
 /** The complainant's participant on the case, which a representation names as the client. */
 const participantIdOf = (c: Complainant) => savedParticipantIds(c)[0];
 
-/** Take a removed advocate off the backend case. A failure leaves them on the case. */
+/**
+ * Take a removed advocate off the backend case. A failure leaves them on the case. Without
+ * a case (`caseId` unset) nothing was saved, so there is nothing to take off.
+ */
 export function removeAdvocateFromCase(caseId: string | undefined, advocate: Advocate) {
   const saved = savedOf(advocate);
   lastSaved.delete(advocate.id);

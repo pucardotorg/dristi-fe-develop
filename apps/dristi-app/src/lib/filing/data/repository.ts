@@ -16,7 +16,7 @@
  */
 
 import type { EvidenceType } from "../evidence";
-import type { FilingDraft, SigningPackage, StoredFileRef } from "../types";
+import type { CaseStatus, CaseSummary, FilingDraft, SigningPackage, StoredFileRef } from "../types";
 import type { ValidationResult } from "../validation";
 import type {
   AddedParty,
@@ -187,7 +187,7 @@ export interface CaseFilingRepository {
    * The case's active documents (`GET /cases/{caseId}/case-documents/`), each with what it is
    * linked to — so a draft hydrated from the case can put every document on its form slot.
    */
-  listDocuments(caseId: string): Promise<CaseDocumentRead[]>;
+  listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]>;
   /**
    * The file behind a saved document
    * (`GET /cases/{caseId}/case-documents/{caseDocumentId}/stream/`), for showing the uploaded
@@ -265,6 +265,11 @@ export interface CaseFilingRepository {
   validateCase(caseId: string, signal?: AbortSignal): Promise<ValidationResult>;
   /** The parties, advocates, mandates, evidence, details and affidavit on the case. */
   getCase(caseId: string): Promise<CaseRead>;
+  /**
+   * The cases the signed-in person started that are in one of `statuses`, most recently
+   * changed first. Every page: a filer's list is short enough to read whole.
+   */
+  listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]>;
 
   /* Signing (dristi-be PR 355). */
 

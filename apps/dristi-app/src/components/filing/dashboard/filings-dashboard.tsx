@@ -5,8 +5,9 @@ import { UnplugIcon } from "lucide-react";
 
 import { StatusLine } from "@/components/feedback";
 
+import { Button } from "@/components/ui/button";
 import {
-  draftRows,
+  caseDraftRows,
   pendingPaymentRows,
   pendingSignatureRows,
   registeredRows,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/filing/queue";
 import { firstNameOf, useProfile } from "@/lib/filing/profile";
 import { useMounted } from "@/lib/filing/store";
+import { DRAFTING, useCaseList } from "@/lib/filing/use-case-list";
 import { useDrafts } from "@/lib/filing/use-drafts";
 import { useReturnedFilings } from "@/lib/filing/use-returned-filings";
 import { ConfirmDialog } from "@/components/filing/confirm-dialog";
@@ -85,9 +87,12 @@ export function FilingsDashboard() {
   const { batch: latestBatch, needAction } = useLatestBatch();
   const mounted = useMounted();
   const { profile } = useProfile();
+  // Drafts come from the backend case list. Signing and payment still read this browser's
+  // copy, which is the only place their progress is kept today.
   const { ready, error, notConnected, readAt, drafts, discard, reload } = useDrafts();
   // The "Returned from scrutiny" tab, from the filing repository (not the tasks store).
   const { returnedFilings } = useReturnedFilings();
+  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING);
   // The drafts awaiting a discard confirmation — one from a row's bin, several from
   // the selection. Empty means the dialog is closed.
   const [confirmIds, setConfirmIds] = React.useState<string[]>([]);
@@ -95,21 +100,29 @@ export function FilingsDashboard() {
   // never restated. Empty (null) means the dialog is closed.
   const [batch, setBatch] = React.useState<{ kind: "sign" | "pay"; rows: QueueRow[] } | null>(null);
 
-  const showData = mounted && ready;
+  const showData = mounted && ready && caseList.status !== "loading";
   const firstName = firstNameOf(profile?.name ?? "");
   const today = new Date(readAt).toISOString().slice(0, 10);
 
-  const data = React.useMemo<QueueData>(
-    () => ({
-      drafts: draftRows(drafts),
-      pendingSignature: pendingSignatureRows(drafts, profile),
-      pendingPayment: pendingPaymentRows(drafts, profile, courtFees),
+  const data = React.useMemo<QueueData>(() => {
+    const pendingSignature = pendingSignatureRows(drafts, profile);
+    const pendingPayment = pendingPaymentRows(drafts, profile, courtFees);
+    // A draft signed on paper is still a draft to the backend; it belongs on the tab that
+    // shows its signing, not twice.
+    const later = new Set([...pendingSignature, ...pendingPayment].map((row) => row.id));
+    const cases = caseList.status === "ready" ? caseList.cases : [];
+    return {
+      drafts: caseDraftRows(
+        cases.filter((c) => !later.has(c.id)),
+        today,
+      ),
+      pendingSignature,
+      pendingPayment,
       scrutiny: scrutinyRows(today),
       returned: returnedFilingRows(returnedFilings),
       registered: registeredRows(today),
-    }),
-    [drafts, profile, courtFees, returnedFilings, today],
-  );
+    };
+  }, [drafts, caseList, profile, courtFees, returnedFilings, today]);
 
   return (
     <div className={cn("flex w-full flex-1 flex-col gap-6", PAGE_GROUND, PAGE_GUTTER)}>
@@ -123,6 +136,22 @@ export function FilingsDashboard() {
       </header>
 
       {/* Not connected is a known state, not a failure: neutral (AGENTS.md, Data). */}
+      {caseList.status === "not-connected" ? (
+        <StatusLine tone="neutral" icon={UnplugIcon}>
+          {t("useDrafts_draftsArentConnectedYet")}
+        </StatusLine>
+      ) : caseList.status === "failed" ? (
+        <StatusLine
+          tone="error"
+          action={
+            <Button variant="outline" size="sm" onClick={reloadCases}>
+              {t("filingsDashboard_tryAgain")}
+            </Button>
+          }
+        >
+          {t("filingsDashboard_weCouldntReadYourDrafts")}
+        </StatusLine>
+      ) : null}
       {error ? (
         notConnected ? (
           <StatusLine tone="neutral" icon={UnplugIcon}>
@@ -188,6 +217,7 @@ export function FilingsDashboard() {
         onFinished={() => {
           setBatch(null);
           reload();
+          reloadCases();
         }}
       />
     </div>

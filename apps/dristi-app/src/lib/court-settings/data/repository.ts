@@ -27,6 +27,12 @@ export interface CourtSettingsRepository {
   getSignInCourtroom(username: string): Promise<string | null>;
 
   /**
+   * Whether this is the signed-in login's current password: true, or false for a wrong
+   * one. Change password checks it before asking for the new one (stakeholder review C4).
+   */
+  checkCurrentPassword(password: string): Promise<boolean>;
+
+  /**
    * Whose Settings the sandbox answers with: the login behind the seat picked in Court
    * settings. The backend knows who is asking.
    * Sandbox-only: `http.ts` need not implement it.

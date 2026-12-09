@@ -93,6 +93,17 @@ export class IndexedDbCourtSettingsRepository implements CourtSettingsRepository
       : (parseCourtAccountSettings(stored).signInCourtroom ?? null);
   }
 
+  /**
+   * Any password is the right one, the same bargain the sandbox sign-in makes: there is
+   * nothing to check it against (lib/employee/sign-in.ts). Like the backend, it refuses an
+   * empty one and needs a signed-in login.
+   */
+  async checkCurrentPassword(password: string): Promise<boolean> {
+    this.signedIn();
+    if (!password) throw new Error("court-settings.checkCurrentPassword needs a password.");
+    return true;
+  }
+
   async viewAs(username: string): Promise<void> {
     if (!username.trim()) throw new Error("court-settings.viewAs needs a username.");
     this.username = username;

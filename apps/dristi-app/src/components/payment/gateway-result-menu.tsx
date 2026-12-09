@@ -46,7 +46,11 @@ export function GatewayResultMenu({
           ? t("gatewayResultMenu_failed")
           : answer === "cancelled"
             ? t("gatewayResultMenu_cancelledAtTheGateway")
-            : t("gatewayResultMenu_gatewayUnreachable");
+            : answer === "offline"
+              ? t("gatewayResultMenu_noInternet")
+              : answer === "unreachable"
+                ? t("gatewayResultMenu_gatewayUnreachable")
+                : t("gatewayResultMenu_refusedToStart");
 
   return (
     <DropdownMenu>

@@ -82,9 +82,13 @@ export function AdvocateSettingsDetailsStatus({ status }: AdvocateSettingsDetail
             focusCitizenSettingsHeading();
           }}
         >
-          <AlertDialogHeader>
+          {/* pb-2: with no description, 24px above and below the mark and question, so the
+              pair sits in the middle of the white band, not high in it (Mohit, 9 Dec 2026). */}
+          <AlertDialogHeader className="pb-2">
             <ConfirmMark danger icon={Undo2Icon} />
-            <AlertDialogTitle>
+            {/* No description under it, so the title centres on the mark instead of sitting
+                in the description's row above it. */}
+            <AlertDialogTitle className="sm:row-span-2 sm:self-center">
               {t("advocateSettingsDetailsStatus_withdrawThisRequestQuestion")}
             </AlertDialogTitle>
           </AlertDialogHeader>

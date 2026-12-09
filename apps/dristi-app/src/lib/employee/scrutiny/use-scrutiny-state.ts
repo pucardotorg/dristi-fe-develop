@@ -564,6 +564,19 @@ export function useScrutinyState(caseData: ScrutinyCase) {
     }
   }, [caseId, caseData.workflowVersion, repo]);
 
+  /** Forward the case to the Case registerer. Same result shape as `sendBack`. */
+  const forward = React.useCallback(
+    async (registrationType: string, courtroomId: string | null): Promise<SendBackResult> => {
+      try {
+        await repo.forward(caseId, caseData.workflowVersion ?? null, registrationType, courtroomId);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: sendBackErrorToken(error) };
+      }
+    },
+    [caseId, caseData.workflowVersion, repo],
+  );
+
   const clearActionError = React.useCallback(() => {
     setState((st) => (st.actionError ? { ...st, actionError: null } : st));
   }, []);
@@ -625,6 +638,7 @@ export function useScrutinyState(caseData: ScrutinyCase) {
     undoAccept,
     raiseAgain,
     sendBack,
+    forward,
     clearActionError,
     reset,
   };

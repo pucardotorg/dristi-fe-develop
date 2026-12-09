@@ -495,9 +495,8 @@ export function CaseWorkbench({
             decision={decision}
             flags={controller.flags}
             onGoToItem={goToItem}
-            /* Send back persists: raise every draft and hand the case to the filer. Forward
-               and register are not wired to the backend in this slice. */
             onSendBack={controller.sendBack}
+            onForward={controller.forward}
             onOpenChange={(open) => !open && setDecision(null)}
             /* The settled stage offers the next file rather than the queue, and navigates
            with a `Link` of its own — so nothing is pushed from here. */

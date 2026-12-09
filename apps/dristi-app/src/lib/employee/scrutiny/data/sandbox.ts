@@ -185,6 +185,21 @@ export class SandboxScrutinyRepository implements ScrutinyRepository {
     entry.flags = [];
     entry.version += 1;
   }
+
+  async forward(
+    caseId: string,
+    expectedVersion: number | null,
+    _registrationType: string,
+    _courtroomId: string | null,
+  ): Promise<void> {
+    const entry = draftsFor(caseId);
+    if (expectedVersion !== null && expectedVersion !== entry.version) {
+      throw new Error("The case changed. Reload and try again.");
+    }
+    // Open flags travel with the case to Registration; clear them from the desk store.
+    entry.flags = [];
+    entry.version += 1;
+  }
 }
 
 /** The screen id a draft sits on: a field by its id, a document by its Documents row. */

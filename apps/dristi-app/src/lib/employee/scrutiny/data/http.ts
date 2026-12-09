@@ -20,6 +20,7 @@ import type {
   BundleDoc,
   BundleDocKind,
   CaseParty,
+  Courtroom,
   Field,
   FieldGroupDef,
   Filing,
@@ -166,6 +167,8 @@ type FlagResponseBody = {
   kind?: unknown;
   note?: unknown;
   responded_at?: unknown;
+  /** For REUPLOADED responses: the new document that replaced the flagged one. */
+  document_id?: unknown;
 };
 
 /** One entry in the round history (`HistoryEntrySerializer`). */
@@ -181,6 +184,8 @@ type HistoryBody = {
   entries?: unknown;
 };
 
+type NamedBody = { id?: unknown; name?: unknown };
+
 type DetailBody = {
   case?: {
     id?: unknown;
@@ -195,6 +200,10 @@ type DetailBody = {
   checklist?: unknown;
   flags?: { draft?: unknown; raised_last_round?: unknown } | null;
   workflow_version?: unknown;
+  /** Pre-filled courtroom from a prior forward/register on this case, or `null`. */
+  courtroom?: NamedBody | null;
+  /** All courtrooms available for this establishment. */
+  courtrooms?: unknown;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -506,13 +515,22 @@ function toReturnRound(
     if (type !== "FIELD" && type !== "DOCUMENT") continue;
     const ref = text(flag.target_ref);
     if (!ref) continue;
-    // DOCUMENT rows live under Evidence → Documents, keyed by `d-{uuid}` in fieldById.
-    const fieldId = type === "DOCUMENT" ? docRowId(ref) : ref;
     const responses = Array.isArray(flag.responses) ? (flag.responses as FlagResponseBody[]) : [];
     const lastResponse = responses[responses.length - 1];
     if (!lastResponse) continue;
     const kind = text(lastResponse.kind);
     const answer: ReturnAnswer = RESPONSE_ANSWER[kind] ?? "edited";
+    // DOCUMENT rows live under Evidence → Documents, keyed by `d-{uuid}` in fieldById.
+    // For a replaced document the original UUID is inactive (soft-deleted by replace_document),
+    // so it no longer appears in the bundle. Use the replacement document's UUID from the
+    // last REUPLOADED response instead — that document is active and present in the bundle.
+    let fieldId: string;
+    if (type === "DOCUMENT") {
+      const replacementId = answer === "replaced" ? text(lastResponse.document_id) : "";
+      fieldId = docRowId(replacementId || ref);
+    } else {
+      fieldId = ref;
+    }
     const reasonText = text(lastResponse.note);
     items.push({
       fieldId,
@@ -555,6 +573,10 @@ function toReturnRound(
   };
 }
 
+function toCourtroom(body: NamedBody): Courtroom {
+  return { id: text(body.id), name: text(body.name) };
+}
+
 /** The backend detail payload → the workbench's `ScrutinyCase`. */
 function toScrutinyCase(body: DetailBody, history: HistoryBody | null = null): ScrutinyCase {
   const detailCase = body.case ?? {};
@@ -572,6 +594,11 @@ function toScrutinyCase(body: DetailBody, history: HistoryBody | null = null): S
   const advocate = text(detailCase.advocate);
   const returned =
     roundNumber > 1 ? toReturnRound(raisedLastRound, roundNumber, advocate, history) : null;
+  const courtrooms = Array.isArray(body.courtrooms)
+    ? (body.courtrooms as NamedBody[]).map(toCourtroom).filter((cr) => cr.id)
+    : [];
+  const prefillCourtroom =
+    isRecord(body.courtroom) && text(body.courtroom.id) ? toCourtroom(body.courtroom) : null;
   const filing: Filing = {
     no: text(detailCase.filing_number) || text(detailCase.id),
     caseId: text(detailCase.id) || undefined,
@@ -610,6 +637,8 @@ function toScrutinyCase(body: DetailBody, history: HistoryBody | null = null): S
     // officer has drafted but not yet sent — so reopening the case resumes the work.
     workflowVersion: typeof body.workflow_version === "number" ? body.workflow_version : null,
     savedFlags: buildSavedFlags(drafts, docRow),
+    courtrooms,
+    prefillCourtroom,
   };
 }
 
@@ -727,5 +756,18 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
       // officer. The sandbox has no version, so `null` sends none.
       headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined,
     });
+  }
+
+  async forward(
+    caseId: string,
+    expectedVersion: number | null,
+    registrationType: string,
+    courtroomId: string | null,
+  ): Promise<void> {
+    await this.client.post(
+      `scrutiny/${encodeURIComponent(caseId)}/forward`,
+      { registration_type: registrationType, courtroom_id: courtroomId },
+      { headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined },
+    );
   }
 }

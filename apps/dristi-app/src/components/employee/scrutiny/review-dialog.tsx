@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRightIcon, RotateCcwIcon } from "lucide-react";
 
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
-import type { Filing, Flag, FlagMap, FlatField } from "@/lib/employee/scrutiny/types";
+import type { Courtroom, Filing, Flag, FlagMap, FlatField } from "@/lib/employee/scrutiny/types";
 import type { SendBackError, SendBackResult } from "@/lib/employee/scrutiny/use-scrutiny-state";
 import { markArrival } from "@/components/employee/use-arrival";
 import { Button } from "@/components/ui/button";
@@ -105,6 +105,7 @@ export function ReviewDialog({
   nextFiling,
   onGoToItem,
   onSendBack,
+  onForward,
 }: {
   decision: Decision | null;
   flags: FlagMap;
@@ -116,15 +117,17 @@ export function ReviewDialog({
   nextFiling: Filing | null;
   /** A record you can act on: closes the dialog and lands on the item. */
   onGoToItem: (fieldId: string) => void;
-  /**
-   * Raise every draft and send the case back. Awaited before the confirmation shows, so a
-   * failure keeps the list up to retry. Forward and register are not wired in this slice,
-   * so they settle without a call.
-   */
+  /** Raise every draft and send the case back. Awaited before the confirmation shows. */
   onSendBack: () => Promise<SendBackResult>;
+  /**
+   * Forward to the Case registerer. `registrationType` is the chosen type code (empty
+   * where the state has only one). `courtroomId` is the selected courtroom UUID, or `null`
+   * in the sandbox. Awaited before the confirmation shows, so a failure keeps the list up.
+   */
+  onForward: (registrationType: string, courtroomId: string | null) => Promise<SendBackResult>;
 }) {
   const t = useTranslations();
-  const { party, allFields, fieldById } = useScrutinyCase();
+  const { party, allFields, fieldById, courtrooms = [], prefillCourtroom } = useScrutinyCase();
   const [ack, setAck] = React.useState(false);
   /* The send-back is in flight (the primary holds a spinner), or it failed (the list stays
      up with the reason). Reset whenever a new decision opens the overlay. */
@@ -133,6 +136,12 @@ export function ReviewDialog({
   /* The registration type (`SCR-13`), by its index in the state's list. Nothing is
      pre-selected: a wrong default would classify the case without anyone deciding it. */
   const [typeIndex, setTypeIndex] = React.useState<string>("");
+  /* The courtroom, by its index in the courtrooms list. Pre-filled from the last choice
+     when the backend returns one; otherwise the officer must choose. */
+  const prefillIndex = prefillCourtroom
+    ? String(courtrooms.findIndex((cr) => cr.id === prefillCourtroom.id))
+    : "";
+  const [courtroomIndex, setCourtroomIndex] = React.useState<string>(prefillIndex);
   const { profile } = useCourt();
 
   /* Opening the dialog for a new decision starts from a clean slate — back to the list,
@@ -150,22 +159,26 @@ export function ReviewDialog({
     onRecordChange: () => {
       setAck(false);
       setTypeIndex("");
+      setCourtroomIndex(prefillIndex);
       setSubmitting(false);
       setSendError(null);
     },
   });
 
-  /* Send back persists before the confirmation shows; forward and register still settle in
-     place (not wired to the backend in this slice). A failure keeps the list up with the
-     reason, so the officer can retry without losing their marks. */
+  /* Send back and forward persist before the confirmation shows; register is not yet wired.
+     A failure keeps the list up with the reason so the officer can retry without losing marks. */
   function confirm() {
-    if (decision !== "send-back") {
+    if (decision === "register") {
       flow.go("done");
       return;
     }
     setSubmitting(true);
     setSendError(null);
-    onSendBack()
+    const call =
+      decision === "forward"
+        ? onForward(chosen?.code ?? "", chosenCourtroom?.id ?? null)
+        : onSendBack();
+    call
       .then((result) => {
         if (result.ok) flow.go("done");
         else setSendError(result.error);
@@ -173,7 +186,9 @@ export function ReviewDialog({
       .finally(() => setSubmitting(false));
   }
   const guard = useDiscardGuard(
-    decision !== null && flow.stage !== "done" && (ack || typeIndex !== ""),
+    decision !== null &&
+      flow.stage !== "done" &&
+      (ack || typeIndex !== "" || courtroomIndex !== prefillIndex),
     () => onOpenChange(false),
   );
 
@@ -188,10 +203,21 @@ export function ReviewDialog({
   /* Where the state has more than one type, Forward and Register both ask for it; with one,
      the case is registered as that type and nothing is asked (`SCR-13`). */
   const types = profile.registrationTypes;
-  const choosing = decision !== "send-back" && types.length > 1;
+  const choosingType = decision !== "send-back" && types.length > 1;
+  // Keep `choosing` as an alias so the rest of the render stays unchanged.
+  const choosing = choosingType;
   const chosen: RegistrationType | null =
-    choosing && typeIndex !== "" ? (types[Number(typeIndex)] ?? null) : null;
+    choosingType && typeIndex !== "" ? (types[Number(typeIndex)] ?? null) : null;
   const chosenLine = chosen ? ` as ${typeLabel(chosen)}` : "";
+  /* Courtroom: required for forward/register. Where there is exactly one, it is passed
+     automatically; otherwise the officer picks. */
+  const choosingCourtroom = decision !== "send-back" && courtrooms.length > 1;
+  const chosenCourtroom =
+    courtrooms.length === 1
+      ? courtrooms[0]
+      : courtroomIndex !== ""
+        ? (courtrooms[Number(courtroomIndex)] ?? null)
+        : null;
 
   const head =
     decision === "send-back"
@@ -274,6 +300,8 @@ export function ReviewDialog({
           };
 
   const needsAck = decision !== "send-back" && total > 0;
+  /* Forward requires a courtroom when the establishment has more than one. */
+  const needsCourtroom = decision === "forward" && choosingCourtroom && !chosenCourtroom;
   const done = flow.stage === "done";
 
   return (
@@ -301,7 +329,7 @@ export function ReviewDialog({
            restated). The stage is the overlay's own white, framed by the header and
            footer hairlines, and the insets belong to this file because the confirmation
            centres itself while the list does not. */
-        surface={done || (!total && !choosing) ? "card" : "canvas"}
+        surface={done || (!total && !choosing && !choosingCourtroom) ? "card" : "canvas"}
         padded={false}
         title={done ? settled.title : head.title}
         titleRef={flow.titleRef}
@@ -354,7 +382,9 @@ export function ReviewDialog({
                 {t("reviewDialog_keepReviewing")}
               </Button>
               <Button
-                disabled={(needsAck && !ack) || (choosing && !chosen) || submitting}
+                disabled={
+                  (needsAck && !ack) || (choosing && !chosen) || !!needsCourtroom || submitting
+                }
                 onClick={confirm}
               >
                 {submitting ? <Spinner /> : null}
@@ -436,12 +466,19 @@ export function ReviewDialog({
               }
             />
           </div>
-        ) : total || choosing ? (
+        ) : total || choosing || choosingCourtroom ? (
           /* The list, and **only the list scrolls** — the frame around it does not move,
              so a send-back with twenty items scrolls inside the stage. The insets are
              here rather than on the frame because the confirmation above centres itself
              and this does not. */
           <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            {choosingCourtroom ? (
+              <CourtroomChoice
+                courtrooms={courtrooms}
+                value={courtroomIndex}
+                onChange={setCourtroomIndex}
+              />
+            ) : null}
             {choosing ? (
               <TypeChoice
                 types={types}
@@ -591,6 +628,41 @@ function typeLabel(type: RegistrationType): string {
  * (`SCR-13`). Carded like the items below it, so the stage reads as one list. At Forward
  * the Case registerer may still change it; at Register it is final, and the line says so.
  */
+function CourtroomChoice({
+  courtrooms,
+  value,
+  onChange,
+}: {
+  courtrooms: Courtroom[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <section aria-labelledby="rv-courtroom" className="flex flex-col gap-2 not-last:mb-6">
+      <h3 id="rv-courtroom" className="text-caption font-semibold text-muted-foreground">
+        Courtroom
+      </h3>
+      <Card variant="raised" size="sm" className="gap-0 py-0">
+        <RadioGroup
+          value={value}
+          onValueChange={onChange}
+          aria-labelledby="rv-courtroom"
+          className="gap-0 divide-y divide-hairline"
+        >
+          {courtrooms.map((cr, index) => (
+            <Field key={cr.id} orientation="horizontal" className="px-4 py-3">
+              <RadioGroupItem id={`rv-courtroom-${index}`} value={String(index)} />
+              <FieldLabel htmlFor={`rv-courtroom-${index}`} className="font-normal">
+                {cr.name}
+              </FieldLabel>
+            </Field>
+          ))}
+        </RadioGroup>
+      </Card>
+    </section>
+  );
+}
+
 function TypeChoice({
   types,
   value,

@@ -107,4 +107,18 @@ export interface ScrutinyRepository {
    * reloaded). `null` sends no `If-Match` (the sandbox, which does not version).
    */
   sendBack(caseId: string, expectedVersion: number | null): Promise<void>;
+
+  /**
+   * Forward the case to the Case registerer (`POST /scrutiny/{case_id}/forward`).
+   * Open draft flags travel with it — forwarding does not clear them. `registrationType`
+   * is the state's chosen type code (empty string where there is only one type).
+   * `courtroomId` is required by the backend; `null` only where the sandbox skips it.
+   * `expectedVersion` is sent as `If-Match`; a stale one is refused.
+   */
+  forward(
+    caseId: string,
+    expectedVersion: number | null,
+    registrationType: string,
+    courtroomId: string | null,
+  ): Promise<void>;
 }

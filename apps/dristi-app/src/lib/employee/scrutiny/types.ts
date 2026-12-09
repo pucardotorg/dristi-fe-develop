@@ -332,6 +332,9 @@ export interface CaseParty {
  * same regardless of which it got. Threaded through the tree by `ScrutinyCaseProvider`
  * rather than prop-drilled, since nine components below read from it.
  */
+/** A courtroom the officer may assign when forwarding or registering (`NamedSerializer`). */
+export type Courtroom = { id: string; name: string };
+
 export interface ScrutinyCase {
   filing: Filing;
   party: CaseParty;
@@ -361,6 +364,14 @@ export interface ScrutinyCase {
    * draft flags; the sandbox seeds it from its in-browser draft store.
    */
   savedFlags?: SavedFlagMap;
+  /**
+   * Courtrooms available for forward/register decisions (`courtrooms` in the detail).
+   * Empty for sandbox cases. Where the establishment has exactly one courtroom the officer
+   * does not need to choose — it is passed automatically.
+   */
+  courtrooms?: Courtroom[];
+  /** The courtroom last chosen for this case, pre-filled by the backend (`courtroom`). */
+  prefillCourtroom?: Courtroom | null;
 }
 
 /**

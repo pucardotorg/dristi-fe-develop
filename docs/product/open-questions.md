@@ -25,6 +25,11 @@ in orientation docs until PUCAR confirms them.
   backend case. A draft does not follow the filer to another device, and clearing the
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
+- Service outages (Settings → Integrations): the banner names another way to do the job
+  where the app has one (owner, 2026-12-07). It tells people to use the SMS OTP while email
+  is down, and the email OTP while SMS is down, assuming sign-in sends the OTP both ways:
+  is that true? e-Payment and iCoPS name no other way. Is there one the banner should name
+  (paying at the court counter, serving summons on paper)?
 - Filing drafts, where the filer is: the step they were last on, the steps they have
   opened and the notices they have dismissed are kept in this browser's localStorage, one
   key per draft (issue #79). Discarding a draft in this browser removes its key; nothing

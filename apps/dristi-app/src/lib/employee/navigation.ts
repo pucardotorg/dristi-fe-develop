@@ -1118,6 +1118,10 @@ export function courtTrail(
     }
   }
 
+  /* Settings is not a rail row, so it names itself: the page dropped its own title for this
+     crumb, as the citizen side shows "Settings" in its bar (owner, 2026-11-28). */
+  if (/^\/employee\/settings(?:\/|$)/.test(pathname)) return [{ label: "navigation_settings" }];
+
   return [];
 }
 

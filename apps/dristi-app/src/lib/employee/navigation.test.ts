@@ -513,3 +513,10 @@ describe("the rail's orders rows", () => {
     assert.equal(seatHasNavRow("magistrate", "sign-orders"), false);
   });
 });
+
+describe("court Settings trail", () => {
+  it("names Settings in the bar, since the page shows no title of its own", () => {
+    assert.deepEqual(courtTrail("/employee/settings"), [{ label: "Settings" }]);
+    assert.deepEqual(courtTrail("/employee/settingsx"), []);
+  });
+});

@@ -31,6 +31,22 @@ export const ARRIVAL = {
 export type Arrival = keyof typeof ARRIVAL;
 
 /**
+ * `ARRIVAL` for a page that is a list beside its item when wide and one or the other when
+ * narrow (Settings on a phone, or on a tablet with the main rail open): the same two
+ * movements, only while the nearest `@container` is narrower than `@4xl`, where opening
+ * an item replaces the list and going back replaces the item. Wider, both stay on screen,
+ * so nothing arrives and nothing moves (owner, 9 Dec 2026, option 2 of the motion study).
+ *
+ * The values are `ARRIVAL`'s, written out with the variant: Tailwind only builds class
+ * names it can read whole. The reduced-motion guard carries the same variant, so it
+ * matches the movement's specificity rather than losing to it (see `OVERLAY_RISE`).
+ */
+export const NARROW_ARRIVAL = {
+  next: "@max-4xl:animate-in @max-4xl:fade-in-0 @max-4xl:slide-in-from-bottom-8 @max-4xl:fill-mode-both @max-4xl:duration-500 motion-reduce:@max-4xl:animate-none",
+  back: "@max-4xl:animate-in @max-4xl:fade-in-0 @max-4xl:slide-in-from-left-8 @max-4xl:fill-mode-both @max-4xl:duration-300 motion-reduce:@max-4xl:animate-none",
+} as const;
+
+/**
  * An overlay that rises into place, rather than snapping open at 95% scale.
  *
  * The DS `Dialog` opens with a 100ms zoom, which is right for a menu and abrupt for a

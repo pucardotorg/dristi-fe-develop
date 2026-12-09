@@ -7,6 +7,7 @@ import {
   CalendarDaysIcon,
   CheckIcon,
   ChevronsUpDownIcon,
+  ExternalLinkIcon,
   FilePlusIcon,
   FileTextIcon,
   FolderClosedIcon,
@@ -31,6 +32,7 @@ import { IS_SANDBOX } from "@/lib/data/source";
 import { resetSampleDrafts } from "@/lib/filing/sample-drafts";
 import { useTasks } from "@/lib/tasks/store";
 import { BrandGlyph } from "@/components/brand-lockup";
+import { ApproveSettingsRequestsButton } from "@/components/citizen-settings/approve-settings-requests-button";
 import { ConfirmDialog } from "@/components/shell/confirm-dialog";
 import { useAppSearch } from "@/components/shell/app-search";
 import { useChrome } from "@/components/shell/chrome";
@@ -165,6 +167,14 @@ const START: NavItem[] = [
 const WITH: NavItem[] = [
   { id: "people", label: "appSidebar_people", icon: UsersIcon, href: "/people" },
 ];
+
+/** Pinned at the rail's foot, above the person, not in a group (see `ProfileFooter`). */
+const SETTINGS: NavItem = {
+  id: "settings",
+  label: "appSidebar_settings",
+  icon: SettingsIcon,
+  href: "/settings",
+};
 
 /**
  * The row's label. It has to leave the layout on collapse, not merely be clipped by the
@@ -505,203 +515,202 @@ function ProfileFooter() {
 
   return (
     <SidebarFooter className="border-t border-(--rail-seam) p-3 group-data-[collapsible=icon]:px-0">
+      {/* Settings is a rail row of its own, pinned above the person (owner, 2026-12-09).
+          It used to be a gear beside the name, which left with the labels when the rail
+          folded, and Settings folds the rail: the one page it led to was the one page
+          where nothing in the rail said where you were. As a row it keeps its square
+          folded and lights up like any other place. */}
       <SidebarMenu className="group-data-[collapsible=icon]:items-center">
-        <SidebarMenuItem className="flex items-center gap-1">
-          <div className="min-w-0 flex-1">
-            <Popover>
-              <PopoverTrigger asChild>
-                <SidebarMenuButton
-                  className={`${ROW} h-12 group-data-[collapsible=icon]:size-10!`}
-                  tooltip={`${displayName} · ${roleLabel}`}
-                  aria-label={tr("appSidebar_displayNameRoleLabelAccountMenu", {
-                    displayName,
-                    roleLabel,
-                  })}
-                >
-                  <span className="relative shrink-0">
-                    <span
-                      aria-hidden
-                      className="flex size-8 items-center justify-center rounded-full bg-primary text-caption font-semibold text-primary-foreground"
-                    >
-                      {displayInitials}
-                    </span>
-                    {/* The chevron rides the avatar rather than the row's trailing edge,
+        <NavRow item={SETTINGS} />
+      </SidebarMenu>
+      <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+        <SidebarMenuItem>
+          <Popover>
+            <PopoverTrigger asChild>
+              <SidebarMenuButton
+                className={`${ROW} h-12 group-data-[collapsible=icon]:size-10!`}
+                tooltip={`${displayName} · ${roleLabel}`}
+                aria-label={tr("appSidebar_displayNameRoleLabelAccountMenu", {
+                  displayName,
+                  roleLabel,
+                })}
+              >
+                <span className="relative shrink-0">
+                  <span
+                    aria-hidden
+                    className="flex size-8 items-center justify-center rounded-full bg-primary text-caption font-semibold text-primary-foreground"
+                  >
+                    {displayInitials}
+                  </span>
+                  {/* The chevron rides the avatar rather than the row's trailing edge,
                         so the affordance survives the collapse with the mark it belongs
                         to. */}
-                    <span
-                      aria-hidden
-                      className="absolute top-1/2 -left-2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full bg-sidebar ring-1 ring-(--rail-seam)"
-                    >
-                      <ChevronsUpDownIcon className={`size-3! ${MUTED}`} />
-                    </span>
+                  <span
+                    aria-hidden
+                    className="absolute top-1/2 -left-2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full bg-sidebar ring-1 ring-(--rail-seam)"
+                  >
+                    <ChevronsUpDownIcon className={`size-3! ${MUTED}`} />
                   </span>
-                  <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
-                    <span className="truncate text-body-compact font-medium">{displayName}</span>
-                    <span className={`truncate text-caption ${MUTED}`}>{roleLabel}</span>
-                  </span>
-                </SidebarMenuButton>
-              </PopoverTrigger>
+                </span>
+                <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
+                  <span className="truncate text-body-compact font-medium">{displayName}</span>
+                  <span className={`truncate text-caption ${MUTED}`}>{roleLabel}</span>
+                </span>
+              </SidebarMenuButton>
+            </PopoverTrigger>
 
-              <PopoverContent
-                side="top"
-                align="start"
-                collisionPadding={12}
-                // Taller than a laptop screen once every sandbox person and the
-                // rail plates are listed: held to the room Radix says is left,
-                // and scrolled, so the top of the list is always reachable.
-                // 14.5rem is the 16rem rail less the footer's 12px either side,
-                // so the menu lines up with the name it opens from and stays inside
-                // the rail instead of hanging past its edge. (The portal sits
-                // outside the rail, so `--sidebar-width` cannot be read here.)
-                className="max-h-(--radix-popover-content-available-height) w-[14.5rem] overflow-y-auto overscroll-contain p-2"
-              >
-                {/* A switch needs two profiles. A litigant has one until an advocate
+            <PopoverContent
+              side="top"
+              align="start"
+              collisionPadding={12}
+              // Taller than a laptop screen once every sandbox person and the
+              // rail plates are listed: held to the room Radix says is left,
+              // and scrolled, so the top of the list is always reachable.
+              // 14.5rem is the 16rem rail less the footer's 12px either side,
+              // so the menu lines up with the name it opens from and stays inside
+              // the rail instead of hanging past its edge. (The portal sits
+              // outside the rail, so `--sidebar-width` cannot be read here.)
+              className="max-h-(--radix-popover-content-available-height) w-[14.5rem] overflow-y-auto overscroll-contain p-2"
+            >
+              {/* A switch needs two profiles. A litigant has one until an advocate
                     profile is approved (Settings → request), so until then the
                     section does not appear at all. */}
-                {advocateProfileAvailable ? (
-                  <>
-                    <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">
-                      {tr("appSidebar_switchProfile")}
-                    </p>
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start"
-                      onClick={() => switchTo("litigant")}
+              {advocateProfileAvailable ? (
+                <>
+                  <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">
+                    {tr("appSidebar_switchProfile")}
+                  </p>
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start"
+                    onClick={() => switchTo("litigant")}
+                  >
+                    <span
+                      aria-hidden
+                      className="flex size-6 items-center justify-center rounded-full bg-surface-sunken text-caption font-semibold"
                     >
-                      <span
-                        aria-hidden
-                        className="flex size-6 items-center justify-center rounded-full bg-surface-sunken text-caption font-semibold"
-                      >
-                        {tr("appSidebar_l")}
-                      </span>
-                      <span className="flex-1 text-left">{tr("appSidebar_litigant")}</span>
-                      {profileRole === "litigant" ? <CheckIcon aria-hidden /> : null}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start"
-                      onClick={() => switchTo("advocate")}
+                      {tr("appSidebar_l")}
+                    </span>
+                    <span className="flex-1 text-left">{tr("appSidebar_litigant")}</span>
+                    {profileRole === "litigant" ? <CheckIcon aria-hidden /> : null}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start"
+                    onClick={() => switchTo("advocate")}
+                  >
+                    <span
+                      aria-hidden
+                      className="flex size-6 items-center justify-center rounded-full bg-surface-sunken text-caption font-semibold"
                     >
-                      <span
-                        aria-hidden
-                        className="flex size-6 items-center justify-center rounded-full bg-surface-sunken text-caption font-semibold"
-                      >
-                        {tr("appSidebar_a")}
-                      </span>
-                      <span className="flex-1 text-left">{tr("appSidebar_advocate")}</span>
-                      {profileRole === "advocate" ? <CheckIcon aria-hidden /> : null}
-                    </Button>
-                  </>
-                ) : null}
+                      {tr("appSidebar_a")}
+                    </span>
+                    <span className="flex-1 text-left">{tr("appSidebar_advocate")}</span>
+                    {profileRole === "advocate" ? <CheckIcon aria-hidden /> : null}
+                  </Button>
+                </>
+              ) : null}
 
-                {/* The sandbox's own controls, kept with the identity they act on rather
+              {/* The sandbox's own controls, kept with the identity they act on rather
                     than behind a second account avatar in the top bar. They are scaffolding
                     for a build with no session yet, so they read as a separate, quieter
                     register below the rule. Sandbox only: against the backend there are
                     no demo people to view as and nothing to reset. */}
-                {IS_SANDBOX ? (
-                  <div className="mt-1 border-t border-hairline pt-1">
-                    <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">
-                      {tr("appSidebar_viewingAs")}
-                    </p>
-                    {people.map((p, index) => (
-                      <React.Fragment key={p.id}>
-                        <Button
-                          variant="ghost"
-                          className="w-full justify-start font-normal"
-                          disabled={state !== "ready"}
-                          onClick={() => {
-                            // Everyone in the sandbox is an advocate; picking one
-                            // leaves the clerk's seat.
-                            if (profileRole === "clerk") setProfileRole("advocate");
-                            void setUser(p.id);
-                          }}
-                        >
-                          <span className="flex-1 truncate text-left">{p.name}</span>
-                          {profileRole !== "clerk" && p.id === user.id ? (
-                            <CheckIcon aria-hidden />
-                          ) : null}
-                        </Button>
-                        {/* The signed-in advocate's clerk, right under the
+              {IS_SANDBOX ? (
+                <div className="mt-1 border-t border-hairline pt-1">
+                  <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">
+                    {tr("appSidebar_viewingAs")}
+                  </p>
+                  {people.map((p, index) => (
+                    <React.Fragment key={p.id}>
+                      <Button
+                        variant="ghost"
+                        className="w-full justify-start font-normal"
+                        disabled={state !== "ready"}
+                        onClick={() => {
+                          // Everyone in the sandbox is an advocate; picking one
+                          // leaves the clerk's seat.
+                          if (profileRole === "clerk") setProfileRole("advocate");
+                          void setUser(p.id);
+                        }}
+                      >
+                        <span className="flex-1 truncate text-left">{p.name}</span>
+                        {profileRole !== "clerk" && p.id === user.id ? (
+                          <CheckIcon aria-hidden />
+                        ) : null}
+                      </Button>
+                      {/* The signed-in advocate's clerk, right under the
                             advocate: a different person, so here among the
                             people to view as, not among the account's own
                             profiles (owner, Sept 24). Acting as him shows the
                             clerk's side of Applications: drafts and pays,
                             never signs. */}
-                        {index === 0 ? (
-                          <Button
-                            variant="ghost"
-                            className="w-full justify-start font-normal"
-                            onClick={() => setProfileRole("clerk")}
-                          >
-                            <span className="flex-1 truncate text-left">{VIEWER_CLERK_NAME}</span>
-                            <span className="text-caption text-muted-foreground">
-                              {tr("appSidebar_clerk")}
-                            </span>
-                            {profileRole === "clerk" ? <CheckIcon aria-hidden /> : null}
-                          </Button>
-                        ) : null}
-                      </React.Fragment>
-                    ))}
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start font-normal text-muted-foreground"
-                      onClick={onResetSandbox}
-                    >
-                      <RotateCcwIcon aria-hidden />
-                      <span className="flex-1 text-left">{tr("appSidebar_resetSandboxData")}</span>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="w-full justify-start font-normal text-muted-foreground"
-                      onClick={() => router.push("/join/demo")}
-                    >
-                      <ScrollTextIcon aria-hidden />
-                      <span className="flex-1 text-left">
-                        {tr("appSidebar_joinACaseFromSummons")}
-                      </span>
-                    </Button>
-                  </div>
-                ) : null}
+                      {index === 0 ? (
+                        <Button
+                          variant="ghost"
+                          className="w-full justify-start font-normal"
+                          onClick={() => setProfileRole("clerk")}
+                        >
+                          <span className="flex-1 truncate text-left">{VIEWER_CLERK_NAME}</span>
+                          <span className="text-caption text-muted-foreground">
+                            {tr("appSidebar_clerk")}
+                          </span>
+                          {profileRole === "clerk" ? <CheckIcon aria-hidden /> : null}
+                        </Button>
+                      ) : null}
+                    </React.Fragment>
+                  ))}
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start font-normal text-muted-foreground"
+                    onClick={onResetSandbox}
+                  >
+                    <RotateCcwIcon aria-hidden />
+                    <span className="flex-1 text-left">{tr("appSidebar_resetSandboxData")}</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start font-normal text-muted-foreground"
+                    onClick={() => router.push("/join/demo")}
+                  >
+                    <ScrollTextIcon aria-hidden />
+                    <span className="flex-1 text-left">
+                      {tr("appSidebar_joinACaseFromSummons")}
+                    </span>
+                  </Button>
+                  {/* The lender's case software that files here through the Bulk Filing
+                        API (`src/provakil/`), a demo of its own; it opens beside this one. */}
+                  <Button
+                    asChild
+                    variant="ghost"
+                    className="w-full justify-start font-normal text-muted-foreground"
+                  >
+                    <a href="/provakil" target="_blank" rel="noreferrer">
+                      <ExternalLinkIcon aria-hidden />
+                      <span className="flex-1 text-left">{tr("appSidebar_openProvakilDemo")}</span>
+                    </a>
+                  </Button>
+                  <ApproveSettingsRequestsButton />
+                </div>
+              ) : null}
 
-                <RailThemePicker />
+              <RailThemePicker />
 
-                {/* Always the last line, pinned to the menu's foot in a band of its own:
+              {/* Always the last line, pinned to the menu's foot in a band of its own:
                     the list above scrolls on a short screen, and Sign out must not
                     scroll away with it or sit lost in the middle of the sandbox's
                     people. The band cancels the menu's padding so its rule runs edge to
                     edge, and pads evenly above and below the row. Alone in the menu (a
                     litigant with one profile) there is nothing to rule off, so the line
                     goes and the band cancels the top padding too. */}
-                <div className="sticky -bottom-2 -mx-2 -mb-2 bg-popover p-2 not-first:border-t not-first:border-hairline first:-mt-2">
-                  <Button variant="ghost" className="w-full justify-start" onClick={onSignOut}>
-                    <LogOutIcon aria-hidden />
-                    <span className="flex-1 text-left">{tr("appSidebar_signOut")}</span>
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
-
-          {/* Settings is its own control, not an item inside the profile menu: it is a
-              destination, and burying it under "switch profile" makes one of the two
-              reasons to come here invisible. */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                asChild
-                variant="ghost"
-                size="icon"
-                aria-label={tr("appSidebar_profileSettings")}
-                className={`size-10 shrink-0 [&_svg]:size-5 group-data-[collapsible=icon]:hidden ${MUTED} hover:bg-sidebar-accent hover:text-sidebar-accent-foreground`}
-              >
-                <Link href="/settings">
-                  <SettingsIcon aria-hidden />
-                </Link>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top">{tr("appSidebar_settings")}</TooltipContent>
-          </Tooltip>
+              <div className="sticky -bottom-2 -mx-2 -mb-2 bg-popover p-2 not-first:border-t not-first:border-hairline first:-mt-2">
+                <Button variant="ghost" className="w-full justify-start" onClick={onSignOut}>
+                  <LogOutIcon aria-hidden />
+                  <span className="flex-1 text-left">{tr("appSidebar_signOut")}</span>
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
         </SidebarMenuItem>
       </SidebarMenu>
 

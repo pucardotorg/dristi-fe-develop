@@ -91,22 +91,36 @@ function backendMobile(mobile: string | undefined): string | undefined {
   return digits.length === 10 ? `+91${digits}` : undefined;
 }
 
+/**
+ * Every rule the password fails, in the order above — for a screen that lists the whole
+ * policy and ticks each rule off (Settings' new password, owner 2026-11-26), where
+ * `passwordProblem` gives registration its one line.
+ */
+export function failingPasswordRules(
+  value: string,
+  context: PasswordContext = {},
+  commonPasswords?: ReadonlySet<string>,
+): PasswordRule[] {
+  // DRF trims the password before any validator sees it (and before storing it).
+  const password = value.trim();
+  const length = chars(password).length;
+  const failing: PasswordRule[] = [];
+  if (length < MIN_PASSWORD_LENGTH) failing.push("length");
+  if (length > MAX_PASSWORD_LENGTH) failing.push("tooLong");
+  if (tooSimilar(password, backendMobile(context.mobile))) failing.push("mobile");
+  if (tooSimilar(password, context.name?.trim())) failing.push("name");
+  if (tooSimilar(password, context.email?.trim())) failing.push("email");
+  if (/^\p{Nd}+$/u.test(password)) failing.push("numeric");
+  if (commonPasswords?.has(password.toLowerCase())) failing.push("common");
+  return failing;
+}
+
 export function passwordProblem(
   value: string,
   context: PasswordContext = {},
   commonPasswords?: ReadonlySet<string>,
 ): PasswordRule | null {
-  // DRF trims the password before any validator sees it (and before storing it).
-  const password = value.trim();
-  const length = chars(password).length;
-  if (length < MIN_PASSWORD_LENGTH) return "length";
-  if (length > MAX_PASSWORD_LENGTH) return "tooLong";
-  if (tooSimilar(password, backendMobile(context.mobile))) return "mobile";
-  if (tooSimilar(password, context.name?.trim())) return "name";
-  if (tooSimilar(password, context.email?.trim())) return "email";
-  if (/^\p{Nd}+$/u.test(password)) return "numeric";
-  if (commonPasswords?.has(password.toLowerCase())) return "common";
-  return null;
+  return failingPasswordRules(value, context, commonPasswords)[0] ?? null;
 }
 
 export const passwordOk = (

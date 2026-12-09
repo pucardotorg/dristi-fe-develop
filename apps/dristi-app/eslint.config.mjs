@@ -83,7 +83,6 @@ const LIB_STILL_USE_STORAGE = [
   "src/lib/employee/next-hearing-entry.ts",
   "src/lib/employee/order-shortcuts.ts",
   "src/lib/employee/session.ts",
-  "src/lib/filing/details-formats.ts",
   "src/lib/filing/linked-complaints.ts",
   "src/lib/filing/profile.tsx",
   "src/lib/filing/sample-drafts.ts",

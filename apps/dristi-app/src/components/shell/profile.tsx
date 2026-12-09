@@ -63,6 +63,8 @@ const ProfileContext = React.createContext<ProfileValue | null>(null);
 export const PROFILE_ROLE_KEY = "dristi-demo-profile-role";
 export const ADVOCATE_AVAILABLE_KEY = "dristi-demo-advocate-available";
 export const ACCOUNT_NAME_KEY = "dristi-demo-account-name";
+/** The demo clerk's name, once changed in his Settings; otherwise `VIEWER_CLERK_NAME`. */
+export const CLERK_NAME_KEY = "dristi-demo-clerk-name";
 
 export function ProfileProvider({
   children,
@@ -90,6 +92,7 @@ export function ProfileProvider({
       : advocateProfileAvailable;
 
   const accountName = useLocalStorageValue(ACCOUNT_NAME_KEY) || "Anjali Nair";
+  const clerkName = useLocalStorageValue(CLERK_NAME_KEY) || VIEWER_CLERK_NAME;
 
   const switchProfile = React.useCallback(() => {
     writeLocalStorageValue(PROFILE_ROLE_KEY, profileRole === "litigant" ? "advocate" : "litigant");
@@ -106,6 +109,7 @@ export function ProfileProvider({
     removeLocalStorageValue(PROFILE_ROLE_KEY);
     removeLocalStorageValue(ADVOCATE_AVAILABLE_KEY);
     removeLocalStorageValue(ACCOUNT_NAME_KEY);
+    removeLocalStorageValue(CLERK_NAME_KEY);
   }, []);
 
   const value = React.useMemo<ProfileValue>(
@@ -113,7 +117,7 @@ export function ProfileProvider({
       profileRole,
       advocateProfileAvailable: advocateAvailable,
       accountName,
-      displayName: profileRole === "clerk" ? VIEWER_CLERK_NAME : accountName,
+      displayName: profileRole === "clerk" ? clerkName : accountName,
       switchProfile,
       setProfileRole,
       enableAdvocateProfile,
@@ -123,6 +127,7 @@ export function ProfileProvider({
       profileRole,
       advocateAvailable,
       accountName,
+      clerkName,
       switchProfile,
       setProfileRole,
       enableAdvocateProfile,

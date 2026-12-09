@@ -28,6 +28,7 @@ import { SettingsIntegrations } from "@/components/settings/settings-integration
 import { TemplatesSettingsSection } from "@/components/templates/templates-settings-section";
 import { PAGE_GROUND, PAGE_GUTTER } from "@/components/shell/page-frame";
 import { useProfile } from "@/components/shell/profile";
+import { NARROW_ARRIVAL } from "@/components/chrome/motion";
 import { Button } from "@/components/ui/button";
 import {
   ADVOCATE_LINKS,
@@ -148,6 +149,8 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
   const current = settingsSectionFor(requested, sections);
   /* Narrow: a section was opened, so it shows instead of the menu. Wide: both, always. */
   const opened = requested !== undefined;
+  /* The menu has been come back to, so it arrives from the left (not on first load). */
+  const [cameBack, setCameBack] = React.useState(false);
 
   function open(id: CitizenSettingsSectionId) {
     setRequested(id);
@@ -155,6 +158,7 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
   }
 
   function backToMenu() {
+    setCameBack(true);
     setRequested(undefined);
     router.replace(pathname, { scroll: false });
   }
@@ -174,6 +178,8 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
           className={cn(
             "min-w-0 flex-col @4xl:flex @4xl:w-60 @4xl:shrink-0 @4xl:border-r @4xl:border-hairline @4xl:pr-6",
             opened ? "hidden" : "flex",
+            // Narrow only: the menu comes back in from the left, the way it was left.
+            cameBack && NARROW_ARRIVAL.back,
           )}
         >
           <div className="flex flex-col gap-4 @4xl:sticky @4xl:top-(--chrome-sticky-top) @4xl:gap-6">
@@ -246,7 +252,13 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
 
         <section
           aria-labelledby={CITIZEN_SETTINGS_HEADING_ID}
-          className={cn("min-w-0 flex-1 flex-col gap-6 @4xl:flex", opened ? "flex" : "hidden")}
+          className={cn(
+            "min-w-0 flex-1 flex-col gap-6 @4xl:flex",
+            opened ? "flex" : "hidden",
+            // Narrow only: a section opened from the menu rises in, as a record opened from
+            // a list does across the product (owner, 9 Dec 2026). Showing it restarts it.
+            NARROW_ARRIVAL.next,
+          )}
         >
           {/* Narrow only: back to the menu the section was opened from. */}
           <Button

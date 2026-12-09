@@ -44,7 +44,6 @@ type CourtSettingsDscDialogProps = {
  * one takes a moment and returns a sample certificate in the account holder's name.
  */
 export function CourtSettingsDscDialog({ open, onOpenChange }: CourtSettingsDscDialogProps) {
-  const t = useTranslations();
   /* A first DSC swaps Set up DSC, which opened this window, for Replace. */
   const kept = React.useRef(false);
   return (
@@ -64,12 +63,6 @@ export function CourtSettingsDscDialog({ open, onOpenChange }: CourtSettingsDscD
           focusCourtSettingsHeading();
         }}
       >
-        <DialogHeader>
-          <DialogTitle>{t("courtSettingsDscDialog_setUpDsc")}</DialogTitle>
-          <DialogDescription>
-            {t("courtSettingsDscDialog_plugYourDscTokenIntoThis")}
-          </DialogDescription>
-        </DialogHeader>
         <DscSteps
           onKept={() => {
             kept.current = true;
@@ -118,9 +111,22 @@ function DscSteps({ onKept, onDone }: DscStepsProps) {
     onDone();
   }
 
+  /* Once the token is found the heading says so, and Find again looks once more in the
+     same window (stakeholder review C5, 9 Dec 2026). */
+  function findAgain() {
+    setFound(null);
+    detect();
+  }
+
   if (!found) {
     return (
       <>
+        <DialogHeader>
+          <DialogTitle>{t("courtSettingsDscDialog_setUpDsc")}</DialogTitle>
+          <DialogDescription>
+            {t("courtSettingsDscDialog_plugYourDscTokenIntoThis")}
+          </DialogDescription>
+        </DialogHeader>
         <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-8 text-center">
           <UsbIcon aria-hidden className="size-8 text-muted-foreground" />
           <p className="text-body-compact text-pretty text-muted-foreground" aria-live="polite">
@@ -144,6 +150,9 @@ function DscSteps({ onKept, onDone }: DscStepsProps) {
 
   return (
     <>
+      <DialogHeader>
+        <DialogTitle>{t("courtSettingsDscDialog_dscFound")}</DialogTitle>
+      </DialogHeader>
       <DescriptionList aria-label={t("courtSettingsDscDialog_certificate")}>
         <DescriptionRow>
           <DescriptionTerm>{t("courtSettingsDscDialog_issuedTo")}</DescriptionTerm>
@@ -163,8 +172,8 @@ function DscSteps({ onKept, onDone }: DscStepsProps) {
         </DescriptionRow>
       </DescriptionList>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={() => setFound(null)}>
-          {t("common_back")}
+        <Button type="button" variant="outline" onClick={findAgain}>
+          {t("courtSettingsDscDialog_findAgain")}
         </Button>
         <Button type="button" onClick={() => keep(found)}>
           {t("courtSettingsDscDialog_useThisDsc")}

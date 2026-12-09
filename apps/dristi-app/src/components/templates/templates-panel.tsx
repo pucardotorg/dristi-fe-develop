@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { ListFilterIcon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
+import { ArrowUpDownIcon, ListFilterIcon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
 
 import {
   TABLE_BODY_GAP,
@@ -23,7 +23,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { LANDING, notify } from "@/components/feedback";
+import { notify } from "@/components/feedback";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -102,14 +102,14 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
   /* One place: its own words (“New order template”); several: the general ones. */
   const only = shown.length === 1 ? PLACE_COPY[shown[0]] : null;
 
-  /* One Filter beside the search (stakeholder review, 9 Dec 2026; owner: same row as the
-     search): Used in and Applies to, nothing picked is all, and the order. */
+  /* Filter and Sort beside the search (stakeholder review, 9 Dec 2026; owner: same row as
+     the search; Filter and Sort apart): Used in and Applies to, nothing picked is all. */
   const [picked, setPicked] = React.useState<TemplatePlace[]>([]);
   const [casesPicked, setCasesPicked] = React.useState<TemplateCaseType[]>([]);
   const [sort, setSort] = React.useState<TemplateSort>("newest");
   const filtering = picked.length > 0 || casesPicked.length > 0;
-  /* A template just saved: the list opens on its page, and its row glows once. */
-  const [landed, setLanded] = React.useState<string | null>(null);
+  /* A template just saved: the list opens on its page (a new one leads it), with no glow
+     (stakeholder review, 9 Dec 2026: not required). */
   const [jumpTo, setJumpTo] = React.useState<string | null>(null);
 
   const searching = query.trim() !== "";
@@ -147,9 +147,6 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
   function saved(template: Template, isNew: boolean) {
     notify.success(t(isNew ? "templates_templateSaved" : "templates_templateUpdated"));
     setJumpTo(template.id);
-    setLanded(template.id);
-    // Long enough for the one glow; cleared so a later re-render cannot replay it.
-    window.setTimeout(() => setLanded((now) => (now === template.id ? null : now)), 2000);
   }
 
   function open(next: Template | "new") {
@@ -199,12 +196,15 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
             setCasesPicked(next);
             setPage(1);
           }}
+          onClear={clearFilters}
+          disabled={status !== "ready"}
+        />
+        <TemplatesSort
           sort={sort}
           onSortChange={(next) => {
             setSort(next);
             setPage(1);
           }}
-          onClear={clearFilters}
           disabled={status !== "ready"}
         />
       </div>
@@ -285,11 +285,7 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
                     /* The row opens the editor; its name is the keyboard's way in. */
                     <TableRow
                       key={template.id}
-                      className={cn(
-                        tableRowClass(),
-                        "cursor-pointer",
-                        landed === template.id && LANDING,
-                      )}
+                      className={cn(tableRowClass(), "cursor-pointer")}
                       onClick={() => open(template)}
                     >
                       <TableCell className={cn(TABLE_CELL, "w-56 py-4 whitespace-normal")}>
@@ -453,16 +449,14 @@ type TemplatesFilterProps = {
   onPickedChange: (next: TemplatePlace[]) => void;
   casesPicked: readonly TemplateCaseType[];
   onCasesPickedChange: (next: TemplateCaseType[]) => void;
-  sort: TemplateSort;
-  onSortChange: (next: TemplateSort) => void;
   onClear: () => void;
   disabled: boolean;
 };
 
 /**
- * One Filter beside the search: Used in, Applies to and the order, in one menu
- * (stakeholder review, 9 Dec 2026; the funnel on the Used in heading was easy to miss).
- * The count says a filter is on, so a narrowed list never passes for the whole one.
+ * Filter beside the search: Used in and Applies to (stakeholder review, 9 Dec 2026; the
+ * funnel on the Used in heading was easy to miss). The count says a filter is on, so a
+ * narrowed list never passes for the whole one.
  */
 function TemplatesFilter({
   places,
@@ -470,8 +464,6 @@ function TemplatesFilter({
   onPickedChange,
   casesPicked,
   onCasesPickedChange,
-  sort,
-  onSortChange,
   onClear,
   disabled,
 }: TemplatesFilterProps) {
@@ -537,25 +529,54 @@ function TemplatesFilter({
             </DropdownMenuCheckboxItem>
           ))}
         </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>{t("templates_sort")}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={sort}
-          onValueChange={(value) => onSortChange(value === "name" ? "name" : "newest")}
-        >
-          <DropdownMenuRadioItem value="newest" onSelect={(event) => event.preventDefault()}>
-            {t("templates_sortNewest")}
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="name" onSelect={(event) => event.preventDefault()}>
-            {t("templates_sortName")}
-          </DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
         {count > 0 ? (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onClear}>{t("templates_clearFilters")}</DropdownMenuItem>
           </>
         ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+type TemplatesSortProps = {
+  sort: TemplateSort;
+  onSortChange: (next: TemplateSort) => void;
+  disabled: boolean;
+};
+
+/* Sort, its own button beside Filter (stakeholder review, 9 Dec 2026): it names the order
+   in use, so the list's order is never a guess. */
+const SORT_LABEL = {
+  newest: "templates_sortNewest",
+  name: "templates_sortName",
+} as const satisfies Record<TemplateSort, string>;
+
+function TemplatesSort({ sort, onSortChange, disabled }: TemplatesSortProps) {
+  const t = useTranslations();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          aria-label={t("templates_sortBy", { order: t(SORT_LABEL[sort]) })}
+        >
+          <ArrowUpDownIcon data-icon="inline-start" aria-hidden />
+          {t(SORT_LABEL[sort])}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-48">
+        <DropdownMenuLabel>{t("templates_sort")}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={sort}
+          onValueChange={(value) => onSortChange(value === "name" ? "name" : "newest")}
+        >
+          <DropdownMenuRadioItem value="newest">{t("templates_sortNewest")}</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="name">{t("templates_sortName")}</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

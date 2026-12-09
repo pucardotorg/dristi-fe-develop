@@ -113,22 +113,23 @@ export function slotFor(draft: FilingDraft, caseParticipantId: string): string |
 /**
  * The backend participants the signed-in person signs as.
  *
- * When the backend marks them (`isMe`), that is the answer. Until it does, they are
- * worked out the way the backend matches a signer without an account of their own: the
+ * When the backend marks them (`isMe`), that is the answer, and no draft is needed: a
+ * co-signer who can read only the package signs from it. Until it does, they are worked out
+ * from the draft the way the backend matches a signer without an account of their own: the
  * mobile number given for them in the complaint is the one signed in with. A complainant
  * signs with their own number; a PoA holder with the holder's. Nobody is "you" by default:
  * an advocate, or anyone not on the complaint, matches nothing.
  */
 export function mySignatories(
   pkg: SigningPackage,
-  draft: FilingDraft,
+  draft: FilingDraft | null,
   profile: UserProfile | null,
 ): PackageSignatory[] {
   if (pkg.signatories.some((s) => s.isMe !== undefined)) {
     return pkg.signatories.filter((s) => s.isMe === true);
   }
   const mobile = profile?.mobile ?? "";
-  if (!mobile) return [];
+  if (!mobile || !draft) return [];
   const mine = new Set<string>();
   for (const c of draft.complainants) {
     if (sameMobile(mobile, c.mobile)) c.caseParticipantIds?.forEach((id) => mine.add(id));
@@ -148,7 +149,7 @@ export function mySignatories(
  */
 export function nextSignature(
   pkg: SigningPackage,
-  draft: FilingDraft,
+  draft: FilingDraft | null,
   profile: UserProfile | null,
 ): { signatory: PackageSignatory; placeholder: PackagePlaceholder } | null {
   for (const signatory of mySignatories(pkg, draft, profile)) {

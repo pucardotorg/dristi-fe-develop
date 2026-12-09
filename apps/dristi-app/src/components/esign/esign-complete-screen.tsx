@@ -6,6 +6,9 @@
  * backend for the outcome, records the signature on the case, and takes the person back
  * to the complaint's Sign step, where the signing window opens on "Signature added".
  * When it cannot, it says what happened and offers the way back.
+ *
+ * A co-signer has no draft of the case in this browser: they go back to the complaint's
+ * signing link, which reads where the signatures stand from the case.
  */
 
 import * as React from "react";
@@ -18,7 +21,7 @@ import { parseEsignReturn } from "@/lib/esign/esign-flow";
 import { finishCaseEsign, type EsignFinish } from "@/lib/filing/case-esign";
 import { useProfile } from "@/lib/filing/profile";
 import { signingFailure } from "@/lib/filing/signing-package";
-import { FILINGS_HOME, stepHref } from "@/lib/filing/steps";
+import { FILINGS_HOME, signingLinkHref, stepHref } from "@/lib/filing/steps";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusLine } from "@/components/ui/status-line";
@@ -49,7 +52,11 @@ export function EsignCompleteScreen() {
         if (controller.signal.aborted) return;
         if (result.kind === "signed") {
           router.replace(
-            result.draftId ? `${stepHref(result.draftId, "sign")}?esign=signed` : FILINGS_HOME,
+            result.draftId
+              ? `${stepHref(result.draftId, "sign")}?esign=signed`
+              : result.caseId
+                ? signingLinkHref(result.caseId)
+                : FILINGS_HOME,
           );
           return;
         }
@@ -67,10 +74,14 @@ export function EsignCompleteScreen() {
   }, [back, ready, profile, router]);
 
   const draftId = state.status === "done" ? state.result.draftId : null;
-  const backHref = draftId ? stepHref(draftId, "sign") : FILINGS_HOME;
-  const backLabel = draftId
-    ? t("esignComplete_backToTheComplaint")
-    : t("esignComplete_backToFilings");
+  const caseId = state.status === "done" ? state.result.caseId : null;
+  const backHref = draftId
+    ? stepHref(draftId, "sign")
+    : caseId
+      ? signingLinkHref(caseId)
+      : FILINGS_HOME;
+  const backLabel =
+    draftId || caseId ? t("esignComplete_backToTheComplaint") : t("esignComplete_backToFilings");
 
   let body: React.ReactNode;
   if (!back) {

@@ -163,6 +163,26 @@ describe("who signs", () => {
   });
 });
 
+describe("signing without the draft (a co-signer)", () => {
+  it("finds the signer's boxes from the package's own marking", () => {
+    const marked = pkg();
+    marked.signatories = marked.signatories.map((s) => ({
+      ...s,
+      isMe: s.caseParticipantId === "p-ravi",
+    }));
+    assert.deepEqual(
+      mySignatories(marked, null, null).map((s) => s.caseParticipantId),
+      ["p-ravi"],
+    );
+    assert.equal(nextSignature(marked, null, null)?.placeholder.caseParticipantId, "p-ravi");
+  });
+
+  it("finds nobody when the package does not mark them and there is no draft", () => {
+    assert.deepEqual(mySignatories(pkg(), null, PROFILE), []);
+    assert.equal(nextSignature(pkg(), null, PROFILE), null);
+  });
+});
+
 describe("signedSlots", () => {
   it("marks a slot only when all its signatories have signed", () => {
     assert.deepEqual(signedSlots(draft(), pkg(["p-asha", "p-ravi"])), ["sig-c-c1"]);

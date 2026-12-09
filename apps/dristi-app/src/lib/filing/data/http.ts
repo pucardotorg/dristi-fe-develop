@@ -10,29 +10,38 @@
  *   - `createCaseFilingApi` (`CaseFilingRepository`): the backend case each step saves to.
  *
  *   startDraft          POST   /cases                       { case_type }  → draft_session_id
- *   uploadDocument      POST   /cases/{id}/documents        multipart: file, document_type,
+ *   uploadDocument      POST   /cases/{id}/case-documents   multipart: file, document_type,
  *                                                            is_digital?, display_name?,
  *                                                            case_participant_id?,
  *                                                            case_evidence_id?
- *   updateDocument      PATCH  /case-documents/{case_document_id}  link and details
- *   deleteDocument      DELETE /case-documents/{case_document_id}
+ *   updateDocument      PATCH  /cases/{id}/case-documents/{case_document_id}  link and details
+ *   deleteDocument      DELETE /cases/{id}/case-documents/{case_document_id}
+ *   listDocuments       GET    /cases/{id}/case-documents   → the case's documents, paged
  *   addParty            POST   /cases/{id}/complainants | /accused | /witnesses
- *   updateParticipant   PATCH  /case-participants/{case_participant_id}
- *   removeParticipant   DELETE /case-participants/{case_participant_id}
+ *   updateParticipant   PATCH  /cases/{id}/case-participants/{case_participant_id}
+ *   removeParticipant   DELETE /cases/{id}/case-participants/{case_participant_id}
  *   searchAdvocates     GET    /advocates?search=           → approved advocates, with their id
  *   addAdvocate         POST   /cases/{id}/advocates        { advocate_id, client_participant_ids }
- *   endRepresentation   DELETE /representations/{representation_id}
+ *   endRepresentation   DELETE /cases/{id}/representations/{representation_id}
  *   addPoaHolder        POST   /cases/{id}/poa-holders
- *   revokePoaMandate    DELETE /poa-mandates/{poa_mandate_id}
+ *   revokePoaMandate    DELETE /cases/{id}/poa-mandates/{poa_mandate_id}
  *   addEvidence         POST   /cases/{id}/evidence
- *   updateEvidence      PATCH  /case-evidence/{case_evidence_id}
- *   deleteEvidence      DELETE /case-evidence/{case_evidence_id}
+ *   updateEvidence      PATCH  /cases/{id}/case-evidence/{case_evidence_id}
+ *   deleteEvidence      DELETE /cases/{id}/case-evidence/{case_evidence_id}
  *   saveDetails         PUT    /cases/{id}/details/{section}
  *   saveAffidavit       PUT    /cases/{id}/affidavit
  *   validateCase        POST   /cases/{id}/validate
+ *   listCases           GET    /cases?created_by=me&status= → the caller's cases, paged
  *   getCase             GET    /cases/{id}                  → participants, representations,
  *                                                            poa_mandates, evidence, details,
  *                                                            affidavit
+ *   getComplaintPdf     GET    /cases/{id}/complaint-pdf    → application/pdf
+ *   submitForSigning    POST   /cases/{id}/submit-for-signing
+ *   getSigningPackage   GET    /cases/{id}/complaint-pdf/signing  → package, or 404 when none
+ *   prepareSigningPackage POST /cases/{id}/complaint-pdf    → package (current_file_id,
+ *                                                            signatories, placeholders)
+ *   recordSignature     POST   /cases/{id}/participants/{pid}/sign  { signature_document_id }
+ *   returnToDraft       POST   /cases/{id}/return-to-draft  { reason }
  *
  * Bulk filing (`lib/bulk/*-repository.ts`) is a sandbox-only demo with its own browser and
  * demo-server storage, and is not switched.
@@ -41,13 +50,21 @@
 import { api, type ApiClient, type Page } from "@/lib/api";
 
 import type { EvidenceType } from "../evidence";
+import {
+  isNoSigningPackage,
+  toSigningPackage,
+  type SigningPackageResponse,
+} from "../signing-package";
+import type { CaseStatus, CaseSummary, SigningPackage } from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
 import type {
   AddedParty,
   AddedPoaHolder,
   CaseDocumentMeta,
   CaseDocumentPatch,
+  CaseDocumentRead,
   CaseDocumentType,
+  CaseListItem,
   CaseRead,
   EvidenceInfo,
   FoundAdvocate,
@@ -59,7 +76,7 @@ import type {
   UploadedCaseDocument,
   WitnessInput,
 } from "./cases-api";
-import { ADVOCATE_SEARCH_MIN_LENGTH } from "./cases-api";
+import { ADVOCATE_SEARCH_MIN_LENGTH, isCaseStatus, newestFirst, toCaseSummary } from "./cases-api";
 import type { CaseFilingRepository, FilingRepository } from "./repository";
 
 export class HttpFilingRepository implements Partial<FilingRepository> {}
@@ -68,6 +85,10 @@ export class HttpFilingRepository implements Partial<FilingRepository> {}
 
 /** Scans can be large and connections slow; the proxy allows 60 s per hop. */
 const UPLOAD_TIMEOUT_MS = 60_000;
+/** The complaint is rendered on request, and the signing copy merged and stored. */
+const PDF_TIMEOUT_MS = 60_000;
+/** Pages of 20: a stop for a backend that keeps answering `next`, far above any filer's list. */
+const MAX_LIST_PAGES = 50;
 
 type DraftSessionBody = { draft_session_id?: unknown };
 type CaseDocumentBody = { case_id?: unknown; case_document_id?: unknown; document_type?: unknown };
@@ -143,7 +164,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
       if (meta.caseParticipantId) form.append("case_participant_id", meta.caseParticipantId);
       if (meta.caseEvidenceId) form.append("case_evidence_id", meta.caseEvidenceId);
       const body = await client.post<CaseDocumentBody>(
-        `cases/${encodeURIComponent(caseId)}/documents`,
+        `cases/${encodeURIComponent(caseId)}/case-documents`,
         form,
         { timeoutMs: UPLOAD_TIMEOUT_MS },
       );
@@ -161,13 +182,41 @@ export function createCaseFilingApi(client: ApiClient = api) {
      * Change a saved document's link or details. The file and its type cannot change, so
      * this is how a document uploaded before its complainant was saved is linked to them.
      */
-    async updateDocument(caseDocumentId: string, patch: CaseDocumentPatch): Promise<void> {
-      await client.patch(`case-documents/${encodeURIComponent(caseDocumentId)}`, patch);
+    async updateDocument(
+      caseId: string,
+      caseDocumentId: string,
+      patch: CaseDocumentPatch,
+    ): Promise<void> {
+      await client.patch(
+        `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}`,
+        patch,
+      );
     },
 
     /** Remove a document from the case. The stored file itself is kept by the backend. */
-    async deleteDocument(caseDocumentId: string): Promise<void> {
-      await client.delete(`case-documents/${encodeURIComponent(caseDocumentId)}`);
+    async deleteDocument(caseId: string, caseDocumentId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}`,
+      );
+    },
+
+    /** Every document on the case, every page. */
+    async listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]> {
+      const documents: CaseDocumentRead[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        const body = await client.get<Page<CaseDocumentRead>>(
+          `cases/${encodeURIComponent(caseId)}/case-documents?page=${page}`,
+          { signal },
+        );
+        if (!Array.isArray(body?.results)) throw unexpected("case documents");
+        documents.push(
+          ...body.results.filter(
+            (d) => typeof d?.case_document_id === "string" && typeof d.document_type === "string",
+          ),
+        );
+        if (!body.next) break;
+      }
+      return documents;
     },
 
     /** Add a complainant, an accused or a witness (creating the case on its first save). */
@@ -187,13 +236,22 @@ export function createCaseFilingApi(client: ApiClient = api) {
       };
     },
 
-    async updateParticipant(caseParticipantId: string, patch: ParticipantPatch): Promise<void> {
-      await client.patch(`case-participants/${encodeURIComponent(caseParticipantId)}`, patch);
+    async updateParticipant(
+      caseId: string,
+      caseParticipantId: string,
+      patch: ParticipantPatch,
+    ): Promise<void> {
+      await client.patch(
+        `cases/${encodeURIComponent(caseId)}/case-participants/${encodeURIComponent(caseParticipantId)}`,
+        patch,
+      );
     },
 
     /** Remove a party; the backend renumbers the rest of the role. */
-    async removeParticipant(caseParticipantId: string): Promise<void> {
-      await client.delete(`case-participants/${encodeURIComponent(caseParticipantId)}`);
+    async removeParticipant(caseId: string, caseParticipantId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/case-participants/${encodeURIComponent(caseParticipantId)}`,
+      );
     },
 
     /**
@@ -242,8 +300,10 @@ export function createCaseFilingApi(client: ApiClient = api) {
     },
 
     /** End a representation. The backend keeps the row as the record of who acted when. */
-    async endRepresentation(representationId: string): Promise<void> {
-      await client.delete(`representations/${encodeURIComponent(representationId)}`);
+    async endRepresentation(caseId: string, representationId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/representations/${encodeURIComponent(representationId)}`,
+      );
     },
 
     /** Put a PoA holder on the case, with one mandate per party they act for. */
@@ -264,8 +324,10 @@ export function createCaseFilingApi(client: ApiClient = api) {
     },
 
     /** Revoke a mandate. Revoking a holder's last one takes the holder off the case too. */
-    async revokePoaMandate(mandateId: string): Promise<void> {
-      await client.delete(`poa-mandates/${encodeURIComponent(mandateId)}`);
+    async revokePoaMandate(caseId: string, mandateId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/poa-mandates/${encodeURIComponent(mandateId)}`,
+      );
     },
 
     /**
@@ -299,6 +361,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
      * null` to unlink a document; leave it out to keep the current link.
      */
     async updateEvidence(
+      caseId: string,
       caseEvidenceId: string,
       patch: { evidenceInfo?: EvidenceInfo; caseDocumentId?: string | null },
       signal?: AbortSignal,
@@ -308,7 +371,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
       if (patch.caseDocumentId !== undefined) body.case_document_id = patch.caseDocumentId;
       return toSavedEvidence(
         await client.patch<CaseEvidenceBody>(
-          `case-evidence/${encodeURIComponent(caseEvidenceId)}`,
+          `cases/${encodeURIComponent(caseId)}/case-evidence/${encodeURIComponent(caseEvidenceId)}`,
           body,
           { signal },
         ),
@@ -316,8 +379,10 @@ export function createCaseFilingApi(client: ApiClient = api) {
     },
 
     /** Remove an evidence row from the case. */
-    async deleteEvidence(caseEvidenceId: string): Promise<void> {
-      await client.delete(`case-evidence/${encodeURIComponent(caseEvidenceId)}`);
+    async deleteEvidence(caseId: string, caseEvidenceId: string): Promise<void> {
+      await client.delete(
+        `cases/${encodeURIComponent(caseId)}/case-evidence/${encodeURIComponent(caseEvidenceId)}`,
+      );
     },
 
     /**
@@ -369,6 +434,70 @@ export function createCaseFilingApi(client: ApiClient = api) {
       return { isValid: body?.is_valid === true, errors };
     },
 
+    /**
+     * The complaint PDF, rendered from the saved case on every call (nothing is stored).
+     * An incomplete case is refused with 400 E07005; errors come back as JSON, which the
+     * client turns into an `ApiError` before any body is read as a file.
+     */
+    async getComplaintPdf(caseId: string, signal?: AbortSignal): Promise<Blob> {
+      const pdf = await client.get<Blob>(`cases/${encodeURIComponent(caseId)}/complaint-pdf`, {
+        signal,
+        responseType: "blob",
+        headers: { accept: "application/pdf, application/json" },
+        timeoutMs: PDF_TIMEOUT_MS,
+      });
+      if (!(pdf instanceof Blob) || !pdf.type.includes("pdf")) throw unexpected("complaint PDF");
+      return pdf;
+    },
+
+    /** Freeze the case for signing: `DRAFT_IN_PROGRESS` → `PENDING_SIGN`. */
+    async submitForSigning(caseId: string): Promise<void> {
+      await client.post(`cases/${encodeURIComponent(caseId)}/submit-for-signing`);
+    },
+
+    /** The open signing package; a 404 means there is none, which is not a failure here. */
+    async getSigningPackage(caseId: string, signal?: AbortSignal): Promise<SigningPackage | null> {
+      try {
+        return toSigningPackage(
+          await client.get<SigningPackageResponse>(
+            `cases/${encodeURIComponent(caseId)}/complaint-pdf/signing`,
+            { signal },
+          ),
+        );
+      } catch (error) {
+        if (isNoSigningPackage(error)) return null;
+        throw error;
+      }
+    },
+
+    /** Prepare (or fetch again) the signing copy: 201 the first time in a round, then 200. */
+    async prepareSigningPackage(caseId: string): Promise<SigningPackage> {
+      return toSigningPackage(
+        await client.post<SigningPackageResponse>(
+          `cases/${encodeURIComponent(caseId)}/complaint-pdf`,
+          {},
+          { timeoutMs: PDF_TIMEOUT_MS },
+        ),
+      );
+    },
+
+    /** Record a completed e-signature; the backend checks it was made on the current copy. */
+    async recordSignature(
+      caseId: string,
+      caseParticipantId: string,
+      signedFileId: string,
+    ): Promise<void> {
+      await client.post(
+        `cases/${encodeURIComponent(caseId)}/participants/${encodeURIComponent(caseParticipantId)}/sign`,
+        { signature_document_id: signedFileId },
+      );
+    },
+
+    /** Back to `DRAFT_IN_PROGRESS`: signatures cleared, the package and its files dropped. */
+    async returnToDraft(caseId: string, reason: string): Promise<void> {
+      await client.post(`cases/${encodeURIComponent(caseId)}/return-to-draft`, { reason });
+    },
+
     /** The parties, advocates and PoA mandates on the case, as the backend holds them. */
     async getCase(caseId: string): Promise<CaseRead> {
       const body = await client.get<Partial<CaseRead>>(`cases/${encodeURIComponent(caseId)}`);
@@ -387,7 +516,29 @@ export function createCaseFilingApi(client: ApiClient = api) {
         evidence: Array.isArray(body.evidence) ? body.evidence : [],
         details: detailSections(body.details),
         affidavit: typeof body.affidavit === "string" ? body.affidavit : null,
+        ...(isCaseStatus(body.status) ? { status: body.status } : {}),
       };
+    },
+
+    /**
+     * The caller's own cases in these statuses, every page. `created_by=me` is the only
+     * filter the backend takes, so a party who did not start the case is not listed yet.
+     */
+    async listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]> {
+      const query = new URLSearchParams({ created_by: "me" });
+      if (statuses.length) query.set("status", statuses.join(","));
+      const cases: CaseSummary[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        query.set("page", String(page));
+        const body = await client.get<Page<CaseListItem>>(`cases?${query}`, { signal });
+        if (!Array.isArray(body?.results)) throw unexpected("cases list");
+        for (const row of body.results) {
+          const summary = toCaseSummary(row);
+          if (summary) cases.push(summary);
+        }
+        if (!body.next) break;
+      }
+      return cases.sort(newestFirst);
     },
   } satisfies Partial<CaseFilingRepository>;
 }

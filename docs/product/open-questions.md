@@ -30,6 +30,13 @@ in orientation docs until PUCAR confirms them.
   is down, and the email OTP while SMS is down, assuming sign-in sends the OTP both ways:
   is that true? e-Payment and iCoPS name no other way. Is there one the banner should name
   (paying at the court counter, serving summons on paper)?
+- Filing drafts, where the filer is: the step they were last on, the steps they have
+  opened and the notices they have dismissed are kept in this browser's localStorage, one
+  key per draft (issue #79). Discarding a draft in this browser removes its key; nothing
+  else does: a filed draft, or one discarded on another device, keeps its key, and no key
+  expires. How long should this be kept, and should it be cleared when the filing leaves
+  the draft stage? Another device starts from the first step, with no ticks and nothing
+  dismissed.
 
 ## Evidence still needed
 

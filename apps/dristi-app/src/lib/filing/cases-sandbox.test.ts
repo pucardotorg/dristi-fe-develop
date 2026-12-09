@@ -137,7 +137,7 @@ describe("the sandbox case", () => {
     await api.addParty(caseId, "witnesses", body);
     const [back] = witnessesFromCase(await api.getCase(caseId), []).parties;
     assert.deepEqual(wire(witnessBodies(back)), wire([body]));
-    await rejectsWith(api.addParty(caseId, "witnesses", body), 400, "E07032");
+    await rejectsWith(api.addParty(caseId, "witnesses", body), 400, "E07033");
     assert.equal(
       caseFilingErrorMessage(await api.addParty(caseId, "witnesses", body).catch((e) => e)),
       caseFilingCopy.witnessExists,
@@ -193,7 +193,7 @@ describe("the sandbox case", () => {
       additional_details: {},
     });
 
-    await api.removeParticipant(first.participantId);
+    await api.removeParticipant(caseId, first.participantId);
     const read = await api.getCase(caseId);
     assert.deepEqual(
       read.participants.map((p) => [p.role, p.ordinal, p.name_at_filing]),
@@ -216,7 +216,7 @@ describe("the sandbox case", () => {
       represented_participant_ids: [c.participantId],
       additional_details: {},
     });
-    await api.revokePoaMandate(holder.mandateIds[0]);
+    await api.revokePoaMandate(caseId, holder.mandateIds[0]);
     const read = await api.getCase(caseId);
     assert.equal(
       read.participants.some((p) => p.role === "POA_HOLDER"),
@@ -233,7 +233,7 @@ describe("the sandbox case", () => {
     await api.addEvidence(caseId, { evidenceType: "RETURN_MEMO", evidenceInfo: {} });
     const two = await cheque("000102");
     assert.deepEqual([one.ordinal, two.ordinal], [1, 2]);
-    await api.deleteEvidence(one.caseEvidenceId);
+    await api.deleteEvidence(caseId, one.caseEvidenceId);
     const three = await cheque("000103");
     assert.equal(three.ordinal, 3);
   });
@@ -243,15 +243,15 @@ describe("the sandbox case", () => {
     const { caseId } = await api.startDraft();
     const file = new Blob(["scan"], { type: "image/png" });
     const cheque = await api.addEvidence(caseId, { evidenceType: "CHEQUE", evidenceInfo: {} });
-    // A scan never carries its evidence id (E07030).
+    // A scan never carries its evidence id (E07031).
     await rejectsWith(
       api.uploadDocument(caseId, file, "cheque.png", "BOUNCED_CHEQUE", {
         caseEvidenceId: cheque.caseEvidenceId,
       }),
       400,
-      "E07030",
+      "E07031",
     );
-    // A notice paper links only to a demand notice (E07029).
+    // A notice paper links only to a demand notice (E07030).
     const paper = api.uploadDocument(caseId, file, "dispatch.png", "PROOF_OF_DISPATCH", {
       caseEvidenceId: cheque.caseEvidenceId,
     });
@@ -259,9 +259,11 @@ describe("the sandbox case", () => {
     assert.equal(caseFilingErrorMessage(refusedPaper), caseFilingCopy.noticeLinkFailed);
 
     const scan = await api.uploadDocument(caseId, file, "cheque.png", "BOUNCED_CHEQUE");
-    await api.updateEvidence(cheque.caseEvidenceId, { caseDocumentId: scan.caseDocumentId });
+    await api.updateEvidence(caseId, cheque.caseEvidenceId, {
+      caseDocumentId: scan.caseDocumentId,
+    });
     assert.equal((await api.getCase(caseId)).evidence[0].case_document_id, scan.caseDocumentId);
-    await api.deleteDocument(scan.caseDocumentId);
+    await api.deleteDocument(caseId, scan.caseDocumentId);
     assert.equal((await api.getCase(caseId)).evidence[0].case_document_id, null);
   });
 
@@ -313,5 +315,71 @@ describe("the sandbox case", () => {
     await api.saveAffidavit(caseId, "<p>I solemnly affirm.</p>");
     result = await api.validateCase(caseId);
     assert.deepEqual(result, { isValid: true, errors: [] });
+  });
+});
+
+describe("signing in the sandbox", () => {
+  /** A complete case: one complainant with an advocate, and everything else the check asks. */
+  async function completeCase() {
+    const api = sandbox();
+    const { caseId } = await api.startDraft();
+    const [body] = complainantBodies(complainant());
+    const c = await api.addParty(caseId, "complainants", body);
+    await api.addAdvocate(caseId, SANDBOX_ADVOCATES[0].id, [c.participantId]);
+    await saveParty(api, caseId, "accused", accusedBodies(companyAccused()), {});
+    for (const evidenceType of ["CHEQUE", "RETURN_MEMO", "LEGAL_DEMAND_NOTICE"] as const) {
+      await api.addEvidence(caseId, { evidenceType, evidenceInfo: {} });
+    }
+    await api.saveDetails(caseId, "jurisdiction_limitation", {});
+    await api.saveDetails(caseId, "adr_other_prayer", {});
+    await api.saveAffidavit(caseId, "<p>I solemnly affirm.</p>");
+    return { api, caseId, participantId: c.participantId };
+  }
+
+  it("prepares a package only once the case is frozen", async () => {
+    const { api, caseId, participantId } = await completeCase();
+    assert.equal(await api.getSigningPackage(caseId), null);
+    await rejectsWith(api.prepareSigningPackage(caseId), 409, "E07004");
+
+    await api.submitForSigning(caseId);
+    const pkg = await api.prepareSigningPackage(caseId);
+    assert.deepEqual(
+      pkg.signatories.map((s) => [s.caseParticipantId, s.label, s.hasSigned]),
+      [[participantId, "Complainant 1", false]],
+    );
+    assert.equal(pkg.placeholders[0].caseParticipantId, participantId);
+    assert.deepEqual(await api.prepareSigningPackage(caseId), pkg, "the same package again");
+    assert.deepEqual(await api.getSigningPackage(caseId), pkg);
+  });
+
+  it("refuses edits while frozen, and allows them after going back to draft", async () => {
+    const { api, caseId } = await completeCase();
+    await api.submitForSigning(caseId);
+    await rejectsWith(api.saveAffidavit(caseId, "<p>Changed.</p>"), 409, "E07001");
+    await rejectsWith(api.submitForSigning(caseId), 409, "E07004");
+
+    await api.returnToDraft(caseId, "Fixing the affidavit");
+    await api.saveAffidavit(caseId, "<p>Changed.</p>");
+    assert.equal(await api.getSigningPackage(caseId), null);
+    await rejectsWith(api.returnToDraft(caseId, "again"), 409, "E07004");
+  });
+
+  it("records a signature on top of the current copy", async () => {
+    const { api, caseId, participantId } = await completeCase();
+    await api.submitForSigning(caseId);
+    await api.prepareSigningPackage(caseId);
+    await api.recordSignature(caseId, participantId, "signed-file-1");
+    const pkg = await api.getSigningPackage(caseId);
+    assert.equal(pkg?.currentFileId, "signed-file-1");
+    assert.equal(pkg?.signatories[0].hasSigned, true);
+    assert.equal(pkg?.status, "COMPLETE");
+    await rejectsWith(api.recordSignature(caseId, participantId, "signed-file-2"), 409);
+  });
+
+  it("refuses the complaint PDF while the case is incomplete", async () => {
+    const api = sandbox();
+    const { caseId } = await api.startDraft();
+    await api.addParty(caseId, "complainants", complainantBodies(complainant())[0]);
+    await rejectsWith(api.getComplaintPdf(caseId), 400, "E07005");
   });
 });

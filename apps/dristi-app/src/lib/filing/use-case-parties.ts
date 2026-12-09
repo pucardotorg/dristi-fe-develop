@@ -42,6 +42,7 @@ import type {
   UserProfile,
   Witness,
 } from "./types";
+import { onBlurAutosave } from "./use-autosave";
 import { syncAdvocates } from "./use-case-advocates";
 import { linkSavedDocuments } from "./use-case-documents";
 import { runStepSave, useStepSync } from "./use-step-sync";
@@ -99,15 +100,19 @@ export function savedParticipantIds(party: Party): string[] {
   return savedOf(party).caseParticipantIds ?? [];
 }
 
-/** Take a removed party off the backend case. A failure leaves it on the case. */
-export function removePartyFromCase(party: Party) {
+/**
+ * Take a removed party off the backend case. A failure leaves it on the case. Without a
+ * case (`caseId` unset) nothing was saved, so there is nothing to take off.
+ */
+export function removePartyFromCase(caseId: string | undefined, party: Party) {
   const ids = savedParticipantIds(party);
   lastSaved.delete(party.id);
   // The backend takes a complainant's PoA holder off with them.
   lastPoa.delete(party.id);
+  if (!caseId) return;
   for (const id of ids) {
     getCaseFilingRepository()
-      .removeParticipant(id)
+      .removeParticipant(caseId, id)
       .catch((error) => {
         console.warn("[filing] couldn't remove a party from the case", id, error);
       });
@@ -244,7 +249,7 @@ export function useCaseParties<K extends PartyKind>(kind: K) {
       });
       if (!partiesOf(latest(), kind).some((p) => p.id === party.id)) {
         // Removed from the form while it was being saved.
-        removePartyFromCase(party);
+        removePartyFromCase(caseId, party);
         continue;
       }
       record(party.id, (p) => {
@@ -312,5 +317,9 @@ export function useCaseParties<K extends PartyKind>(kind: K) {
       : []
   ) as PartyOf<K>[];
 
-  return { unsaved, retryUnsaved: sync };
+  // `sync` is the per-record engine (`runStepSave`): one save at a time, skip-unchanged, and
+  // it waits for a new party's id before updating it. So leaving a field just asks it to run.
+  const autosaveProps = onBlurAutosave(() => void sync());
+
+  return { unsaved, retryUnsaved: sync, autosaveProps };
 }

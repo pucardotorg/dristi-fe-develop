@@ -7,41 +7,39 @@
  * its whole section object, which replaces what was stored, so saving is idempotent and
  * there is no per-row id to track. `build` returns the section body, or `null` when the
  * section is not complete enough for the backend to accept — then nothing is sent and the
- * draft stays the working copy. Opening the step reads the section back from the case
- * (`case-details-read.ts`).
+ * draft stays the working copy. The draft reads the section back from the case as it
+ * opens (`useCaseCatchUp`).
  *
  * A draft without a `caseId` (sample and batch drafts, older drafts) is never sent anywhere.
  */
 
 import * as React from "react";
 
-import { ADR_SECTION, adrFromCase, jurisdictionFromCase } from "./case-details-read";
 import { getCaseFilingRepository } from "./data";
 import { caseFilingErrorMessage } from "./data/cases-api";
 import type { DetailsSectionBody } from "./details";
 import { useFiling } from "./store";
 import type { FilingDraft } from "./types";
-import { useLoadFromCase } from "./use-load-from-case";
+import { onBlurAutosave, useSerialSave, type SaveResult } from "./use-autosave";
 
-export type SaveResult = { ok: boolean; error?: string };
+export type { SaveResult };
 
 export function useDetailsSection(
   section: string,
   build: (draft: FilingDraft) => DetailsSectionBody | null,
 ) {
-  const { draft } = useFiling();
-  const [saving, setSaving] = React.useState(false);
-  useLoadFromCase(section === ADR_SECTION ? adrFromCase : jurisdictionFromCase);
+  const { latest } = useFiling();
   const [error, setError] = React.useState<string | null>(null);
 
   /** PUT the section if it is complete. `ok` is false on a failure. */
-  const save = React.useCallback(async (): Promise<SaveResult> => {
-    const caseId = draft.caseId;
+  const runSave = React.useCallback(async (): Promise<SaveResult> => {
+    // Read the newest draft, not a render-old copy: an autosave fires right after an edit.
+    const current = latest();
+    const caseId = current.caseId;
     if (!caseId) return { ok: true };
-    const body = build(draft);
+    const body = build(current);
     // Not complete enough to accept — leave it in the browser; the final check catches it.
     if (!body) return { ok: true };
-    setSaving(true);
     setError(null);
     try {
       await getCaseFilingRepository().saveDetails(caseId, section, body);
@@ -50,10 +48,18 @@ export function useDetailsSection(
       const message = caseFilingErrorMessage(err);
       setError(message);
       return { ok: false, error: message };
-    } finally {
-      setSaving(false);
     }
-  }, [draft, section, build]);
+  }, [latest, section, build]);
 
-  return { save, saving, error, clearError: () => setError(null) };
+  // A whole section is PUT and replaces what was stored, so there is no id to race; the
+  // engine just keeps autosave and Continue from PUTting over each other and skips a PUT
+  // when the built section is unchanged. `null` body (not complete enough) means nothing yet.
+  const save = useSerialSave(runSave, () => {
+    const current = latest();
+    const body = current.caseId ? build(current) : null;
+    return body ? JSON.stringify(body) : null;
+  });
+  const autosaveProps = onBlurAutosave(() => void save());
+
+  return { save, error, clearError: () => setError(null), autosaveProps };
 }

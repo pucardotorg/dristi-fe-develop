@@ -24,16 +24,12 @@ import { joinDot } from "@/lib/filing/format";
 import { CASE_TYPE, COURT } from "@/lib/filing/options";
 import { useProfile } from "@/lib/filing/profile";
 import { sectionComplete, signatories } from "@/lib/filing/selectors";
-import { getCaseFilingRepository } from "@/lib/filing/data";
+import { readyForSigning } from "@/lib/filing/case-esign";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
-import { getStep, neighbours, type StepId } from "@/lib/filing/steps";
+import { neighbours, type StepId } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import type { FilingDraft } from "@/lib/filing/types";
-import {
-  participantSteps,
-  stepForValidationField,
-  type ValidationError,
-} from "@/lib/filing/validation";
+import type { ValidationError } from "@/lib/filing/validation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -60,8 +56,10 @@ import { FilingFooter } from "@/components/filing/filing-footer";
 import { FilingPageHeader } from "@/components/filing/filing-page-header";
 import { FilingMain } from "@/components/filing/filing-shell";
 import { FormCard } from "@/components/filing/form-card";
+import { MissingDetailsDialog } from "@/components/filing/missing-details-dialog";
 import { SectionNotice } from "@/components/filing/notices";
 import { CourtDocument } from "@/components/filing/sections/preview/court-document";
+import { ComplaintPdf } from "@/components/filing/sections/preview/complaint-pdf";
 import {
   NOT_PROVIDED,
   accusedSummaries,
@@ -444,9 +442,6 @@ export function PreviewSection() {
   const documents = documentSummary(draft);
 
   const panels = React.useMemo(() => buildPanels(draft), [draft]);
-  // A per-participant validate error names its case_participant_id; the saved ids say which
-  // step it belongs to (`participants.<uuid>` → complainant / accused / witness).
-  const participantStepById = React.useMemo(() => participantSteps(draft), [draft]);
   const panel = editKey ? panels[editKey] : null;
 
   /**
@@ -500,8 +495,9 @@ export function PreviewSection() {
   /**
    * "Continue to sign" asks the court's server whether the filing is complete before going
    * on to sign. If it is, the filer continues; if not, the missing items are listed and they
-   * stay here — the backend is the authority on completeness (not the hints above). Bulk
-   * filing (no sign step here) and local-only drafts just continue.
+   * stay here — the backend is the authority on completeness (not the hints above). The
+   * case stays a draft: it is locked on Sign, once a way to sign is chosen. Bulk filing (no
+   * sign step here) and local-only drafts just continue.
    */
   const continueToSign = async () => {
     const caseId = draft.caseId;
@@ -512,12 +508,12 @@ export function PreviewSection() {
     setValidating(true);
     setValidateError(null);
     try {
-      const { isValid, errors } = await getCaseFilingRepository().validateCase(caseId);
-      if (isValid) {
-        if (continueHref) router.push(continueHref);
+      const ready = await readyForSigning(caseId);
+      if (ready.kind === "incomplete") {
+        setProblems(ready.problems);
         return;
       }
-      setProblems(errors);
+      if (continueHref) router.push(continueHref);
     } catch (err) {
       setValidateError(caseFilingErrorMessage(err));
     } finally {
@@ -835,7 +831,13 @@ export function PreviewSection() {
 
           {/* ── Court document ── */}
           <TabsContent value="document">
-            <CourtDocument draft={draft} />
+            {/* The backend renders the PDF from the saved case; a draft that never reached
+                it (bulk filing signs elsewhere) keeps the sheet built in the browser. */}
+            {signAhead && draft.caseId ? (
+              <ComplaintPdf caseId={draft.caseId} onProblems={setProblems} />
+            ) : (
+              <CourtDocument draft={draft} />
+            )}
           </TabsContent>
         </Tabs>
 
@@ -891,56 +893,12 @@ export function PreviewSection() {
       </Dialog>
 
       {/* ── Continue to sign was blocked: what the court still needs ── */}
-      <Dialog
-        open={!!problems}
-        onOpenChange={(open) => {
-          if (!open) setProblems(null);
-        }}
-      >
-        <ChromeDialogContent mobileSheet className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{t("previewSection_someDetailsAreStillNeeded")}</DialogTitle>
-            <DialogDescription>{t("previewSection_theCourtNeedsTheseBeforeYou")}</DialogDescription>
-          </DialogHeader>
-
-          <ul className="flex flex-col divide-y divide-hairline">
-            {problems?.map((p, i) => {
-              const step = stepForValidationField(p.field, p.message, participantStepById);
-              return (
-                <li key={`${p.field}-${i}`} className="flex items-start justify-between gap-3 py-3">
-                  <span className="flex min-w-0 items-start gap-2 text-body-compact">
-                    <TriangleAlertIcon
-                      className="mt-0.5 size-4 shrink-0 text-warning-ink"
-                      aria-hidden
-                    />
-                    {p.message}
-                  </span>
-                  {step ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="shrink-0"
-                      onClick={() => {
-                        setProblems(null);
-                        router.push(hrefFor(step));
-                      }}
-                    >
-                      {t("previewSection_goToTitle", { title: getStep(step).title })}
-                    </Button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setProblems(null)}>
-              {t("common_close")}
-            </Button>
-          </DialogFooter>
-        </ChromeDialogContent>
-      </Dialog>
+      <MissingDetailsDialog
+        problems={problems}
+        draft={draft}
+        onClose={() => setProblems(null)}
+        onGoTo={(step) => router.push(hrefFor(step))}
+      />
 
       <FilingFooter
         backHref={prev ? hrefFor(prev) : undefined}

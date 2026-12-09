@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { deriveSeat, effectiveActions, holdsAny } from "./actions";
+import { allActions, deriveSeat, effectiveActions, holdsAny } from "./actions";
 import { postingsOf } from "./postings";
 import type { CourtEstablishment } from "./types";
 
@@ -24,6 +24,25 @@ test("effectiveActions unions establishment and courtroom actions", () => {
     ],
   });
   assert.deepEqual([...effectiveActions(est)].sort(), ["orders.edit_text", "scrutiny.flag"]);
+});
+
+test("allActions unions codes across multiple establishments", () => {
+  const codes = allActions([
+    establishment({ actions: ["scrutiny.flag"] }),
+    establishment({
+      actions: ["registration.register"],
+      courtrooms: [{ id: "cr-1", name: "Courtroom 1", roles: [], actions: ["orders.edit_text"] }],
+    }),
+  ]);
+  assert.deepEqual([...codes].sort(), [
+    "orders.edit_text",
+    "registration.register",
+    "scrutiny.flag",
+  ]);
+});
+
+test("allActions returns an empty set for no establishments", () => {
+  assert.equal(allActions([]).size, 0);
 });
 
 test("holdsAny is true only when a wanted code is present", () => {

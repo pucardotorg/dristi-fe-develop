@@ -6,7 +6,7 @@
 
 import { plainText } from "@/lib/rich-text/plain-text";
 
-import type { Template, TemplateCaseType, TemplatePlace } from "./types";
+import type { Template, TemplateCaseType, TemplatePlace, TemplateSort } from "./types";
 
 /** The places, in the order their tabs appear. */
 export const TEMPLATE_PLACES: readonly TemplatePlace[] = [
@@ -40,6 +40,36 @@ export function templatesInPlaces(
   places: readonly TemplatePlace[],
 ): Template[] {
   return places.flatMap((place) => templatesIn(list, place));
+}
+
+/**
+ * The templates whose “Applies to” is one of those picked; nothing picked keeps them all.
+ * It filters by the column as shown, so “All case types” is its own choice.
+ */
+export function templatesForCaseTypes(
+  list: readonly Template[],
+  picked: readonly TemplateCaseType[],
+): Template[] {
+  return picked.length === 0
+    ? [...list]
+    : list.filter((template) => picked.includes(template.caseType));
+}
+
+/**
+ * The list in the order asked for. Newest first puts dated templates first, newest at the
+ * top, and keeps the rest (starters, older records) in their own order after them, so a
+ * template just made is never lost down the list (stakeholder review, 9 Dec 2026).
+ */
+export function sortTemplates(list: readonly Template[], sort: TemplateSort): Template[] {
+  if (sort === "name") {
+    return [...list].sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+    );
+  }
+  const dated = list
+    .filter((template) => template.createdAt)
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  return [...dated, ...list.filter((template) => !template.createdAt)];
 }
 
 /** A template is offered only in a case whose type is in its scope (TMP-12). */

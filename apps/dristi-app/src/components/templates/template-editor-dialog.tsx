@@ -56,6 +56,8 @@ type TemplateEditorDialogProps = {
   all: readonly Template[];
   /** Ask to delete the one being changed. */
   onDelete?: (template: Template) => void;
+  /** After a save went through, with the template as saved and whether it is new. */
+  onSaved?: (template: Template, isNew: boolean) => void;
 };
 
 /** The variables a text holds: the `[names]` that are e-filing fields. */
@@ -78,6 +80,7 @@ export function TemplateEditorDialog({
   template,
   all,
   onDelete,
+  onSaved,
 }: TemplateEditorDialogProps) {
   const t = useTranslations();
   const [place, setPlace] = React.useState<TemplatePlace>(template?.place ?? places[0]);
@@ -129,10 +132,14 @@ export function TemplateEditorDialog({
       html,
       text: templateText(html),
       caseType,
+      // Dated when made, so a new one leads the list (stakeholder review, 9 Dec 2026).
+      ...(template ? {} : { createdAt: new Date().toISOString() }),
     };
     setSaveFailed(false);
-    if (await saveTemplate(next)) onOpenChange(false);
-    else setSaveFailed(true);
+    if (await saveTemplate(next)) {
+      onOpenChange(false);
+      onSaved?.(next, !template);
+    } else setSaveFailed(true);
   }
 
   return (

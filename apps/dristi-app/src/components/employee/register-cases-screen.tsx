@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { FolderCheckIcon, SearchXIcon } from "lucide-react";
+import { FolderCheckIcon, PlugZapIcon, SearchXIcon, TriangleAlertIcon } from "lucide-react";
 
 import { CounselCell } from "@/components/employee/counsel-cell";
 import { ListFooter } from "@/components/employee/list-footer";
@@ -20,10 +20,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
 import { counselFor, PAGE_SIZE, type HearingsPageSize } from "@/lib/employee/hearings";
 import {
   EMPTY_REGISTER_FILTERS,
-  REGISTER_QUEUE,
   filterRegisterCases,
   type RegisterCase,
   type RegisterFilters,
@@ -47,6 +47,7 @@ import {
   hasColumnFilters,
   type ColumnFilter,
 } from "@/lib/employee/court-column-filters";
+import { useRegistrationQueue } from "@/lib/employee/register-cases/use-registration-queue";
 import { useTranslations } from "next-intl";
 
 /** The wait in the scrutiny registry's own bands (7 and 14 days), so the queues agree. */
@@ -111,6 +112,7 @@ const REGISTER_SORTS: CourtSortSpec<RegisterCase, RegisterSort>[] = [
  */
 export function RegisterCasesScreen() {
   const t = useTranslations();
+  const { rows: allRows, status, reload } = useRegistrationQueue();
   /* Returning from a complaint, the queue slides in from the left — the direction it was
      left in, so coming back reads as coming back (owner, 2026-09-12). */
   const arrival = useArrival();
@@ -127,11 +129,7 @@ export function RegisterCasesScreen() {
   const [sort, setSort] = React.useState<RegisterSort>("longest");
 
   const rows = sortRows(
-    applyColumnFilters(
-      filterRegisterCases(REGISTER_QUEUE, filters),
-      REGISTER_COLUMN_FILTERS,
-      columns,
-    ),
+    applyColumnFilters(filterRegisterCases(allRows, filters), REGISTER_COLUMN_FILTERS, columns),
     REGISTER_SORTS,
     sort,
   );
@@ -160,16 +158,16 @@ export function RegisterCasesScreen() {
         <h1 className="text-title text-balance font-semibold">
           {t("registerCasesScreen_registerCases")}
         </h1>
-        {/* The count is the whole point of the queue, so the supporting line carries
-            it rather than restating the title. Singular is spelled out because
-            "1 complaints" is the kind of thing a court notices. */}
-        <p className="text-body text-muted-foreground">
-          {REGISTER_QUEUE.length === 1
-            ? t("registerCasesScreen_1ComplaintIsWaitingToBe")
-            : t("registerCasesScreen_lengthComplaintsAreWaitingToBe", {
-                length: String(REGISTER_QUEUE.length),
-              })}
-        </p>
+        {/* The count is the whole point of the queue. Only shown once rows are loaded. */}
+        {status === "ready" ? (
+          <p className="text-body text-muted-foreground">
+            {allRows.length === 1
+              ? t("registerCasesScreen_1ComplaintIsWaitingToBe")
+              : t("registerCasesScreen_lengthComplaintsAreWaitingToBe", {
+                  length: String(allRows.length),
+                })}
+          </p>
+        ) : null}
       </header>
 
       {/* One panel: filters, list and footer are one unit of work, so they share one
@@ -197,42 +195,52 @@ export function RegisterCasesScreen() {
           }
         />
 
-        {/* Mounted whatever the list is doing, including empty — see `QueueAnnouncer`. */}
-        <QueueAnnouncer from={start + 1} to={start + pageRows.length} total={rows.length} />
-
-        {pageRows.length === 0 ? (
-          <RegisterCasesEmpty isFiltered={isFiltered} onClear={clearFilters} />
+        {status === "error" ? (
+          <QueueStatusMessage kind="error" onRetry={reload} />
+        ) : status === "not-connected" ? (
+          <QueueStatusMessage kind="not-connected" />
+        ) : status === "loading" && allRows.length === 0 ? (
+          <QueueStatusMessage kind="loading" />
         ) : (
-          <div className="flex min-w-0 flex-col gap-4">
-            {/* min-w-0 lets this flex item shrink below the table's content width, so
-                a wide table scrolls inside the panel instead of pushing the page
-                sideways. */}
-            <div className="min-w-0 overflow-x-auto">
-              {/* Four columns do not survive a phone. Below `md` the same rows stack
-                  as items — the scheduling queue's own answer. */}
-              <div className="hidden md:block">
-                <RegisterCasesTable rows={pageRows} />
-              </div>
-              <div className="md:hidden">
-                <RegisterCasesItemList rows={pageRows} />
-              </div>
-            </div>
+          <>
+            {/* Mounted whatever the list is doing, including empty — see `QueueAnnouncer`. */}
+            <QueueAnnouncer from={start + 1} to={start + pageRows.length} total={rows.length} />
 
-            <ListFooter
-              id="register-cases-page-size"
-              from={start + 1}
-              to={start + pageRows.length}
-              total={rows.length}
-              page={currentPage}
-              pageCount={pageCount}
-              onPageChange={setPage}
-              pageSize={pageSize}
-              onPageSizeChange={(size) => {
-                setPageSize(size);
-                setPage(1);
-              }}
-            />
-          </div>
+            {pageRows.length === 0 ? (
+              <RegisterCasesEmpty isFiltered={isFiltered} onClear={clearFilters} />
+            ) : (
+              <div className="flex min-w-0 flex-col gap-4">
+                {/* min-w-0 lets this flex item shrink below the table's content width, so
+                    a wide table scrolls inside the panel instead of pushing the page
+                    sideways. */}
+                <div className="min-w-0 overflow-x-auto">
+                  {/* Four columns do not survive a phone. Below `md` the same rows stack
+                      as items — the scheduling queue's own answer. */}
+                  <div className="hidden md:block">
+                    <RegisterCasesTable rows={pageRows} />
+                  </div>
+                  <div className="md:hidden">
+                    <RegisterCasesItemList rows={pageRows} />
+                  </div>
+                </div>
+
+                <ListFooter
+                  id="register-cases-page-size"
+                  from={start + 1}
+                  to={start + pageRows.length}
+                  total={rows.length}
+                  page={currentPage}
+                  pageCount={pageCount}
+                  onPageChange={setPage}
+                  pageSize={pageSize}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size);
+                    setPage(1);
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
       </section>
     </div>
@@ -350,5 +358,53 @@ function RegisterCasesItemList({ rows }: { rows: RegisterCase[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function QueueStatusMessage({
+  kind,
+  onRetry,
+}: {
+  kind: "loading" | "error" | "not-connected";
+  onRetry?: () => void;
+}) {
+  const t = useTranslations();
+  if (kind === "loading") {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-center justify-center gap-3 py-12 text-body text-muted-foreground"
+      >
+        <Spinner />
+        {t("registerCasesScreen_loadingTheQueue")}
+      </div>
+    );
+  }
+  return (
+    <Empty className="border-0 p-0">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          {kind === "error" ? <TriangleAlertIcon aria-hidden /> : <PlugZapIcon aria-hidden />}
+        </EmptyMedia>
+        <EmptyTitle className="text-title-s font-semibold">
+          {kind === "error"
+            ? t("registerCasesScreen_couldNotLoadTheQueue")
+            : t("registerCasesScreen_notConnectedYet")}
+        </EmptyTitle>
+        <EmptyDescription className="text-body">
+          {kind === "error"
+            ? t("registerCasesScreen_somethingWentWrongLoadingTheQueue")
+            : t("registerCasesScreen_theRegistrationQueueIsNotConnected")}
+        </EmptyDescription>
+      </EmptyHeader>
+      {kind === "error" && onRetry ? (
+        <EmptyContent>
+          <Button variant="outline" onClick={onRetry}>
+            {t("registerCasesScreen_tryAgain")}
+          </Button>
+        </EmptyContent>
+      ) : null}
+    </Empty>
   );
 }

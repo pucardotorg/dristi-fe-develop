@@ -73,25 +73,25 @@ export const TIMELINE_STEP_LABELS: Record<string, string> = {
 
 export type RegistrationCourtroom = { id: string; name: string };
 
-/** The backend `get_registration_summary` dict — parties + cheques + cause + prayer. */
+/** App-layer shape for the registration summary (parties + cheques + cause + prayer). */
 export type RegistrationSummary = {
   parties: Record<string, unknown>;
   cheques: Array<{
     amount: string | null;
     number: string | null;
-    drawn_on: { bank: string | null; branch: string | null };
-    dishonour: { presented_on: string | null; return_reason: string | null };
-    demand_notice: {
+    drawnOn: { bank: string | null; branch: string | null };
+    dishonour: { presentedOn: string | null; returnReason: string | null };
+    demandNotice: {
       mode: string | null;
-      tracking_number: string | null;
+      trackingNumber: string | null;
       replied: unknown;
     };
   }>;
-  cause_of_action: {
-    jurisdiction: { bank_branch: string | null; police_station: string | null };
-    other_complaints_pending: unknown;
+  causeOfAction: {
+    jurisdiction: { bankBranch: string | null; policeStation: string | null };
+    otherComplaintsPending: unknown;
   };
-  prayer: { final_relief: string | null; interim_relief: string | null };
+  prayer: { finalRelief: string | null; interimRelief: string | null };
 };
 
 /** Full case detail for the registration screen (maps `RegistrationDetailSerializer`). */

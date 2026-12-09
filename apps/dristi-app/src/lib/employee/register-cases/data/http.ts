@@ -186,36 +186,34 @@ function toSummary(body: SummaryBody): RegistrationSummary {
       return {
         amount: typeof cheque.amount === "string" ? cheque.amount : null,
         number: typeof cheque.number === "string" ? cheque.number : null,
-        drawn_on: {
+        drawnOn: {
           bank: typeof drawnOn.bank === "string" ? drawnOn.bank : null,
           branch: typeof drawnOn.branch === "string" ? drawnOn.branch : null,
         },
         dishonour: {
-          presented_on: typeof dishonour.presented_on === "string" ? dishonour.presented_on : null,
-          return_reason:
+          presentedOn: typeof dishonour.presented_on === "string" ? dishonour.presented_on : null,
+          returnReason:
             typeof dishonour.return_reason === "string" ? dishonour.return_reason : null,
         },
-        demand_notice: {
+        demandNotice: {
           mode: typeof notice.mode === "string" ? notice.mode : null,
-          tracking_number:
+          trackingNumber:
             typeof notice.tracking_number === "string" ? notice.tracking_number : null,
           replied: notice.replied ?? null,
         },
       };
     }),
-    cause_of_action: {
+    causeOfAction: {
       jurisdiction: {
-        bank_branch: typeof causeJur.bank_branch === "string" ? causeJur.bank_branch : null,
-        police_station:
-          typeof causeJur.police_station === "string" ? causeJur.police_station : null,
+        bankBranch: typeof causeJur.bank_branch === "string" ? causeJur.bank_branch : null,
+        policeStation: typeof causeJur.police_station === "string" ? causeJur.police_station : null,
       },
-      other_complaints_pending: cause.other_complaints_pending ?? null,
+      otherComplaintsPending: cause.other_complaints_pending ?? null,
     },
     prayer: {
       /* The backend keeps the prayer as rich text; the summary shows it as prose. */
-      final_relief:
-        typeof prayer.final_relief === "string" ? htmlToText(prayer.final_relief) : null,
-      interim_relief:
+      finalRelief: typeof prayer.final_relief === "string" ? htmlToText(prayer.final_relief) : null,
+      interimRelief:
         typeof prayer.interim_relief === "string" ? htmlToText(prayer.interim_relief) : null,
     },
   };

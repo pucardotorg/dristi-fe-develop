@@ -82,25 +82,25 @@ function toRegistrationSummary(summary: CaseSummary): RegistrationSummary {
       {
         amount: cheque.amount,
         number: cheque.number,
-        drawn_on: { bank: synopsis.cheque.drawerBank, branch: synopsis.cheque.drawerBranch },
+        drawnOn: { bank: synopsis.cheque.drawerBank, branch: synopsis.cheque.drawerBranch },
         dishonour: {
-          presented_on: synopsis.dishonour.presentedOn,
-          return_reason: cheque.returnReason,
+          presentedOn: synopsis.dishonour.presentedOn,
+          returnReason: cheque.returnReason,
         },
-        demand_notice: {
+        demandNotice: {
           mode: synopsis.notice.mode,
-          tracking_number: synopsis.notice.tracking,
+          trackingNumber: synopsis.notice.tracking,
           replied: synopsis.notice.replied,
         },
       },
     ],
-    cause_of_action: {
-      jurisdiction: { bank_branch: synopsis.causeOfAction.jurisdiction, police_station: null },
-      other_complaints_pending: synopsis.causeOfAction.otherPending,
+    causeOfAction: {
+      jurisdiction: { bankBranch: synopsis.causeOfAction.jurisdiction, policeStation: null },
+      otherComplaintsPending: synopsis.causeOfAction.otherPending,
     },
     prayer: {
-      final_relief: synopsis.prayer.compensation,
-      interim_relief: synopsis.prayer.interim,
+      finalRelief: synopsis.prayer.compensation,
+      interimRelief: synopsis.prayer.interim,
     },
   };
 }
@@ -175,11 +175,11 @@ function toDetail(complaint: RegisterCase): RegistrationDetail {
             accused: complaint.parties.accused,
           },
           cheques: [],
-          cause_of_action: {
-            jurisdiction: { bank_branch: null, police_station: null },
-            other_complaints_pending: null,
+          causeOfAction: {
+            jurisdiction: { bankBranch: null, policeStation: null },
+            otherComplaintsPending: null,
           },
-          prayer: { final_relief: null, interim_relief: null },
+          prayer: { finalRelief: null, interimRelief: null },
         },
     scrutiny: summary
       ? toScrutiny(summary)

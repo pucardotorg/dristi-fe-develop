@@ -533,10 +533,10 @@ function SynopsisPanel({ detail }: { detail: RegistrationDetail }) {
   const cheque = summary.cheques[0];
   const advocate = detail.advocates[0]?.name ?? null;
   const jurisdiction =
-    summary.cause_of_action.jurisdiction.bank_branch ??
-    summary.cause_of_action.jurisdiction.police_station;
-  const otherPending = Boolean(summary.cause_of_action.other_complaints_pending);
-  const replied = Boolean(cheque?.demand_notice.replied);
+    summary.causeOfAction.jurisdiction.bankBranch ??
+    summary.causeOfAction.jurisdiction.policeStation;
+  const otherPending = Boolean(summary.causeOfAction.otherComplaintsPending);
+  const replied = Boolean(cheque?.demandNotice.replied);
   const none = <Absent>{t("registerCaseScreen_none")}</Absent>;
 
   return (
@@ -562,23 +562,23 @@ function SynopsisPanel({ detail }: { detail: RegistrationDetail }) {
                 none
               )}
             </Fact>
-            <Fact term={SYNOPSIS_FIELDS.drawnOn} note={cheque?.drawn_on.branch ?? undefined}>
-              {cheque?.drawn_on.bank ?? none}
+            <Fact term={SYNOPSIS_FIELDS.drawnOn} note={cheque?.drawnOn.branch ?? undefined}>
+              {cheque?.drawnOn.bank ?? none}
             </Fact>
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.dishonour}>
             <Fact term={SYNOPSIS_FIELDS.returnReason}>
-              {cheque?.dishonour.return_reason ?? none}
+              {cheque?.dishonour.returnReason ?? none}
             </Fact>
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.notice}>
-            <Fact term={SYNOPSIS_FIELDS.mode}>{cheque?.demand_notice.mode ?? none}</Fact>
+            <Fact term={SYNOPSIS_FIELDS.mode}>{cheque?.demandNotice.mode ?? none}</Fact>
             <Fact term={SYNOPSIS_FIELDS.tracking}>
-              {cheque?.demand_notice.tracking_number ? (
+              {cheque?.demandNotice.trackingNumber ? (
                 <Identifier
-                  value={cheque.demand_notice.tracking_number}
+                  value={cheque.demandNotice.trackingNumber}
                   label={t("registerCaseScreen_trackingNumber")}
                 />
               ) : (
@@ -601,15 +601,15 @@ function SynopsisPanel({ detail }: { detail: RegistrationDetail }) {
             {/* The prayer is prose, not a figure — the backend keeps it as rich text, so
                 the value preserves its clause breaks. */}
             <Fact term={SYNOPSIS_FIELDS.compensation}>
-              {summary.prayer.final_relief ? (
-                <span className="whitespace-pre-line">{summary.prayer.final_relief}</span>
+              {summary.prayer.finalRelief ? (
+                <span className="whitespace-pre-line">{summary.prayer.finalRelief}</span>
               ) : (
                 none
               )}
             </Fact>
             <Fact term={SYNOPSIS_FIELDS.interim}>
-              {summary.prayer.interim_relief ? (
-                <span className="whitespace-pre-line">{summary.prayer.interim_relief}</span>
+              {summary.prayer.interimRelief ? (
+                <span className="whitespace-pre-line">{summary.prayer.interimRelief}</span>
               ) : (
                 none
               )}

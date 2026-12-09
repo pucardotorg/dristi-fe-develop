@@ -42,6 +42,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
@@ -53,6 +54,7 @@ import { useRegistrationCase } from "@/lib/employee/register-cases/use-registrat
 import { useRegistrationCaseFile } from "@/lib/employee/register-cases/use-registration-case-file";
 import type {
   RegistrationCaseFile,
+  RegistrationCourtroom,
   RegistrationDetail,
   RegistrationFileDoc,
   RegistrationFileGroup,
@@ -1039,6 +1041,21 @@ function ActBody({
   const [pending, setPending] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const empty = reason.trim() === "";
+  /* Courtroom picker — only shown when registering and the establishment has >1 courtroom.
+     Pre-select the courtroom that was set at Forward, if it is in the list. */
+  const showCourtroomPicker = !sending && detail.courtrooms.length > 1;
+  const prefillIndex = React.useMemo(() => {
+    if (!detail.courtroom) return "";
+    const idx = detail.courtrooms.findIndex((cr) => cr.id === detail.courtroom!.id);
+    return idx >= 0 ? String(idx) : "";
+  }, [detail.courtroom, detail.courtrooms]);
+  const [courtroomIndex, setCourtroomIndex] = React.useState(prefillIndex);
+  const chosenCourtroom: RegistrationCourtroom | null =
+    detail.courtrooms.length === 1
+      ? (detail.courtrooms[0] ?? null)
+      : courtroomIndex !== ""
+        ? (detail.courtrooms[Number(courtroomIndex)] ?? null)
+        : null;
   const titleRef = React.useRef<HTMLHeadingElement>(null);
   const reasonRef = React.useRef<HTMLTextAreaElement>(null);
   const settledBefore = React.useRef(settled);
@@ -1071,7 +1088,7 @@ function ActBody({
         await repo.sendBack(detail.caseId, reason);
       } else {
         await repo.register(detail.caseId, {
-          courtroomId: detail.courtroom?.id ?? null,
+          courtroomId: chosenCourtroom?.id ?? null,
           registrationType: detail.registrationType ?? "",
         });
       }
@@ -1192,11 +1209,20 @@ function ActBody({
             </Field>
           )
         ) : (
-          <p className="text-body-compact text-pretty">
-            {settled
-              ? t("registerCaseScreen_theComplaintIsOnTheRegister")
-              : t("registerCaseScreen_registeringPutsTheComplaintOnThe")}
-          </p>
+          <>
+            <p className="text-body-compact text-pretty">
+              {settled
+                ? t("registerCaseScreen_theComplaintIsOnTheRegister")
+                : t("registerCaseScreen_registeringPutsTheComplaintOnThe")}
+            </p>
+            {showCourtroomPicker && !settled ? (
+              <CourtroomPicker
+                courtrooms={detail.courtrooms}
+                value={courtroomIndex}
+                onChange={setCourtroomIndex}
+              />
+            ) : null}
+          </>
         )}
         {actionError ? (
           <p
@@ -1230,7 +1256,11 @@ function ActBody({
             <Button type="button" variant="ghost" onClick={guard.close} disabled={pending}>
               {t("common_cancel")}
             </Button>
-            <Button type="button" onClick={confirm} disabled={pending}>
+            <Button
+              type="button"
+              onClick={confirm}
+              disabled={pending || (showCourtroomPicker && !chosenCourtroom)}
+            >
               {pending ? <Spinner className="mr-1 size-4" /> : null}
               {sending
                 ? t("registerCaseScreen_sendBack")
@@ -1241,6 +1271,41 @@ function ActBody({
       </DialogFooter>
       <DiscardQuestion guard={guard} />
     </ChromeDialogContent>
+  );
+}
+
+function CourtroomPicker({
+  courtrooms,
+  value,
+  onChange,
+}: {
+  courtrooms: RegistrationCourtroom[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <section aria-labelledby="reg-courtroom" className="mt-4 flex flex-col gap-2">
+      <h3 id="reg-courtroom" className="text-body-compact font-medium">
+        Courtroom
+      </h3>
+      <Card variant="raised" size="sm" className="gap-0 py-0">
+        <RadioGroup
+          value={value}
+          onValueChange={onChange}
+          aria-labelledby="reg-courtroom"
+          className="gap-0 divide-y divide-hairline"
+        >
+          {courtrooms.map((cr, index) => (
+            <Field key={cr.id} orientation="horizontal" className="px-4 py-3">
+              <RadioGroupItem id={`reg-courtroom-${index}`} value={String(index)} />
+              <FieldLabel htmlFor={`reg-courtroom-${index}`} className="font-normal">
+                {cr.name}
+              </FieldLabel>
+            </Field>
+          ))}
+        </RadioGroup>
+      </Card>
+    </section>
   );
 }
 

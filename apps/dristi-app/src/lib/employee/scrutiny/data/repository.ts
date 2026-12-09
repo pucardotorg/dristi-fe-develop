@@ -123,6 +123,18 @@ export interface ScrutinyRepository {
   ): Promise<void>;
 
   /**
+   * Register the case at Scrutiny, skipping the Registration stage (`SCR-11/12`)
+   * (`POST /scrutiny/cases/{case_id}/register/`). Same payload and `If-Match` semantics as
+   * `forward`; a stale version is refused with `StaleVersionError`.
+   */
+  register(
+    caseId: string,
+    expectedVersion: number | null,
+    registrationType: string,
+    courtroomId: string | null,
+  ): Promise<void>;
+
+  /**
    * Mark a carried flag as being raised again in the current round
    * (`POST /scrutiny/cases/{case_id}/flags/{flag_id}/raise-again/`). Called when the
    * officer clicks "Raise again" on a returned item. Fire-and-forget: the composer opens

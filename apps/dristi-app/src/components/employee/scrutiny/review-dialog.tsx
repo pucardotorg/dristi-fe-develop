@@ -106,6 +106,7 @@ export function ReviewDialog({
   onGoToItem,
   onSendBack,
   onForward,
+  onRegister,
 }: {
   decision: Decision | null;
   flags: FlagMap;
@@ -125,6 +126,11 @@ export function ReviewDialog({
    * in the sandbox. Awaited before the confirmation shows, so a failure keeps the list up.
    */
   onForward: (registrationType: string, courtroomId: string | null) => Promise<SendBackResult>;
+  /**
+   * Register at Scrutiny, skipping the Registration stage (`SCR-11/12`). Same signature
+   * as `onForward`. Awaited before the confirmation shows.
+   */
+  onRegister: (registrationType: string, courtroomId: string | null) => Promise<SendBackResult>;
 }) {
   const t = useTranslations();
   const { party, allFields, fieldById, courtrooms = [], prefillCourtroom } = useScrutinyCase();
@@ -165,19 +171,17 @@ export function ReviewDialog({
     },
   });
 
-  /* Send back and forward persist before the confirmation shows; register is not yet wired.
+  /* All three decisions persist before the confirmation shows.
      A failure keeps the list up with the reason so the officer can retry without losing marks. */
   function confirm() {
-    if (decision === "register") {
-      flow.go("done");
-      return;
-    }
     setSubmitting(true);
     setSendError(null);
     const call =
       decision === "forward"
         ? onForward(chosen?.code ?? "", chosenCourtroom?.id ?? null)
-        : onSendBack();
+        : decision === "register"
+          ? onRegister(chosen?.code ?? "", chosenCourtroom?.id ?? null)
+          : onSendBack();
     call
       .then((result) => {
         if (result.ok) flow.go("done");
@@ -300,8 +304,9 @@ export function ReviewDialog({
           };
 
   const needsAck = decision !== "send-back" && total > 0;
-  /* Forward requires a courtroom when the establishment has more than one. */
-  const needsCourtroom = decision === "forward" && choosingCourtroom && !chosenCourtroom;
+  /* Forward and Register require a courtroom when the establishment has more than one. */
+  const needsCourtroom =
+    (decision === "forward" || decision === "register") && choosingCourtroom && !chosenCourtroom;
   const done = flow.stage === "done";
 
   return (

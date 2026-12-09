@@ -576,6 +576,24 @@ export function useScrutinyState(caseData: ScrutinyCase) {
     [caseId, caseData.workflowVersion, repo],
   );
 
+  /** Register the case at Scrutiny, skipping the Registration stage. Same result shape as `sendBack`. */
+  const register = React.useCallback(
+    async (registrationType: string, courtroomId: string | null): Promise<SendBackResult> => {
+      try {
+        await repo.register(
+          caseId,
+          caseData.workflowVersion ?? null,
+          registrationType,
+          courtroomId,
+        );
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: sendBackErrorToken(error) };
+      }
+    },
+    [caseId, caseData.workflowVersion, repo],
+  );
+
   const clearActionError = React.useCallback(() => {
     setState((st) => (st.actionError ? { ...st, actionError: null } : st));
   }, []);
@@ -646,6 +664,7 @@ export function useScrutinyState(caseData: ScrutinyCase) {
     raiseAgain,
     sendBack,
     forward,
+    register,
     clearActionError,
     reset,
   };

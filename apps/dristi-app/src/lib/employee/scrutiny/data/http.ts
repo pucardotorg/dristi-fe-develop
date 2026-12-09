@@ -754,6 +754,25 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
     );
   }
 
+  async register(
+    caseId: string,
+    expectedVersion: number | null,
+    registrationType: string,
+    courtroomId: string | null,
+  ): Promise<void> {
+    try {
+      await this.client.post(
+        `scrutiny/cases/${encodeURIComponent(caseId)}/register`,
+        { registration_type: registrationType, courtroom_id: courtroomId },
+        { headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined },
+      );
+    } catch (error) {
+      if (isApiError(error) && (error.status === 412 || error.codes.includes("E08005")))
+        throw new StaleVersionError();
+      throw error;
+    }
+  }
+
   async raiseAgain(caseId: string, flagId: string): Promise<void> {
     await this.client.post(
       `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}/raise-again/`,

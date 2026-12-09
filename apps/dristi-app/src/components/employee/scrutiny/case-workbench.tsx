@@ -506,6 +506,7 @@ export function CaseWorkbench({
             onGoToItem={goToItem}
             onSendBack={controller.sendBack}
             onForward={controller.forward}
+            onRegister={controller.register}
             onOpenChange={(open) => !open && setDecision(null)}
             /* The settled stage offers the next file rather than the queue, and navigates
            with a `Link` of its own — so nothing is pushed from here. */

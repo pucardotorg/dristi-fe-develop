@@ -43,7 +43,10 @@ in orientation docs until PUCAR confirms them.
   page address we cannot trust): "Payment couldn't be started. No money was debited. Try
   again later, or contact support if it keeps happening.", with no reason line (the reason
   is technical) and Contact support instead of Try again, since a retry fails the same way
-  until the backend is fixed. Open: whether e-GRAS ever turns a cancelled payment into
+  until the backend is fixed. Open: the backend also saves a refusal as a `FAILED` payment
+  with e-GRAS's technical message as its reason, so a reopened attempt would read "Payment
+  didn't go through" with that message under Reason. Engineering is asking which
+  `failure_code` a refusal carries, so it can be shown as refused instead (9 Dec). Open: whether e-GRAS ever turns a cancelled payment into
   failed, and after how long; until it does, the payer sees pending and cannot pay again. Pending: the draft keeps the attempt (reference,
   amount, last checked), Pay stays closed so the fee cannot be taken twice, and the filer
   can only check its status. Paid but not filed (the gateway confirmed the payment, but

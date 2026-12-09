@@ -7,6 +7,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ActivityIcon,
   ArrowUpRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   FileTextIcon,
   KeyboardIcon,
   LandmarkIcon,
@@ -27,7 +29,7 @@ import { useCourtRole } from "@/components/employee/use-court-role";
 
 import { SettingsIntegrations } from "@/components/settings/settings-integrations";
 import { PAGE_GUTTER } from "@/components/shell/page-frame";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
 import {
   COURT_SETTINGS_GROUP_LABEL,
   COURT_SETTINGS_GROUPS,
@@ -103,9 +105,6 @@ const SECTION_BODY: Record<CourtSettingsSectionId, () => React.ReactNode> = {
 const MENU_ROW =
   "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-body-compact font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/* The phone select's value for a menu item that leaves Settings. */
-const LINK_OPTION = "link:";
-
 type CourtSettingsScreenProps = {
   /** `?section=` from the URL, so a link can open one section. */
   initialSection?: string;
@@ -114,9 +113,10 @@ type CourtSettingsScreenProps = {
 /**
  * Personal Settings for a court login, reached from the gear at the rail's foot — never
  * a rail tab (owner, 2026-11-20). One section at a time beside a grouped menu, a hairline
- * between them, on the page's own ground (fix list CL1b, D2; the main rail folds).
- * Below `md` the menu becomes a select above the section, so a phone never scrolls
- * sideways.
+ * between them, on the page's own ground (fix list CL1b, D2; the main rail folds). When
+ * the page is too narrow for both (a phone, or a tablet with the main rail open) it shows
+ * the menu first, as a phone's settings do: a section opens on its own with a way back
+ * (stakeholder review C11, 9 Dec 2026). It goes by the page's width, not the screen's.
  */
 export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps) {
   const t = useTranslations();
@@ -128,26 +128,36 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
   const [requested, setRequested] = React.useState(initialSection);
   const current = courtSettingsSectionFor(requested, sections);
   const currentSection = sections.find((section) => section.id === current) ?? sections[0];
+  /* Narrow: a section was opened, so it shows instead of the menu. Wide: both, always. */
+  const opened = requested !== undefined;
 
   function open(id: CourtSettingsSectionId) {
     setRequested(id);
     router.replace(`${pathname}?section=${id}`, { scroll: false });
   }
 
+  function backToMenu() {
+    setRequested(undefined);
+    router.replace(pathname, { scroll: false });
+  }
+
   return (
-    <div className={cn("flex min-w-0 flex-1 flex-col gap-6", PAGE_GUTTER)}>
+    <div className={cn("@container flex min-w-0 flex-1 flex-col gap-6", PAGE_GUTTER)}>
       {/* Hidden: the top bar's breadcrumb already says Settings (owner, 2026-11-28). Kept
           for screen readers, so the page still has its one top-level heading. */}
       <h1 className="sr-only">{t("courtSettingsScreen_settings")}</h1>
 
       {/* One hairline between the menu and the section and nothing else: the page keeps
           its one ground (fix list CL1b, D2). */}
-      <div className="flex min-w-0 flex-col gap-6 md:flex-row md:items-stretch md:gap-8">
+      <div className="flex min-w-0 flex-col gap-6 @4xl:flex-row @4xl:items-stretch @4xl:gap-8">
         <nav
           aria-label={t("courtSettingsScreen_settings")}
-          className="hidden w-60 shrink-0 border-r border-hairline pr-6 md:block"
+          className={cn(
+            "@4xl:block @4xl:w-60 @4xl:shrink-0 @4xl:border-r @4xl:border-hairline @4xl:pr-6",
+            opened ? "hidden" : "block",
+          )}
         >
-          <div className="flex flex-col gap-6 md:sticky md:top-(--chrome-sticky-top)">
+          <div className="flex flex-col gap-6 @4xl:sticky @4xl:top-(--chrome-sticky-top)">
             {COURT_SETTINGS_GROUPS.map((group) => {
               const inGroup = sections.filter((section) => section.group === group);
               const links = COURT_SETTINGS_LINKS.filter((link) => link.group === group);
@@ -160,20 +170,26 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
                   <ul className="flex flex-col gap-0.5">
                     {inGroup.map((section) => {
                       const Icon = SECTION_ICON[section.id];
+                      // Narrow, the menu is the page: nothing is open yet, so nothing is lit.
                       const isCurrent = section.id === current;
                       return (
                         <li key={section.id}>
                           <button
                             type="button"
-                            aria-current={isCurrent ? "page" : undefined}
+                            aria-current={isCurrent && opened ? "page" : undefined}
                             onClick={() => open(section.id)}
                             className={cn(
                               MENU_ROW,
-                              isCurrent ? "bg-accent text-foreground" : "text-muted-foreground",
+                              isCurrent
+                                ? opened
+                                  ? "bg-accent text-foreground"
+                                  : "text-muted-foreground @4xl:bg-accent @4xl:text-foreground"
+                                : "text-muted-foreground",
                             )}
                           >
                             <Icon aria-hidden className="size-4 shrink-0" />
                             <span className="min-w-0 flex-1">{t(section.label)}</span>
+                            <ChevronRightIcon aria-hidden className="size-4 shrink-0 @4xl:hidden" />
                           </button>
                         </li>
                       );
@@ -197,43 +213,20 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
           </div>
         </nav>
 
-        <NativeSelect
-          className="w-full md:hidden"
-          aria-label={t("courtSettingsScreen_section")}
-          value={current}
-          onChange={(event) => {
-            const { value } = event.target;
-            const link = COURT_SETTINGS_LINKS.find((item) => LINK_OPTION + item.id === value);
-            if (link) {
-              router.push(link.href);
-              return;
-            }
-            const chosen = sections.find((section) => section.id === value);
-            if (chosen) open(chosen.id);
-          }}
-        >
-          {COURT_SETTINGS_GROUPS.map((group) => (
-            <optgroup key={group} label={t(COURT_SETTINGS_GROUP_LABEL[group])}>
-              {sections
-                .filter((section) => section.group === group)
-                .map((section) => (
-                  <NativeSelectOption key={section.id} value={section.id}>
-                    {t(section.label)}
-                  </NativeSelectOption>
-                ))}
-              {COURT_SETTINGS_LINKS.filter((link) => link.group === group).map((link) => (
-                <NativeSelectOption key={link.id} value={LINK_OPTION + link.id}>
-                  {`${t(link.label)} ↗`}
-                </NativeSelectOption>
-              ))}
-            </optgroup>
-          ))}
-        </NativeSelect>
-
         <section
           aria-labelledby={COURT_SETTINGS_HEADING_ID}
-          className="flex min-w-0 flex-1 flex-col gap-6"
+          className={cn("min-w-0 flex-1 flex-col gap-6 @4xl:flex", opened ? "flex" : "hidden")}
         >
+          {/* Narrow only: back to the menu the section was opened from. */}
+          <Button
+            type="button"
+            variant="ghost"
+            className="-ml-3 self-start @4xl:hidden"
+            onClick={backToMenu}
+          >
+            <ChevronLeftIcon data-icon="inline-start" aria-hidden />
+            {t("courtSettingsScreen_settings")}
+          </Button>
           {/* The name shows in the first card's header, with that card's action (owner,
               2026-11-28); this copy is for screen readers and for focus. */}
           <h2 id={COURT_SETTINGS_HEADING_ID} tabIndex={-1} className="sr-only">

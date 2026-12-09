@@ -3,7 +3,7 @@
  *
  * Shared by both teams and only grows: add methods, never rename or remove one that
  * `http.ts` already implements. The sandbox (`sandbox.ts`) answers from the demo
- * fixtures; engineering's `http.ts` answers from the backend (`GET /scrutiny/`).
+ * fixtures; engineering's `http.ts` answers from the backend (`GET /scrutiny/cases/`).
  * `index.ts` picks one by `NEXT_PUBLIC_DATA_SOURCE`.
  *
  * The queue is filtered by the backend on three axes — the tab (who holds the ball),
@@ -40,11 +40,11 @@ export type ScrutinyQueuePage = {
 };
 
 export interface ScrutinyRepository {
-  /** The officer's work queue for one tab (`GET /scrutiny/`). */
+  /** The officer's work queue for one tab (`GET /scrutiny/cases/`). */
   listQueue(params: ScrutinyQueueParams): Promise<ScrutinyQueuePage>;
 
   /**
-   * One filing's review workbench (`GET /scrutiny/{case_id}/`), or `null` when no case
+   * One filing's review workbench (`GET /scrutiny/cases/{case_id}/`), or `null` when no case
    * has that id. `caseId` is the row's `caseId` against the backend, its `no` in the
    * sandbox.
    *
@@ -75,14 +75,14 @@ export interface ScrutinyRepository {
   getComplaintPdf(caseId: string): Promise<Blob>;
 
   /**
-   * Take the case's open scrutiny round (`POST /scrutiny/{case_id}/start`): records the
+   * Take the case's open scrutiny round (`POST /scrutiny/cases/{case_id}/start`): records the
    * signed-in officer as holding it. Idempotent — calling it again changes nothing — so the
    * screen may call it once before the first flag without tracking whether it already has.
    */
   startScrutiny(caseId: string): Promise<void>;
 
   /**
-   * Draft one flag on the open round (`POST /scrutiny/{case_id}/flags/`): the officer says
+   * Draft one flag on the open round (`POST /scrutiny/cases/{case_id}/flags/`): the officer says
    * what is wrong and the advocate fixes it. A field draft may carry a `documentIssue` to
    * raise the source document in the same act ("Save both"). Nothing reaches the advocate
    * until `sendBack`.
@@ -94,22 +94,22 @@ export interface ScrutinyRepository {
    */
   draftFlag(caseId: string, input: FlagDraft): Promise<SavedFlagMap>;
 
-  /** Change a draft flag's note or reason (`PATCH /scrutiny/{case_id}/flags/{flagId}`). */
+  /** Change a draft flag's note or reason (`PATCH /scrutiny/cases/{case_id}/flags/{flagId}`). */
   editFlag(caseId: string, flagId: string, input: FlagEdit): Promise<void>;
 
-  /** Withdraw a draft flag (`DELETE /scrutiny/{case_id}/flags/{flagId}`). */
+  /** Withdraw a draft flag (`DELETE /scrutiny/cases/{case_id}/flags/{flagId}`). */
   withdrawFlag(caseId: string, flagId: string): Promise<void>;
 
   /**
    * Raise every draft flag and send the case back to the filer to correct
-   * (`POST /scrutiny/{case_id}/send-back`). `expectedVersion` is the detail's
+   * (`POST /scrutiny/cases/{case_id}/send-back`). `expectedVersion` is the detail's
    * `workflowVersion`, sent as `If-Match`; a stale one is refused (the detail must be
    * reloaded). `null` sends no `If-Match` (the sandbox, which does not version).
    */
   sendBack(caseId: string, expectedVersion: number | null): Promise<void>;
 
   /**
-   * Forward the case to the Case registerer (`POST /scrutiny/{case_id}/forward`).
+   * Forward the case to the Case registerer (`POST /scrutiny/cases/{case_id}/forward`).
    * Open draft flags travel with it — forwarding does not clear them. `registrationType`
    * is the state's chosen type code (empty string where there is only one type).
    * `courtroomId` is required by the backend; `null` only where the sandbox skips it.

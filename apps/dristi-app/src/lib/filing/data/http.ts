@@ -297,7 +297,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
     /** Keep a flag as filed, with a note why (the court sees it as contested). */
     async explainFlag(caseId: string, flagId: string, note: string): Promise<void> {
       await client.post(
-        `cases/${encodeURIComponent(caseId)}/corrections/${encodeURIComponent(flagId)}/explain/`,
+        `cases/${encodeURIComponent(caseId)}/corrections/flags/${encodeURIComponent(flagId)}/explain/`,
         { note },
       );
     },

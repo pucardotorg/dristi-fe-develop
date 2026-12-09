@@ -7,11 +7,11 @@
  * `index.ts` picks one by `NEXT_PUBLIC_DATA_SOURCE`.
  *
  * Endpoints (spec §7.4):
- *   listQueue        GET  /registration/
- *   getCaseDetail    GET  /registration/{case_id}/
- *   startRegistration POST /registration/{case_id}/start/
- *   register         POST /registration/{case_id}/register/
- *   sendBack         POST /registration/{case_id}/send-back/
+ *   listQueue        GET  /registration/cases/
+ *   getCaseDetail    GET  /registration/cases/{case_id}/
+ *   startRegistration POST /registration/cases/{case_id}/start/
+ *   register         POST /registration/cases/{case_id}/register/
+ *   sendBack         POST /registration/cases/{case_id}/send-back/
  */
 
 import type { RegisterCase } from "@/lib/employee/register-cases";
@@ -53,7 +53,7 @@ export interface RegistrationRepository {
 
   /**
    * The case file for a complaint — the sections and bundle the scrutiny officer cleared
-   * (`GET /scrutiny/{case_id}/`). Returns `null` when no case has that id.
+   * (`GET /scrutiny/cases/{case_id}/`). Returns `null` when no case has that id.
    */
   getCaseFile(caseId: string): Promise<RegistrationCaseFile | null>;
 }

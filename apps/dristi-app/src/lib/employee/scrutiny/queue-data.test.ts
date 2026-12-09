@@ -295,7 +295,7 @@ function recordingClient(result: unknown = {}) {
 test("http: startScrutiny posts to the start endpoint", async () => {
   const { client, calls } = recordingClient();
   await new HttpScrutinyRepository(client).startScrutiny("c1");
-  assert.deepEqual([calls[0].method, calls[0].path], ["POST", "scrutiny/c1/start"]);
+  assert.deepEqual([calls[0].method, calls[0].path], ["POST", "scrutiny/cases/c1/start"]);
 });
 
 test("http: draftFlag posts the field with its document issue and maps the created ids", async () => {
@@ -325,7 +325,7 @@ test("http: draftFlag posts the field with its document issue and maps the creat
     reason: null,
     documentIssue: { documentId: "doc-x", reason: "Blurry / unreadable", note: "blurry" },
   });
-  assert.equal(calls[0].path, "scrutiny/c1/flags/");
+  assert.equal(calls[0].path, "scrutiny/cases/c1/flags/");
   assert.deepEqual(calls[0].body, {
     target_type: "FIELD",
     target_ref: "cheque.1.number",
@@ -370,7 +370,10 @@ test("http: editFlag patches note and reason; withdrawFlag deletes", async () =>
     note: "fix",
     reason: "Wrong document",
   });
-  assert.deepEqual([edit.calls[0].method, edit.calls[0].path], ["PATCH", "scrutiny/c1/flags/f2"]);
+  assert.deepEqual(
+    [edit.calls[0].method, edit.calls[0].path],
+    ["PATCH", "scrutiny/cases/c1/flags/f2"],
+  );
   assert.deepEqual(edit.calls[0].body, { note: "fix", reason_code: "WRONG_DOCUMENT" });
 
   const noteOnly = recordingClient();
@@ -379,7 +382,10 @@ test("http: editFlag patches note and reason; withdrawFlag deletes", async () =>
 
   const del = recordingClient();
   await new HttpScrutinyRepository(del.client).withdrawFlag("c1", "f2");
-  assert.deepEqual([del.calls[0].method, del.calls[0].path], ["DELETE", "scrutiny/c1/flags/f2"]);
+  assert.deepEqual(
+    [del.calls[0].method, del.calls[0].path],
+    ["DELETE", "scrutiny/cases/c1/flags/f2"],
+  );
 });
 
 test("http: sendBack sends If-Match only when a version is given", async () => {
@@ -387,7 +393,7 @@ test("http: sendBack sends If-Match only when a version is given", async () => {
   await new HttpScrutinyRepository(withVersion.client).sendBack("c1", 7);
   assert.deepEqual(
     [withVersion.calls[0].method, withVersion.calls[0].path],
-    ["POST", "scrutiny/c1/send-back"],
+    ["POST", "scrutiny/cases/c1/send-back"],
   );
   assert.deepEqual(withVersion.calls[0].options?.headers, { "If-Match": "7" });
 

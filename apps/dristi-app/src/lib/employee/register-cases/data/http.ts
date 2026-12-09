@@ -1,11 +1,11 @@
 /**
  * The registration queue against the DRISTI backend. Engineering owns this.
  *
- *   listQueue         GET  /registration/
- *   getCaseDetail     GET  /registration/{case_id}/
- *   startRegistration POST /registration/{case_id}/start/
- *   register          POST /registration/{case_id}/register/
- *   sendBack          POST /registration/{case_id}/send-back/
+ *   listQueue         GET  /registration/cases/
+ *   getCaseDetail     GET  /registration/cases/{case_id}/
+ *   startRegistration POST /registration/cases/{case_id}/start/
+ *   register          POST /registration/cases/{case_id}/register/
+ *   sendBack          POST /registration/cases/{case_id}/send-back/
  *
  * Response shapes: `RegistrationRowSerializer` (list) and `RegistrationDetailSerializer`
  * (detail) in `dristi-be/src/apps/scrutiny/serializers.py`. The timeline step keys are
@@ -331,14 +331,16 @@ export class HttpRegistrationRepository implements RegistrationRepository {
   constructor(private readonly client: ApiClient = api) {}
 
   async listQueue(): Promise<RegisterCase[]> {
-    const body = await this.client.get<ListBody>("registration");
+    const body = await this.client.get<ListBody>("registration/cases");
     const results = Array.isArray(body.results) ? (body.results as RowBody[]) : [];
     return results.map(toQueueRow);
   }
 
   async getCaseDetail(caseId: string): Promise<RegistrationDetail | null> {
     try {
-      const body = await this.client.get<DetailBody>(`registration/${encodeURIComponent(caseId)}`);
+      const body = await this.client.get<DetailBody>(
+        `registration/cases/${encodeURIComponent(caseId)}`,
+      );
       return toDetail(body);
     } catch (error) {
       if (isApiError(error) && error.kind === "http" && error.status === 404) return null;
@@ -347,24 +349,26 @@ export class HttpRegistrationRepository implements RegistrationRepository {
   }
 
   async startRegistration(caseId: string): Promise<void> {
-    await this.client.post(`registration/${encodeURIComponent(caseId)}/start`);
+    await this.client.post(`registration/cases/${encodeURIComponent(caseId)}/start`);
   }
 
   async register(caseId: string, options: RegisterOptions): Promise<void> {
-    await this.client.post(`registration/${encodeURIComponent(caseId)}/register`, {
+    await this.client.post(`registration/cases/${encodeURIComponent(caseId)}/register`, {
       courtroom_id: options.courtroomId,
       registration_type: options.registrationType || undefined,
     });
   }
 
   async sendBack(caseId: string, comment: string): Promise<void> {
-    await this.client.post(`registration/${encodeURIComponent(caseId)}/send-back`, { comment });
+    await this.client.post(`registration/cases/${encodeURIComponent(caseId)}/send-back`, {
+      comment,
+    });
   }
 
   async getCaseFile(caseId: string): Promise<RegistrationCaseFile | null> {
     try {
       const body = await this.client.get<ScrutinyDetailBody>(
-        `scrutiny/${encodeURIComponent(caseId)}`,
+        `scrutiny/cases/${encodeURIComponent(caseId)}`,
       );
 
       const sections = Array.isArray(body.sections)

@@ -1,7 +1,7 @@
 /**
  * The scrutiny queue against the DRISTI backend (spec 0024 §7.1). Engineering owns this.
  *
- *   listQueue   GET /scrutiny/?tab=&claimed=&search=
+ *   listQueue   GET /scrutiny/cases/?tab=&claimed=&search=
  *
  * The backend filters by tab, claimed and search and returns a custom pagination body
  * (`TabCountPagination`): `{ count, counts, next, previous, results }`, where `counts`
@@ -646,7 +646,7 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
   constructor(private readonly client: ApiClient = api) {}
 
   async listQueue({ tab, claimed, search }: ScrutinyQueueParams): Promise<ScrutinyQueuePage> {
-    const body = await this.client.get<QueueBody>("scrutiny", {
+    const body = await this.client.get<QueueBody>("scrutiny/cases", {
       query: { tab, claimed: CLAIMED[claimed], search: search || undefined },
     });
     const results = Array.isArray(body.results) ? (body.results as ScrutinyRowBody[]) : [];
@@ -661,9 +661,9 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
       // Fetch the detail and history in parallel. The history endpoint is best-effort: a
       // failure leaves dates and officer names empty but does not block the workbench.
       const [body, history] = await Promise.all([
-        this.client.get<DetailBody>(`scrutiny/${encodeURIComponent(caseId)}`),
+        this.client.get<DetailBody>(`scrutiny/cases/${encodeURIComponent(caseId)}`),
         this.client
-          .get<HistoryBody>(`scrutiny/${encodeURIComponent(caseId)}/history`)
+          .get<HistoryBody>(`scrutiny/cases/${encodeURIComponent(caseId)}/history`)
           .catch(() => null),
       ]);
       return toScrutinyCase(body, history);
@@ -693,7 +693,7 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
   }
 
   async startScrutiny(caseId: string): Promise<void> {
-    await this.client.post(`scrutiny/${encodeURIComponent(caseId)}/start`);
+    await this.client.post(`scrutiny/cases/${encodeURIComponent(caseId)}/start`);
   }
 
   async draftFlag(caseId: string, input: FlagDraft): Promise<SavedFlagMap> {
@@ -719,7 +719,7 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
               : null,
           };
     const created = await this.client.post<FlagBody[]>(
-      `scrutiny/${encodeURIComponent(caseId)}/flags/`,
+      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/`,
       payload,
     );
     const list = Array.isArray(created) ? created : [];
@@ -739,19 +739,19 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
     if (input.note !== undefined) body.note = input.note;
     if (input.reason !== undefined) body.reason_code = reasonCode(input.reason);
     await this.client.patch(
-      `scrutiny/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
       body,
     );
   }
 
   async withdrawFlag(caseId: string, flagId: string): Promise<void> {
     await this.client.delete(
-      `scrutiny/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
     );
   }
 
   async sendBack(caseId: string, expectedVersion: number | null): Promise<void> {
-    await this.client.post(`scrutiny/${encodeURIComponent(caseId)}/send-back`, undefined, {
+    await this.client.post(`scrutiny/cases/${encodeURIComponent(caseId)}/send-back`, undefined, {
       // The optimistic lock: the detail's version, refused if the case moved under the
       // officer. The sandbox has no version, so `null` sends none.
       headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined,
@@ -765,7 +765,7 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
     courtroomId: string | null,
   ): Promise<void> {
     await this.client.post(
-      `scrutiny/${encodeURIComponent(caseId)}/forward`,
+      `scrutiny/cases/${encodeURIComponent(caseId)}/forward`,
       { registration_type: registrationType, courtroom_id: courtroomId },
       { headers: expectedVersion !== null ? { "If-Match": String(expectedVersion) } : undefined },
     );

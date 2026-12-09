@@ -598,7 +598,7 @@ describe("explainFlag / submitCorrections", () => {
     const { cases, calls } = setup(() => Response.json({}));
     await cases.explainFlag("c-1", "flag-9", "the date is right");
     assert.equal(calls[0].method, "POST");
-    assert.ok(calls[0].url.includes("/corrections/flag-9/explain"));
+    assert.ok(calls[0].url.includes("/corrections/flags/flag-9/explain"));
     assert.deepEqual(calls[0].body, { note: "the date is right" });
   });
 

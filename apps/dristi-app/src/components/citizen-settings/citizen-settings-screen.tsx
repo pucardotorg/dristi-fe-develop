@@ -9,6 +9,8 @@ import {
   ArrowLeftRightIcon,
   ArrowUpRightIcon,
   Building2Icon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   FileTextIcon,
   LifeBuoyIcon,
   LockKeyholeIcon,
@@ -26,7 +28,7 @@ import { SettingsIntegrations } from "@/components/settings/settings-integration
 import { TemplatesSettingsSection } from "@/components/templates/templates-settings-section";
 import { PAGE_GROUND, PAGE_GUTTER } from "@/components/shell/page-frame";
 import { useProfile } from "@/components/shell/profile";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Button } from "@/components/ui/button";
 import {
   ADVOCATE_LINKS,
   ADVOCATE_SECTIONS,
@@ -101,9 +103,6 @@ const LINK_ICON: Record<CitizenSettingsLinkId, LucideIcon> = {
 const MENU_ROW =
   "flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-body-compact font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
 
-/* The phone select's value for a menu item that leaves Settings. */
-const LINK_OPTION = "link:";
-
 /* A section both profiles have is the same component; Profile and Help differ in what
    they hold. */
 const SECTION_BODY: Record<
@@ -131,8 +130,11 @@ type CitizenSettingsScreenProps = {
 /**
  * Settings for the profile in use, from the gear at the rail's foot. The court side's
  * layout: one section at a time beside a grouped menu, a hairline between them, on the
- * page's own ground (fix list AL1b, D2; the main rail folds). Below `md` the menu becomes a
- * select above the section, so a phone never scrolls sideways.
+ * page's own ground (fix list AL1b, D2; the main rail folds). When the page is too narrow
+ * for both (a phone, or a tablet with the main rail open) it shows the menu first, as a
+ * phone's settings do: a section opens on its own with a way back (stakeholder review
+ * A13/A14, 9 Dec 2026). It goes by the page's width, not the screen's, so an open rail
+ * counts.
  */
 export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettingsScreenProps) {
   const t = useTranslations();
@@ -144,28 +146,39 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
   const groups = groupsOf(sections, links);
   const [requested, setRequested] = React.useState(initialSection);
   const current = settingsSectionFor(requested, sections);
+  /* Narrow: a section was opened, so it shows instead of the menu. Wide: both, always. */
+  const opened = requested !== undefined;
 
   function open(id: CitizenSettingsSectionId) {
     setRequested(id);
     router.replace(`${pathname}?section=${id}`, { scroll: false });
   }
 
+  function backToMenu() {
+    setRequested(undefined);
+    router.replace(pathname, { scroll: false });
+  }
+
   return (
     // The citizen shell leaves the `<main>` landmark to each screen.
-    <main className={cn("flex min-w-0 flex-1 flex-col gap-6", PAGE_GROUND, PAGE_GUTTER)}>
+    <main className={cn("@container flex min-w-0 flex-1 flex-col gap-6", PAGE_GROUND, PAGE_GUTTER)}>
       {/* Hidden: the top bar's breadcrumb already says Settings (owner, 2026-11-28). Kept
           for screen readers, so the page still has its one top-level heading. */}
       <h1 className="sr-only">{t("citizenSettingsScreen_settings")}</h1>
 
       {/* One hairline between the menu and the section and nothing else: the page keeps
           its one ground (fix list AL1b, D2). */}
-      <div className="flex min-w-0 flex-col gap-6 md:flex-row md:items-stretch md:gap-8">
-        {/* The profile picker heads the menu it decides (fix list A7, D4); below `md` it
-            heads the select that stands in for the menu. */}
-        <div className="flex min-w-0 flex-col md:w-60 md:shrink-0 md:border-r md:border-hairline md:pr-6">
-          <div className="flex flex-col gap-4 md:sticky md:top-(--chrome-sticky-top) md:gap-6">
+      <div className="flex min-w-0 flex-col gap-6 @4xl:flex-row @4xl:items-stretch @4xl:gap-8">
+        {/* The profile picker heads the menu it decides (fix list A7, D4). */}
+        <div
+          className={cn(
+            "min-w-0 flex-col @4xl:flex @4xl:w-60 @4xl:shrink-0 @4xl:border-r @4xl:border-hairline @4xl:pr-6",
+            opened ? "hidden" : "flex",
+          )}
+        >
+          <div className="flex flex-col gap-4 @4xl:sticky @4xl:top-(--chrome-sticky-top) @4xl:gap-6">
             <CitizenSettingsProfileSwitch />
-            <nav aria-label={t("citizenSettingsScreen_settings")} className="hidden md:block">
+            <nav aria-label={t("citizenSettingsScreen_settings")}>
               <div className="flex flex-col gap-6">
                 {groups.map((group) => (
                   <div key={group} className="flex flex-col gap-1">
@@ -177,22 +190,31 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
                         .filter((section) => section.group === group)
                         .map((section) => {
                           const Icon = SECTION_ICON[section.id];
+                          // Narrow, the menu is the page: nothing is open yet, so nothing is lit.
                           const isCurrent = section.id === current;
                           return (
                             <li key={section.id}>
                               <button
                                 type="button"
-                                aria-current={isCurrent ? "page" : undefined}
+                                aria-current={isCurrent && opened ? "page" : undefined}
                                 onClick={() => open(section.id)}
                                 className={cn(
                                   MENU_ROW,
-                                  isCurrent ? "bg-accent text-foreground" : "text-muted-foreground",
+                                  isCurrent
+                                    ? opened
+                                      ? "bg-accent text-foreground"
+                                      : "text-muted-foreground @4xl:bg-accent @4xl:text-foreground"
+                                    : "text-muted-foreground",
                                 )}
                               >
                                 <Icon aria-hidden className="size-4 shrink-0" />
                                 <span className="min-w-0 flex-1">
                                   {t(SECTION_LABEL[section.id])}
                                 </span>
+                                <ChevronRightIcon
+                                  aria-hidden
+                                  className="size-4 shrink-0 @4xl:hidden"
+                                />
                               </button>
                             </li>
                           );
@@ -219,48 +241,23 @@ export function CitizenSettingsScreen({ profile, initialSection }: CitizenSettin
                 ))}
               </div>
             </nav>
-
-            <NativeSelect
-              className="w-full md:hidden"
-              aria-label={t("citizenSettingsScreen_section")}
-              value={current}
-              onChange={(event) => {
-                const { value } = event.target;
-                const link = links.find((item) => LINK_OPTION + item.id === value);
-                if (link) {
-                  router.push(link.href);
-                  return;
-                }
-                const chosen = sections.find((section) => section.id === value);
-                if (chosen) open(chosen.id);
-              }}
-            >
-              {groups.map((group) => (
-                <optgroup key={group} label={t(GROUP_LABEL[group])}>
-                  {sections
-                    .filter((section) => section.group === group)
-                    .map((section) => (
-                      <NativeSelectOption key={section.id} value={section.id}>
-                        {t(SECTION_LABEL[section.id])}
-                      </NativeSelectOption>
-                    ))}
-                  {links
-                    .filter((link) => link.group === group)
-                    .map((link) => (
-                      <NativeSelectOption key={link.id} value={LINK_OPTION + link.id}>
-                        {`${t(LINK_LABEL[link.id])} ↗`}
-                      </NativeSelectOption>
-                    ))}
-                </optgroup>
-              ))}
-            </NativeSelect>
           </div>
         </div>
 
         <section
           aria-labelledby={CITIZEN_SETTINGS_HEADING_ID}
-          className="flex min-w-0 flex-1 flex-col gap-6"
+          className={cn("min-w-0 flex-1 flex-col gap-6 @4xl:flex", opened ? "flex" : "hidden")}
         >
+          {/* Narrow only: back to the menu the section was opened from. */}
+          <Button
+            type="button"
+            variant="ghost"
+            className="-ml-3 self-start @4xl:hidden"
+            onClick={backToMenu}
+          >
+            <ChevronLeftIcon data-icon="inline-start" aria-hidden />
+            {t("citizenSettingsScreen_settings")}
+          </Button>
           {/* The name shows in the first card's header, with that card's action (owner,
               2026-11-28); this copy is for screen readers and for focus. */}
           <h2 id={CITIZEN_SETTINGS_HEADING_ID} tabIndex={-1} className="sr-only">

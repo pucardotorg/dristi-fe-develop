@@ -2570,7 +2570,6 @@
   "citizenSettingsReportDialog_whatIsItAbout": "यह किस बारे में है?",
   "citizenSettingsReportDialog_whatWereYouTryingToDo": "आप क्या करने की कोशिश कर रहे थे, और क्या गलत हुआ?",
   "citizenSettingsReportDialog_youGetAReferenceToQuote": "आपको सहायता डेस्क को बताने के लिए एक संदर्भ मिलेगा।",
-  "citizenSettingsScreen_section": "अनुभाग",
   "citizenSettingsScreen_settings": "सेटिंग्स",
   "citizenSettingsSecurity_cantBeChanged": "बदला नहीं जा सकता",
   "citizenSettingsSecurity_lastChangedOn": "पिछली बार बदला गया {date}",

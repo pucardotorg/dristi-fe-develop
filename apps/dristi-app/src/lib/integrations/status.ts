@@ -40,24 +40,29 @@ export function inTrouble(list: readonly IntegrationStatus[]): IntegrationStatus
 /** Another route to the same job while a service has trouble. */
 export type IntegrationWorkaround = "otp-by-sms" | "otp-by-email" | "sign-on-paper";
 
+/** How the person reading signs in: citizens by OTP, court staff by username and password. */
+export type IntegrationSignIn = "otp" | "password";
+
 /**
  * What someone can do instead, only where the app already offers that route (owner,
  * 2026-12-07, option B). Login OTP goes out by email and SMS, so one stands in for the
- * other while it is working. Every signing window takes a paper-signed upload.
- * e-Payment and iCoPS have no route in the app yet, so they name none
+ * other while it is working; court staff sign in with a password, so the OTP route is no
+ * route for them (stakeholder review C9, 9 Dec 2026). Every signing window takes a
+ * paper-signed upload. e-Payment and iCoPS have no route in the app yet, so they name none
  * (docs/product/open-questions.md).
  */
 export function workaroundFor(
   id: IntegrationId,
   list: readonly IntegrationStatus[],
+  signIn: IntegrationSignIn = "otp",
 ): IntegrationWorkaround | undefined {
   const working = (other: IntegrationId) =>
     list.some((item) => item.id === other && item.state === "operational");
   switch (id) {
     case "email":
-      return working("sms") ? "otp-by-sms" : undefined;
+      return signIn === "otp" && working("sms") ? "otp-by-sms" : undefined;
     case "sms":
-      return working("email") ? "otp-by-email" : undefined;
+      return signIn === "otp" && working("email") ? "otp-by-email" : undefined;
     case "e-sign":
       return "sign-on-paper";
     case "e-payment":

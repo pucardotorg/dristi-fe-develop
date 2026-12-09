@@ -95,7 +95,8 @@ const SECTION_BODY: Record<CourtSettingsSectionId, () => React.ReactNode> = {
       <CourtSettingsReport />
     </CourtSettingsLoadState>
   ),
-  integrations: () => <SettingsIntegrations />,
+  // Court staff sign in with a password, so no OTP route (stakeholder review C9).
+  integrations: () => <SettingsIntegrations signIn="password" />,
 };
 
 /* A menu row, whether it opens a section or another page. */

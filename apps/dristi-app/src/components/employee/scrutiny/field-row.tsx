@@ -43,11 +43,14 @@ export function FieldRow({
   field,
   controller,
   aiOn,
+  readOnly = false,
   onGoToItem,
 }: {
   field: FlatField;
   controller: ScrutinyController;
   aiOn: boolean;
+  /** When true, the flag icon is hidden — the case is not in the officer's queue. */
+  readOnly?: boolean;
   onGoToItem: (fieldId: string) => void;
 }) {
   const t = useTranslations();
@@ -164,28 +167,30 @@ export function FieldRow({
                 </TooltipContent>
               </Tooltip>
             ) : null}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="destructive-ghost"
-                  size="icon-sm"
-                  /* Dense by design inside the record, but never below the touch floor:
-                     the registry works on tablets, so a coarse pointer gets the full 40px
-                     (DS Laws, ACCESSIBILITY §5). */
-                  className="[@media(pointer:coarse)]:size-10"
-                  aria-label={`${flagTitle}: ${field.label}`}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    // A returned item is raised again from the note that went back.
-                    if (back && !flag) controller.raiseAgain(field.id, back.note);
-                    else controller.openComposer(field.id);
-                  }}
-                >
-                  <FlagIcon />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{flagTitle}</TooltipContent>
-            </Tooltip>
+            {!readOnly ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="destructive-ghost"
+                    size="icon-sm"
+                    /* Dense by design inside the record, but never below the touch floor:
+                       the registry works on tablets, so a coarse pointer gets the full 40px
+                       (DS Laws, ACCESSIBILITY §5). */
+                    className="[@media(pointer:coarse)]:size-10"
+                    aria-label={`${flagTitle}: ${field.label}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      // A returned item is raised again from the note that went back.
+                      if (back && !flag) controller.raiseAgain(field.id, back.note);
+                      else controller.openComposer(field.id);
+                    }}
+                  >
+                    <FlagIcon />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{flagTitle}</TooltipContent>
+              </Tooltip>
+            ) : null}
           </div>
         </div>
       </DescriptionDetails>

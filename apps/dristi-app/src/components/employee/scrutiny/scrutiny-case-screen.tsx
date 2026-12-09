@@ -16,11 +16,14 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useScrutinyCase } from "@/lib/employee/scrutiny/use-scrutiny-case";
 import type { AiMode } from "@/lib/court/profiles";
+import type { Ball } from "@/lib/employee/scrutiny/types";
 
 type ScrutinyCaseScreenProps = {
   /** The route id: the case id against the backend, the filing's `no` in the sandbox. */
   caseId: string;
   ai: AiMode;
+  /** The queue tab this case was opened from. Absent when navigating directly. */
+  ball?: Ball;
 };
 
 /**
@@ -28,10 +31,11 @@ type ScrutinyCaseScreenProps = {
  * "not connected yet" states — the detail is read through the repository
  * (`useScrutinyCase`), so the same screen serves the sandbox showcase and the backend.
  */
-export function ScrutinyCaseScreen({ caseId, ai }: ScrutinyCaseScreenProps) {
+export function ScrutinyCaseScreen({ caseId, ai, ball }: ScrutinyCaseScreenProps) {
   const { caseData, status, reload } = useScrutinyCase(caseId);
 
-  if (status === "ready" && caseData) return <CaseWorkbench caseData={caseData} ai={ai} />;
+  if (status === "ready" && caseData)
+    return <CaseWorkbench caseData={caseData} ai={ai} ball={ball} />;
 
   // `ready` here would mean ready-without-a-case, which the hook never yields; treat it as
   // still loading rather than widen the message's states.

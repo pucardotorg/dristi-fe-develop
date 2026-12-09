@@ -43,6 +43,7 @@ const errorsMarked = (n: number) => `${n} ${n === 1 ? "error" : "errors"} marked
 export function FieldsPanel({
   controller,
   aiOn,
+  readOnly = false,
   onGoToItem,
   view,
   onViewChange,
@@ -51,6 +52,7 @@ export function FieldsPanel({
 }: {
   controller: ScrutinyController;
   aiOn: boolean;
+  readOnly?: boolean;
   /** Selects a row and scrolls to it — how a linked pair reads in both directions. */
   onGoToItem: (fieldId: string) => void;
   view: FieldsView;
@@ -237,7 +239,12 @@ export function FieldsPanel({
 
       <div className="relative flex-1 overflow-y-auto p-4" ref={scrollRef}>
         {changes ? (
-          <ChangesList controller={controller} onShowItem={onShowItem} onGoToItem={onGoToItem} />
+          <ChangesList
+            controller={controller}
+            readOnly={readOnly}
+            onShowItem={onShowItem}
+            onGoToItem={onGoToItem}
+          />
         ) : (
           sections.map((section, index) => (
             <section
@@ -300,6 +307,7 @@ export function FieldsPanel({
                             field={fieldById[field.id]}
                             controller={controller}
                             aiOn={aiOn}
+                            readOnly={readOnly}
                             onGoToItem={onGoToItem}
                           />
                         ))}

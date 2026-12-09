@@ -34,10 +34,12 @@ import { useTranslations } from "next-intl";
  */
 export function ChangesList({
   controller,
+  readOnly = false,
   onShowItem,
   onGoToItem,
 }: {
   controller: ScrutinyController;
+  readOnly?: boolean;
   /** Selects the item and brings its document up in the bundle. */
   onShowItem: (fieldId: string) => void;
   onGoToItem: (fieldId: string) => void;
@@ -63,6 +65,7 @@ export function ChangesList({
             <ChangeCard
               item={item}
               controller={controller}
+              readOnly={readOnly}
               onShowItem={onShowItem}
               onGoToItem={onGoToItem}
             />
@@ -76,11 +79,13 @@ export function ChangesList({
 function ChangeCard({
   item,
   controller,
+  readOnly = false,
   onShowItem,
   onGoToItem,
 }: {
   item: ReturnedItem;
   controller: ScrutinyController;
+  readOnly?: boolean;
   onShowItem: (fieldId: string) => void;
   onGoToItem: (fieldId: string) => void;
 }) {
@@ -137,26 +142,28 @@ function ChangeCard({
         {flag ? <Badge variant="destructive">{t("changesList_raisedAgain")}</Badge> : null}
         {/* Raise again is the flag the full filing's row carries, in the header where
             the row keeps it — not a button row under the record (owner, 2026-10-28). */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="destructive-ghost"
-              size="icon-sm"
-              className="-my-1 shrink-0 [@media(pointer:coarse)]:size-10"
-              aria-label={`${flag ? "Edit this flag" : "Raise again"}: ${field.label}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (flag) controller.openComposer(field.id);
-                else controller.raiseAgain(field.id, item.note);
-              }}
-            >
-              <FlagIcon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {flag ? t("changesList_editThisFlag") : t("changesList_raiseAgain")}
-          </TooltipContent>
-        </Tooltip>
+        {!readOnly ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="destructive-ghost"
+                size="icon-sm"
+                className="-my-1 shrink-0 [@media(pointer:coarse)]:size-10"
+                aria-label={`${flag ? "Edit this flag" : "Raise again"}: ${field.label}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (flag) controller.openComposer(field.id);
+                  else controller.raiseAgain(field.id, item.note);
+                }}
+              >
+                <FlagIcon />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {flag ? t("changesList_editThisFlag") : t("changesList_raiseAgain")}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-3 border-t border-hairline px-4 py-3">

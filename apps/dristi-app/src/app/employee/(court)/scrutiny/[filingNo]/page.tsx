@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { ScrutinyCaseScreen } from "@/components/employee/scrutiny/scrutiny-case-screen";
 import { courtProfile, type AiMode } from "@/lib/court/profiles";
 import { serverCourt } from "@/lib/court/server";
+import type { Ball } from "@/lib/employee/scrutiny/types";
 
 export const metadata: Metadata = { title: "Case review" };
 
@@ -26,12 +27,13 @@ export default async function EmployeeScrutinyCasePage({
   searchParams,
 }: {
   params: Promise<{ filingNo: string }>;
-  searchParams: Promise<{ ai?: string | string[] }>;
+  searchParams: Promise<{ ai?: string | string[]; ball?: string | string[] }>;
 }) {
   const { filingNo } = await params;
   const profile = courtProfile(await serverCourt());
-  const { ai } = await searchParams;
+  const { ai, ball } = await searchParams;
   const mode: AiMode = ai === "on" || ai === "unavailable" || ai === "off" ? ai : profile.aiMode;
+  const ballValue: Ball | undefined = ball === "advocate" || ball === "closed" ? ball : undefined;
 
-  return <ScrutinyCaseScreen caseId={decodeURIComponent(filingNo)} ai={mode} />;
+  return <ScrutinyCaseScreen caseId={decodeURIComponent(filingNo)} ai={mode} ball={ballValue} />;
 }

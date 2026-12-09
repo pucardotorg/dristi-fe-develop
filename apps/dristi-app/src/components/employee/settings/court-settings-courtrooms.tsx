@@ -50,6 +50,9 @@ export function CourtSettingsCourtrooms() {
         action={<CourtSettingsRequestAction kind="access" />}
         note={<CourtSettingsManagedNote />}
       >
+        {/* At the top, as on the advocate's Profile (stakeholder review C1): not about one
+            row, it may touch rooms, roles or both. */}
+        {status ? <CourtSettingsRequestStatus status={status} className="mb-4" /> : null}
         <SettingsRow
           alignTop
           label={
@@ -80,12 +83,6 @@ export function CourtSettingsCourtrooms() {
             ))}
           </dl>
         </SettingsRow>
-        {/* Not about one row: it may touch rooms, roles or both. */}
-        {status ? (
-          <div className="pt-4">
-            <CourtSettingsRequestStatus status={status} />
-          </div>
-        ) : null}
       </SettingsCard>
 
       {courtrooms.length > 1 && signInRoom ? (

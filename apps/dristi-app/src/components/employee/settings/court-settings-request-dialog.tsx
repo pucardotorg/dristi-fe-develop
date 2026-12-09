@@ -97,7 +97,7 @@ function RequestForm({ kind, onSent, onDone }: RequestFormProps) {
     setTried(true);
     if (!value.trim() || !reason.trim()) return;
     update((settings) => sendRequest(settings, { kind, value, reason }, todayIsoDay()));
-    notify.success(t("courtSettingsRequestDialog_requestSentToTheCourt"));
+    notify.success(t("courtSettingsRequestDialog_sentForApproval"));
     onSent();
     onDone();
   }

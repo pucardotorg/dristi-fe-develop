@@ -4,6 +4,7 @@ import * as React from "react";
 import { CheckIcon, CircleAlertIcon, CircleIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { FlowStepper } from "@/components/cases/flow-stepper";
 import { notify } from "@/components/feedback";
 import { MaskedOtp } from "@/components/registration/masked-otp";
 import { SettingsPasswordInput } from "@/components/settings/settings-password-input";
@@ -71,10 +72,21 @@ function PasswordSteps({ hasPassword, onDone }: { hasPassword: boolean; onDone: 
             ? t("citizenSettingsPasswordDialog_changePassword")
             : t("citizenSettingsPasswordDialog_setAPassword")}
         </DialogTitle>
-        <DialogDescription>
+        {/* The stepper says where they are; the words stay for screen readers. */}
+        <DialogDescription className="sr-only">
           {t("citizenSettingsPasswordDialog_stepOfTwo", { step: verified ? "2" : "1" })}
         </DialogDescription>
       </DialogHeader>
+      {/* The registration stepper, so the step reads at a glance (stakeholder review A6,
+          9 Dec 2026). */}
+      <FlowStepper
+        steps={[
+          { step: 1, title: t("citizenSettingsPasswordDialog_stepVerifyMobile") },
+          { step: 2, title: t("citizenSettingsPasswordDialog_stepNewPassword") },
+        ]}
+        current={verified ? 2 : 1}
+        label={t("citizenSettingsPasswordDialog_steps")}
+      />
       {verified ? (
         <NewPasswordStep hasPassword={hasPassword} onDone={onDone} />
       ) : (

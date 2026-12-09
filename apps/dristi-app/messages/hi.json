@@ -2167,6 +2167,7 @@
   "casesCaseFile_noDigitalRecordIsFiledFor": "इस कागज़ के लिए कोई डिजिटल अभिलेख दायर नहीं है। दस्तावेज़ पढ़ने के लिए पीडीएफ खोलें।",
   "casesCaseFile_noDocumentSelected": "कोई दस्तावेज़ नहीं चुना गया",
   "casesCaseFile_noneInThisFileYet": "इस फ़ाइल में अभी कुछ नहीं",
+  "casesCaseFile_titleWillAppearHere": "{title} यहाँ दिखाई देगा।",
   "casesCaseFile_pdf": "PDF",
   "casesCaseFile_synopsis": "Synopsis",
   "casesCaseFile_complaint": "Complaint",

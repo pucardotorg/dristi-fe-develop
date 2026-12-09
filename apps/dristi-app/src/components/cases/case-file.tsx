@@ -50,6 +50,7 @@ import { useCaseFileEvidence } from "@/lib/cases/use-case-file-evidence";
 import { useCourt } from "@/components/court/court-provider";
 import { PageOutcome, StatusLine } from "@/components/feedback";
 import { Skeleton } from "@/components/ui/skeleton";
+import { IS_SANDBOX } from "@/lib/data/source";
 import { cn } from "@/lib/utils";
 
 import {
@@ -69,6 +70,7 @@ import {
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 
 import { DOCUMENT_GROUND } from "./document-ground";
+import { DocumentPlaceholderPage } from "./document-placeholder-page";
 import { COLLAPSE_MOTION, glideToTop } from "./motion";
 import { PdfViewer, parsePdfSrc } from "./pdf-viewer";
 import { useTranslations } from "next-intl";
@@ -266,7 +268,9 @@ function CaseFileReady({
               room they drop to their own line and still keep the far end
               (owner, Sept 21: stacked on the left they read as stray). */}
           <div className="flex shrink-0 flex-row flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {/* A basis, not 0: with none the name never wraps the row and is
+                squeezed to a word a line beside the switch on a phone. */}
+            <div className="flex min-w-0 flex-1 basis-56 flex-col gap-2">
               <h2 className="min-w-0 text-body font-semibold">
                 {selected && !isCaseFileFolder(selected)
                   ? selected.label
@@ -650,6 +654,7 @@ function DocumentPane({
 
 /** A leaf with a page is one document inside its section's compiled file. */
 function CaseFilePdf({ src, title }: { src: string; title: string }) {
+  if (IS_SANDBOX) return <DocumentPlaceholderPage title={title} />;
   const { url, page } = parsePdfSrc(src);
   return (
     <PdfViewer

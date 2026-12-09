@@ -36,7 +36,9 @@ export function DetailFieldMenu({
   const [open, setOpen] = React.useState(false);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    // Modal, so the list scrolls inside a window: a dialog's scroll lock otherwise eats
+    // the wheel on this portaled list (stakeholder review A12, 9 Dec 2026).
+    <Popover open={open} onOpenChange={setOpen} modal>
       <PopoverTrigger asChild>
         <Button
           type="button"

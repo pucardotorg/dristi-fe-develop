@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { UnplugIcon } from "lucide-react";
+import { RefreshCwIcon, UnplugIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { StatusLine } from "@/components/feedback";
+import { notify, StatusLine } from "@/components/feedback";
 
 import { SettingsCard } from "@/components/settings/settings-card";
 import { SettingsControlRow } from "@/components/settings/settings-control-row";
@@ -22,6 +22,7 @@ import {
   summarise,
   workaroundFor,
   type IntegrationId,
+  type IntegrationSignIn,
   type IntegrationState,
   type IntegrationWorkaround,
 } from "@/lib/integrations/status";
@@ -67,10 +68,33 @@ const EFFECT: Record<IntegrationId, Record<Trouble, MessageKey>> = {
   sms: { down: "settingsIntegrations_smsDown", degraded: "settingsIntegrations_smsDegraded" },
 };
 
+/* Court staff sign in with a password, so for them email and SMS carry only notifications
+   and alerts: no line mentions a login OTP (stakeholder review C9, 9 Dec 2026). */
+const PASSWORD_SIGN_IN_USE: Partial<Record<IntegrationId, MessageKey>> = {
+  email: "settingsIntegrations_emailUseNoOtp",
+  sms: "settingsIntegrations_smsUseNoOtp",
+};
+
+const PASSWORD_SIGN_IN_EFFECT: Partial<Record<IntegrationId, Record<Trouble, MessageKey>>> = {
+  email: {
+    down: "settingsIntegrations_emailDownNoOtp",
+    degraded: "settingsIntegrations_emailDegradedNoOtp",
+  },
+  sms: {
+    down: "settingsIntegrations_smsDownNoOtp",
+    degraded: "settingsIntegrations_smsDegradedNoOtp",
+  },
+};
+
 const WORKAROUND: Record<IntegrationWorkaround, MessageKey> = {
   "otp-by-sms": "settingsIntegrations_useOtpBySms",
   "otp-by-email": "settingsIntegrations_useOtpByEmail",
   "sign-on-paper": "settingsIntegrations_signOnPaper",
+};
+
+type SettingsIntegrationsProps = {
+  /** How this person signs in, so a banner never offers a route they do not have. */
+  signIn?: IntegrationSignIn;
 };
 
 /**
@@ -79,9 +103,9 @@ const WORKAROUND: Record<IntegrationWorkaround, MessageKey> = {
  * for the whole list, then a row per service with what it does, problems first. Not
  * connected is a known state, not a failure: neutral, with no Try again.
  */
-export function SettingsIntegrations() {
+export function SettingsIntegrations({ signIn = "otp" }: SettingsIntegrationsProps) {
   const t = useTranslations();
-  const { load, list, reload } = useIntegrationStatus();
+  const { load, list, reload, refresh, refreshing } = useIntegrationStatus();
   if (load === "loading") return <Skeleton aria-hidden className="h-64 rounded-xl" />;
   if (load === "not-connected") {
     return (
@@ -114,9 +138,27 @@ export function SettingsIntegrations() {
       <SettingsCard
         sectionTitle
         note={
-          checked
-            ? t("settingsIntegrations_checkedAt", { time: formatCheckedTime(checked) })
-            : undefined
+          checked ? (
+            <>
+              {t("settingsIntegrations_lastCheckedAt", { time: formatCheckedTime(checked) })}
+              {/* Check again beside the time it was checked (stakeholder review A10). The
+                  hit area grows to 40px; the icon stays the note's size. */}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="relative after:absolute after:-inset-2"
+                aria-label={t("settingsIntegrations_checkAgain")}
+                disabled={refreshing}
+                onClick={async () => {
+                  if (!(await refresh()))
+                    notify.error(t("settingsIntegrations_couldNotCheckAgain"));
+                }}
+              >
+                <RefreshCwIcon aria-hidden className={cn(refreshing && "animate-spin")} />
+              </Button>
+            </>
+          ) : undefined
         }
       >
         {/* With a banner saying what is wrong, the summary line would repeat it. */}
@@ -141,7 +183,9 @@ export function SettingsIntegrations() {
           <SettingsControlRow
             key={item.id}
             title={t(SERVICE[item.id].name)}
-            description={t(SERVICE[item.id].use)}
+            description={t(
+              (signIn === "password" && PASSWORD_SIGN_IN_USE[item.id]) || SERVICE[item.id].use,
+            )}
           >
             <Badge variant={STATE[item.state].badge}>{t(STATE[item.state].label)}</Badge>
           </SettingsControlRow>
@@ -166,14 +210,17 @@ export function SettingsIntegrations() {
             {troubled.map((item) => {
               // inTrouble leaves out operational services; the guard narrows the type.
               if (item.state === "operational") return null;
-              const workaround = workaroundFor(item.id, list);
+              const workaround = workaroundFor(item.id, list, signIn);
               return (
                 <li key={item.id}>
                   <p className="font-medium">
                     {t(TROUBLE_TITLE[item.state], { service: t(SERVICE[item.id].name) })}
                   </p>
                   <p>
-                    {t(EFFECT[item.id][item.state])}
+                    {t(
+                      (signIn === "password" && PASSWORD_SIGN_IN_EFFECT[item.id]?.[item.state]) ||
+                        EFFECT[item.id][item.state],
+                    )}
                     {workaround ? ` ${t(WORKAROUND[workaround])}` : null}
                   </p>
                 </li>

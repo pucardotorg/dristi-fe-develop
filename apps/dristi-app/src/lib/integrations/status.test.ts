@@ -62,6 +62,12 @@ test("a workaround is named only while its route is working", () => {
     "otp-by-email",
   );
   assert.equal(workaroundFor("e-sign", []), "sign-on-paper");
+  assert.equal(
+    workaroundFor("email", smsUp, "password"),
+    undefined,
+    "court staff sign in with a password, so no OTP route",
+  );
+  assert.equal(workaroundFor("e-sign", [], "password"), "sign-on-paper");
   assert.equal(workaroundFor("e-payment", smsUp), undefined);
   assert.equal(workaroundFor("icops", smsUp), undefined);
 });

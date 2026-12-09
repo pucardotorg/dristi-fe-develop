@@ -172,7 +172,7 @@ export function TemplateEditorDialog({
             {/* Name and where it applies side by side, so the text gets the height. */}
             <div className={cn("grid gap-4", choosePlace ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
               <Field data-invalid={tried && nameError ? true : undefined}>
-                <FieldLabel htmlFor={nameId}>{t("templates_name")}</FieldLabel>
+                <FieldLabel htmlFor={nameId}>{t("templates_shortcutName")}</FieldLabel>
                 <Input
                   id={nameId}
                   value={name}

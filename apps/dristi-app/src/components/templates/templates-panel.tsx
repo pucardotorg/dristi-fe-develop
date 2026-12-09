@@ -263,7 +263,10 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
                 <TableHeader>
                   <TableRow className={TABLE_HEAD_ROW}>
                     {/* Name narrow, the text wide enough to scan (Abhiram, 2026-12-01). */}
-                    <TableHead className={cn(TABLE_HEAD, "w-56")}>{t("templates_name")}</TableHead>
+                    {/* "Shortcut name" on every side, one word for one field (owner, 9 Dec 2026). */}
+                    <TableHead className={cn(TABLE_HEAD, "w-56")}>
+                      {t("templates_shortcutName")}
+                    </TableHead>
                     <TableHead className={TABLE_HEAD}>{t("templates_text")}</TableHead>
                     {insert ? null : (
                       <TableHead className={cn(TABLE_HEAD, "w-40")}>

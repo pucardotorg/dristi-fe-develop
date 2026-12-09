@@ -49,6 +49,9 @@ export const PLACE_COPY: Record<
     newTitle: "templates_newTemplate",
     editTitle: "templates_editTemplate",
     namePlaceholder: "templates_namePlaceholderAdditionalDetails",
+    /* No typing shortcut in filing (templates PRD TMP-18, TMP-19): the name is what the
+       filer picks from, so "Shortcut name" says how it is used here (owner, 9 Dec 2026). */
+    nameHint: "templates_nameHintAdditionalDetails",
     textPlaceholder: "templates_textPlaceholder",
     textHint: "templates_textHintVariables",
     empty: "templates_emptyAdditionalDetails",

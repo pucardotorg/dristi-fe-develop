@@ -121,6 +121,14 @@ export interface ScrutinyRepository {
     registrationType: string,
     courtroomId: string | null,
   ): Promise<void>;
+
+  /**
+   * Mark a carried flag as being raised again in the current round
+   * (`POST /scrutiny/cases/{case_id}/flags/{flag_id}/raise-again/`). Called when the
+   * officer clicks "Raise again" on a returned item. Fire-and-forget: the composer opens
+   * immediately; a failure surfaces as an `actionError` toast.
+   */
+  raiseAgain(caseId: string, flagId: string): Promise<void>;
 }
 
 /**

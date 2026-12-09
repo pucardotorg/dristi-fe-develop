@@ -613,8 +613,16 @@ export function useScrutinyState(caseData: ScrutinyCase) {
   const raiseAgain = React.useCallback(
     (id: string, note: string) => {
       setState((s) => applyRaiseAgain(s, id, note, look));
+      // Tell the backend this carried flag is being raised again. Fire-and-forget:
+      // the composer opens immediately; a backend id is only present against the real API.
+      const flagId = caseData.returned?.items.find((item) => item.fieldId === id)?.flagId;
+      if (flagId) {
+        repo.raiseAgain(caseId, flagId).catch(() => {
+          patch({ actionError: "generic" });
+        });
+      }
     },
-    [look],
+    [caseData.returned, caseId, look, patch, repo],
   );
 
   const reset = React.useCallback(() => {

@@ -154,6 +154,7 @@ type FlagBody = {
 
 /** One flag the previous round raised, with the filer's responses (`RaisedLastRoundSerializer`). */
 type RaisedFlagBody = {
+  id?: unknown;
   target_type?: unknown;
   target_ref?: unknown;
   note?: unknown;
@@ -533,8 +534,10 @@ function toReturnRound(
       fieldId = ref;
     }
     const reasonText = text(lastResponse.note);
+    const flagId = text(flag.id);
     items.push({
       fieldId,
+      ...(flagId ? { flagId } : {}),
       note: text(flag.note),
       // Format the JSON value_at_flag the same way a live field value is formatted, so the
       // word-diff has matching token boundaries. Documents store null; they show no Before text.
@@ -748,6 +751,12 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
   async withdrawFlag(caseId: string, flagId: string): Promise<void> {
     await this.client.delete(
       `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+    );
+  }
+
+  async raiseAgain(caseId: string, flagId: string): Promise<void> {
+    await this.client.post(
+      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}/raise-again/`,
     );
   }
 

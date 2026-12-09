@@ -186,6 +186,10 @@ export class SandboxScrutinyRepository implements ScrutinyRepository {
     entry.version += 1;
   }
 
+  async raiseAgain(_caseId: string, _flagId: string): Promise<void> {
+    // The sandbox has no flag ids for carried items — raise-again is a no-op here.
+  }
+
   async forward(
     caseId: string,
     expectedVersion: number | null,

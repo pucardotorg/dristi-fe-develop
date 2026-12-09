@@ -283,6 +283,9 @@ export type ReturnAnswer = "edited" | "kept" | "replaced";
 export interface ReturnedItem {
   /** The row it was raised on — a value row, or a document row in Evidence › Documents. */
   fieldId: string;
+  /** The backend flag id from the previous round — needed to call `raise-again`. Absent in
+   *  the sandbox, which has no flag ids for carried items. */
+  flagId?: string;
   /** The officer's note, as sent. The whole instruction. */
   note: string;
   /** The value (or file) as scrutiny saw it when it went back. Now is the row's own value. */

@@ -29,6 +29,7 @@ import { useCourtRole } from "@/components/employee/use-court-role";
 
 import { SettingsIntegrations } from "@/components/settings/settings-integrations";
 import { PAGE_GUTTER } from "@/components/shell/page-frame";
+import { NARROW_ARRIVAL } from "@/components/chrome/motion";
 import { Button } from "@/components/ui/button";
 import {
   COURT_SETTINGS_GROUP_LABEL,
@@ -130,6 +131,8 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
   const currentSection = sections.find((section) => section.id === current) ?? sections[0];
   /* Narrow: a section was opened, so it shows instead of the menu. Wide: both, always. */
   const opened = requested !== undefined;
+  /* The menu has been come back to, so it arrives from the left (not on first load). */
+  const [cameBack, setCameBack] = React.useState(false);
 
   function open(id: CourtSettingsSectionId) {
     setRequested(id);
@@ -137,6 +140,7 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
   }
 
   function backToMenu() {
+    setCameBack(true);
     setRequested(undefined);
     router.replace(pathname, { scroll: false });
   }
@@ -155,6 +159,8 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
           className={cn(
             "@4xl:block @4xl:w-60 @4xl:shrink-0 @4xl:border-r @4xl:border-hairline @4xl:pr-6",
             opened ? "hidden" : "block",
+            // Narrow only: the menu comes back in from the left, the way it was left.
+            cameBack && NARROW_ARRIVAL.back,
           )}
         >
           <div className="flex flex-col gap-6 @4xl:sticky @4xl:top-(--chrome-sticky-top)">
@@ -215,7 +221,13 @@ export function CourtSettingsScreen({ initialSection }: CourtSettingsScreenProps
 
         <section
           aria-labelledby={COURT_SETTINGS_HEADING_ID}
-          className={cn("min-w-0 flex-1 flex-col gap-6 @4xl:flex", opened ? "flex" : "hidden")}
+          className={cn(
+            "min-w-0 flex-1 flex-col gap-6 @4xl:flex",
+            opened ? "flex" : "hidden",
+            // Narrow only: a section opened from the menu rises in, as a record opened from
+            // a list does across the product (owner, 9 Dec 2026). Showing it restarts it.
+            NARROW_ARRIVAL.next,
+          )}
         >
           {/* Narrow only: back to the menu the section was opened from. */}
           <Button

@@ -4871,6 +4871,7 @@
   "registerCaseFile_tryPartOfANameA": "Try part of a name, a number or a date, or clear the search to see the whole file.",
   "registerCaseScreen_aComplaintOpensFromTheList": "A complaint opens from the list of those waiting to be registered. This one is not on it.",
   "registerCaseScreen_actionFailed": "Couldn't complete the action. Try again.",
+  "registerCaseScreen_couldNotLoadTheCaseFile": "Couldn't load the case file",
   "registerCaseScreen_couldNotLoadThisComplaint": "Couldn't load this complaint",
   "registerCaseScreen_backToRegisterCases": "Back to register cases",
   "registerCaseScreen_beforeFiling": "Before filing",

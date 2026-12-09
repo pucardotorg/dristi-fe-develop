@@ -14,10 +14,8 @@ import {
 
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
-import { CaseFileView } from "@/components/employee/register-case-file";
 import { ARRIVAL, OVERLAY_RISE } from "@/components/chrome/motion";
 import { markArrival, useArrival } from "@/components/employee/use-arrival";
-import { useCourtToday } from "@/components/employee/use-court-today";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -47,19 +45,18 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
-import {
-  CASE_REVIEW_STATUS,
-  caseReviewFor,
-  SUMMARY_TERMS,
-  SYNOPSIS_FIELDS,
-  type CaseReview,
-} from "@/lib/employee/case-review";
+import { CASE_REVIEW_STATUS, SUMMARY_TERMS, SYNOPSIS_FIELDS } from "@/lib/employee/case-review";
 import { causeTitle, formatListingDate } from "@/lib/employee/hearings";
 import { REGISTER_QUEUE, type RegisterCase } from "@/lib/employee/register-cases";
 import { getRegistrationRepository } from "@/lib/employee/register-cases/data";
 import { useRegistrationCase } from "@/lib/employee/register-cases/use-registration-case";
+import { useRegistrationCaseFile } from "@/lib/employee/register-cases/use-registration-case-file";
 import type {
+  RegistrationCaseFile,
   RegistrationDetail,
+  RegistrationFileDoc,
+  RegistrationFileGroup,
+  RegistrationFileSection,
   RegistrationScrutiny,
   RegistrationTimelineStep,
 } from "@/lib/employee/register-cases/types";
@@ -97,12 +94,6 @@ import { translateText } from "@/i18n/translate-text";
  */
 export function RegisterCaseScreen({ caseId }: { caseId: string }) {
   const { detail, status, reload } = useRegistrationCase(caseId);
-  const today = useCourtToday();
-
-  /* The case file tab is still fixture-based: it works in sandbox (caseId is a fixture id
-     like "r-1840") and reads null for a backend UUID, where the tab says "not connected
-     yet". The summary tab reads `detail` from the backend directly. */
-  const review = caseReviewFor(caseId, today) ?? null;
 
   if (status === "loading") return <CaseStatusMessage status="loading" />;
   if (status === "not-connected") return <CaseStatusMessage status="not-connected" />;
@@ -110,7 +101,7 @@ export function RegisterCaseScreen({ caseId }: { caseId: string }) {
   if (status === "not-found" || !detail) return <ComplaintMissing />;
 
   /* Keyed on the caseId so "Next complaint" opens a fresh page. */
-  return <ComplaintPage key={caseId} detail={detail} review={review} />;
+  return <ComplaintPage key={caseId} detail={detail} />;
 }
 
 /** Where this queue lives — its rows open beneath it. */
@@ -138,14 +129,7 @@ type Stage = { act: Act; settled: boolean };
  *
  * Both tabs are pages that scroll; the tab row sticks under the chrome bar on either.
  */
-function ComplaintPage({
-  detail,
-  review,
-}: {
-  detail: RegistrationDetail;
-  /** Fixture-based content for the Case file tab. `null` in API mode → "not connected yet". */
-  review: CaseReview | null;
-}) {
+function ComplaintPage({ detail }: { detail: RegistrationDetail }) {
   const [tab, setTab] = useComplaintTab();
   /* The act in progress, in the overlay over this page — `null` while there is none. */
   const [stage, setStage] = React.useState<Stage | null>(null);
@@ -185,7 +169,6 @@ function ComplaintPage({
             tab={tab}
             setTab={setTab}
             detail={detail}
-            review={review}
             acts={actsOffScreen ? <HeaderActs returnFocus={null} onAct={act} /> : null}
           />
         </div>
@@ -394,13 +377,11 @@ function ComplaintTabs({
   tab,
   setTab,
   detail,
-  review,
   acts,
 }: {
   tab: ComplaintTab;
   setTab: (next: ComplaintTab) => void;
   detail: RegistrationDetail;
-  review: CaseReview | null;
   /** The acts, once the header's own pair has scrolled away — else nothing. */
   acts: React.ReactNode;
 }) {
@@ -476,7 +457,7 @@ function ComplaintTabs({
       </TabsContent>
 
       <TabsContent value="file" className="text-body-compact">
-        {review ? <CaseFileView review={review} /> : <TabNotConnected />}
+        <CaseFileTab caseId={detail.caseId} />
       </TabsContent>
     </Tabs>
   );
@@ -1339,6 +1320,119 @@ function CaseStatusMessage({
         </Empty>
       )}
     </div>
+  );
+}
+
+/** The Case file tab — loads the case file from the repository and renders it. */
+function CaseFileTab({ caseId }: { caseId: string }) {
+  const { caseFile, status, reload } = useRegistrationCaseFile(caseId);
+  const t = useTranslations();
+
+  if (status === "loading") {
+    return (
+      <div className="flex min-w-0 items-center justify-center py-16">
+        <Spinner className="size-6 text-muted-foreground" />
+      </div>
+    );
+  }
+  if (status === "not-connected") return <TabNotConnected />;
+  if (status === "error") {
+    return (
+      <div className="flex min-w-0 flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+        <TriangleAlertIcon aria-hidden className="size-8" />
+        <p className="text-body-compact">{t("registerCaseScreen_couldNotLoadTheCaseFile")}</p>
+        <Button type="button" variant="outline" size="sm" onClick={reload}>
+          {t("registerCaseScreen_tryAgain")}
+        </Button>
+      </div>
+    );
+  }
+  if (!caseFile) return <TabNotConnected />;
+  return <RegistrationFileView caseFile={caseFile} />;
+}
+
+/** Read-only rendering of a case file for the registration screen. */
+function RegistrationFileView({ caseFile }: { caseFile: RegistrationCaseFile }) {
+  const t = useTranslations();
+  return (
+    <div className="flex min-w-0 flex-col gap-8">
+      {caseFile.sections.map((section) => (
+        <RegistrationFileSection key={section.id} section={section} />
+      ))}
+      {caseFile.bundle.length > 0 ? (
+        <div className="flex min-w-0 flex-col gap-4">
+          <h2 className={EYEBROW}>{t("registerCaseFile_documents")}</h2>
+          <RegistrationFileDocList docs={caseFile.bundle} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function RegistrationFileSection({ section }: { section: RegistrationFileSection }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      {section.title ? <h2 className={EYEBROW}>{section.title}</h2> : null}
+      {section.groups.map((group) => (
+        <RegistrationFileGroupCard key={group.id} group={group} />
+      ))}
+    </div>
+  );
+}
+
+function RegistrationFileGroupCard({ group }: { group: RegistrationFileGroup }) {
+  const t = useTranslations();
+  return (
+    <Card variant="raised" className="@container gap-0 overflow-hidden py-0">
+      <div className="bg-surface-sunken px-6 py-4 md:px-8">
+        <h3 className="min-w-0 text-body font-semibold">{group.title}</h3>
+      </div>
+      <DescriptionList className="[&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 [&>*:not(:last-child)]:border-b [&>*:not(:last-child)]:border-hairline px-6 py-4 md:px-8">
+        {group.fields.map((field) => (
+          <DescriptionRow
+            key={field.id}
+            className="border-0 flex flex-col gap-1 @md:grid @md:grid-cols-[12rem_minmax(0,1fr)] @md:gap-6"
+          >
+            <DescriptionTerm className="text-body-compact text-muted-foreground">
+              {field.label}
+            </DescriptionTerm>
+            <DescriptionDetails className="min-w-0 text-body-compact">
+              {field.value ? (
+                <span className="block min-w-0 break-words font-medium whitespace-pre-line">
+                  {field.value}
+                </span>
+              ) : (
+                <span className="text-muted-foreground">{t("registerCaseFile_notProvided")}</span>
+              )}
+            </DescriptionDetails>
+          </DescriptionRow>
+        ))}
+      </DescriptionList>
+    </Card>
+  );
+}
+
+function RegistrationFileDocList({ docs }: { docs: RegistrationFileDoc[] }) {
+  const t = useTranslations();
+  return (
+    <Card variant="raised" className="gap-0 overflow-hidden py-0">
+      <div className="flex items-baseline justify-between gap-3 border-b border-hairline px-6 py-4 md:px-8">
+        <span className="text-body font-semibold">{t("registerCaseFile_documents")}</span>
+        <span className="text-body-compact tabular-nums text-muted-foreground">
+          {t("registerCaseFile_lengthFiled", { length: String(docs.length) })}
+        </span>
+      </div>
+      <ul className="[&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 [&>*:not(:last-child)]:border-b [&>*:not(:last-child)]:border-hairline px-6 py-4 md:px-8">
+        {docs.map((doc) => (
+          <li key={doc.id} className="flex items-baseline gap-4 text-body-compact">
+            <span className="shrink-0 font-medium tabular-nums text-muted-foreground">
+              {doc.no}
+            </span>
+            <span>{doc.name}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

@@ -16,7 +16,7 @@
 
 import type { RegisterCase } from "@/lib/employee/register-cases";
 
-import type { RegistrationDetail, RegisterOptions } from "../types";
+import type { RegistrationCaseFile, RegistrationDetail, RegisterOptions } from "../types";
 
 export interface RegistrationRepository {
   /**
@@ -50,4 +50,10 @@ export interface RegistrationRepository {
    * not per-flag (REF-02). Required and non-empty.
    */
   sendBack(caseId: string, comment: string): Promise<void>;
+
+  /**
+   * The case file for a complaint — the sections and bundle the scrutiny officer cleared
+   * (`GET /scrutiny/{case_id}/`). Returns `null` when no case has that id.
+   */
+  getCaseFile(caseId: string): Promise<RegistrationCaseFile | null>;
 }

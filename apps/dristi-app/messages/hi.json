@@ -4909,6 +4909,7 @@
   "registerCaseScreen_whyAreYouSendingThisBack": "आप इसे वापस क्यों भेज रहे हैं?",
   "registerCaseScreen_writeAReasonFirst": "पहले कारण लिखें।",
   "registerCaseScreen_actionFailed": "Couldn't complete the action. Try again.",
+  "registerCaseScreen_couldNotLoadTheCaseFile": "Couldn't load the case file",
   "registerCaseScreen_couldNotLoadThisComplaint": "Couldn't load this complaint",
   "registerCaseScreen_loadingThisComplaint": "Loading this complaint…",
   "registerCaseScreen_notConnectedYet": "Not connected yet",

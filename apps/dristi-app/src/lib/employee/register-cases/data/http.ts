@@ -18,6 +18,7 @@ import { htmlToText } from "@/lib/rich-text/plain";
 
 import {
   TIMELINE_STEP_LABELS,
+  type RegistrationCaseFile,
   type RegistrationCourtroom,
   type RegistrationDetail,
   type RegistrationPerson,
@@ -302,6 +303,30 @@ function toDetail(body: DetailBody): RegistrationDetail {
   };
 }
 
+/** Flatten a backend field value to plain text — handles HTML, objects, arrays. */
+function fieldText(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") {
+    return /<[^>]+>/.test(value) ? htmlToText(value) : value;
+  }
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map(fieldText).filter(Boolean).join(", ");
+  if (typeof value === "object") {
+    return Object.values(value as Record<string, unknown>)
+      .filter((v): v is string | number => typeof v === "string" || typeof v === "number")
+      .map(String)
+      .filter((v) => v.trim() !== "")
+      .join(", ");
+  }
+  return "";
+}
+
+type ScrutinyFieldBody = { ref?: unknown; label?: unknown; value?: unknown };
+type ScrutinyGroupBody = { title?: unknown; fields?: unknown };
+type ScrutinySectionBody = { id?: unknown; title?: unknown; groups?: unknown };
+type ScrutinyDocBody = { document_id?: unknown; name?: unknown; no?: unknown };
+type ScrutinyDetailBody = { sections?: unknown; bundle?: unknown };
+
 export class HttpRegistrationRepository implements RegistrationRepository {
   constructor(private readonly client: ApiClient = api) {}
 
@@ -334,5 +359,46 @@ export class HttpRegistrationRepository implements RegistrationRepository {
 
   async sendBack(caseId: string, comment: string): Promise<void> {
     await this.client.post(`registration/${encodeURIComponent(caseId)}/send-back`, { comment });
+  }
+
+  async getCaseFile(caseId: string): Promise<RegistrationCaseFile | null> {
+    try {
+      const body = await this.client.get<ScrutinyDetailBody>(
+        `scrutiny/${encodeURIComponent(caseId)}`,
+      );
+
+      const sections = Array.isArray(body.sections)
+        ? (body.sections as ScrutinySectionBody[]).map((section, si) => ({
+            id: text(section.id) || `section-${si}`,
+            title: text(section.title),
+            groups: Array.isArray(section.groups)
+              ? (section.groups as ScrutinyGroupBody[]).map((group, gi) => ({
+                  id: `${text(section.id) || si}-group-${gi}`,
+                  title: text(group.title),
+                  fields: Array.isArray(group.fields)
+                    ? (group.fields as ScrutinyFieldBody[]).map((field, fi) => ({
+                        id: text(field.ref) || `${si}-${gi}-${fi}`,
+                        label: text(field.label),
+                        value: fieldText(field.value),
+                      }))
+                    : [],
+                }))
+              : [],
+          }))
+        : [];
+
+      const bundle = Array.isArray(body.bundle)
+        ? (body.bundle as ScrutinyDocBody[]).map((doc) => ({
+            id: text(doc.document_id),
+            name: text(doc.name),
+            no: num(doc.no),
+          }))
+        : [];
+
+      return { sections, bundle };
+    } catch (error) {
+      if (isApiError(error) && error.kind === "http" && error.status === 404) return null;
+      throw error;
+    }
   }
 }

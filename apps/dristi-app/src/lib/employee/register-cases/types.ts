@@ -118,3 +118,41 @@ export type RegisterOptions = {
   courtroomId: string | null;
   registrationType: string;
 };
+
+/** One field row in a case file section. */
+export type RegistrationFileField = {
+  id: string;
+  label: string;
+  /** Plain-text value, or "" when not provided. */
+  value: string;
+};
+
+/** A named group of fields within a case file section. */
+export type RegistrationFileGroup = {
+  id: string;
+  title: string;
+  fields: RegistrationFileField[];
+};
+
+/** A labelled section of the case file, containing one or more groups. */
+export type RegistrationFileSection = {
+  id: string;
+  title: string;
+  groups: RegistrationFileGroup[];
+};
+
+/** One document in the case bundle. */
+export type RegistrationFileDoc = {
+  id: string;
+  name: string;
+  no: number;
+};
+
+/**
+ * The case file for a complaint in the registration queue — the same view the scrutiny
+ * officer built, read-only for the registerer.
+ */
+export type RegistrationCaseFile = {
+  sections: RegistrationFileSection[];
+  bundle: RegistrationFileDoc[];
+};

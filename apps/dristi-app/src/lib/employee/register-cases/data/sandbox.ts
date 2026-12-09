@@ -13,7 +13,10 @@
  */
 
 import {
+  caseBundleFor,
+  caseFileGroups,
   caseSummaryFor,
+  caseReviewFor,
   type CaseSummary,
   type CaseSummaryStep,
   type CaseSummaryWindow,
@@ -23,8 +26,11 @@ import { REGISTER_QUEUE, registerCaseById, type RegisterCase } from "@/lib/emplo
 
 import {
   TIMELINE_STEP_LABELS,
+  type RegistrationCaseFile,
   type RegistrationCourtroom,
   type RegistrationDetail,
+  type RegistrationFileField,
+  type RegistrationFileGroup,
   type RegistrationScrutiny,
   type RegistrationSummary,
   type RegistrationTimelineStep,
@@ -210,5 +216,56 @@ export class SandboxRegistrationRepository implements RegistrationRepository {
   async sendBack(_caseId: string, comment: string): Promise<void> {
     if (!comment.trim()) throw new Error("A reason is required.");
     // Send-back is not performed in the sandbox.
+  }
+
+  async getCaseFile(caseId: string): Promise<RegistrationCaseFile | null> {
+    const review = caseReviewFor(caseId, isoDay(new Date()));
+    if (!review) return null;
+
+    const sections = review.sections.map((section) => ({
+      id: section.id,
+      title: section.title,
+      groups: section.groups.map((group): RegistrationFileGroup => {
+        const fields: RegistrationFileField[] = [
+          ...(group.facts?.map((fact, i): RegistrationFileField => ({
+            id: `${group.id}-f${i}`,
+            label: fact.term,
+            value: fact.value ?? "",
+          })) ?? []),
+          ...(group.records?.flatMap((record, ri) =>
+            record.facts.map((fact, fi): RegistrationFileField => ({
+              id: `${group.id}-r${ri}-f${fi}`,
+              label: `${record.heading} · ${fact.term}`,
+              value: fact.value ?? "",
+            })),
+          ) ?? []),
+        ];
+        // For groups that only have records (advocates, witnesses), rebuild with
+        // caseFileGroups so facts from records are included in order.
+        if (!group.facts && !group.records) {
+          const ordered = caseFileGroups(review).find((g) => g.id === group.id);
+          if (ordered?.facts) {
+            return {
+              id: group.id,
+              title: group.title,
+              fields: ordered.facts.map((fact, i) => ({
+                id: `${group.id}-of${i}`,
+                label: fact.term,
+                value: fact.value ?? "",
+              })),
+            };
+          }
+        }
+        return { id: group.id, title: group.title, fields };
+      }),
+    }));
+
+    const bundle = caseBundleFor(review).docs.map((doc) => ({
+      id: doc.key,
+      name: doc.title,
+      no: doc.no,
+    }));
+
+    return { sections, bundle };
   }
 }

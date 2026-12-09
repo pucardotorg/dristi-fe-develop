@@ -37,6 +37,34 @@ export function inTrouble(list: readonly IntegrationStatus[]): IntegrationStatus
   return byAttention(list).filter((item) => item.state !== "operational");
 }
 
+/**
+ * The banner's first line: one service by name, or how many, so it stays one line however
+ * many go down (owner, 2026-12-09, option A). "All down" and "mixed" are told apart
+ * because "3 services are down" would be untrue of a degraded one.
+ */
+/** A state that puts a service in the banner. */
+export type TroubleState = Exclude<IntegrationState, "operational">;
+
+export type TroubleHeadline =
+  | { kind: "one"; item: IntegrationStatus & { state: TroubleState } }
+  | { kind: "all-down"; count: number }
+  | { kind: "mixed"; count: number };
+
+export function troubleHeadline(
+  troubled: readonly IntegrationStatus[],
+): TroubleHeadline | undefined {
+  const [first] = troubled;
+  if (!first) return undefined;
+  if (troubled.length === 1) {
+    // A list that is not `inTrouble`'s can still hold an operational service.
+    return first.state === "operational"
+      ? undefined
+      : { kind: "one", item: { ...first, state: first.state } };
+  }
+  const allDown = troubled.every((item) => item.state === "down");
+  return { kind: allDown ? "all-down" : "mixed", count: troubled.length };
+}
+
 /** Another route to the same job while a service has trouble. */
 export type IntegrationWorkaround = "otp-by-sms" | "otp-by-email" | "sign-on-paper";
 

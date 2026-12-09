@@ -8,6 +8,7 @@ import {
   lastChecked,
   overallState,
   summarise,
+  troubleHeadline,
   workaroundFor,
   type IntegrationStatus,
 } from "./status";
@@ -70,4 +71,16 @@ test("a workaround is named only while its route is working", () => {
   assert.equal(workaroundFor("e-sign", [], "password"), "sign-on-paper");
   assert.equal(workaroundFor("e-payment", smsUp), undefined);
   assert.equal(workaroundFor("icops", smsUp), undefined);
+});
+
+test("the banner's headline names one service, or counts several", () => {
+  const down = (id: IntegrationStatus["id"]): IntegrationStatus => ({
+    id,
+    state: "down",
+    checkedAt: at("01:00"),
+  });
+  assert.equal(troubleHeadline([]), undefined);
+  assert.deepEqual(troubleHeadline([down("email")]), { kind: "one", item: down("email") });
+  assert.deepEqual(troubleHeadline([down("email"), down("sms")]), { kind: "all-down", count: 2 });
+  assert.deepEqual(troubleHeadline(inTrouble(LIST)), { kind: "mixed", count: 2 });
 });

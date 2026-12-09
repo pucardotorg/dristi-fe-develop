@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { RefreshCwIcon, UnplugIcon } from "lucide-react";
+import { ArrowUpRightIcon, RefreshCwIcon, UnplugIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { notify, StatusLine } from "@/components/feedback";
@@ -20,11 +20,14 @@ import {
   lastChecked,
   overallState,
   summarise,
+  troubleHeadline,
   workaroundFor,
   type IntegrationId,
   type IntegrationSignIn,
   type IntegrationState,
+  type IntegrationStatus,
   type IntegrationWorkaround,
+  type TroubleState,
 } from "@/lib/integrations/status";
 import { useIntegrationStatus } from "@/lib/integrations/use-integration-status";
 import { cn } from "@/lib/utils";
@@ -46,15 +49,13 @@ const STATE: Record<
   down: { label: "settingsIntegrations_down", badge: "destructive", dot: "bg-destructive" },
 };
 
-type Trouble = Exclude<IntegrationState, "operational">;
-
-/* The banner's line for a service in trouble: its name and state, what stops working. */
-const TROUBLE_TITLE: Record<Trouble, MessageKey> = {
+/* The banner's line for one service in trouble: its name and state. */
+const TROUBLE_TITLE: Record<TroubleState, MessageKey> = {
   down: "settingsIntegrations_serviceDown",
   degraded: "settingsIntegrations_serviceDegraded",
 };
 
-const EFFECT: Record<IntegrationId, Record<Trouble, MessageKey>> = {
+const EFFECT: Record<IntegrationId, Record<TroubleState, MessageKey>> = {
   email: { down: "settingsIntegrations_emailDown", degraded: "settingsIntegrations_emailDegraded" },
   "e-payment": {
     down: "settingsIntegrations_ePaymentDown",
@@ -75,7 +76,7 @@ const PASSWORD_SIGN_IN_USE: Partial<Record<IntegrationId, MessageKey>> = {
   sms: "settingsIntegrations_smsUseNoOtp",
 };
 
-const PASSWORD_SIGN_IN_EFFECT: Partial<Record<IntegrationId, Record<Trouble, MessageKey>>> = {
+const PASSWORD_SIGN_IN_EFFECT: Partial<Record<IntegrationId, Record<TroubleState, MessageKey>>> = {
   email: {
     down: "settingsIntegrations_emailDownNoOtp",
     degraded: "settingsIntegrations_emailDegradedNoOtp",
@@ -84,6 +85,13 @@ const PASSWORD_SIGN_IN_EFFECT: Partial<Record<IntegrationId, Record<Trouble, Mes
     down: "settingsIntegrations_smsDownNoOtp",
     degraded: "settingsIntegrations_smsDegradedNoOtp",
   },
+};
+
+/* A service's row says what stops in the state's own ink, so the effect reads with its
+   badge. */
+const TROUBLE_INK: Record<TroubleState, string> = {
+  down: "text-destructive-muted-foreground",
+  degraded: "text-warning-muted-foreground",
 };
 
 const WORKAROUND: Record<IntegrationWorkaround, MessageKey> = {
@@ -132,9 +140,75 @@ export function SettingsIntegrations({ signIn = "otp" }: SettingsIntegrationsPro
   const overall = overallState(summary);
   const checked = lastChecked(list);
   const troubled = inTrouble(list);
-  const trouble = troubled.length > 0;
+  const headline = troubleHeadline(troubled);
+  const named = (state: TroubleState) =>
+    troubled
+      .filter((item) => item.state === state)
+      .map((item) => t(SERVICE[item.id].name))
+      .join(", ");
+
+  // What stops while a service is in trouble and, where the app has one, the other way to
+  // do it (owner, 2026-12-07, option B). Court staff sign in with a password, so their
+  // lines never mention a login OTP (stakeholder review C9).
+  function effectOf(item: IntegrationStatus & { state: TroubleState }): string {
+    const workaround = workaroundFor(item.id, list, signIn);
+    const effect = t(
+      (signIn === "password" && PASSWORD_SIGN_IN_EFFECT[item.id]?.[item.state]) ||
+        EFFECT[item.id][item.state],
+    );
+    return workaround ? `${effect} ${t(WORKAROUND[workaround])}` : effect;
+  }
+
   return (
     <div className="flex flex-col gap-4">
+      {/* Only when something is wrong, above the list, and one line however many services
+          are in trouble (owner, 2026-12-09, option A): the service, or how many, with the
+          names under it. What stops is said in each service's own row, beside its badge,
+          so five outages make five rows, not a banner taller than the list. Contact
+          support opens the Support page's contact details, so the number lives in one
+          place; the arrow says it leaves Settings, as Support does in the menu. */}
+      {headline ? (
+        <Banner
+          variant={overall === "down" ? "error" : "warning"}
+          className="rounded-lg"
+          action={
+            <Button asChild variant="outline">
+              <Link href="/support">
+                {t("settingsIntegrations_contactSupport")}
+                <ArrowUpRightIcon aria-hidden data-icon="inline-end" />
+              </Link>
+            </Button>
+          }
+        >
+          {headline.kind === "one" ? (
+            <p className="font-medium">
+              {t(TROUBLE_TITLE[headline.item.state], {
+                service: t(SERVICE[headline.item.id].name),
+              })}
+            </p>
+          ) : (
+            <>
+              <p className="font-medium">
+                {t(
+                  headline.kind === "all-down"
+                    ? "settingsIntegrations_servicesDown"
+                    : "settingsIntegrations_servicesInTrouble",
+                  { count: headline.count },
+                )}
+              </p>
+              <p>
+                {[
+                  named("down") && t("settingsIntegrations_downList", { services: named("down") }),
+                  named("degraded") &&
+                    t("settingsIntegrations_degradedList", { services: named("degraded") }),
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+              </p>
+            </>
+          )}
+        </Banner>
+      ) : null}
       <SettingsCard
         sectionTitle
         note={
@@ -162,7 +236,7 @@ export function SettingsIntegrations({ signIn = "otp" }: SettingsIntegrationsPro
         }
       >
         {/* With a banner saying what is wrong, the summary line would repeat it. */}
-        {trouble ? null : (
+        {headline ? null : (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-4">
             <span className="flex items-center gap-2 text-body-compact font-semibold">
               <span
@@ -183,52 +257,20 @@ export function SettingsIntegrations({ signIn = "otp" }: SettingsIntegrationsPro
           <SettingsControlRow
             key={item.id}
             title={t(SERVICE[item.id].name)}
-            description={t(
-              (signIn === "password" && PASSWORD_SIGN_IN_USE[item.id]) || SERVICE[item.id].use,
-            )}
+            description={
+              item.state === "operational" ? (
+                t((signIn === "password" && PASSWORD_SIGN_IN_USE[item.id]) || SERVICE[item.id].use)
+              ) : (
+                <span className={TROUBLE_INK[item.state]}>
+                  {effectOf({ ...item, state: item.state })}
+                </span>
+              )
+            }
           >
             <Badge variant={STATE[item.state].badge}>{t(STATE[item.state].label)}</Badge>
           </SettingsControlRow>
         ))}
       </SettingsCard>
-      {/* Only when something is wrong, under the list, with who to contact (Abhiram and
-          owner, 2026-12-01, D4, moved below): quiet the rest of the time. It opens the Support page's
-          contact details, so the number lives in one place. Each service in trouble says
-          what stops working and, where the app has one, the other way to do it (owner,
-          2026-12-07, option B). */}
-      {trouble ? (
-        <Banner
-          variant={overall === "down" ? "error" : "warning"}
-          className="rounded-lg"
-          action={
-            <Button asChild variant="outline">
-              <Link href="/support">{t("settingsIntegrations_contactSupport")}</Link>
-            </Button>
-          }
-        >
-          <ul className="flex flex-col gap-3">
-            {troubled.map((item) => {
-              // inTrouble leaves out operational services; the guard narrows the type.
-              if (item.state === "operational") return null;
-              const workaround = workaroundFor(item.id, list, signIn);
-              return (
-                <li key={item.id}>
-                  <p className="font-medium">
-                    {t(TROUBLE_TITLE[item.state], { service: t(SERVICE[item.id].name) })}
-                  </p>
-                  <p>
-                    {t(
-                      (signIn === "password" && PASSWORD_SIGN_IN_EFFECT[item.id]?.[item.state]) ||
-                        EFFECT[item.id][item.state],
-                    )}
-                    {workaround ? ` ${t(WORKAROUND[workaround])}` : null}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        </Banner>
-      ) : null}
     </div>
   );
 }

@@ -34,6 +34,7 @@ import { useCourtNavLayout } from "@/components/employee/use-court-nav-layout";
 import { useCourtNavShown } from "@/components/employee/use-court-nav-shown";
 import { useCourtActions } from "@/lib/court-roles/use-court-actions";
 import { courtNavRowShown, OPTIONAL_COURT_NAV_ROWS } from "@/lib/employee/nav-shown";
+import { useApproveRegistrationsCount } from "@/lib/approve-registrations/use-approve-registrations";
 import { useScrutinyRegistryCount } from "@/lib/employee/scrutiny/use-scrutiny-queue";
 import {
   DropdownMenu,
@@ -1301,6 +1302,24 @@ function withScrutinyCount(groups: CourtNavGroup[], count: number | null): Court
   );
 }
 
+/** The Approve registrations row's live pending count (`null` keeps the row's own). */
+function withApproveRegistrationsCount(
+  groups: CourtNavGroup[],
+  count: number | null,
+): CourtNavGroup[] {
+  if (count === null) return groups;
+  return groups.map((group) =>
+    group.items.some((item) => item.id === "approve-registrations")
+      ? {
+          ...group,
+          items: group.items.map((item) =>
+            item.id === "approve-registrations" ? { ...item, count } : item,
+          ),
+        }
+      : group,
+  );
+}
+
 /**
  * Groups, less the optional rows Court settings has hidden (`nav-shown.ts`) — and less
  * any group left empty.
@@ -1345,11 +1364,18 @@ export function EmployeeNav() {
     ),
     shown,
   );
-  /* The Scrutinise badge from the live queue, when the row is shown — so the rail and the
-     page agree instead of the rail standing on a fixture count. */
+  /* Live badge counts for action-gated rows — so the rail and the page agree instead of
+     standing on fixture counts. Only fetched when the row is actually shown. */
   const showsScrutiny = groups.some((group) => group.items.some((item) => item.id === "scrutiny"));
   const scrutinyCount = useScrutinyRegistryCount(showsScrutiny);
-  const displayGroups = withScrutinyCount(groups, scrutinyCount);
+  const showsApproveRegistrations = groups.some((group) =>
+    group.items.some((item) => item.id === "approve-registrations"),
+  );
+  const approveRegistrationsCount = useApproveRegistrationsCount(showsApproveRegistrations);
+  const displayGroups = withApproveRegistrationsCount(
+    withScrutinyCount(groups, scrutinyCount),
+    approveRegistrationsCount,
+  );
   const trailing = courtNavItemsForSeat(COURT_NAV_TRAILING, seat).filter((item) =>
     courtNavRowShown(item.id, shown),
   );
@@ -1413,6 +1439,11 @@ export function EmployeeNav() {
                 .map((item) =>
                   item.id === "scrutiny" && scrutinyCount !== null
                     ? { ...item, count: scrutinyCount }
+                    : item,
+                )
+                .map((item) =>
+                  item.id === "approve-registrations" && approveRegistrationsCount !== null
+                    ? { ...item, count: approveRegistrationsCount }
                     : item,
                 )
                 .map((item) => (

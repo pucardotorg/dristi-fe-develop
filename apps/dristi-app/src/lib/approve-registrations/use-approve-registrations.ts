@@ -25,6 +25,31 @@ export type UseApproveRegistrationsResult = {
 };
 
 /**
+ * Module-level version counter. Bumped after every approve or reject so that
+ * `useApproveRegistrationsCount` (mounted in the sidebar) re-fetches immediately
+ * without needing a prop or context to carry the signal across the component tree.
+ */
+let _decisionVersion = 0;
+const _decisionListeners = new Set<() => void>();
+
+function notifyDecision() {
+  _decisionVersion++;
+  _decisionListeners.forEach((fn) => fn());
+}
+
+function useDecisionVersion() {
+  const [v, setV] = React.useState(_decisionVersion);
+  React.useEffect(() => {
+    const fn = () => setV(_decisionVersion);
+    _decisionListeners.add(fn);
+    return () => {
+      _decisionListeners.delete(fn);
+    };
+  }, []);
+  return v;
+}
+
+/**
  * Loads the pending registration queue and exposes approve / reject operations.
  *
  * The queue is fetched on mount (and on `reload()`). It keeps the previous list
@@ -65,10 +90,12 @@ export function useApproveRegistrations(): UseApproveRegistrationsResult {
 
   const approve = React.useCallback(async (id: string) => {
     await getRepository().approveRegistration(id);
+    notifyDecision();
   }, []);
 
   const reject = React.useCallback(async (id: string, reason: string) => {
     await getRepository().rejectRegistration(id, reason);
+    notifyDecision();
   }, []);
 
   const fetchDecided = React.useCallback(
@@ -78,4 +105,36 @@ export function useApproveRegistrations(): UseApproveRegistrationsResult {
 
   const pendingStatus: ApproveRegistrationsStatus = !ready ? "loading" : (failure ?? "ready");
   return { queue, pendingStatus, reload, approve, reject, fetchDecided };
+}
+
+/**
+ * The live pending count for the rail's Approve registrations badge — the length of
+ * `listPendingRegistrations()`. `null` until loaded, or on failure, so the rail keeps
+ * its own fallback rather than flashing to zero. `enabled` is false for seats without
+ * the row, so they fetch nothing. Mirrors `useScrutinyRegistryCount`.
+ *
+ * Re-fetches whenever `approve` or `reject` succeeds (via the module-level version
+ * counter) so the badge updates immediately without a page reload.
+ */
+export function useApproveRegistrationsCount(enabled: boolean): number | null {
+  const [count, setCount] = React.useState<number | null>(null);
+  const decisionVersion = useDecisionVersion();
+
+  React.useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await getRepository().listPendingRegistrations();
+        if (!cancelled) setCount(result.length);
+      } catch {
+        // Leave null; rail keeps its own fallback rather than showing zero.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, decisionVersion]);
+
+  return count;
 }

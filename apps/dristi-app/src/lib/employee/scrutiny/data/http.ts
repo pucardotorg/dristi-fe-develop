@@ -28,6 +28,8 @@ import type {
   FlagEdit,
   FlatField,
   GroupIcon,
+  HistoryEvent,
+  HistoryItem,
   QueueOwner,
   ReturnAnswer,
   ReturnedItem,
@@ -179,6 +181,17 @@ type HistoryEntryBody = {
   at?: unknown;
   text?: unknown;
   round?: unknown;
+  items?: unknown;
+};
+
+/** One item inside a SENT_BACK history entry (`HistoryItemSerializer`). */
+type HistoryItemBody = {
+  flag_id?: unknown;
+  target_ref?: unknown;
+  target_type?: unknown;
+  target_label?: unknown;
+  value_at_flag?: unknown;
+  answer?: unknown;
 };
 
 /** The full history response (`HistorySerializer`). */
@@ -581,6 +594,56 @@ function toCourtroom(body: NamedBody): Courtroom {
   return { id: text(body.id), name: text(body.name) };
 }
 
+/**
+ * Map backend history entries to the HistorySheet's event list.
+ *
+ * The backend `text` field encodes both the event label and secondary info
+ * (officer name, item count) separated by " · ". For SENT_BACK entries the
+ * " · round N" suffix is part of the title; for all others the suffix moves
+ * into `meta` alongside the formatted date.
+ *
+ * NOTE: `HistoryItemSerializer` omits `target_ref`, so the `ref` field on each
+ * item is the flag UUID rather than a field code — clicking navigates silently
+ * nowhere. Add `target_ref` to the serializer and map it here when that lands.
+ */
+function toHistoryEvents(entries: HistoryEntryBody[]): HistoryEvent[] {
+  if (!entries.length) return [];
+  return entries.map((entry, i) => {
+    const kind = text(entry.kind);
+    const entryText = text(entry.text);
+    const at = isoToDate(entry.at);
+    const status: HistoryEvent["status"] = i === entries.length - 1 ? "current" : "past";
+
+    // SENT_BACK/SENT_BACK_AT_REGISTRATION: the whole text is the title (the " · round N"
+    // suffix identifies the round, not an officer name). All other events split at the
+    // first " · " so the secondary info (officer, courtroom, item count) moves to meta.
+    const sepIdx = entryText.indexOf(" · ");
+    const keepWhole = kind === "SENT_BACK" || kind === "SENT_BACK_AT_REGISTRATION";
+    const title = keepWhole || sepIdx === -1 ? entryText : entryText.slice(0, sepIdx);
+    const suffix = keepWhole || sepIdx === -1 ? "" : entryText.slice(sepIdx); // " · ..."
+    const meta = at ? `${at}${suffix}` : suffix.slice(3);
+
+    const rawItems = Array.isArray(entry.items) ? (entry.items as HistoryItemBody[]) : [];
+    const items: HistoryItem[] | undefined =
+      rawItems.length > 0
+        ? rawItems.map((item) => {
+            const isDocument = text(item.target_type) === "DOCUMENT";
+            const answer = isRecord(item.answer) ? item.answer : null;
+            const answerKind = text(answer?.kind);
+            return {
+              ref: text(item.target_ref) || text(item.flag_id),
+              what: `${text(item.target_label)} · ${isDocument ? "re-upload" : "flag"}`,
+              was: isDocument ? "" : normalizeValue(item.value_at_flag).text,
+              status: text(answer?.text) || "not answered",
+              ...(answerKind === "" ? { open: true } : {}),
+            };
+          })
+        : undefined;
+
+    return { status, title, meta, ...(items !== undefined ? { items } : {}) };
+  });
+}
+
 /** The backend detail payload → the workbench's `ScrutinyCase`. */
 function toScrutinyCase(body: DetailBody, history: HistoryBody | null = null): ScrutinyCase {
   const detailCase = body.case ?? {};
@@ -630,10 +693,9 @@ function toScrutinyCase(body: DetailBody, history: HistoryBody | null = null): S
     // opens the document (and selecting a flagged field points at its source document).
     docRow,
     checks: Array.isArray(body.checklist) ? (body.checklist as unknown[]).map(text) : [],
-    // The full round history is a separate endpoint; the summary the detail carries stands
-    // in until it is wired. `returned` now comes from `raised_last_round` in the detail plus
-    // the history endpoint (fetched in parallel by `getCaseDetail` when the round is > 1).
-    history: [],
+    history: toHistoryEvents(
+      Array.isArray(history?.entries) ? (history.entries as HistoryEntryBody[]) : [],
+    ),
     historySummary: text(round.summary),
     historyRound: roundNumber,
     returned,

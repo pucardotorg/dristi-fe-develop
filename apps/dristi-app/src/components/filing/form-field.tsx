@@ -15,6 +15,7 @@ import {
 } from "@/components/filing/posture";
 import { useFieldPolicy } from "@/components/filing/field-policy";
 import { defectState } from "@/lib/tasks/defects";
+import { inferEmpty, useMissingField } from "@/components/filing/missing-fields";
 import { useTranslations } from "next-intl";
 
 /** The `*` / "optional" marker after a label. */
@@ -77,6 +78,8 @@ export function FormField({
   help,
   helpPlacement = "below",
   error: ownError,
+  empty: emptyProp,
+  missingError,
   asGroup = false,
   className,
   children,
@@ -95,6 +98,17 @@ export function FormField({
   helpPlacement?: "above" | "below";
   /** What is wrong with the current value. Shown under the control, read out with it. */
   error?: React.ReactNode;
+  /**
+   * Whether a required field is still empty, for the footer's count of what is left
+   * (`missing-fields.tsx`). Read from the one control's `value` when not passed; pass it
+   * where the field holds a group or its value is not the answer.
+   */
+  empty?: boolean;
+  /**
+   * What the field says once the guide marks it, where "Required" would be wrong: the box
+   * holds text that is not an answer yet (a search not followed by a choice).
+   */
+  missingError?: React.ReactNode;
   asGroup?: boolean;
   className?: string;
   children: React.ReactNode;
@@ -104,7 +118,13 @@ export function FormField({
   const instance = useCorrectionInstance();
   // A host's check on this field (bulk filing), when the section has nothing of its own to say.
   const policy = useFieldPolicy();
-  const error = ownError ?? (policy && name ? policy.issueAt(instance, name) : null) ?? undefined;
+  const { missing, flagged, settled } = useMissingField(
+    required && !optional ? (emptyProp ?? inferEmpty(children)) : null,
+  );
+  const error =
+    ownError ??
+    (policy && name ? policy.issueAt(instance, name) : null) ??
+    (flagged ? (missingError ?? t("formField_requiredError")) : undefined);
   const defect = correction && name ? correction.defectAt(correction.step, instance, name) : null;
   const locked = !!correction && !defect;
 
@@ -160,8 +180,17 @@ export function FormField({
 
   const field = (
     <Field
-      className={cn(asGroup ? "gap-3" : "gap-2", className)}
+      className={cn(
+        asGroup ? "gap-3" : "gap-2",
+        /* Asked for by the count: the red arrives softly and its halo fades after a beat,
+           leaving the border and "Required" (owner, 2026-12-03). */
+        flagged &&
+          "[&_[aria-invalid=true]]:transition-[border-color,box-shadow] [&_[aria-invalid=true]]:duration-500 motion-reduce:[&_[aria-invalid=true]]:transition-none",
+        flagged && settled && "[&_[aria-invalid=true]]:ring-transparent",
+        className,
+      )}
       data-invalid={error ? true : undefined}
+      data-missing-field={missing || undefined}
     >
       {asGroup ? (
         <FieldTitle className="text-body-compact">{labelBody}</FieldTitle>
@@ -171,7 +200,17 @@ export function FormField({
       {help && helpPlacement === "above" ? <FieldDescription>{help}</FieldDescription> : null}
       {children}
       {help && helpPlacement === "below" ? <FieldDescription>{help}</FieldDescription> : null}
-      {error ? <FieldError>{error}</FieldError> : null}
+      {error ? (
+        <FieldError
+          className={
+            flagged
+              ? "animate-in duration-200 fade-in-0 slide-in-from-top-1 motion-reduce:animate-none"
+              : undefined
+          }
+        >
+          {error}
+        </FieldError>
+      ) : null}
     </Field>
   );
 

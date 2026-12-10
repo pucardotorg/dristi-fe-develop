@@ -194,6 +194,32 @@ export class IndexedDbEsignRepository implements EsignRepository {
     };
   }
 
+  async retrySigning(transactionId: string): Promise<SigningRequest> {
+    const database = await db();
+    const stored = await database.get("transactions", transactionId);
+    if (!stored) throw refused(404, "No signing transaction with that id.", "E00404");
+    if (stored.status === "SUCCESS") {
+      throw refused(409, "This signing transaction is already complete.", "E03016");
+    }
+    // The same transaction, open again, with a fresh time limit.
+    const reopened: StoredTransaction = {
+      ...stored,
+      status: "SIGNING",
+      failureCode: null,
+      failureMessage: null,
+      expiresAt: new Date(Date.now() + TTL_MS).toISOString(),
+    };
+    await database.put("transactions", reopened);
+    return {
+      transactionId,
+      expiresAt: reopened.expiresAt,
+      url: SANDBOX_PROVIDER_PATH,
+      method: "GET",
+      fields: { transaction_id: transactionId },
+      completion: CALLBACK_COMPLETION,
+    };
+  }
+
   async signWithDscAgent(request: SigningRequest, signal?: AbortSignal): Promise<string> {
     await wait(SANDBOX_AGENT_MS, signal);
     return btoa(`sandbox-pkcs7:${request.transactionId}`);
@@ -243,12 +269,19 @@ export class IndexedDbEsignRepository implements EsignRepository {
       "transactions",
       outcome === "success"
         ? { ...t, status: "SUCCESS", signedFileId: crypto.randomUUID() }
-        : {
-            ...t,
-            status: "FAILURE",
-            failureCode: "SANDBOX_DECLINED",
-            failureMessage: "Signing was cancelled on the sandbox provider page.",
-          },
+        : outcome === "cancel"
+          ? {
+              ...t,
+              status: "FAILURE",
+              failureCode: "SANDBOX_CANCELLED",
+              failureMessage: "Signing was cancelled on the sandbox provider page.",
+            }
+          : {
+              ...t,
+              status: "FAILURE",
+              failureCode: "SANDBOX_DECLINED",
+              failureMessage: "Signing failed on the sandbox provider page.",
+            },
     );
   }
 

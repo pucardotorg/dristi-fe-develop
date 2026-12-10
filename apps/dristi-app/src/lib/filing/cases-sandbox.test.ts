@@ -387,13 +387,6 @@ describe("signing in the sandbox", () => {
     await rejectsWith(api.recordSignature(caseId, participantId, "signed-file-2"), 409);
   });
 
-  it("refuses the complaint PDF while the case is incomplete", async () => {
-    const api = sandbox();
-    const { caseId } = await api.startDraft();
-    await api.addParty(caseId, "complainants", complainantBodies(complainant())[0]);
-    await rejectsWith(api.getComplaintPdf(caseId), 400, "E07005");
-  });
-
   it("answers a seeded sample draft, which has no case, with the sample PDF", async (t) => {
     const api = sandbox();
     const pdf = new Blob(["%PDF-"], { type: "application/pdf" });

@@ -663,6 +663,32 @@ export function signatories(
   return { complainants, advocates };
 }
 
+/**
+ * The person filing is not on the case (`FIL-06`: the filer must be related to it). An
+ * advocate is, once an advocate on record carries their bar number; a litigant or PoA
+ * holder, once a complainant, their PoA holder or an institution's representative carries
+ * their mobile. A clerk files for an advocate they work for, which this browser cannot
+ * check, and an account it could not read is not judged: both answer false.
+ */
+export function filerUnrelated(draft: FilingDraft, profile: UserProfile | null): boolean {
+  if (!profile) return false;
+  if (profile.role === "ADVOCATE") {
+    const bar = profile.barNumber.trim().toUpperCase();
+    if (!bar) return false;
+    return !draft.advocates.some((a) => a.barNumber.trim().toUpperCase() === bar);
+  }
+  if (profile.role === "LITIGANT" || profile.role === "POWER_OF_ATTORNEY") {
+    if (!profile.mobile.trim()) return false;
+    const mobiles = draft.complainants.flatMap((c) => [
+      c.mobile,
+      ...(c.poa === "yes" ? [c.poaHolder.mobile] : []),
+      ...(c.type === "institution" ? [c.rep.mobile] : []),
+    ]);
+    return !mobiles.some((m) => !!m && sameMobile(profile.mobile, m));
+  }
+  return false;
+}
+
 /** One signatory per advocate on record — the Gujarat rule (`signatories`). */
 function everyAdvocateRows(
   draft: FilingDraft,
@@ -858,6 +884,28 @@ export function draftTitle(draft: FilingDraft): string {
   return "Untitled filing";
 }
 
+/**
+ * The sections that hold Preview back, not complete yet, in walk order. The upload intake
+ * is not one: it never blocks, and the Documents section is where a missing required
+ * document holds the filing (e-filing PRD §22, §14).
+ */
+export function incompleteSections(draft: FilingDraft): StepId[] {
+  return WALK_ORDER.filter((s) => s !== "upload" && s !== "preview" && s !== "sign").filter(
+    (s) => !sectionComplete(draft, s),
+  );
+}
+
+/**
+ * The unfinished section to go to after `current`: the next one in the walk, wrapping
+ * round to the start. `null` when nothing other than `current` is left.
+ */
+export function nextToFix(draft: FilingDraft, current: StepId | null): StepId | null {
+  const left = incompleteSections(draft).filter((s) => s !== current);
+  if (left.length === 0) return null;
+  const at = current ? WALK_ORDER.indexOf(current) : -1;
+  return left.find((s) => WALK_ORDER.indexOf(s) > at) ?? left[0];
+}
+
 /** A listed case's title: the backend's "first complainant vs first accused" when set. */
 export function caseTitle(summary: CaseSummary): string {
   return summary.partyTitle ?? "Untitled filing";
@@ -907,9 +955,7 @@ export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
       // step has been opened.
       return !draft.affidavitProvided || richTextFilled(draft.affidavit);
     case "preview":
-      return WALK_ORDER.filter((s) => s !== "preview" && s !== "sign").every((s) =>
-        sectionComplete(draft, s),
-      );
+      return incompleteSections(draft).length === 0;
     case "sign":
       return draft.status === "filed";
     default:

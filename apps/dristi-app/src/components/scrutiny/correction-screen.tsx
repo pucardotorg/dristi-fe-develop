@@ -274,11 +274,18 @@ export function CorrectionScreen({
           return sameResolution(d.resolution, next) ? d : { ...d, resolution: next };
         }
         const keep = keeps[d.n];
-        if (keep === undefined) return d;
+        // In the sandbox path the task record is updated after each commit, so the
+        // recorded resolution is always current and the early return is correct. In the
+        // backend path the task is never updated — edits go directly to the case — so
+        // the resolution must be derived from the current draft state here, the same way
+        // `pending` does, or Undo never appears after an edit.
+        if (keep === undefined && !backend) return d;
         const next = intendedResolution(
           d,
           readTarget(draft, d.target),
-          keep,
+          // A flag the backend already answered as kept should stay kept even when the
+          // advocate has not pressed Keep in this session (keep is undefined).
+          keep ?? d.resolution?.how === "kept",
           d.resolution?.at ?? "",
           reasons[d.n] ?? d.resolution?.reason,
         );
@@ -569,6 +576,19 @@ export function CorrectionScreen({
         ? (reason) => {
             setReasons((prev) => ({ ...prev, [defect.n]: reason }));
             setKeep(defect.n, true);
+            // Restore the original filed value in the draft. For evidence fields (demand
+            // notice, cheque) each flag is written individually, so a previous edit in this
+            // session may have already patched the backend to a wrong value. Writing
+            // valueAtReturn here ensures the evidence keep restore in `backend.commit` sends
+            // the correct value and not whatever the user last typed.
+            const target = defect.target;
+            if (
+              target.kind === "field" &&
+              !target.explainOnly &&
+              defect.valueAtReturn !== undefined
+            ) {
+              update((d) => writeTarget(d, target, defect.valueAtReturn ?? ""));
+            }
             setActiveDefect(defect.n);
             commitSoon.current = true;
           }

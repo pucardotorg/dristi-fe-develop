@@ -74,7 +74,9 @@ function phone(value: string): string | undefined {
 
 function age(value: string): number | undefined {
   const v = value.trim();
-  return /^\d+$/.test(v) ? Number(v) : undefined;
+  if (!/^\d+$/.test(v)) return undefined;
+  const n = Number(v);
+  return n >= 1 && n <= 150 ? n : undefined;
 }
 
 function gender(value: Gender): PersonInput["gender"] {

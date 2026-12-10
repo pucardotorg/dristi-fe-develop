@@ -59,6 +59,15 @@ export function WitnessesSection() {
   // A party with the advocate's own number stops the step the same way.
   const clashAt = partyClashAt ?? advocateMobileClashes(draft, advocateMobile).witness;
   const conflictMessage = useMobileConflictMessage();
+
+  const ageError = (() => {
+    const v = w?.age.trim() ?? "";
+    if (!v) return undefined;
+    if (!/^\d+$/.test(v)) return t("witnessesSection_ageMustBeANumber");
+    const n = Number(v);
+    return n < 1 || n > 150 ? t("witnessesSection_ageMustBeBetween1And150") : undefined;
+  })();
+
   /** A number a complainant or accused already has stops the step; the filer is taken to it. */
   const showClash = () => {
     if (clashAt !== undefined) setActiveId(draft.witnesses[clashAt].id);
@@ -182,7 +191,7 @@ export function WitnessesSection() {
             </FormField>
 
             <HalfWidth>
-              <FormField label={t("witnessesSection_age")} name="age" optional>
+              <FormField label={t("witnessesSection_age")} name="age" optional error={ageError}>
                 <TextField
                   value={w.age}
                   onChange={(v) => setField("age", v)}

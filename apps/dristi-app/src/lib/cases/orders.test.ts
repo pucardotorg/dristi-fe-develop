@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { CASES } from "./fixtures";
 import {
   diaryEntries,
   orderKindFilters,
   orderStateType,
+  ordersFile,
   ordersForReader,
   unfinishedOrderStage,
   type OrderRecord,
@@ -89,5 +91,19 @@ describe("diaryEntries", () => {
     assert.deepEqual(diaryEntries(orders, "punjab-haryana"), []);
     assert.ok(orderKindFilters("gujarat").some((item) => item.id === "diary-entry"));
     assert.ok(!orderKindFilters("kerala").some((item) => item.id === "diary-entry"));
+  });
+});
+
+describe("featured case's unfinished orders", () => {
+  it("ties the order pending signature to its own page in Pending orders", () => {
+    const record = CASES.find((each) => each.id === "c-1001");
+    assert.ok(record);
+    const pending = ordersFile(record).orders.filter(
+      (order) => order.status === "pending-signature",
+    );
+    assert.deepEqual(
+      pending.map((order) => order.pendingOrderKey),
+      ["h-241"],
+    );
   });
 });

@@ -456,6 +456,9 @@ export type OrderRecord = {
    *  type Roznama (Gujarat) or Zimni (Punjab & Haryana) preselected
    *  (order-generation `OTY-03`); absent means Normal. */
   startedFrom?: "hearing";
+  /** The order's key in the court's Pending orders (a hearing id), where the
+   *  court is working it there. Opens that order itself (ORD-05, ORD-06). */
+  pendingOrderKey?: string;
   participantIds: string[];
   partiesDisplay: string;
   issuedDocument?: OrderDocument;
@@ -614,6 +617,7 @@ type DummyOrderRow = (typeof pack.orders)[number] & {
   title?: string;
   botd?: string;
   startedFrom?: string;
+  pendingOrderKey?: string;
 };
 
 function featuredFile(): OrdersFile {
@@ -633,6 +637,7 @@ function featuredFile(): OrdersFile {
         issuedOn: row.issuedOn,
         botd: row.botd?.trim() || undefined,
         startedFrom: row.startedFrom === "hearing" ? "hearing" : undefined,
+        pendingOrderKey: row.pendingOrderKey?.trim() || undefined,
         participantIds: row.participantIds,
         partiesDisplay: row.partiesDisplay,
         issuedDocument: documentFromPack(row.issuedDocument),

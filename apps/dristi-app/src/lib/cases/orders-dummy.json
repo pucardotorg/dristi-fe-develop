@@ -84,6 +84,7 @@
       "type": "Schedule of hearing date",
       "startedFrom": "hearing",
       "status": "Pending signature",
+      "pendingOrderKey": "h-241",
       "issuedOn": "2026-01-05",
       "botd": "The case was posted for reporting compliance with the payment directed and the date of hearing was notified to both sides.",
       "participantIds": ["PARTY-C-001", "PARTY-A-001"],

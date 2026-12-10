@@ -57,7 +57,7 @@ import { StatusLine } from "@/components/feedback";
 import { useCourt } from "@/components/court/court-provider";
 import { useCaseReader } from "@/components/cases/case-reader";
 import { Badge } from "@/components/ui/badge";
-import { pendingOrdersHref } from "@/lib/employee/pending-orders";
+import { pendingOrderHref, pendingOrdersHref } from "@/lib/employee/pending-orders";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -132,8 +132,16 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
   /* An unfinished order is court work: it opens where that work is done. */
   function openRow(order: OrderRecord) {
     const stage = unfinishedOrderStage(order);
-    if (stage) router.push(pendingOrdersHref(stage));
-    else setOpenOrder(order);
+    if (!stage) {
+      setOpenOrder(order);
+      return;
+    }
+    /* Pending signature: that order's own page in Pending orders (ORD-06). */
+    if (stage === "awaiting-signature" && order.pendingOrderKey) {
+      router.push(pendingOrderHref(order.pendingOrderKey));
+      return;
+    }
+    router.push(pendingOrdersHref(stage));
   }
 
   function openLabel(order: OrderRecord) {

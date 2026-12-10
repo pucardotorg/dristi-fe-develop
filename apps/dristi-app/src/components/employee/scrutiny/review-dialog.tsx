@@ -369,7 +369,7 @@ export function ReviewDialog({
               <Button asChild>
                 {nextFiling ? (
                   <Link
-                    href={`/employee/scrutiny/${encodeURIComponent(nextFiling.no)}`}
+                    href={`/employee/scrutiny/${encodeURIComponent(nextFiling.caseId ?? nextFiling.no)}`}
                     onClick={() => markArrival("next")}
                   >
                     {t("reviewDialog_nextFile")}

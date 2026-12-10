@@ -91,8 +91,8 @@ export function findFiling(filingNo: string): Filing | undefined {
  * the next thing to do. The last row in the list returns `undefined`, which is the
  * caller's cue to offer the queue instead.
  */
-export function nextFilingAfter(filingNo: string): Filing | undefined {
-  const work = filterQueue(QUEUE, "registry", "anyone", "");
+export function nextFilingAfter(filingNo: string, queue: Filing[] = QUEUE): Filing | undefined {
+  const work = filterQueue(queue, "registry", "anyone", "");
   const at = work.findIndex((r) => r.no === filingNo);
   return at < 0 ? work[0] : work[at + 1];
 }

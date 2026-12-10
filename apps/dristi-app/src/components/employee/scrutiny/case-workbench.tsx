@@ -5,6 +5,7 @@ import { ClockIcon, FilesIcon, PencilIcon } from "lucide-react";
 
 import { useRoomInRem } from "@/hooks/use-min-width";
 import { nextFilingAfter } from "@/lib/employee/scrutiny/queue";
+import { useScrutinyQueue } from "@/lib/employee/scrutiny/use-scrutiny-queue";
 import { returnedDocIds } from "@/lib/employee/scrutiny/returns";
 import type { AiMode } from "@/lib/court/profiles";
 import type { Ball, Rect, ScrutinyCase } from "@/lib/employee/scrutiny/types";
@@ -99,6 +100,9 @@ export function CaseWorkbench({
   const { party, allFields, fieldById, historyRound, returned } = caseData;
   const filingNo = caseData.filing.no;
   const controller = useScrutinyState(caseData);
+  // The live registry queue — needed to find the real next case after a decision.
+  // `filterQueue` over live rows replaces the fixture QUEUE inside `nextFilingAfter`.
+  const { rows: queueRows } = useScrutinyQueue("registry", "anyone", "");
   const bundle = React.useRef<BundleHandle>(null);
   const fields = React.useRef<FieldsPanelHandle>(null);
   const [historyOpen, setHistoryOpen] = React.useState(false);
@@ -510,7 +514,7 @@ export function CaseWorkbench({
             onOpenChange={(open) => !open && setDecision(null)}
             /* The settled stage offers the next file rather than the queue, and navigates
            with a `Link` of its own — so nothing is pushed from here. */
-            nextFiling={nextFilingAfter(filingNo) ?? null}
+            nextFiling={nextFilingAfter(filingNo, queueRows) ?? null}
           />
         </div>
       </TooltipProvider>

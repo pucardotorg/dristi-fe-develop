@@ -33,6 +33,9 @@ export function channelStatusView(status: ChannelStatus) {
 }
 
 export type ProcessChannel = {
+  /** Which of the round's process types this one is (SVC-10). Absent where
+   *  the round holds only one type. */
+  process?: ProcessType;
   type: ChannelType;
   /** Postal address, mobile number or email, by channel type (SVC-11). */
   destination: string;
@@ -62,6 +65,25 @@ export type ProcessRound = {
   order?: { id?: string; title: string; on: string };
   channels: ProcessChannel[];
 };
+
+/** One process type of a round and the processes of that type. */
+export type ProcessGroup = { type: ProcessType; channels: ProcessChannel[] };
+
+/**
+ * A round's processes, one group per type, in the round's order (SVC-19:
+ * "Round 3 — Proclamation" and "Round 3 — Attachment"). A process with no
+ * type of its own belongs to the round's first type. A type with no
+ * process under it is left out.
+ */
+export function processGroups(round: ProcessRound): ProcessGroup[] {
+  const [first] = round.processes;
+  return round.processes
+    .map((type) => ({
+      type,
+      channels: round.channels.filter((channel) => (channel.process ?? first) === type),
+    }))
+    .filter((group) => group.channels.length > 0);
+}
 
 export type ProcessPerson = {
   id: string;
@@ -98,12 +120,21 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
           order: { title: "Proclamation", on: "2 July 2026" },
           channels: [
             {
+              process: "Proclamation",
               type: "Police",
               destination: "Punalur police station",
               status: "sent",
               statusOn: "3 July 2026",
               feePaidOn: "1 July 2026",
               remarks: "Affixture at the address is recorded. The public reading is awaited.",
+            },
+            {
+              process: "Attachment",
+              type: "Police",
+              destination: "Punalur police station",
+              status: "sent",
+              statusOn: "3 July 2026",
+              feePaidOn: "1 July 2026",
             },
           ],
         },

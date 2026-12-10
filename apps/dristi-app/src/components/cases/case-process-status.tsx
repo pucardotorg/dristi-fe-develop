@@ -41,9 +41,11 @@ import {
 } from "@/components/ui/table";
 import {
   channelStatusView,
+  processGroups,
   processStatus,
   type ChannelStatus,
   type ProcessChannel,
+  type ProcessGroup,
   type ProcessPerson,
   type ProcessRound,
 } from "@/lib/cases/process-status";
@@ -127,18 +129,23 @@ function ProcessPeople({ caseId, people }: { caseId: string; people: ProcessPers
           {people.map((person) => (
             <TabsContent key={person.id} value={person.id} className="outline-none">
               <ul className="flex flex-col gap-4">
-                {person.rounds.map((round, index) => (
-                  <li key={round.id}>
-                    <Round
-                      caseId={caseId}
-                      round={round}
-                      /* Rounds count up from the oldest, so the newest carries
-                     the highest number, sits first, and opens on arrival. */
-                      number={person.rounds.length - index}
-                      defaultOpen={index === 0}
-                    />
-                  </li>
-                ))}
+                {person.rounds.flatMap((round, index) =>
+                  /* A round with two process types is two cards, one per
+                     type, each named by the round and its type (SVC-19). */
+                  processGroups(round).map((group) => (
+                    <li key={`${round.id}-${group.type}`}>
+                      <Round
+                        caseId={caseId}
+                        round={round}
+                        group={group}
+                        /* Rounds count up from the oldest, so the newest carries
+                       the highest number, sits first, and opens on arrival. */
+                        number={person.rounds.length - index}
+                        defaultOpen={index === 0}
+                      />
+                    </li>
+                  )),
+                )}
               </ul>
             </TabsContent>
           ))}
@@ -165,14 +172,9 @@ const STATUS_DOT: Record<ChannelStatus, string> = {
   "not-delivered": "bg-warning",
 };
 
-/** "Summons", "Proclamation & Attachment", "Warrant, Proclamation & Attachment". */
-function processTitle(processes: ProcessRound["processes"]) {
-  if (processes.length < 2) return processes.join("");
-  return `${processes.slice(0, -1).join(", ")} & ${processes.at(-1)}`;
-}
-
 /**
- * One round as a card under the person's tab (owner, Oct 6). Closed, it
+ * One round's processes of one type as a card under the person's tab
+ * (owner, Oct 6; one card per type, SVC-19). Closed, it
  * names itself and says how each channel stands, so an earlier round still
  * shows what came back without opening. Open, the round's own facts (order,
  * hearing) read as a label–value list, and its channels as a table: every channel has the same
@@ -181,11 +183,13 @@ function processTitle(processes: ProcessRound["processes"]) {
 function Round({
   caseId,
   round,
+  group,
   number,
   defaultOpen,
 }: {
   caseId: string;
   round: ProcessRound;
+  group: ProcessGroup;
   number: number;
   defaultOpen: boolean;
 }) {
@@ -210,11 +214,11 @@ function Round({
               <span className="text-body-compact font-semibold text-foreground">
                 {t("caseProcessStatus_roundNumberProcessTitle", {
                   number: String(number),
-                  processTitle: processTitle(round.processes),
+                  processTitle: group.type,
                 })}
               </span>
               <span className="flex min-w-0 flex-wrap items-center gap-y-1 text-body-compact text-muted-foreground group-data-[state=open]/round:hidden max-sm:flex-col max-sm:items-start">
-                {round.channels.map((channel) => (
+                {group.channels.map((channel) => (
                   /* Each channel its own segment, ruled from the next, so
                      three statuses never read as one long line. */
                   <span
@@ -286,7 +290,7 @@ function Round({
           {/* Where the round is narrow: each channel as its own short
               label–value list, ruled from the next. */}
           <ul className="flex flex-col sm:px-4 @3xl:hidden">
-            {round.channels.map((channel) => {
+            {group.channels.map((channel) => {
               return (
                 <li
                   key={channel.type}
@@ -343,7 +347,7 @@ function Round({
                 </TableRow>
               </TableHeader>
               <TableBody className={tableBodyClass({ hover: false })}>
-                {round.channels.map((channel) => {
+                {group.channels.map((channel) => {
                   return (
                     <TableRow key={channel.type} className={tableRowClass({ hover: false })}>
                       <TableCell className={cn(CELL, "font-medium")}>{channel.type}</TableCell>

@@ -31,6 +31,13 @@ in orientation docs until PUCAR confirms them.
   the code to them, whether one code serves the whole case or each side has its own, and
   when a case first gets one. The design assumes one code per case, as the join flow does
   (JOIN-13), and shows the card only when the case has a code.
+- Filing drafts, where the filer is: the step they were last on, the steps they have
+  opened and the notices they have dismissed are kept in this browser's localStorage, one
+  key per draft (issue #79). Discarding a draft in this browser removes its key; nothing
+  else does: a filed draft, or one discarded on another device, keeps its key, and no key
+  expires. How long should this be kept, and should it be cleared when the filing leaves
+  the draft stage? Another device starts from the first step, with no ticks and nothing
+  dismissed.
 
 ## Evidence still needed
 

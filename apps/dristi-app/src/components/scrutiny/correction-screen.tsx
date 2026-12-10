@@ -1303,7 +1303,6 @@ export function CorrectionScreen({ task, kase }: { task: Task; kase: Case }) {
               : undefined
           }
           onOpenChange={setSignOpen}
-          onPrint={() => window.print()}
         />
       </CorrectionProvider>
     </FilingChromeContext.Provider>

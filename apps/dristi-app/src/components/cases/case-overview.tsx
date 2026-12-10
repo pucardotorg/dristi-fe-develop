@@ -17,7 +17,13 @@ import {
 import { CaseAdvocates } from "@/components/cases/case-advocates";
 import { CaseNumberLine, CaseStageBadges } from "@/components/cases/case-header-parts";
 import { CaseStage } from "@/components/cases/case-identity";
-import { caseNumberHistory, secondaryStageLabel, secondaryStages } from "@/lib/cases/header";
+import {
+  caseNumberHistory,
+  closingStage,
+  secondaryStageLabel,
+  secondaryStages,
+  type ClosingStage,
+} from "@/lib/cases/header";
 import { BondTaskRow, useBondTaskVisible } from "@/components/cases/case-bail-flow";
 import { useRemovalConsentTask } from "@/components/cases/removal-consent-task";
 import { GroupedCaseHistory } from "@/components/employee/grouped-case-history";
@@ -36,7 +42,7 @@ import {
   type OverviewUpdate,
 } from "@/lib/cases/overview";
 import { caseSectionHref } from "@/lib/cases/sections";
-import { counselFor, formatCaseDate, type CaseRecord } from "@/lib/cases/types";
+import { counselFor, formatCaseDate, outcomeLabel, type CaseRecord } from "@/lib/cases/types";
 import { CAUSE_LIST } from "@/lib/employee/hearings";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
@@ -170,6 +176,11 @@ function BlockHeader({
   );
 }
 
+const CLOSING_STAGE_KEY = {
+  "post-judgement": "caseHeader_stagePostJudgement",
+  "post-disposal": "caseHeader_stagePostDisposal",
+} as const satisfies Record<ClosingStage, string>;
+
 /**
  * Where the case stands and who is on record: the facts that sat in a row under
  * the page title until Nov 30, when the owner and lead designer moved them out
@@ -213,10 +224,26 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
           </DetailsFact>
         )}
         <DetailsFact label={t("caseHeader_stage")}>
-          <CaseStageBadges
-            stage={<CaseStage record={record} detail={false} />}
-            subStages={secondaryStages(record).map(secondaryStageLabel)}
-          />
+          {record.disposal ? (
+            <CaseStageBadges
+              stage={
+                <Badge variant="info" className="shrink-0">
+                  {t(CLOSING_STAGE_KEY[closingStage(record.disposal.outcome)])}
+                </Badge>
+              }
+              outcome={
+                <Badge variant="secondary" className="shrink-0">
+                  {outcomeLabel(record.disposal.outcome)}
+                </Badge>
+              }
+              subStages={[]}
+            />
+          ) : (
+            <CaseStageBadges
+              stage={<CaseStage record={record} detail={false} />}
+              subStages={secondaryStages(record).map(secondaryStageLabel)}
+            />
+          )}
         </DetailsFact>
         {/* A live case has its date in Next hearing below; a disposed one has
             no date left, and the day it ended is part of what it is. */}

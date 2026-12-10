@@ -1,5 +1,18 @@
 import { peekExtras } from "./peek";
-import type { CaseRecord } from "./types";
+import type { CaseRecord, DisposedOutcome } from "./types";
+
+/**
+ * The stage a closed case is in (case-lifecycle.md §3.2): Post-Judgement once a
+ * judgement is passed, Post-Disposal when it ended without one. View Case shows
+ * it under Stage with the outcome beside it (view-case.md DET-04), so the stage
+ * never disappears behind the result. Compounded counts as Post-Disposal: the
+ * PRD's disposal types call it Settled.
+ */
+export type ClosingStage = "post-judgement" | "post-disposal";
+
+export function closingStage(outcome: DisposedOutcome): ClosingStage {
+  return outcome === "convicted" || outcome === "acquitted" ? "post-judgement" : "post-disposal";
+}
 
 /**
  * Header-only facts the PRD adds (DET-02, DET-05). Both are working guesses

@@ -96,6 +96,9 @@ owner's review. Kept in its own section so this branch and the access code branc
 | 2026-12-10 | Mark as evidence is not offered on a document that already has an exhibit number, the sample case's own included (CFL-31).                                                                                  | Owner, PRD check | Built  |
 | 2026-12-10 | Case File index gets Select: tick documents, then Download them as one PDF or, for the court, Mark them as evidence together, numbered in a row (CFL-24, CFL-26). Same bar grammar as the filings list.     | Owner, PRD check | Built  |
 | 2026-12-10 | Download case file lists the sections on screen with numbers and sub-sections, and can leave out linked kinds (CFL-10 to CFL-12). Nothing chosen: message and focus, not a greyed button.                   | Owner, PRD check | Built  |
+| 2026-12-10 | The selection bar floats at the bottom right of the window (over the panel on phones), rising when a document is ticked, as the filings list's does. At the foot of the list it sat below the fold.         | Owner            | Built  |
+| 2026-12-10 | An application in the case file reads as its data under Digital, laid out as the complaint's (CFL-21).                                                                                                      | Owner, PRD check | Built  |
+| 2026-12-10 | Each state's court profile says whether the one-PDF download is offered (CFL-15). Off for Punjab & Haryana only as a prototype setting, to show both ways; open question.                                   | Owner, PRD check | Built  |
 
 ### Verification and open work
 

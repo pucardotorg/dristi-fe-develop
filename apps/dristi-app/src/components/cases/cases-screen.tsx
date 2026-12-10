@@ -6,6 +6,9 @@ import { SIDE_PANEL_PUSH } from "@/components/ui/side-panel";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import * as React from "react";
+
+import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
+import { useJoinResume } from "@/lib/join/use-join-resume";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BookmarkIcon,
@@ -98,7 +101,9 @@ export function CasesScreen({
   // Bulk share: select cases in the list, then Share access adds staff to all at once.
   const [selectedCases, setSelectedCases] = React.useState<Set<string>>(() => new Set());
   const [shareOpen, setShareOpen] = React.useState(false);
-  const [joinOpen, setJoinOpen] = React.useState(false);
+  /* Back from the litigant side reopens the pop-up where it left off (row 164). */
+  const { resume: joinResume, endResume: endJoinResume } = useJoinResume("manual");
+  const [joinOpen, setJoinOpen] = React.useState(Boolean(joinResume));
   const toggleSelected = React.useCallback((id: string) => {
     setSelectedCases((prev) => {
       const next = new Set(prev);
@@ -397,15 +402,21 @@ export function CasesScreen({
           are a party rather than a representative hands off to the same profile
           switch the rail's foot offers. */}
       <AdvocateJoinCaseDialog
+        key={joinResume ? "resume" : "fresh"}
         open={joinOpen}
-        onOpenChange={setJoinOpen}
+        onOpenChange={(open) => {
+          setJoinOpen(open);
+          if (!open) endJoinResume();
+        }}
         mode="manual"
+        resume={joinResume}
         locale={locale}
         onJoined={() => {
           /* The dialog's done-stage reports the outcome (joined, or waiting on an
              approver). A joined case surfaces in this list once the backend lands. */
         }}
-        onJoinAsLitigant={(kind) => {
+        onJoinAsLitigant={(kind, code) => {
+          startJoinHandoff({ kind, mode: "manual", code, from: currentPage() });
           setJoinOpen(false);
           if (profileRole === "advocate") switchProfile();
           // Carry on with the case already found and verified (JOIN-20).

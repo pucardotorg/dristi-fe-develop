@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
+import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { JOIN_DEMO_CASE_ID } from "@/lib/cases/party-cases";
 import { useStageFade } from "@/components/chrome/stage-fade";
 
@@ -65,6 +66,10 @@ import {
   type JoinCase,
 } from "@/lib/join/content";
 import { OutcomeHeader, StatusLine } from "@/components/feedback";
+import { ProfileSwitchVisual } from "@/components/advocate/profile-switch-visual";
+import { Spinner } from "@/components/ui/spinner";
+import type { JoinReturnReason } from "@/lib/join/handoff";
+import { switchBackCopy } from "@/lib/join/switch-back-content";
 import { useTranslations } from "next-intl";
 
 /**
@@ -109,6 +114,28 @@ function fileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Fills `{key}` slots with their values, set in a heavier weight than the line. */
+function emphasise(text: string, values: Record<string, string>) {
+  return text.split(/\{(\w+)\}/).map((part, index) =>
+    index % 2 === 1 ? (
+      <strong key={index} className="font-semibold text-foreground">
+        {values[part] ?? ""}
+      </strong>
+    ) : (
+      part
+    ),
+  );
+}
+
+/**
+ * One "How will you appear?" option; the chosen one takes the selected-card fill. A
+ * two-column grid so the radio centres on the option's title line and every hint sits
+ * the same distance under its title (field feedback row 99, owner 2026-10-27).
+ */
+const APPEAR_OPTION =
+  "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 rounded-lg border border-hairline px-4 py-3 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-brand-muted";
+const APPEAR_HINT = "col-start-2 text-left text-caption font-normal text-muted-foreground";
+
 /** JOIN-23: the one accused, when there is only one; otherwise no pick. */
 function soleAccusedId(joinCase: JoinCase | undefined) {
   return joinCase?.accused.length === 1 ? joinCase.accused[0].id : "";
@@ -128,6 +155,7 @@ export function JoinCaseDialog({
   initialKind = "",
   locale,
   onJoined,
+  onSwitchBack,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -139,6 +167,8 @@ export function JoinCaseDialog({
   initialKind?: JoinerKind;
   locale: Locale;
   onJoined: (result: JoinResult) => void;
+  /** Handoff only: switch back to the advocate profile, after Back or Leave (row 164). */
+  onSwitchBack?: (reason: JoinReturnReason) => void;
 }) {
   const t = useTranslations();
   /* From the summons the case is known but the code is still asked, as on every other
@@ -254,9 +284,9 @@ export function JoinCaseDialog({
     setDownloadNotice(false);
   }
 
-  /* Partway through, the close asks first (owner, 2026-10-13), in this window's own
-     header and footer — never a second modal. */
-  const [leaving, setLeaving] = React.useState(false);
+  /* Partway through, the close asks first (owner, 2026-10-13): the product's one
+     discard question (`DiscardQuestion`), the window dimmed and the question risen over
+     its foot (owner, 2026-11-27). */
   const entered =
     (stage === "lookup" && query.trim() !== "") ||
     (stage === "code" && (mode !== "summons" || code.length > 0)) ||
@@ -270,25 +300,38 @@ export function JoinCaseDialog({
     router.push(`/cases/${JOIN_DEMO_CASE_ID}`);
   }
 
-  function handleOpenChange(next: boolean) {
-    if (!next && entered && !leaving) {
-      setLeaving(true);
-      titleRef.current?.focus();
-      return;
-    }
-    // A second close while the question is up keeps editing; only Discard leaves.
-    if (!next && leaving) {
-      setLeaving(false);
-      return;
-    }
-    if (!next) discard();
-    else onOpenChange(next);
+  /* Handoff: Back and Leave switch the profile back. The same 2-second beat as the
+     switch over (a stand-in for the backend's time), shown in this window. */
+  const [switchingBack, setSwitchingBack] = React.useState<JoinReturnReason | null>(null);
+  const switchBackTimerRef = React.useRef<number | null>(null);
+  React.useEffect(
+    () => () => {
+      if (switchBackTimerRef.current !== null) window.clearTimeout(switchBackTimerRef.current);
+    },
+    [],
+  );
+  function beginSwitchBack(reason: JoinReturnReason) {
+    setSwitchingBack(reason);
+    titleRef.current?.focus();
+    switchBackTimerRef.current = window.setTimeout(() => onSwitchBack?.(reason), 2000);
   }
-
   function discard() {
-    setLeaving(false);
     reset();
     onOpenChange(false);
+  }
+
+  /* After the switch, leaving midway is more than a discard: it switches back too, so
+     the same question asks in those words. */
+  const handoffLeave = mode === "handoff" && Boolean(onSwitchBack);
+  const guard = useDiscardGuard(entered && !switchingBack, () =>
+    handoffLeave ? beginSwitchBack("leave") : discard(),
+  );
+
+  function handleOpenChange(next: boolean) {
+    // Nothing closes the window while the profile switches back.
+    if (!next && switchingBack) return;
+    if (!next) guard.close();
+    else onOpenChange(next);
   }
 
   function submitLookup(event: React.FormEvent<HTMLFormElement>) {
@@ -354,6 +397,8 @@ export function JoinCaseDialog({
   }
 
   const isSummonsIntro = mode === "summons" && stage === "details";
+  // The first screen a summoned person sees after sign-in (field feedback row 92).
+  const isSummonsFirst = mode === "summons" && stage === "code" && Boolean(joinCase);
 
   return (
     <>
@@ -367,13 +412,33 @@ export function JoinCaseDialog({
           // A click outside never closes it (FlowDialogContent), which also keeps the PoA
           // party combobox's portalled list clickable. Escape closes the list first.
           onEscapeKeyDown={(event) => {
-            if (document.querySelector('[data-slot="combobox-content"]')) event.preventDefault();
+            if (document.querySelector('[data-slot="combobox-content"]')) {
+              event.preventDefault();
+              return;
+            }
+            guard.contentProps.onEscapeKeyDown(event);
           }}
+          onClickCapture={guard.contentProps.onClickCapture}
+          {...guard.outsideProps}
         >
+          <DiscardQuestion
+            guard={guard}
+            locale={locale}
+            copy={
+              handoffLeave
+                ? {
+                    title: switchBackCopy.leaveTitle,
+                    body: switchBackCopy.leaveBody,
+                    keep: switchBackCopy.leaveStay,
+                    discard: switchBackCopy.leaveGo,
+                  }
+                : undefined
+            }
+          />
           {/* The same header on every stage (owner, Oct 6), except the outcome: that takes
             the window over, as the owner approved on the states board (Oct 29, skill
             `feedback-states`). */}
-          {stage === "done" && !leaving ? (
+          {stage === "done" ? (
             <OutcomeHeader
               titleFrom="dialog"
               focusTitle
@@ -390,54 +455,65 @@ export function JoinCaseDialog({
               )}
             />
           ) : (
-            <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 pr-16 text-left">
+            <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 text-left">
+              {/* Only the title keeps clear of the close button; the lines under it run
+                  the full width (owner, 2026-10-27). */}
               <DialogTitle
                 ref={titleRef}
                 tabIndex={-1}
-                className="text-title-s font-semibold text-balance outline-none"
+                className="pr-10 text-title-s font-semibold text-balance outline-none"
               >
-                {leaving ? (
-                  pick(joinDialog.leaveTitle, locale)
+                {switchingBack ? (
+                  pick(switchBackCopy.title, locale)
                 ) : (
                   <>
-                    {stage === "done"
-                      ? pick(joinDialog.joinedTitle, locale)
-                      : isSummonsIntro
-                        ? pick(summonsModal.heading, locale)
+                    {isSummonsIntro
+                      ? pick(summonsModal.heading, locale)
+                      : isSummonsFirst
+                        ? pick(summonsModal.firstHeading, locale)
                         : pick(joinDialog.title, locale)}
                   </>
                 )}
               </DialogTitle>
               <DialogDescription className="text-body-compact text-pretty text-muted-foreground">
-                {leaving ? (
-                  pick(joinDialog.leaveBody, locale)
+                {switchingBack ? (
+                  pick(
+                    switchingBack === "back" ? switchBackCopy.bodyBack : switchBackCopy.bodyLeave,
+                    locale,
+                  )
                 ) : (
                   <>
-                    {stage === "done"
-                      ? fill(
-                          kind === "poa" ? joinDialog.poaJoinedBody : joinDialog.joinedBody,
-                          locale,
-                          {
-                            name:
-                              kind === "poa"
-                                ? poaSelected.map((entry) => entry.name).join(", ")
-                                : (party?.name ?? ""),
-                          },
-                        )
-                      : isSummonsIntro
-                        ? pick(summonsModal.body, locale)
-                        : stage === "lookup"
-                          ? pick(joinDialog.lookupBody, locale)
-                          : stage === "code"
-                            ? pick(
-                                mode === "summons"
-                                  ? joinDialog.codeSummonsBody
-                                  : joinDialog.codeBody,
-                                locale,
-                              )
-                            : stage === "details"
-                              ? pick(joinDialog.detailsBody, locale)
-                              : pick(joinDialog.identityBody, locale)}
+                    {isSummonsIntro ? (
+                      pick(summonsModal.body, locale)
+                    ) : isSummonsFirst && joinCase ? (
+                      <>
+                        {/* Plain wrapping: the line fills to the edge instead of
+                                    pulling words down to even out the last line (owner,
+                                    2026-10-27). */}
+                        <span className="mt-1 block text-wrap">
+                          {emphasise(pick(summonsModal.firstBody, locale), {
+                            complainant: joinCase.complainant,
+                            court: joinCase.court,
+                          })}
+                        </span>
+                        <span className="mt-3 block">
+                          {emphasise(pick(summonsModal.firstCode, locale), {
+                            code: pick(summonsModal.codeWord, locale),
+                          })}
+                        </span>
+                      </>
+                    ) : stage === "lookup" ? (
+                      pick(joinDialog.lookupBody, locale)
+                    ) : stage === "code" ? (
+                      pick(
+                        mode === "summons" ? joinDialog.codeSummonsBody : joinDialog.codeBody,
+                        locale,
+                      )
+                    ) : stage === "details" ? (
+                      pick(joinDialog.detailsBody, locale)
+                    ) : (
+                      pick(joinDialog.identityBody, locale)
+                    )}
                   </>
                 )}
               </DialogDescription>
@@ -556,7 +632,24 @@ export function JoinCaseDialog({
                 ) : null}
 
                 {/* ----------------------------------------------------- identity */}
-                {stage === "identity" && joinCase ? (
+                {switchingBack ? (
+                  /* The switch over, in reverse: the role chosen, to the advocate profile. */
+                  <div className={cn(JOIN_PANEL, "py-10 sm:py-12")}>
+                    <ProfileSwitchVisual
+                      from={kind === "poa" ? "poa" : "litigant"}
+                      to="advocate"
+                      fromLabel={pick(switchBackCopy.litigantProfile, locale)}
+                      fromNote={kind === "poa" ? pick(switchBackCopy.poaNote, locale) : undefined}
+                      toLabel={pick(switchBackCopy.advocateProfile, locale)}
+                      label={fill(switchBackCopy.pictureLabel, locale, {
+                        from: pick(switchBackCopy.litigantProfile, locale),
+                        to: pick(switchBackCopy.advocateProfile, locale),
+                      })}
+                    />
+                  </div>
+                ) : null}
+
+                {stage === "identity" && joinCase && !switchingBack ? (
                   <form
                     id="join-identity"
                     noValidate
@@ -658,72 +751,55 @@ export function JoinCaseDialog({
                           }}
                           className="flex flex-col gap-3"
                         >
-                          <div className="flex items-start gap-2">
-                            <RadioGroupItem value="hire" id="join-appear-hire" className="mt-2.5" />
-                            <div className="flex min-w-0 flex-col items-start gap-0.5">
-                              <div className="flex min-h-10 items-center gap-1">
-                                <Label
-                                  htmlFor="join-appear-hire"
-                                  className="text-left leading-snug"
-                                >
-                                  {pick(joinDialog.appearHire, locale)}
-                                </Label>
-                                {/* Straight to free legal aid at the District Legal Services
-                              Authority (owner, 2026-10-14), not a note about it. */}
-                                <Button asChild variant="link" size="sm" className="h-auto px-1">
-                                  <a
-                                    href={joinDialog.findAdvocateHref}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    {pick(joinDialog.openBarCouncil, locale)}
-                                    <span className="sr-only">
-                                      {" "}
-                                      {t("joinJoinCaseDialog_opensInANewTab")}
-                                    </span>
-                                    <ExternalLinkIcon data-icon="inline-end" aria-hidden />
-                                  </a>
-                                </Button>
-                              </div>
-                              <Label
-                                htmlFor="join-appear-hire"
-                                className="text-caption font-normal text-muted-foreground"
-                              >
-                                {pick(joinDialog.appearHireHint, locale)}
+                          {/* The chosen option reads as chosen, not only by its dot (field
+                              feedback row 99): the registration role picker's selected card. */}
+                          <div className={APPEAR_OPTION}>
+                            <RadioGroupItem value="hire" id="join-appear-hire" />
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-1">
+                              <Label htmlFor="join-appear-hire" className="text-left leading-snug">
+                                {pick(joinDialog.appearHire, locale)}
                               </Label>
+                              {/* Straight to free legal aid at the District Legal
+                                  Committee (owner, 2026-10-14), not a note about it. */}
+                              <Button asChild variant="link" size="sm" className="h-auto px-1">
+                                <a
+                                  href={joinDialog.findAdvocateHref}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {pick(joinDialog.openBarCouncil, locale)}
+                                  <span className="sr-only">
+                                    {" "}
+                                    {t("joinJoinCaseDialog_opensInANewTab")}
+                                  </span>
+                                  <ExternalLinkIcon data-icon="inline-end" aria-hidden />
+                                </a>
+                              </Button>
                             </div>
+                            <Label htmlFor="join-appear-hire" className={APPEAR_HINT}>
+                              {pick(joinDialog.appearHireHint, locale)}
+                            </Label>
                           </div>
-                          <div className="flex items-start gap-2">
-                            <RadioGroupItem
-                              value="advocate"
-                              id="join-appear-advocate"
-                              className="mt-2.5"
-                            />
+                          <div className={APPEAR_OPTION}>
+                            <RadioGroupItem value="advocate" id="join-appear-advocate" />
                             <Label
                               htmlFor="join-appear-advocate"
-                              className="flex min-h-10 flex-col items-start justify-center gap-0.5 text-left leading-snug"
+                              className="text-left leading-snug"
                             >
                               {pick(joinDialog.appearAdvocate, locale)}
-                              <span className="text-caption font-normal text-muted-foreground">
-                                {pick(joinDialog.appearAdvocateHint, locale)}
-                              </span>
+                            </Label>
+                            <Label htmlFor="join-appear-advocate" className={APPEAR_HINT}>
+                              {pick(joinDialog.appearAdvocateHint, locale)}
                             </Label>
                           </div>
                           {accusedAdvocateJoined ? null : (
-                            <div className="flex items-start gap-2">
-                              <RadioGroupItem
-                                value="self"
-                                id="join-appear-self"
-                                className="mt-2.5"
-                              />
-                              <Label
-                                htmlFor="join-appear-self"
-                                className="flex min-h-10 flex-col items-start justify-center gap-0.5 text-left leading-snug"
-                              >
+                            <div className={APPEAR_OPTION}>
+                              <RadioGroupItem value="self" id="join-appear-self" />
+                              <Label htmlFor="join-appear-self" className="text-left leading-snug">
                                 {pick(joinDialog.appearSelf, locale)}
-                                <span className="text-caption font-normal text-muted-foreground">
-                                  {pick(joinDialog.appearSelfHint, locale)}
-                                </span>
+                              </Label>
+                              <Label htmlFor="join-appear-self" className={APPEAR_HINT}>
+                                {pick(joinDialog.appearSelfHint, locale)}
                               </Label>
                             </div>
                           )}
@@ -876,18 +952,17 @@ export function JoinCaseDialog({
             className={cn(
               "flex shrink-0 flex-col-reverse gap-2 border-t border-hairline px-6 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-between",
               /* Under the outcome, the warm band every outcome dialog closes on. */
-              stage === "done" && !leaving && "bg-surface-sunken",
+              stage === "done" && "bg-surface-sunken",
             )}
           >
-            {leaving ? (
-              <>
-                <Button type="button" variant="outline" onClick={() => setLeaving(false)}>
-                  {pick(joinDialog.leaveStay, locale)}
-                </Button>
-                <Button type="button" variant="destructive-solid" onClick={discard}>
-                  {pick(joinDialog.leaveGo, locale)}
-                </Button>
-              </>
+            {switchingBack ? (
+              <p
+                role="status"
+                className="flex w-full items-center justify-center gap-2 text-body-compact font-medium text-muted-foreground"
+              >
+                <Spinner className="size-4 text-primary" />
+                {pick(switchBackCopy.status, locale)}
+              </p>
             ) : (
               <>
                 {stage === "lookup" ? (
@@ -997,7 +1072,20 @@ export function JoinCaseDialog({
 
                 {stage === "identity" ? (
                   <>
-                    {mode === "handoff" ? (
+                    {mode === "handoff" && onSwitchBack ? (
+                      /* Back undoes the switch: the advocate pop-up reopens on "How are
+                         you joining this case?" (row 164). Also the way out of a dead end,
+                         such as a party who has already joined. */
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => beginSwitchBack("back")}
+                        data-icon="inline-start"
+                      >
+                        <ArrowLeftIcon aria-hidden />
+                        {pick(switchBackCopy.back, locale)}
+                      </Button>
+                    ) : mode === "handoff" ? (
                       <Button
                         type="button"
                         variant="outline"

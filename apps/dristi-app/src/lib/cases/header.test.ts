@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { closingStage } from "./header";
+import { caseNumberPoint, closingStage } from "./header";
 
 describe("closingStage", () => {
   it("puts a case decided by judgement in Post-Judgement", () => {
@@ -13,5 +13,20 @@ describe("closingStage", () => {
     assert.equal(closingStage("dismissed"), "post-disposal");
     assert.equal(closingStage("withdrawn"), "post-disposal");
     assert.equal(closingStage("compounded"), "post-disposal");
+  });
+});
+
+describe("caseNumberPoint", () => {
+  it("reads the lifecycle point from a Kerala number's format", () => {
+    assert.equal(caseNumberPoint("KL-KLKM-001842-2026"), "filing");
+    assert.equal(caseNumberPoint("CMP/1842/2026"), "registration");
+    assert.equal(caseNumberPoint("ST 412/2026"), "cognizance");
+    assert.equal(caseNumberPoint("ST/6/2025"), "cognizance");
+    assert.equal(caseNumberPoint("LP/29/2025"), "long-pending");
+  });
+
+  it("leaves any other format unnamed", () => {
+    assert.equal(caseNumberPoint("eCC/7/2026"), undefined);
+    assert.equal(caseNumberPoint("STAR-1"), undefined);
   });
 });

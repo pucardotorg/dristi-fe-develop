@@ -11,12 +11,20 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Identifier } from "@/components/chrome/identifier";
-import type { PastCaseNumber } from "@/lib/cases/header";
+import type { CaseNumberPoint, PastCaseNumber } from "@/lib/cases/header";
 import { formatCaseDate } from "@/lib/cases/types";
 import { useTranslations } from "next-intl";
 
+const GENERATED_AT_KEY = {
+  filing: "caseNumberHistory_generatedAtFilingOn",
+  registration: "caseNumberHistory_generatedAtRegistrationOn",
+  cognizance: "caseNumberHistory_generatedAtCognizanceOn",
+  "long-pending": "caseNumberHistory_generatedAtLongPendingOn",
+} as const satisfies Record<CaseNumberPoint, string>;
+
 /**
- * The older numbers this case has carried (DET-02). Renders nothing when the
+ * The older numbers this case has carried, each with the point in the
+ * lifecycle that generated it (DET-02). Renders nothing when the
  * case has only ever had one number. The icon keeps the number line's height;
  * the `after:` inset gives it the 40px target.
  */
@@ -53,9 +61,13 @@ export function CaseNumberHistory({ history }: { history: PastCaseNumber[] }) {
               />
               {entry.generatedOn ? (
                 <span className="text-caption text-muted-foreground">
-                  {t("caseNumberHistory_generatedOnFormatCaseDate", {
-                    formatCaseDate: formatCaseDate(entry.generatedOn),
-                  })}
+                  {entry.generatedAt
+                    ? t(GENERATED_AT_KEY[entry.generatedAt], {
+                        date: formatCaseDate(entry.generatedOn),
+                      })
+                    : t("caseNumberHistory_generatedOnFormatCaseDate", {
+                        formatCaseDate: formatCaseDate(entry.generatedOn),
+                      })}
                 </span>
               ) : null}
             </li>

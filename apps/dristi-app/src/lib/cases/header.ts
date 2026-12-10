@@ -48,12 +48,31 @@ export function secondaryStages(record: CaseRecord): SecondaryStage[] {
   return SECONDARY_STAGES[record.id] ?? [];
 }
 
+/**
+ * The point in the lifecycle at which a number is generated (view-case.md
+ * DET-02), in Kerala's order (case-numbers.md CNO-08 to CNO-11): the filing
+ * number when the case is filed as a draft, the CMP number at registration,
+ * the ST number at cognizance, the LP number on the long pending register.
+ */
+export type CaseNumberPoint = "filing" | "registration" | "cognizance" | "long-pending";
+
+const KERALA_NUMBER_POINTS: [RegExp, CaseNumberPoint][] = [
+  [/^KL-/, "filing"],
+  [/^CMP[\s/]/, "registration"],
+  [/^ST[\s/]/, "cognizance"],
+  [/^LP[\s/]/, "long-pending"],
+];
+
+/** Read from the number's Kerala format; undefined for any other format. */
+export function caseNumberPoint(number: string): CaseNumberPoint | undefined {
+  return KERALA_NUMBER_POINTS.find(([format]) => format.test(number))?.[1];
+}
+
 export type PastCaseNumber = {
   number: string;
-  /**
-   * The day it was generated, ISO. Provenance only: the number's own format
-   * already tells an advocate which stage produced it (owner, Sept 18).
-   */
+  /** Where in the lifecycle it was generated, when its format says so. */
+  generatedAt?: CaseNumberPoint;
+  /** The day it was generated, ISO. */
   generatedOn?: string;
 };
 
@@ -67,6 +86,7 @@ export function caseNumberHistory(record: CaseRecord): PastCaseNumber[] {
   if (extras.altCaseNumber) {
     history.push({
       number: extras.altCaseNumber,
+      generatedAt: caseNumberPoint(extras.altCaseNumber),
       generatedOn: extras.altCaseNumberOn,
     });
   }
@@ -74,6 +94,7 @@ export function caseNumberHistory(record: CaseRecord): PastCaseNumber[] {
   if (filingNumber && filingNumber !== record.caseNumber) {
     history.push({
       number: filingNumber,
+      generatedAt: caseNumberPoint(filingNumber),
       generatedOn: record.filedOn,
     });
   }

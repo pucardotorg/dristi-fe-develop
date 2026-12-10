@@ -33,6 +33,24 @@ in orientation docs until PUCAR confirms them.
   the draft stage? Another device starts from the first step, with no ticks and nothing
   dismissed.
 
+## Registration send-back correction screen (REF-02 / SCR-08)
+
+- **"Show full filing" toggle in mode="ALL".** When a case is returned at Registration the
+  entire filing is open for editing — there is no "flagged only" vs "full" distinction. The
+  current correction screen still shows the toggle, implying the advocate can switch to a
+  partial view that does not exist. Should the toggle be hidden when `mode = "ALL"`, or
+  does it serve a purpose here (e.g. reviewing what changed)?
+
+- **Right-side "Corrections" panel in mode="ALL".** The panel normally tracks per-flag
+  progress (N of M done). With no individual flags it shows "0 of 0 done / All 0
+  corrected." — accurate but misleading, since the backend (`E09012`) still requires at
+  least one field change before it accepts the resubmission. Options:
+  - Replace the queue with the judge's overall comment + the submit button only.
+  - Keep the queue but show the judge's comment above it and suppress the "All 0 corrected"
+    banner.
+  - Leave as-is (current state).
+    Needs a product / design decision before implementation.
+
 ## Scrutiny review (detail integration)
 
 - **No endpoint serves a document's content yet.** `GET /scrutiny/{case_id}/` names a

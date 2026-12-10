@@ -136,6 +136,12 @@ export type Corrections = {
   round: number | null;
   /** A registration send-back's single overall comment, when there are no field flags. */
   comment: string;
+  /**
+   * How the send-back was issued: `"MARKED"` = scrutiny flagged specific fields; `"ALL"` =
+   * registration send-back with no individual flags (the entire filing is open for editing);
+   * `null` when the backend did not specify.
+   */
+  mode: "MARKED" | "ALL" | null;
   /** Items the advocate fixes in the filing. */
   flags: CorrectionDefect[];
   /** Documents the advocate re-uploads. */

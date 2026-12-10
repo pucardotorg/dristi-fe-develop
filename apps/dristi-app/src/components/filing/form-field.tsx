@@ -106,7 +106,7 @@ export function FormField({
   const policy = useFieldPolicy();
   const error = ownError ?? (policy && name ? policy.issueAt(instance, name) : null) ?? undefined;
   const defect = correction && name ? correction.defectAt(correction.step, instance, name) : null;
-  const locked = !!correction && !defect;
+  const locked = !!correction && !defect && !correction.unlockAll;
 
   const marker = required || optional ? <RequiredMark optional={optional} /> : null;
 

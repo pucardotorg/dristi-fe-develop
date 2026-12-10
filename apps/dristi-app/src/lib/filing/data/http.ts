@@ -116,6 +116,7 @@ type CorrectionsBody = {
   open?: unknown;
   round?: unknown;
   comment?: unknown;
+  mode?: unknown;
   flags?: unknown;
   document_issues?: unknown;
 };
@@ -280,10 +281,12 @@ export function createCaseFilingApi(client: ApiClient = api) {
         const body = await client.get<CorrectionsBody>(
           `cases/${encodeURIComponent(caseId)}/corrections/`,
         );
+        const mode = body?.mode;
         return {
           open: body?.open === true,
           round: typeof body?.round === "number" ? body.round : null,
           comment: typeof body?.comment === "string" ? body.comment : "",
+          mode: mode === "MARKED" || mode === "ALL" ? mode : null,
           flags: toCorrectionList(body?.flags),
           documentIssues: toCorrectionList(body?.document_issues),
         };

@@ -42,6 +42,10 @@ type Loaded = {
   kase: Case;
   /** Maps each defect's number back to its backend flag, for routing commits. */
   byN: Map<number, CorrectionDefect>;
+  /** True when the registration send-back opens the entire filing for editing (mode="ALL"). */
+  openAll: boolean;
+  /** The judge's overall comment for a registration send-back, when present. */
+  comment: string;
 };
 type Status = "loading" | "ready" | "not-found" | "error" | "not-connected";
 
@@ -167,6 +171,8 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           task: buildTask(caseId, defects),
           kase: buildCase(caseId, draft),
           byN,
+          openAll: corrections.mode === "ALL",
+          comment: corrections.comment,
         });
         setStatus("ready");
       } catch (error) {
@@ -381,7 +387,13 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         </main>
       }
     >
-      <CorrectionScreen task={loaded.task} kase={loaded.kase} backend={backend} />
+      <CorrectionScreen
+        task={loaded.task}
+        kase={loaded.kase}
+        backend={backend}
+        openAll={loaded.openAll}
+        comment={loaded.comment}
+      />
     </FilingProvider>
   );
 }

@@ -1016,7 +1016,7 @@ const ACT_BADGE: Record<
   { variant: "secondary" | "success" | "warning"; label: string }
 > = {
   waiting: { variant: "secondary", label: CASE_REVIEW_STATUS },
-  "sent-back": { variant: "warning", label: "Sent back to scrutiny" },
+  "sent-back": { variant: "warning", label: "Sent back to complainant party for correction" },
   registered: { variant: "success", label: "Registered" },
 };
 

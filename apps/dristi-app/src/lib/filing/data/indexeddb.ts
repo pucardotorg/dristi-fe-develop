@@ -719,6 +719,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       open: task.status === "open",
       round: null,
       comment: "",
+      mode: "MARKED",
       flags: defects.filter((d) => d.target.kind === "field").map(toDefect),
       documentIssues: defects.filter((d) => d.target.kind === "doc").map(toDefect),
     };

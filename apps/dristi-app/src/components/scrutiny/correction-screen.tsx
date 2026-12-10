@@ -210,10 +210,16 @@ export function CorrectionScreen({
   task,
   kase,
   backend,
+  openAll,
+  comment,
 }: {
   task: Task;
   kase: Case;
   backend?: CorrectionBackend;
+  /** True for a registration send-back (mode="ALL"): all sections open, submit always enabled. */
+  openAll?: boolean;
+  /** The judge's overall comment for a registration send-back. */
+  comment?: string;
 }) {
   const tr = useTranslations();
   const courtText = useCourtText();
@@ -321,7 +327,7 @@ export function CorrectionScreen({
    * needle-in-haystack read; the toggle in the header brings the rest back, receded,
    * for the advocate who wants the surrounding context (owner, 2026-08-21).
    */
-  const [showAll, setShowAll] = React.useState(false);
+  const [showAll, setShowAll] = React.useState(() => openAll ?? false);
   const nonce = React.useRef(0);
 
   /** Has the advocate chosen to keep the filed value — now, or on the record? */
@@ -482,7 +488,8 @@ export function CorrectionScreen({
   /* ── Progress and the gate ───────────────────────────────────────── */
 
   const { resolved, total } = countResolved(defects, valueOf);
-  const complete = allResolved(defects, valueOf);
+  // A registration send-back (openAll) has no individual flags; submission is always allowed.
+  const complete = (openAll && defects.length === 0) || allResolved(defects, valueOf);
   const items: QueueDefect[] = defects.map((defect) => ({ defect, value: valueOf(defect) }));
   const countFor = React.useCallback(
     (id: StepId) => defects.filter((d) => d.target.step === id).length,
@@ -677,6 +684,7 @@ export function CorrectionScreen({
     setActiveDefect,
     instanceRequest,
     showAll: wholeStep,
+    unlockAll: openAll,
     registerReplace,
     replaceFor,
   };
@@ -1210,13 +1218,17 @@ export function CorrectionScreen({
                     /* Full filing: every field scrutiny did not flag steps back, so the
                      flagged ones are what the eye finds. One rule here rather than in each
                      section, because only some sections build their fields with
-                     `FormField` — the rest stayed at full strength (owner, 2026-10-13). */
-                    wholeStep && "[&_[data-slot=field]]:opacity-45!",
+                     `FormField` — the rest stayed at full strength (owner, 2026-10-13).
+                     In openAll mode (registration send-back) every field is editable —
+                     no receding; the full filing shows at full strength. */
+                    wholeStep && !openAll && "[&_[data-slot=field]]:opacity-45!",
                     // A field inside another field is already receded with it: no second step.
-                    wholeStep && "[&_[data-slot=field]_[data-slot=field]]:opacity-100!",
+                    wholeStep && !openAll && "[&_[data-slot=field]_[data-slot=field]]:opacity-100!",
                     // A flagged field, or a field holding one, stays at full strength.
-                    wholeStep && "[&_[data-defect]_[data-slot=field]]:opacity-100!",
-                    wholeStep && "[&_[data-slot=field]:has([data-defect])]:opacity-100!",
+                    wholeStep && !openAll && "[&_[data-defect]_[data-slot=field]]:opacity-100!",
+                    wholeStep &&
+                      !openAll &&
+                      "[&_[data-slot=field]:has([data-defect])]:opacity-100!",
                     /* Flagged-only mode: the fields hide themselves (`FormField` returns
                      null), and these rules retire what they leave behind — section cards
                      none of them are in, and group headings ("The parties") whose every
@@ -1238,10 +1250,18 @@ export function CorrectionScreen({
                       here is cheaper than a banner over an unchanged e-filing form. */}
                     <p className="flex items-start gap-2 text-caption text-muted-foreground">
                       <LockIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                      {wholeStep
-                        ? tr("correctionScreen_theFilingAsScrutinyReceivedIt")
-                        : tr("correctionScreen_theFlaggedPartsOfTheFiling")}
+                      {openAll
+                        ? tr("correctionScreen_theEntireFilingIsOpenForEditing")
+                        : wholeStep
+                          ? tr("correctionScreen_theFilingAsScrutinyReceivedIt")
+                          : tr("correctionScreen_theFlaggedPartsOfTheFiling")}
                     </p>
+                    {openAll && comment ? (
+                      <div className="rounded-lg border border-warning-muted bg-warning-muted px-4 py-3 text-body-compact text-warning-muted-foreground">
+                        <p className="font-medium">{tr("correctionScreen_judgesComment")}</p>
+                        <p className="mt-1">{comment}</p>
+                      </div>
+                    ) : null}
                     {/* With only the flagged fields shown, the groups whose fields are all
                       hidden are left empty, and each still took the form's gap — the
                       blank band above "Drawer's bank details" (owner, 2026-10-12). */}

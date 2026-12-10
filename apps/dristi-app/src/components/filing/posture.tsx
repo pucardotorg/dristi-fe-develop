@@ -50,6 +50,13 @@ export type CorrectionValue = {
    */
   showAll: boolean;
   /**
+   * Whether every field is unlocked for editing, regardless of whether it was flagged.
+   *
+   * True for a registration send-back (REF-02), where the judge opens the entire filing
+   * for the advocate to correct — no individual fields are marked.
+   */
+  unlockAll?: boolean;
+  /**
    * A document slot lending the panel its file picker.
    *
    * The flagged row is display-only and replacement happens in the panel's card (v3.2), but

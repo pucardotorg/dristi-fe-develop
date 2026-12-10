@@ -12,7 +12,9 @@ import { formatCaseDate, type CaseRecord } from "./types";
  * open question Q-3). What is here is a working guess taken from the legacy
  * product, kept in one place so it is one edit to correct.
  */
-export type ProcessType = "Notice" | "Summons" | "Warrant" | "Proclamation" | "Attachment";
+/** The process types of process.md §2 (SVC-05). */
+export type ProcessType =
+  "Notice" | "Summons" | "Warrant" | "Proclamation" | "Attachment" | "Custom process";
 
 export type ChannelType = "Registered post" | "Police" | "SMS" | "Email";
 

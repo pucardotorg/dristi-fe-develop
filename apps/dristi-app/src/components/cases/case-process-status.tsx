@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { CaseLink as Link } from "@/components/cases/case-reader";
-import { ChevronDownIcon, DownloadIcon, MailXIcon } from "lucide-react";
+import { ChevronDownIcon, DownloadIcon, ExternalLinkIcon, MailXIcon } from "lucide-react";
 
 import { RestingCard } from "@/components/cases/case-overview-card";
 import {
@@ -410,8 +410,17 @@ function ProcessDocumentLink({ channel }: { channel: ProcessChannel }) {
   const t = useTranslations();
   if (!channel.document) return null;
   return (
-    <a href={channel.document.href} target="_blank" rel="noreferrer" className={FACT_LINK}>
+    /* The new-tab icon and its spoken words, as the filing screens' Edit
+       formats link has them. */
+    <a
+      href={channel.document.href}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(FACT_LINK, "inline-flex items-center gap-1")}
+    >
       {t("caseProcessStatus_viewProcess")}
+      <ExternalLinkIcon aria-hidden className="size-3" />
+      <span className="sr-only">{t("caseProcessStatus_opensInANewTab")}</span>
     </a>
   );
 }

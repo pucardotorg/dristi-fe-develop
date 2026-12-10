@@ -2099,6 +2099,7 @@
   "caseProcessStatus_feePaidOn": "Fee paid on",
   "caseProcessStatus_linkedHearing": "Linked hearing",
   "caseProcessStatus_none": "None",
+  "caseProcessStatus_opensInANewTab": "(opens in a new tab)",
   "caseProcessStatus_noProcessIssuedYet": "No process issued yet",
   "caseProcessStatus_noticesSummonsAndWarrantsAppearHere": "Notices, summons and warrants appear here once the court issues them.",
   "caseProcessStatus_notPaidYet": "Not paid yet",

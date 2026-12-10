@@ -2099,6 +2099,7 @@
   "caseProcessStatus_feePaidOn": "शुल्क भुगतान की तिथि",
   "caseProcessStatus_linkedHearing": "संबद्ध सुनवाई",
   "caseProcessStatus_none": "कोई नहीं",
+  "caseProcessStatus_opensInANewTab": "(नए टैब में खुलता है)",
   "caseProcessStatus_noProcessIssuedYet": "अभी तक कोई आदेशिका जारी नहीं हुई",
   "caseProcessStatus_noticesSummonsAndWarrantsAppearHere": "न्यायालय द्वारा जारी किए जाने पर नोटिस, समन और वारंट यहाँ दिखते हैं।",
   "caseProcessStatus_notPaidYet": "अभी भुगतान नहीं हुआ",

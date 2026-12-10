@@ -477,13 +477,21 @@ function StatusMark({ channel }: { channel: ProcessChannel }) {
   );
 }
 
-/** The channel's fee date, or that it is still owed (SVC-09). */
+/**
+ * The date the fee was paid; "nothing while it is unpaid" (SVC-09). Nothing
+ * is the grey dash the Documents tab uses for an empty cell, so the cell
+ * reads as not yet rather than missing; a screen reader hears the words.
+ */
 function FeePaid({ on }: { on?: string }) {
   const t = useTranslations();
-  return on ? (
-    <span className="tabular-nums">{on}</span>
-  ) : (
-    <Muted>{t("caseProcessStatus_notPaidYet")}</Muted>
+  if (on) return <span className="tabular-nums">{on}</span>;
+  return (
+    <>
+      <Muted>
+        <span aria-hidden>—</span>
+      </Muted>
+      <span className="sr-only">{t("caseProcessStatus_notPaidYet")}</span>
+    </>
   );
 }
 

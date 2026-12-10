@@ -13,6 +13,7 @@ import { replaceFlaggedDocument, saveCorrectionField } from "@/lib/filing/correc
 import { getCaseFilingRepository } from "@/lib/filing/data";
 import { caseFilingErrorMessage, type PartyRole } from "@/lib/filing/data/cases-api";
 import type { CorrectionDefect } from "@/lib/filing/data/repository";
+import { jurisdictionDetails } from "@/lib/filing/details";
 import { correctionDraftId } from "@/lib/filing/correction-draft";
 import { ensureCorrectionDraft } from "@/lib/filing/ensure-correction-draft";
 import { getFileBlob } from "@/lib/filing/files";
@@ -203,6 +204,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         // compares against the first's body.
         const written = new Set<string>();
         let working = draft;
+        let evidenceDateSaved = false;
 
         // Edits first. A party is written whole, and that write answers *every* open flag on
         // the party as corrected — a kept one too, since an explained flag still counts as
@@ -223,6 +225,9 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
               });
             });
             committed.set(change.n, signature);
+            if (flag.ref.startsWith("CHQ") || flag.ref.startsWith("LDN")) {
+              evidenceDateSaved = true;
+            }
           } catch (error) {
             failed(error);
           }
@@ -262,6 +267,44 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           } catch (error) {
             committed.delete(change.n);
             failed(error);
+          }
+        }
+
+        // Evidence keeps: write the current draft value to the backend before explaining.
+        // Party keeps don't need this — the whole-party write above covers every field on
+        // that party. Evidence fields (LDN, CHQ) are written individually, so a previous
+        // edit in this session may have dirtied the backend's value; we must restore it.
+        // The draft already holds valueAtReturn for the kept field (correction-screen's keep
+        // action writes it via writeTarget), so reading `working` gives the correct value.
+        // We skip this if the flag was already committed at the same resolution signature,
+        // relying on the same gate as the keeps loop below.
+        for (const change of changes) {
+          const flag = byN.get(change.n);
+          const resolution = change.resolution;
+          if (!flag || resolution?.how !== "kept") continue;
+          const ref = parseFieldRef(flag.ref);
+          if (!ref) continue;
+          const prefix = ref.fieldId.split("-")[0];
+          if (prefix === "LIT" || prefix === "ACC" || prefix === "WIT") continue;
+          const signature = signatureOf(resolution);
+          if (committed.get(change.n) === signature) continue;
+          try {
+            await saveCorrectionField(repo, caseId, flag.ref, working);
+            evidenceDateSaved = true;
+          } catch (error) {
+            failed(error);
+          }
+        }
+
+        // Evidence dates changed → re-save jurisdiction so cause_of_action_date stays in sync (E07005).
+        if (evidenceDateSaved) {
+          const body = jurisdictionDetails(working);
+          if (body) {
+            try {
+              await repo.saveDetails(caseId, "jurisdiction_limitation", body);
+            } catch (error) {
+              failed(error);
+            }
           }
         }
 

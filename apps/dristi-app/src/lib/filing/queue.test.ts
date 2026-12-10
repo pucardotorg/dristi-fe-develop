@@ -98,10 +98,10 @@ describe("draftClock — the File by column", () => {
   it("derives the cause date from a served notice when none was typed", () => {
     const draft = createBlankDraft("d1");
     draft.jurisdiction.filingDate = "2026-08-30";
-    // Served 1 Aug → the drawer's 15 days end 16 Aug → due a month later, 16 Sep.
+    // Served 1 Aug → the drawer's 15 days end 16 Aug → cause of action 17 Aug → due 17 Sep.
     draft.notices[0].delivered = "yes";
     draft.notices[0].deliveryDate = "2026-08-01";
-    assert.equal(draftClock(draft).lead, "16/09/2026");
+    assert.equal(draftClock(draft).lead, "17/09/2026");
   });
 
   it("carries the last-saved date and the case type", () => {
@@ -112,10 +112,11 @@ describe("draftClock — the File by column", () => {
     assert.doesNotMatch(row.info.lead, /% complete/);
   });
 
-  it("sends a PSA draft to the placeholder, since it has no filing flow yet", () => {
-    const [row] = draftRows([{ ...draftAt(5), caseType: "pss25" }]);
+  it("continues a PSS Act draft at its own page, like any other draft", () => {
+    const [row] = draftRows([{ ...draftAt(5), caseType: "pss25", lastStep: "cheque" }]);
     assert.equal(row.caseType, "S25 of PSA");
-    assert.equal(row.action.href, "/filings/new/pss-act");
+    assert.equal(row.action.href, "/filings/d1");
+    assert.match(row.haystack, /s25 of psa/);
   });
 });
 

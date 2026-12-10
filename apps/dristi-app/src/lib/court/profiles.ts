@@ -22,6 +22,7 @@
  */
 
 import type { SigningRules } from "@/lib/filing/config";
+import type { CaseTypeCode } from "@/lib/filing/options";
 import type { FeeSchedule } from "./fees";
 import { GUJARAT_FEES, KERALA_FEES, PUNJAB_HARYANA_FEES } from "./fees";
 
@@ -140,6 +141,17 @@ export type CourtProfile = {
   registrationTypes: RegistrationType[];
   /** Order types and the companion text (`OrderTypeRules`). */
   orderTypes: OrderTypeRules;
+  /**
+   * The case types the state's courts hear (PSS PRD `PSS-04`): Section 25 PSS Act cases
+   * in Gujarat and Punjab & Haryana, not in Kerala.
+   */
+  caseTypes: readonly CaseTypeCode[];
+  /**
+   * Whether each uploaded document carries a "natively digital" mark, on the list of
+   * documents and in the complaint's list (e-filing PRD §14, `nativelyDigitalColumn`): on
+   * for Kerala only.
+   */
+  nativelyDigitalColumn: boolean;
 };
 
 export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
@@ -162,6 +174,8 @@ export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
       alternative: null,
       companion: { label: "A-Diary text", signing: "day", onAlternative: false },
     },
+    caseTypes: ["s138"],
+    nativelyDigitalColumn: true,
   },
   gujarat: {
     id: "gujarat",
@@ -189,6 +203,8 @@ export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
       alternative: "Roznama",
       companion: { label: "Roznama", signing: "each", onAlternative: false },
     },
+    caseTypes: ["s138", "pss25"],
+    nativelyDigitalColumn: false,
   },
   /*
    * One deployment under the Punjab and Haryana High Court (owner, 2026-10-12). It took
@@ -216,6 +232,8 @@ export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
       alternative: "Zimni",
       companion: { label: "Summary", signing: "none", onAlternative: true },
     },
+    caseTypes: ["s138", "pss25"],
+    nativelyDigitalColumn: false,
   },
 };
 

@@ -316,6 +316,28 @@ describe("the sandbox case", () => {
     result = await api.validateCase(caseId);
     assert.deepEqual(result, { isValid: true, errors: [] });
   });
+
+  it("never asks a PSS Act case for a cheque or a cheque return memo (#10)", async () => {
+    const api = sandbox();
+    const { caseId } = await api.startDraft("pss25");
+    await api.addParty(caseId, "complainants", complainantBodies(complainant())[0]);
+    const fields = (await api.validateCase(caseId)).errors.map((e) => e.field);
+    assert.ok(!fields.includes("evidence.cheque"));
+    assert.ok(!fields.includes("evidence.return_memo"));
+    assert.ok(fields.includes("evidence.legal_demand_notice"), "the notice is still asked for");
+  });
+
+  it("lists a PSS Act draft under its own case type (PSS-02)", async () => {
+    const api = sandbox();
+    const { caseId: pss } = await api.startDraft("pss25");
+    const { caseId: cheque } = await api.startDraft();
+    for (const id of [pss, cheque]) {
+      await api.addParty(id, "complainants", complainantBodies(complainant())[0]);
+    }
+    const rows = await api.listCases(["DRAFT_IN_PROGRESS"]);
+    assert.equal(rows.find((r) => r.id === pss)?.caseType, "pss25");
+    assert.equal(rows.find((r) => r.id === cheque)?.caseType, "s138");
+  });
 });
 
 describe("signing in the sandbox", () => {

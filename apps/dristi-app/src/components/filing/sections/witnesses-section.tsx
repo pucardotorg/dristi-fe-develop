@@ -196,7 +196,11 @@ export function WitnessesSection() {
               <Textarea
                 value={w.prove}
                 onChange={(e) => setField("prove", e.target.value)}
-                placeholder={t("witnessesSection_eGConfirmsTheChequeWas")}
+                placeholder={t(
+                  draft.caseType === "pss25"
+                    ? "witnessesSection_eGConfirmsTheMandateWas"
+                    : "witnessesSection_eGConfirmsTheChequeWas",
+                )}
               />
             </FormField>
           </FormCard>

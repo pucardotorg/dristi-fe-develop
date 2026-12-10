@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowLeftRightIcon, ChevronRightIcon, CreditCardIcon, FilePlusIcon } from "lucide-react";
 
+import { useCourt } from "@/components/court/court-provider";
 import { CASE_TYPE, PSS_CASE_TYPE } from "@/lib/filing/options";
 import { NEW_FILING, NEW_PSS_FILING } from "@/lib/filing/steps";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,10 +51,15 @@ function CaseTypeRow({
   );
 }
 
-/** The case types a filing can start from: cheque bounce, and the PSS Act, whose row opens a placeholder until its flow is built. */
+/**
+ * The case types a filing can start from: a bounced cheque (S-138) or a failed electronic
+ * debit (S-25, PSS Act). A court that does not offer PSS shows only the first.
+ */
 export function StartFilingCard() {
   const t = useTranslations();
   const titleId = React.useId();
+  /* PSS Act cases are offered in Gujarat and Punjab & Haryana, not in Kerala (PSS-04). */
+  const offersPss = useCourt().profile.caseTypes.includes(PSS_CASE_TYPE.code);
   return (
     <Card variant="raised" className="gap-0">
       <CardHeader className="flex flex-row items-start gap-3">
@@ -81,12 +87,14 @@ export function StartFilingCard() {
             title={CASE_TYPE.title}
             caption={t("startFilingCard_dishonouredChequesAbout40Minutes")}
           />
-          <CaseTypeRow
-            href={NEW_PSS_FILING}
-            icon={ArrowLeftRightIcon}
-            title={PSS_CASE_TYPE.title}
-            caption={t("startFilingCard_comingSoon")}
-          />
+          {offersPss ? (
+            <CaseTypeRow
+              href={NEW_PSS_FILING}
+              icon={ArrowLeftRightIcon}
+              title={PSS_CASE_TYPE.title}
+              caption={t("startFilingCard_dishonouredNachEcsOrUpi")}
+            />
+          ) : null}
         </ul>
       </CardContent>
     </Card>

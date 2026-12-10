@@ -18,7 +18,7 @@ import { jurisdictionDetails } from "@/lib/filing/details";
 import { toDisplayDate, toLongDate } from "@/lib/filing/format";
 import { useCourt } from "@/components/court/court-provider";
 import { policeStationsFor } from "@/lib/filing/options";
-import { limitationView, noticeServiceDate } from "@/lib/filing/selectors";
+import { futureServedNotice, limitationView, noticeServiceDate } from "@/lib/filing/selectors";
 import { neighbours } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { useContinue } from "@/lib/filing/use-continue";
@@ -37,11 +37,29 @@ import { RemoveButton } from "@/components/filing/repeat-lists";
 import { YesNoSegmented } from "@/components/filing/segmented";
 import { useTranslations } from "next-intl";
 
+/**
+ * The words that name the instrument in the other-complaints card. A PSS Act complaint is
+ * about a dishonoured electronic funds transfer, not a cheque (brief §6, JUR-6b).
+ */
+const S138_COPY = {
+  otherTitle: "jurisdictionSection_otherChequeDishonourComplaintsBetweenThe",
+  otherQuestion: "jurisdictionSection_isThereAnyOtherChequeDishonour",
+  otherAria: "jurisdictionSection_anyOtherChequeDishonourComplaintPending",
+} as const;
+
+const PSS_COPY = {
+  otherTitle: "jurisdictionSection_otherElectronicFundsTransferDishonour",
+  otherQuestion: "jurisdictionSection_isThereAnyOtherElectronicFunds",
+  otherAria: "jurisdictionSection_anyOtherElectronicFundsTransfer",
+} as const satisfies Record<keyof typeof S138_COPY, string>;
+
 export function JurisdictionSection() {
   const t = useTranslations();
   const stations = policeStationsFor(useCourt().court);
   const { draft, update, hrefFor } = useFiling();
   const j = draft.jurisdiction;
+  const pss = draft.caseType === "pss25";
+  const copy = pss ? PSS_COPY : S138_COPY;
   const { prev, next } = neighbours("jurisdiction");
   const { save, error, autosaveProps } = useDetailsSection(
     "jurisdiction_limitation",
@@ -61,6 +79,8 @@ export function JurisdictionSection() {
     });
 
   const limitation = limitationView(draft);
+  /** A notice "served" after today: the card points at it instead of counting from it. */
+  const futureServed = futureServedNotice(draft);
   /** Clears a typed cause date, so it follows the demand notice again. */
   const noticeDateButton = (
     <button
@@ -88,6 +108,65 @@ export function JurisdictionSection() {
   const continueHref = next ? hrefFor(next) : undefined;
   const { continuing, onContinue } = useContinue(save, continueHref);
 
+  /** The complainant's branch: on a PSS Act draft always, on a Section 138 one when deposited there. */
+  const payeeBank = (
+    <>
+      <IfscField
+        value={j.ifsc}
+        onChange={editIfsc}
+        onFetched={(hit) =>
+          update((d) => {
+            d.jurisdiction.ifsc = hit.ifsc;
+            d.jurisdiction.payeeBankName = hit.bank;
+            d.jurisdiction.payeeBankBranch = hit.branch;
+            d.jurisdiction.payeeFetched = true;
+          })
+        }
+        fetched={j.payeeFetched}
+        label={pss ? t("jurisdictionSection_ifscCodeOfThePayees") : undefined}
+        tip={
+          pss
+            ? t("jurisdictionSection_the11CharacterCodeOfTheCrediting")
+            : t("jurisdictionSection_the11CharacterCodeOfThe")
+        }
+        placeholder={t("jurisdictionSection_eGHdfc0000512")}
+      />
+      {/* Typed, not read-only: a code the registry doesn't know still has to be filed. */}
+      <FormRow>
+        <FormField label={t("jurisdictionSection_bankName")} name="payeeBankName" required>
+          <TextField
+            value={j.payeeBankName}
+            onChange={(v) => set("payeeBankName", v)}
+            placeholder={t("jurisdictionSection_complainantsBank")}
+          />
+        </FormField>
+        <FormField label={t("jurisdictionSection_bankBranch")} name="payeeBankBranch" required>
+          <TextField
+            value={j.payeeBankBranch}
+            onChange={(v) => set("payeeBankBranch", v)}
+            placeholder={t("jurisdictionSection_branchName")}
+          />
+        </FormField>
+      </FormRow>
+      <HalfWidth>
+        <FormField
+          label={t("jurisdictionSection_policeStationOfBankBranch")}
+          name="payeePolice"
+          required
+        >
+          <ComboField
+            value={j.payeePolice}
+            onChange={(v: string) => set("payeePolice", v)}
+            items={stations}
+            placeholder={t("jurisdictionSection_searchStations")}
+            emptyLabel={t("jurisdictionSection_noStationByThatName")}
+            ariaLabel={t("jurisdictionSection_policeStationOfBankBranch")}
+          />
+        </FormField>
+      </HalfWidth>
+    </>
+  );
+
   return (
     <>
       <FilingMain {...autosaveProps}>
@@ -96,115 +175,70 @@ export function JurisdictionSection() {
           description={t("jurisdictionSection_establishWhichCourtCanHearThe")}
         />
 
-        {/* Cheque presentation */}
-        <FormCard
-          title={t("jurisdictionSection_chequePresentation")}
-          description={t("jurisdictionSection_whereTheChequeWasPresentedDecides")}
-        >
-          <FormField
-            asGroup
-            name="deposited"
-            label={t("jurisdictionSection_didThePayeeComplainantDepositThe")}
-            tip={t("jurisdictionSection_ifThePayeeDepositedItJurisdiction")}
+        {pss ? (
+          /* The complainant's branch always decides; nothing to ask about deposit. */
+          <FormCard
+            title={t("jurisdictionSection_complainantsBank")}
+            description={t("jurisdictionSection_theComplainantsBranchWhereTheTransfer")}
           >
-            <YesNoSegmented
-              value={j.deposited}
-              onValueChange={(v) => set("deposited", v)}
-              ariaLabel={t("jurisdictionSection_didThePayeeDepositTheCheque")}
-            />
-          </FormField>
-
-          <SectionNotice variant="info">
-            {t("jurisdictionSection_jurisdictionFollowsTheBranchWhereThe")}
-          </SectionNotice>
-
-          {j.deposited === "yes" ? (
-            <>
-              <FormSubhead>{t("jurisdictionSection_payeeComplainantBankDetails")}</FormSubhead>
-              <IfscField
-                value={j.ifsc}
-                onChange={editIfsc}
-                onFetched={(hit) =>
-                  update((d) => {
-                    d.jurisdiction.ifsc = hit.ifsc;
-                    d.jurisdiction.payeeBankName = hit.bank;
-                    d.jurisdiction.payeeBankBranch = hit.branch;
-                    d.jurisdiction.payeeFetched = true;
-                  })
-                }
-                fetched={j.payeeFetched}
-                tip={t("jurisdictionSection_the11CharacterCodeOfThe")}
-                placeholder={t("jurisdictionSection_eGHdfc0000512")}
+            {payeeBank}
+          </FormCard>
+        ) : (
+          /* Cheque presentation */
+          <FormCard
+            title={t("jurisdictionSection_chequePresentation")}
+            description={t("jurisdictionSection_whereTheChequeWasPresentedDecides")}
+          >
+            <FormField
+              asGroup
+              name="deposited"
+              label={t("jurisdictionSection_didThePayeeComplainantDepositThe")}
+              tip={t("jurisdictionSection_ifThePayeeDepositedItJurisdiction")}
+            >
+              <YesNoSegmented
+                value={j.deposited}
+                onValueChange={(v) => set("deposited", v)}
+                ariaLabel={t("jurisdictionSection_didThePayeeDepositTheCheque")}
               />
-              {/* Typed, not read-only: a code the registry doesn't know still has to be filed. */}
-              <FormRow>
-                <FormField label={t("jurisdictionSection_bankName")} name="payeeBankName" required>
-                  <TextField
-                    value={j.payeeBankName}
-                    onChange={(v) => set("payeeBankName", v)}
-                    placeholder={t("jurisdictionSection_complainantsBank")}
-                  />
-                </FormField>
-                <FormField
-                  label={t("jurisdictionSection_bankBranch")}
-                  name="payeeBankBranch"
-                  required
-                >
-                  <TextField
-                    value={j.payeeBankBranch}
-                    onChange={(v) => set("payeeBankBranch", v)}
-                    placeholder={t("jurisdictionSection_branchName")}
-                  />
-                </FormField>
-              </FormRow>
+            </FormField>
+
+            <SectionNotice variant="info">
+              {t("jurisdictionSection_jurisdictionFollowsTheBranchWhereThe")}
+            </SectionNotice>
+
+            {j.deposited === "yes" ? (
+              <>
+                <FormSubhead>{t("jurisdictionSection_payeeComplainantBankDetails")}</FormSubhead>
+                {payeeBank}
+              </>
+            ) : (
               <HalfWidth>
                 <FormField
-                  label={t("jurisdictionSection_policeStationOfBankBranch")}
-                  name="payeePolice"
+                  label={t("jurisdictionSection_policeStationOfDrawerAccusedBank")}
+                  name="drawerPolice"
                   required
                 >
                   <ComboField
-                    value={j.payeePolice}
-                    onChange={(v: string) => set("payeePolice", v)}
+                    value={j.drawerPolice}
+                    onChange={(v: string) => set("drawerPolice", v)}
                     items={stations}
                     placeholder={t("jurisdictionSection_searchStations")}
                     emptyLabel={t("jurisdictionSection_noStationByThatName")}
-                    ariaLabel={t("jurisdictionSection_policeStationOfBankBranch")}
+                    ariaLabel={t("jurisdictionSection_policeStationOfDrawerAccusedBank")}
                   />
                 </FormField>
               </HalfWidth>
-            </>
-          ) : (
-            <HalfWidth>
-              <FormField
-                label={t("jurisdictionSection_policeStationOfDrawerAccusedBank")}
-                name="drawerPolice"
-                required
-              >
-                <ComboField
-                  value={j.drawerPolice}
-                  onChange={(v: string) => set("drawerPolice", v)}
-                  items={stations}
-                  placeholder={t("jurisdictionSection_searchStations")}
-                  emptyLabel={t("jurisdictionSection_noStationByThatName")}
-                  ariaLabel={t("jurisdictionSection_policeStationOfDrawerAccusedBank")}
-                />
-              </FormField>
-            </HalfWidth>
-          )}
-        </FormCard>
+            )}
+          </FormCard>
+        )}
 
         {/* Other complaints between the same parties */}
-        <FormCard title={t("jurisdictionSection_otherChequeDishonourComplaintsBetweenThe")}>
-          <FormField
-            asGroup
-            name="otherPending"
-            label={t("jurisdictionSection_isThereAnyOtherChequeDishonour")}
-          >
+        <FormCard title={t(copy.otherTitle)}>
+          <FormField asGroup name="otherPending" label={t(copy.otherQuestion)}>
             <YesNoSegmented
               value={j.otherPending}
               onValueChange={(v) => set("otherPending", v)}
-              ariaLabel={t("jurisdictionSection_anyOtherChequeDishonourComplaintPending")}
+              ariaLabel={t(copy.otherAria)}
             />
           </FormField>
 
@@ -296,7 +330,7 @@ export function JurisdictionSection() {
               }
               help={
                 limitation.causeDerived ? (
-                  t("jurisdictionSection_15DaysAfterTheDemandNotice", {
+                  t("jurisdictionSection_dayAfterThe15DaysToPay", {
                     toLongDate: toLongDate(serviceDate),
                   })
                 ) : limitation.derivedCause &&
@@ -331,8 +365,26 @@ export function JurisdictionSection() {
             </FormField>
           </FormRow>
 
+          {/* A service date after today is the demand notice's mistake, so say where to fix it. */}
+          {futureServed ? (
+            <SectionNotice variant="warning">
+              {t.rich("jurisdictionSection_demandNoticeValueIsRecordedAs", {
+                value: String(futureServed.index + 1),
+                date: toLongDate(futureServed.served),
+                link: (chunks) => (
+                  <Link
+                    href={hrefFor("demand-notice")}
+                    className="font-medium text-current underline underline-offset-2"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </SectionNotice>
+          ) : null}
+
           {/* Nothing to derive from yet — said once, where the empty field is. */}
-          {limitation.causeDate ? null : (
+          {limitation.causeDate || futureServed ? null : (
             <SectionNotice variant="neutral">
               {t.rich("jurisdictionSection_theCauseOfActionIsWorked", {
                 link: (chunks) => (

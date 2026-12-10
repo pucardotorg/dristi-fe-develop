@@ -31,8 +31,8 @@ import {
   signatories,
   signingComplete,
 } from "./selectors";
-import { CASE_TYPE, PSS_CASE_TYPE } from "./options";
-import { draftBase, NEW_PSS_FILING, stepHref } from "./steps";
+import { CASE_TYPE, caseTypeNames } from "./options";
+import { draftBase, stepHref } from "./steps";
 import type { CaseSummary, FilingDraft, Signatory, UserProfile } from "./types";
 import { caseSearchKey } from "@/lib/court/localize";
 
@@ -270,7 +270,7 @@ function enteredSigning(draft: FilingDraft): boolean {
 
 /** "S138 of NIA" / "S25 of PSA" — the Case type column, on every tab. */
 function caseTypeLabel(draft: FilingDraft): string {
-  return draft.caseType === PSS_CASE_TYPE.code ? PSS_CASE_TYPE.label : CASE_TYPE.label;
+  return caseTypeNames(draft.caseType).label;
 }
 
 export function draftRows(drafts: FilingDraft[]): QueueRow[] {
@@ -281,26 +281,25 @@ export function draftRows(drafts: FilingDraft[]): QueueRow[] {
       .map((draft) => {
         const parties = draftTitle(draft);
         const { dueOn, ...info } = draftClock(draft);
-        // A PSA draft has no filing flow yet, so it opens the placeholder page.
-        const pss = draft.caseType === PSS_CASE_TYPE.code;
+        const caseType = caseTypeLabel(draft);
         return {
           id: draft.id,
           parties,
           court: "",
           info,
-          caseType: caseTypeLabel(draft),
+          caseType,
           progress: { savedOn: toDisplayDate(draft.updatedAt.slice(0, 10)) },
           action: {
             label: "Continue filing",
             // `/filings/<id>` resumes at the step this browser's progress names.
-            href: pss ? NEW_PSS_FILING : draftBase(draft.id),
+            href: draftBase(draft.id),
           },
           // A draft past its window keeps its real date rather than being pushed to the end:
           // it is the most pressing row on the tab, not a finished one.
           urgencyAt: dueOn || NO_URGENCY,
           recencyAt: draft.updatedAt.slice(0, 10),
           discardable: true,
-          haystack: `${parties} ${pss ? PSS_CASE_TYPE.label : CASE_TYPE.label}`.toLowerCase(),
+          haystack: `${parties} ${caseType}`.toLowerCase(),
         };
       })
   );
@@ -316,19 +315,19 @@ export function caseDraftRows(cases: CaseSummary[], today: string): QueueRow[] {
   return cases.map((c) => {
     const parties = caseTitle(c);
     const { dueOn, ...info } = causeClock(c.causeOfActionDate, today);
-    const pss = c.caseType === PSS_CASE_TYPE.code;
+    const caseType = caseTypeNames(c.caseType).label;
     return {
       id: c.id,
       parties,
       court: "",
       info,
-      caseType: pss ? PSS_CASE_TYPE.label : CASE_TYPE.label,
+      caseType,
       progress: { savedOn: toDisplayDate(c.updatedAt.slice(0, 10)) },
-      action: { label: "Continue filing", href: pss ? NEW_PSS_FILING : draftBase(c.id) },
+      action: { label: "Continue filing", href: draftBase(c.id) },
       urgencyAt: dueOn || NO_URGENCY,
       recencyAt: c.updatedAt.slice(0, 10),
       discardable: false,
-      haystack: `${parties} ${pss ? PSS_CASE_TYPE.label : CASE_TYPE.label}`.toLowerCase(),
+      haystack: `${parties} ${caseType}`.toLowerCase(),
     };
   });
 }

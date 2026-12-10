@@ -7,6 +7,7 @@ import {
   chequePresentIssue,
   chequePresentedLate,
   chequeValidUntil,
+  futureServedNotice,
   isDelayed,
   limitationDeadline,
   limitationView,
@@ -35,11 +36,29 @@ function dated(): FilingDraft {
 }
 
 describe("the limitation chain — return, notice, service, cause of action, filing", () => {
-  it("takes the cause of action as 15 days after service", () => {
+  it("matches the PRD's worked example: served 25 Oct, cause of action 10 Nov (JUR-9)", () => {
+    const d = dated();
+    d.notices[0].deliveryDate = "2026-10-25";
+    d.jurisdiction.filingDate = "2026-11-20";
+    assert.equal(limitationView(d).causeDate, "2026-11-10");
+  });
+
+  it("counts a returned notice from its date of return, the same way", () => {
+    const d = dated();
+    d.notices[0].delivered = "no";
+    d.notices[0].returnDate = "2026-10-20";
+    d.jurisdiction.filingDate = "2026-12-08";
+    const lim = limitationView(d);
+    // 20 Oct + 16 = 5 Nov → due 5 Dec → filed 8 Dec is 3 days late, not 4.
+    assert.equal(lim.causeDate, "2026-11-05");
+    assert.equal(lim.overBy, 3);
+  });
+
+  it("takes the cause of action as the day after the 15 days to pay (JUR-9: service + 16)", () => {
     const lim = limitationView(dated());
-    assert.equal(lim.causeDate, "2026-08-29");
+    assert.equal(lim.causeDate, "2026-08-30");
     assert.equal(lim.causeDerived, true);
-    assert.equal(lim.elapsed, 12);
+    assert.equal(lim.elapsed, 11);
     assert.equal(lim.withinLimit, true);
   });
 
@@ -89,10 +108,10 @@ describe("the limitation chain — return, notice, service, cause of action, fil
   it("asks for condonation past one calendar month, and the fee follows the derived dates", () => {
     const d = dated();
     d.jurisdiction.deposited = "no";
-    // Cause of action 29 Aug → due 29 Sep.
+    // Cause of action 30 Aug → due 30 Sep.
     d.jurisdiction.filingDate = "2026-10-09";
     const lim = limitationView(d);
-    assert.equal(lim.overBy, 10);
+    assert.equal(lim.overBy, 9);
     assert.equal(isDelayed(d), true);
     assert.equal(sectionComplete(d, "jurisdiction"), false);
     d.jurisdiction.condonationReason = "The complainant was abroad.";
@@ -103,6 +122,23 @@ describe("the limitation chain — return, notice, service, cause of action, fil
     const d = dated();
     d.jurisdiction.deposited = "no";
     assert.equal(sectionComplete(d, "jurisdiction"), true);
+  });
+
+  it("never counts from a notice served after the filing date, and names it", () => {
+    const d = dated();
+    d.notices[0].deliveryDate = "2026-09-15";
+    const lim = limitationView(d);
+    assert.equal(lim.causeDate, "");
+    assert.equal(lim.filingIssue, undefined);
+    assert.deepEqual(futureServedNotice(d), { index: 0, served: "2026-09-15" });
+    assert.equal(sectionComplete(d, "jurisdiction"), false);
+  });
+
+  it("counts from an earlier notice when a later one is dated after filing", () => {
+    const d = dated();
+    d.notices.push({ ...d.notices[0], id: "n2", deliveryDate: "2026-09-15" });
+    assert.equal(limitationView(d).causeDate, "2026-08-30");
+    assert.deepEqual(futureServedNotice(d), { index: 1, served: "2026-09-15" });
   });
 });
 

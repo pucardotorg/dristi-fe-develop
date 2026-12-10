@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowLeftIcon, FileQuestionIcon } from "lucide-react";
 
-import { draftTitle } from "@/lib/filing/selectors";
+import { draftBreadcrumbLabel } from "@/lib/filing/selectors";
 import { FILINGS_HOME } from "@/lib/filing/steps";
 import { FilingProvider, useFiling } from "@/lib/filing/store";
 import { CaseCatchUp } from "@/components/filing/case-catch-up";
@@ -23,7 +23,7 @@ import { useTranslations } from "next-intl";
 /** Names the loaded draft for the top bar's breadcrumb. */
 function DraftTitle() {
   const { draft } = useFiling();
-  return <DraftBreadcrumbLabel label={draftTitle(draft)} />;
+  return <DraftBreadcrumbLabel label={draftBreadcrumbLabel(draft)} caseType={draft.caseType} />;
 }
 
 /** "Opening your draft…", while the draft or its case is read. */

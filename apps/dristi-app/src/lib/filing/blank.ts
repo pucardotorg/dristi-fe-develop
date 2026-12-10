@@ -13,8 +13,10 @@ import {
   DELIVERY_CHANNEL,
   FINAL_RELIEF_TEMPLATE,
   INTERIM_RELIEF_TEMPLATE,
+  PSS_FINAL_RELIEF_TEMPLATE,
+  PSS_INTERIM_RELIEF_TEMPLATE,
 } from "./options";
-import { documentGroupForParty, intakeSlots, resolveIntakeSlot } from "./selectors";
+import { documentGroupForParty, intakeSlots, isDelayed, resolveIntakeSlot } from "./selectors";
 import { WALK_ORDER } from "./steps";
 import type {
   Accused,
@@ -28,12 +30,15 @@ import type {
   Contact,
   DemandNotice,
   DocumentGroup,
+  DocumentTip,
+  FailedDebit,
   FilingDraft,
   Intake,
   IntakeDocType,
   IntakeGroup,
   IntakeSlot,
   Jurisdiction,
+  Mandate,
   SignInstrument,
   UserProfile,
   Representative,
@@ -113,9 +118,23 @@ export function blankComplainant(): Complainant {
 }
 
 /** A litigant filing is the first complainant, so it starts with their account's name and contact. */
-function firstComplainant(profile?: UserProfile | null): Complainant {
+/**
+ * A complainant added to a draft: a PSS Act case starts each one as an institution, a
+ * Section 138 case as an individual (`LIT-2`).
+ */
+export function newComplainant(caseType?: FilingDraft["caseType"]): Complainant {
   const c = blankComplainant();
-  if (profile?.role !== "LITIGANT") return c;
+  if (caseType === "pss25") c.type = "institution";
+  return c;
+}
+
+function firstComplainant(
+  profile?: UserProfile | null,
+  caseType?: FilingDraft["caseType"],
+): Complainant {
+  // A litigant filing for themselves is still an individual Complainant 1 (`FIL-04`).
+  if (profile?.role !== "LITIGANT") return newComplainant(caseType);
+  const c = blankComplainant();
   c.name = profile.name;
   c.mobile = profile.mobile;
   c.email = profile.email;
@@ -159,6 +178,30 @@ export const blankCheque = (): ChequeDetails => ({
   returnDate: "",
   returnReason: "",
   ifscFetched: false,
+});
+
+export const blankMandate = (): Mandate => ({
+  type: "",
+  umrn: "",
+  date: "",
+  loanNumber: "",
+  ifsc: "",
+  bankName: "",
+  bankBranch: "",
+  ifscFetched: false,
+  accountNumber: "",
+  filed: "",
+  notFiledReason: "",
+});
+
+export const blankDebit = (): FailedDebit => ({
+  id: uid("dbt"),
+  amount: "",
+  presentDate: "",
+  dishonourDate: "",
+  informedDate: "",
+  returnReason: "",
+  transactionNumber: "",
 });
 
 export const blankNotice = (): DemandNotice => ({
@@ -271,6 +314,34 @@ export function intakeNoticeGroup(n: number): IntakeGroup {
   };
 }
 
+/** A draft's case type; drafts saved before there were two read as Section 138. */
+type CaseType = FilingDraft["caseType"];
+
+/**
+ * PSS Act: the one document every failed debit needs, its return memo (`DCM-P2`). Debits
+ * use the cheques' upload groups: group `i` holds failed debit `i`'s memo.
+ */
+export function intakeDebitGroup(n: number): IntakeGroup {
+  return {
+    n,
+    slots: [
+      {
+        key: `c${n}m`,
+        docType: "return-memo",
+        label: "Return memo",
+        desc: "The bank's or payment aggregator's memo with the return reason.",
+        required: true,
+        file: null,
+      },
+    ],
+  };
+}
+
+/** The upload group for the case's first card: a cheque, or on a PSS Act draft a failed debit. */
+export function intakeInstrumentGroup(n: number, caseType?: CaseType): IntakeGroup {
+  return caseType === "pss25" ? intakeDebitGroup(n) : intakeChequeGroup(n);
+}
+
 /**
  * Keep the cheques, notices and complainants the form holds and the upload groups that
  * hold their documents the same in number — every upload-step party is a complainant.
@@ -300,12 +371,23 @@ export function syncIntakeCounts(draft: FilingDraft): void {
     }
     while (records.length < groups.length) records.push(blank());
   };
-  grow(draft.intake.cheques, draft.cheques, intakeChequeGroup, blankCheque);
+  // A PSS Act draft's first cards are its failed debits, not its (unused) cheques.
+  if (draft.caseType === "pss25")
+    grow(draft.intake.cheques, draft.debits, intakeDebitGroup, blankDebit);
+  else grow(draft.intake.cheques, draft.cheques, intakeChequeGroup, blankCheque);
   grow(draft.intake.notices, draft.notices, intakeNoticeGroup, blankNotice);
-  grow(draft.intake.parties, draft.complainants, intakePartyGroup, blankComplainant);
+  grow(
+    draft.intake.parties,
+    draft.complainants,
+    (n) => intakePartyGroup(n, draft.caseType),
+    () => newComplainant(draft.caseType),
+  );
 }
 
-/** A form record with an upload group of its own: group `i` holds record `i`'s documents. */
+/**
+ * A form record with an upload group of its own: group `i` holds record `i`'s documents.
+ * On a PSS Act draft, "cheque" is a failed debit, as the step it lives on is.
+ */
 export type CaseRecordKind = "cheque" | "notice" | "party";
 
 function groupsOf(draft: Pick<FilingDraft, "intake">, kind: CaseRecordKind): IntakeGroup[] {
@@ -313,12 +395,12 @@ function groupsOf(draft: Pick<FilingDraft, "intake">, kind: CaseRecordKind): Int
   return kind === "notice" ? draft.intake.notices : draft.intake.parties;
 }
 
-/** The form's records of a kind: its cheques, notices or complainants. */
+/** The form's records of a kind: its cheques (failed debits on a PSS Act draft), notices or complainants. */
 export function caseRecords(
-  draft: Pick<FilingDraft, "cheques" | "notices" | "complainants">,
+  draft: Pick<FilingDraft, "caseType" | "cheques" | "debits" | "notices" | "complainants">,
   kind: CaseRecordKind,
 ): unknown[] {
-  if (kind === "cheque") return draft.cheques;
+  if (kind === "cheque") return draft.caseType === "pss25" ? draft.debits : draft.cheques;
   return kind === "notice" ? draft.notices : draft.complainants;
 }
 
@@ -389,7 +471,7 @@ export function uniqueSlotKeys(slots: IntakeSlot[], taken: Set<string>): IntakeS
   });
 }
 
-export function intakePartyGroup(n: number): IntakeGroup {
+export function intakePartyGroup(n: number, caseType?: CaseType): IntakeGroup {
   return {
     n,
     slots: [
@@ -410,6 +492,7 @@ export function intakePartyGroup(n: number): IntakeGroup {
         file: null,
       },
       poaHolderIdSlot(n),
+      ...(caseType === "pss25" ? [representativeAuthoritySlot(n)] : []),
       {
         key: `p${n}vak`,
         docType: "vakalatnama",
@@ -429,6 +512,22 @@ function poaHolderIdSlot(n: number): IntakeSlot {
     docType: "poa-holder-id-proof",
     label: "Identity proof (PoA holder)",
     desc: "If the complaint is filed through a PoA holder: their PAN, Aadhaar, Passport, Driving licence, Voter ID, Ration card or Bank passbook.",
+    required: false,
+    file: null,
+  };
+}
+
+/**
+ * PSS Act: what lets a person file for an institution complainant (`DCM-P3`). The upload
+ * step comes before the complainant's type is known, so the slot is optional there; the
+ * list of documents asks for it, required, for an institution only.
+ */
+function representativeAuthoritySlot(n: number): IntakeSlot {
+  return {
+    key: `p${n}ra`,
+    docType: "representative-authority",
+    label: "Authority of the representative",
+    desc: "For an institution complainant: a board resolution, power of attorney or letter of authority.",
     required: false,
     file: null,
   };
@@ -463,16 +562,137 @@ export function intakeOtherPartyDoc(partyN: number, index: number): IntakeSlot {
 }
 
 export function intakeSupporting(): IntakeSlot[] {
+  return [debtProofSlot("sl"), delayProofSlot()];
+}
+
+/** Proof of the debt or liability (`DCM-7`): optional, and listed on every filing. */
+function debtProofSlot(key: string): IntakeSlot {
+  return {
+    key,
+    docType: "supporting",
+    label: "Proof of debt / liability",
+    desc: "A loan agreement, invoice, ledger or anything else that records the debt.",
+    required: false,
+    file: null,
+  };
+}
+
+/**
+ * Proof of the reasons for delay (`DCM-8`): optional, and listed only when the complaint is
+ * filed late. The upload step shows it only then too (`intakeSlotShown`).
+ */
+function delayProofSlot(): IntakeSlot {
+  return {
+    key: "sdl",
+    docType: "delay-proof",
+    label: "Proof of reasons for delay",
+    desc: "Papers that support the reason the complaint is late.",
+    required: false,
+    file: null,
+  };
+}
+
+/** Whether the upload step shows a supporting slot: the delay proof only on a late filing. */
+export function intakeSlotShown(draft: FilingDraft, slot: IntakeSlot): boolean {
+  return slot.docType !== "delay-proof" || !!slot.file || isDelayed(draft);
+}
+
+/**
+ * PSS Act: the mandate and the loan papers, asked once for the case (`DCM-P1`, `DCM-P4`,
+ * `DCM-P5`). They take the place of the cheque case's single supporting slot.
+ */
+export function intakePssSupporting(): IntakeSlot[] {
   return [
     {
-      key: "sl",
-      docType: "supporting",
-      label: "Loan agreement / invoice / ledger",
-      desc: "Anything that records the debt, if available.",
+      key: "pm",
+      docType: "debit-mandate",
+      label: "Debit mandate",
+      desc: "The NACH or ECS form, e-mandate report or standing instruction.",
+      required: true,
+      file: null,
+    },
+    {
+      key: "pls",
+      docType: "loan-statement",
+      label: "Loan account statement",
+      desc: "Shows the debt and the missed instalments.",
       required: false,
       file: null,
     },
+    {
+      key: "pla",
+      docType: "loan-agreement",
+      label: "Loan agreement or sanction letter",
+      desc: "Shows the accused agreed to the loan and its repayments.",
+      required: false,
+      file: null,
+    },
+    debtProofSlot("pdl"),
+    delayProofSlot(),
   ];
+}
+
+/**
+ * Give a draft started before the list of documents had them the proof of debt and the
+ * proof of reasons for delay (`DCM-7`, `DCM-8`). True when anything changed.
+ */
+function addDebtAndDelaySlots(draft: FilingDraft): boolean {
+  const supporting = draft.intake.supporting;
+  const taken = new Set(intakeSlots(draft.intake).map((s) => s.key));
+  const missing = [
+    ...(supporting.some((s) => s.docType === "supporting") ? [] : [debtProofSlot("pdl")]),
+    ...(supporting.some((s) => s.docType === "delay-proof") ? [] : [delayProofSlot()]),
+  ];
+  if (missing.length === 0) return false;
+  supporting.push(...uniqueSlotKeys(missing, taken));
+  return true;
+}
+
+/** The case's supporting slots for its case type. */
+export function intakeSupportingFor(caseType?: CaseType): IntakeSlot[] {
+  return caseType === "pss25" ? intakePssSupporting() : intakeSupporting();
+}
+
+/**
+ * Give a PSS Act draft started before its documents were built the upload slots the
+ * Section 138 draft had in their place: a failed debit's group holds only its return memo,
+ * the supporting card holds the mandate and loan papers, and each party can add the
+ * representative's authority. A slot already holding a file is kept, so nothing saved is
+ * lost. True when anything changed.
+ */
+function migratePssIntake(draft: FilingDraft): boolean {
+  if (draft.caseType !== "pss25") return false;
+  const taken = new Set(intakeSlots(draft.intake).map((s) => s.key));
+  let changed = false;
+  const [memo] = intakeDebitGroup(1).slots;
+  for (const group of draft.intake.cheques) {
+    const slots = group.slots
+      .filter((s) => s.docType !== "cheque-front" || !!s.file || !!s.caseDocumentId)
+      .map((s) =>
+        s.docType === "return-memo" && s.label !== memo.label
+          ? { ...s, label: memo.label, desc: memo.desc }
+          : s,
+      );
+    if (slots.length !== group.slots.length || slots.some((s, i) => s !== group.slots[i])) {
+      group.slots = slots;
+      changed = true;
+    }
+  }
+  if (!draft.intake.supporting.some((s) => s.docType === "debit-mandate")) {
+    draft.intake.supporting = [
+      ...uniqueSlotKeys(intakePssSupporting(), taken),
+      ...draft.intake.supporting.filter((s) => !!s.file || !!s.caseDocumentId),
+    ];
+    changed = true;
+  }
+  for (const group of draft.intake.parties) {
+    if (group.slots.some((s) => s.docType === "representative-authority")) continue;
+    const [slot] = uniqueSlotKeys([representativeAuthoritySlot(group.n)], taken);
+    const vakalatnama = group.slots.findIndex((s) => s.docType === "vakalatnama");
+    group.slots.splice(vakalatnama === -1 ? group.slots.length : vakalatnama, 0, slot);
+    changed = true;
+  }
+  return changed;
 }
 
 /* ───────────────────────────── List of documents ───────────────────── */
@@ -481,6 +701,7 @@ type DocSpec = {
   name: string;
   required: boolean;
   intakeKey?: string;
+  tip?: DocumentTip;
 };
 
 function docRow(
@@ -507,6 +728,7 @@ function docRow(
     digital: existing?.digital ?? false,
     intakeKey: spec.intakeKey,
     custom: false,
+    ...(spec.tip ? { tip: spec.tip } : {}),
   };
 }
 
@@ -526,6 +748,39 @@ export function poaHolderIdListed(c: Complainant, party: IntakeGroup | undefined
 function poaHolderIdSpec(c: Complainant, party: IntakeGroup | undefined): DocSpec {
   const key = party?.slots.find((s) => s.docType === "poa-holder-id-proof")?.key;
   return { name: POA_HOLDER_ID_NAME, required: c.poa === "yes", intakeKey: key };
+}
+
+/**
+ * PSS Act: the debit mandate is listed, and required, once the filer says it is filed
+ * with the complaint (`MND-9`, `DCM-P1`). As with the PoA holder's proof, a file already
+ * uploaded keeps its row after the answer changes.
+ */
+export function mandateListed(draft: Pick<FilingDraft, "mandate" | "intake">): boolean {
+  const slot = draft.intake.supporting.find((s) => s.docType === "debit-mandate");
+  return !!slot && (draft.mandate.filed === "yes" || !!slot.file);
+}
+
+function mandateSpec(draft: Pick<FilingDraft, "mandate">, key: string | undefined): DocSpec {
+  return { name: "Debit mandate", required: draft.mandate.filed === "yes", intakeKey: key };
+}
+
+/**
+ * PSS Act: the representative's authority is listed, and required, for an institution
+ * complainant (`DCM-P3`). A file already uploaded keeps its row.
+ */
+export function authorityListed(c: Complainant, party: IntakeGroup | undefined): boolean {
+  const slot = party?.slots.find((s) => s.docType === "representative-authority");
+  return !!slot && (c.type === "institution" || !!slot.file);
+}
+
+function authoritySpec(c: Complainant, party: IntakeGroup | undefined): DocSpec {
+  const key = party?.slots.find((s) => s.docType === "representative-authority")?.key;
+  return {
+    name: "Authority of the representative",
+    required: c.type === "institution",
+    intakeKey: key,
+    tip: "representative-authority",
+  };
 }
 
 /**
@@ -554,19 +809,56 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
 
   const groups: DocumentGroup[] = [];
 
-  // Case details — per cheque, then per demand notice (`DCM-1`…`DCM-6`).
+  const pss = draft.caseType === "pss25";
+  const supportingKey = (docType: IntakeDocType) =>
+    draft.intake.supporting.find((s) => s.docType === docType)?.key;
+
+  // Case details — per cheque, then per demand notice (`DCM-1`…`DCM-6`). A PSS Act draft
+  // lists the mandate and one return memo per failed debit instead, and its loan papers
+  // after the notices (`DCM-P1`, `DCM-P2`, `DCM-P4`, `DCM-P5`).
   const manyCheques = draft.intake.cheques.length > 1;
   const manyNotices = draft.intake.notices.length > 1;
+  const instrumentSpecs: DocSpec[] = pss
+    ? [
+        ...(mandateListed(draft) ? [mandateSpec(draft, supportingKey("debit-mandate"))] : []),
+        ...draft.intake.cheques.map((g): DocSpec => ({
+          name: manyCheques ? `Return memo: failed debit ${g.n}` : "Return memo",
+          required: true,
+          intakeKey: keyIn(g, "return-memo"),
+          tip: "return-memo",
+        })),
+      ]
+    : draft.intake.cheques.flatMap((g) => {
+        const sfx = manyCheques ? ` ${g.n}` : "";
+        return [
+          { name: `Cheque${sfx}`, required: true, intakeKey: keyIn(g, "cheque-front") },
+          { name: `Cheque return memo${sfx}`, required: true, intakeKey: keyIn(g, "return-memo") },
+        ];
+      });
+  const loanSpecs: DocSpec[] = pss
+    ? [
+        {
+          name: "Loan account statement",
+          required: false,
+          intakeKey: supportingKey("loan-statement"),
+        },
+        {
+          name: "Loan agreement or sanction letter",
+          required: false,
+          intakeKey: supportingKey("loan-agreement"),
+        },
+      ].filter((spec) => !!spec.intakeKey)
+    : [];
+  // A file already uploaded keeps its row after the answer that listed it changes, so it
+  // is never hidden while still saved on the case.
+  const hasFile = (key: string | undefined) => !!(key && resolveSlot(key)?.file);
+  const debtKey = supportingKey("supporting");
+  const delayKey = supportingKey("delay-proof");
   const caseSpecs: DocSpec[] = [
-    ...draft.intake.cheques.flatMap((g) => {
-      const sfx = manyCheques ? ` ${g.n}` : "";
-      return [
-        { name: `Cheque${sfx}`, required: true, intakeKey: keyIn(g, "cheque-front") },
-        { name: `Cheque return memo${sfx}`, required: true, intakeKey: keyIn(g, "return-memo") },
-      ];
-    }),
-    ...draft.intake.notices.flatMap((g) => {
+    ...instrumentSpecs,
+    ...draft.intake.notices.flatMap((g, i): DocSpec[] => {
       const sfx = manyNotices ? ` ${g.n}` : "";
+      const replyKey = keyIn(g, "notice-reply");
       return [
         { name: `Demand notice${sfx}`, required: true, intakeKey: keyIn(g, "demand-notice") },
         {
@@ -575,18 +867,27 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
           intakeKey: keyIn(g, "dispatch-proof"),
         },
         {
-          // Optional: the backend's completeness check does not require it (PRD DCM-5).
+          // Required for a PSS Act case only (DCM-5); a Section 138 case may file without it.
           name: `Proof of delivery of demand notice (AD card)${sfx}`,
-          required: false,
+          required: pss,
           intakeKey: keyIn(g, "delivery-proof"),
+          tip: "delivery-proof",
         },
-        {
-          name: `Reply to the demand notice${sfx}`,
-          required: false,
-          intakeKey: keyIn(g, "notice-reply"),
-        },
+        // Only when the accused replied to this notice (DCM-6).
+        ...(draft.notices[i]?.replied === "yes" || hasFile(replyKey)
+          ? [{ name: `Reply to the demand notice${sfx}`, required: false, intakeKey: replyKey }]
+          : []),
       ];
     }),
+    // Proof of debt on every filing (DCM-7), then a PSS case's loan papers.
+    ...(debtKey
+      ? [{ name: "Proof of debt / liability", required: false, intakeKey: debtKey }]
+      : []),
+    ...loanSpecs,
+    // Proof of the reasons for delay, only when the complaint is late (DCM-8).
+    ...(delayKey && (isDelayed(draft) || hasFile(delayKey))
+      ? [{ name: "Proof of reasons for delay", required: false, intakeKey: delayKey }]
+      : []),
   ];
   const prevCase = prevGroups.get("case");
   groups.push({
@@ -611,8 +912,12 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
     const prev = party ? documentGroupForParty(draft.documents, party) : prevGroups.get(id);
     const specs: DocSpec[] = [
       { name: "Identity proof: complainant", required: true, intakeKey: keyIn(party, "id-proof") },
-      { name: "Power of attorney", required: c.poa === "yes", intakeKey: keyIn(party, "poa") },
+      // One per PoA holder (DCM-11): listed only when the complainant acts through one.
+      ...(c.poa === "yes" || hasFile(keyIn(party, "poa"))
+        ? [{ name: "Power of attorney", required: c.poa === "yes", intakeKey: keyIn(party, "poa") }]
+        : []),
       ...(poaHolderIdListed(c, party) ? [poaHolderIdSpec(c, party)] : []),
+      ...(authorityListed(c, party) ? [authoritySpec(c, party)] : []),
       { name: "Vakalatnama", required: c.pip !== "yes", intakeKey: keyIn(party, "vakalatnama") },
     ];
     groups.push({
@@ -637,28 +942,34 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
 
 /* ───────────────────────────── Blank draft ─────────────────────────── */
 
-export function createBlankDraft(id: string, profile?: UserProfile | null): FilingDraft {
+export function createBlankDraft(
+  id: string,
+  profile?: UserProfile | null,
+  caseType: FilingDraft["caseType"] = "s138",
+): FilingDraft {
   const now = new Date().toISOString();
   const draft: FilingDraft = {
     version: 7,
     id,
-    caseType: "s138",
+    caseType,
     status: "draft",
     lastStep: "upload",
     visited: [],
     intake: {
-      cheques: [intakeChequeGroup(1)],
+      cheques: [intakeInstrumentGroup(1, caseType)],
       notices: [intakeNoticeGroup(1)],
-      parties: [intakePartyGroup(1)],
-      supporting: intakeSupporting(),
+      parties: [intakePartyGroup(1, caseType)],
+      supporting: intakeSupportingFor(caseType),
     },
-    complainants: [firstComplainant(profile)],
+    complainants: [firstComplainant(profile, caseType)],
     advocates: [blankAdvocate(profile)],
     accused: [blankAccused()],
     cheques: [blankCheque()],
+    mandate: blankMandate(),
+    debits: [blankDebit()],
     notices: [blankNotice()],
     jurisdiction: blankJurisdiction(),
-    adr: blankAdr(),
+    adr: blankAdr(caseType),
     witnesses: [blankWitness()],
     affidavit: "",
     documents: [],
@@ -718,13 +1029,26 @@ type SettlementShaped = {
   finalRelief?: string;
 };
 
-/** The ADR block as it stands when nothing on disk has one. */
-export const blankAdr = (): AdrPrayer => ({
+/** The ADR block as it stands when nothing on disk has one, with the case type's prayer. */
+export const blankAdr = (caseType?: FilingDraft["caseType"]): AdrPrayer => ({
   adr: "yes",
   otherDetails: "",
-  interimRelief: INTERIM_RELIEF_TEMPLATE,
-  finalRelief: FINAL_RELIEF_TEMPLATE,
+  interimRelief: caseType === "pss25" ? PSS_INTERIM_RELIEF_TEMPLATE : INTERIM_RELIEF_TEMPLATE,
+  finalRelief: caseType === "pss25" ? PSS_FINAL_RELIEF_TEMPLATE : FINAL_RELIEF_TEMPLATE,
 });
+
+/**
+ * Give a PSS Act draft its own prayer where it still holds the Section 138 text untouched:
+ * a draft started before the PSS Act templates, or a prayer read back from a case saved
+ * then (`PRY-2`, `PRY-3`). A prayer the filer has edited is theirs and stays as it is.
+ */
+export function applyPssPrayer(draft: Pick<FilingDraft, "caseType" | "adr">): void {
+  if (draft.caseType !== "pss25" || !draft.adr) return;
+  if (draft.adr.interimRelief === INTERIM_RELIEF_TEMPLATE)
+    draft.adr.interimRelief = PSS_INTERIM_RELIEF_TEMPLATE;
+  if (draft.adr.finalRelief === FINAL_RELIEF_TEMPLATE)
+    draft.adr.finalRelief = PSS_FINAL_RELIEF_TEMPLATE;
+}
 
 /**
  * Bring a stored draft up to the current shape.
@@ -742,6 +1066,7 @@ export const blankAdr = (): AdrPrayer => ({
  */
 export function migrateDraft(draft: FilingDraft): FilingDraft {
   migrateAdr(draft);
+  applyPssPrayer(draft);
 
   // migrateAdr moves the one renamed id this branch knows to carry across
   // ("settlement"); a step dropped or renamed some other way — the next one will not
@@ -754,18 +1079,25 @@ export function migrateDraft(draft: FilingDraft): FilingDraft {
   if (!WALK_ORDER.includes(draft.lastStep)) draft.lastStep = "upload";
 
   draft.intake ??= {
-    cheques: [intakeChequeGroup(1)],
+    cheques: [intakeInstrumentGroup(1, draft.caseType)],
     notices: [intakeNoticeGroup(1)],
-    parties: [intakePartyGroup(1)],
-    supporting: intakeSupporting(),
+    parties: [intakePartyGroup(1, draft.caseType)],
+    supporting: intakeSupportingFor(draft.caseType),
   };
   migrateNoticeIntake(draft);
   // The PoA holder's identity proof is newer than these drafts (`DCM-10`).
   const addedPoaHolderIds = addPoaHolderIdSlots(draft.intake);
+  // So are a PSS Act draft's own documents.
+  const movedPssIntake = migratePssIntake(draft);
+  // And the proof of debt and of the reasons for delay (`DCM-7`, `DCM-8`).
+  const addedDebtAndDelay = addDebtAndDelaySlots(draft);
   draft.complainants ??= [blankComplainant()];
   draft.advocates ??= [blankAdvocate()];
   draft.accused ??= [blankAccused()];
   draft.cheques ??= [blankCheque()];
+  // Drafts saved before the PSS Act screen had no mandate or failed debits.
+  draft.mandate ??= blankMandate();
+  if (!draft.debits?.length) draft.debits = [blankDebit()];
   draft.notices ??= [blankNotice()];
   draft.jurisdiction ??= blankJurisdiction();
   // The witnesses step always shows one form; a blank row there is "no witness". A draft
@@ -782,6 +1114,8 @@ export function migrateDraft(draft: FilingDraft): FilingDraft {
   syncIntakeCounts(draft);
   if (
     addedPoaHolderIds ||
+    movedPssIntake ||
+    addedDebtAndDelay ||
     groupCount() !== groupsBefore ||
     draft.complainants.length !== complainantsBefore
   )
@@ -964,7 +1298,7 @@ function migrateAdr(draft: FilingDraft) {
         interimRelief: settlement.interimRelief ?? INTERIM_RELIEF_TEMPLATE,
         finalRelief: settlement.finalRelief ?? FINAL_RELIEF_TEMPLATE,
       }
-    : blankAdr();
+    : blankAdr(draft.caseType);
 
   /* The step it was last on may be an id this branch's router does not have. */
   if ((draft.lastStep as string) === "settlement") draft.lastStep = "adr-prayer";

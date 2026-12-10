@@ -22,6 +22,9 @@ export const NOTICE_WINDOW_DAYS = 30;
 /** §138(c) — the fifteen days the drawer has to pay before the offence is complete. */
 export const PAYMENT_WINDOW_DAYS = 15;
 
+/** Service to cause of action: the day after the fifteen days to pay run out (`JUR-9`). */
+export const CAUSE_OF_ACTION_DAYS = PAYMENT_WINDOW_DAYS + 1;
+
 /** §142(1)(b) — the month a complaint must be filed within of the cause of action. */
 export const FILING_WINDOW_DAYS = 30;
 

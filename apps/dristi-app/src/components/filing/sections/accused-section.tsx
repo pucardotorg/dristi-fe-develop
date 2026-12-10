@@ -16,7 +16,7 @@ import { InfoIcon } from "lucide-react";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 
 import { blankAccused } from "@/lib/filing/blank";
-import { ACCUSED_ENTITY_TYPES, ACCUSED_TYPES } from "@/lib/filing/options";
+import { ACCUSED_TYPES, INSTITUTION_TYPES } from "@/lib/filing/options";
 import {
   accusedComplete,
   accusedContactUnknownDeclared,
@@ -245,7 +245,7 @@ export function AccusedSection() {
                   <OptionSelect
                     value={a.entType}
                     onValueChange={(v) => setField("entType", v)}
-                    options={ACCUSED_ENTITY_TYPES}
+                    options={INSTITUTION_TYPES}
                     placeholder={t("accusedSection_selectType")}
                   />
                 </FormField>
@@ -275,7 +275,11 @@ export function AccusedSection() {
           {isIndividual ? null : (
             <FormCard
               title={t("accusedSection_whoIsSummonedForTheEntity")}
-              description={t("accusedSection_directorsPartnersOrOfficersInCharge")}
+              description={t(
+                draft.caseType === "pss25"
+                  ? "accusedSection_directorsPartnersOrOfficersInChargeDebit"
+                  : "accusedSection_directorsPartnersOrOfficersInCharge",
+              )}
             >
               <RepresentativeList
                 reps={a.reps}

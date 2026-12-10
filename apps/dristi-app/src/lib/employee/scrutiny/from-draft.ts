@@ -1,14 +1,13 @@
 import { affidavitBody, htmlToParagraphs } from "@/components/filing/sections/preview/derive";
 import { addressToString, plural, rupees, toDisplayDate, toLongDate } from "@/lib/filing/format";
 import {
-  ACCUSED_ENTITY_TYPES,
-  ENTITY_TYPES,
   GENDER_OPTIONS,
   MODE_OF_SERVICE,
   NON_DELIVERY_REASONS,
   PAPER_FALLBACK_REASONS,
   PAYMENT_STATUS,
   RETURN_REASONS,
+  institutionTypeLabel,
   type Option,
 } from "@/lib/filing/options";
 import {
@@ -146,6 +145,11 @@ const SHEET_FOR: Record<IntakeDocType, CaseDocumentKind> = {
   vakalatnama: "form",
   other: "letter",
   supporting: "receipt",
+  "debit-mandate": "form",
+  "loan-statement": "receipt",
+  "loan-agreement": "letter",
+  "representative-authority": "letter",
+  "delay-proof": "letter",
 };
 
 /**
@@ -348,7 +352,7 @@ function complainantGroups(draft: FilingDraft): FieldGroupDef[] {
         {
           id: `${p}-ent-type`,
           label: "Type of entity",
-          value: shown(c.entType && optionLabel(ENTITY_TYPES, c.entType)),
+          value: shown(c.entType && institutionTypeLabel(c.entType)),
         },
         { id: `${p}-ent-name`, label: "Entity name", value: shown(c.entName) },
         {
@@ -453,7 +457,7 @@ function accusedGroups(draft: FilingDraft): FieldGroupDef[] {
       fields.push({
         id: `${p}-ent-type`,
         label: "Type of entity",
-        value: shown(a.entType && optionLabel(ACCUSED_ENTITY_TYPES, a.entType)),
+        value: shown(a.entType && institutionTypeLabel(a.entType)),
       });
     }
     fields.push({
@@ -907,9 +911,11 @@ function buildBundle(draft: FilingDraft, options: DraftReadOptions): BundleBuild
     return group(`docs-${g.id}`, "doc", `Documents · ${g.title}`, fields);
   });
 
-  // The supporting upload has no row on the List of documents step; it still went in.
+  // A supporting upload with no row on the List of documents step still went in. One the
+  // list does show (the proof of debt, `DCM-7`) is already above.
+  const listed = new Set(draft.documents.flatMap((g) => g.docs.map((d) => d.intakeKey)));
   for (const slot of draft.intake.supporting) {
-    if (!slot.file) continue;
+    if (!slot.file || listed.has(slot.key)) continue;
     push({ id: slot.key, name: slot.label, kind: "facsimile", sheet: SHEET_FOR[slot.docType] });
     docRow[slot.key] = `d-${slot.key}`;
     documentGroups[0]?.fields.push({

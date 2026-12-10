@@ -1243,15 +1243,24 @@ export function SignSection() {
                 : tr("signSection_signTheComplaint")
           }
           description={
+            // A PSS Act complaint names its own short title (PSS-02).
             filed
-              ? tr("signSection_filedInTheCourtTextUnder", { courtText: courtText(COURT.name) })
+              ? tr(
+                  draft.caseType === "pss25"
+                    ? "signSection_filedInTheCourtTextUnderPss"
+                    : "signSection_filedInTheCourtTextUnder",
+                  { courtText: courtText(COURT.name) },
+                )
               : resubmitted
                 ? tr("signSection_theCorrectionsHaveBeenSentBack")
                 : returned
                   ? tr("signSection_scrutinyReturnedThisComplaintEveryoneSigns")
-                  : tr("signSection_aCriminalComplaintUnderS138", {
-                      courtText: courtText(COURT.name),
-                    })
+                  : tr(
+                      draft.caseType === "pss25"
+                        ? "signSection_aCriminalComplaintUnderPss"
+                        : "signSection_aCriminalComplaintUnderS138",
+                      { courtText: courtText(COURT.name) },
+                    )
           }
         />
 

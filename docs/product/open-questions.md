@@ -38,6 +38,10 @@ in orientation docs until PUCAR confirms them.
   View Case now shows a closed case as Post-Judgement or Post-Disposal with its outcome
   beside it (2026-12-10), counting Compounded as Post-Disposal. Should Compounded read as
   Settled, and should the full stage list be aligned now? Asked of the PM.
+- Which courts leave out the one-PDF case file download (case-file.md CFL-15 lets a court
+  choose)? No state has said. The prototype turns it off for Punjab & Haryana only so both
+  ways can be shown (`caseFileSinglePdf` in `lib/court/profiles.ts`, 2026-12-10); that
+  is not a decision about the state.
 
 ## Evidence still needed
 

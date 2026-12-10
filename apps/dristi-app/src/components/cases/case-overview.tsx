@@ -479,14 +479,25 @@ function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: Ov
                 update.lastOrder && "mx-0 my-0 border border-hairline bg-surface-sunken px-3 py-2",
               )}
             >
-              {update.lastOrder ? (
-                <Badge variant="info" className="mb-1">
-                  {t("caseOverview_lastOrder")}
-                </Badge>
-              ) : null}
-              <p className="text-body-compact font-medium text-foreground">{update.title}</p>
+              {/* The badge labels the card, so it sits on the name's line at
+                  the far end (owner, Dec 10); a long name wraps beside it. */}
+              <div className="flex min-w-0 items-start justify-between gap-2">
+                <p className="min-w-0 text-body-compact font-medium text-foreground">
+                  {update.title}
+                </p>
+                {update.lastOrder ? (
+                  <Badge variant="info" className="shrink-0">
+                    {t("caseOverview_lastOrder")}
+                  </Badge>
+                ) : null}
+              </div>
+              {/* Three lines at most (owner, Dec 10): the card itself opens the
+                  order, where the whole text is, so no Show more inside a
+                  link. Screen readers still get every word. */}
               {update.note ? (
-                <p className="text-body-compact text-muted-foreground">{update.note}</p>
+                <p className="line-clamp-3 text-body-compact text-muted-foreground">
+                  {update.note}
+                </p>
               ) : null}
               <span className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary">{update.category}</Badge>

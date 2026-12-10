@@ -58,6 +58,7 @@ import { useCourt } from "@/components/court/court-provider";
 import { useCaseReader } from "@/components/cases/case-reader";
 import { Badge } from "@/components/ui/badge";
 import { pendingOrderHref, pendingOrdersHref } from "@/lib/employee/pending-orders";
+import { usePendingOrders } from "@/components/employee/use-pending-orders";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -87,6 +88,7 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
   }, [record, reader, court]);
 
   const router = useRouter();
+  const pendingOrders = usePendingOrders();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [kind, setKind] = useState<OrderKindFilter>(ORDER_KIND_DEFAULT);
@@ -136,9 +138,12 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
       setOpenOrder(order);
       return;
     }
-    /* Pending signature: that order's own page in Pending orders (ORD-06). */
-    if (stage === "awaiting-signature" && order.pendingOrderKey) {
-      router.push(pendingOrderHref(order.pendingOrderKey));
+    /* That order itself, where the court works it: a draft in the editor it
+       is typed on (ORD-05), one pending signature on its page in Pending
+       orders (ORD-06). */
+    const pending = order.pendingOrderKey ? pendingOrders[order.pendingOrderKey] : undefined;
+    if (pending) {
+      router.push(stage === "drafting" ? pending.orderHref : pendingOrderHref(pending.key));
       return;
     }
     router.push(pendingOrdersHref(stage));

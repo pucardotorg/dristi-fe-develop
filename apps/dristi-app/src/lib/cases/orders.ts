@@ -715,6 +715,14 @@ function cognizanceOn(record: CaseRecord): string {
 }
 
 /**
+ * Cases whose hearing order the court is drafting in its Pending orders demo
+ * (`lib/employee/sample-sitting.ts`), by case id: the hearing's key there.
+ * Their register shows that draft, which opens in the order editor (ORD-05).
+ * Titled as Pending orders titles it.
+ */
+const COURT_DRAFTS: Readonly<Record<string, string>> = { "c-1009": "h-250" };
+
+/**
  * Shape of a register for a case with no curated pack. No `botd` — the
  * business of the day is authored text, not something to synthesise.
  * Class and kind both come off the catalogue, so reclassifying a type
@@ -764,6 +772,23 @@ function defaultOrders(record: CaseRecord, people: OrderPerson[]): OrderRecord[]
       kind: orderTypeKind("schedule-of-hearing-date"),
       status: "published",
       issuedOn: record.nextHearing.on,
+      participantIds: partyIds,
+      partiesDisplay: "",
+    });
+  }
+
+  const draftKey = COURT_DRAFTS[record.id];
+  if (draftKey) {
+    orders.push({
+      id: `${key}-OR5`,
+      type: "schedule-of-hearing-date",
+      title: "Order",
+      classId: orderTypeClass("schedule-of-hearing-date"),
+      kind: orderTypeKind("schedule-of-hearing-date"),
+      status: "draft-in-progress",
+      issuedOn: record.nextHearing?.on ?? record.filedOn,
+      startedFrom: "hearing",
+      pendingOrderKey: draftKey,
       participantIds: partyIds,
       partiesDisplay: "",
     });

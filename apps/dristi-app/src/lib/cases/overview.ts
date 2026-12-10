@@ -9,6 +9,7 @@
  * substage, counsel, cheque amount, filing date — is the header's job and
  * repeating it here was the redundancy this model dropped.
  */
+import { pendingOrderHref, pendingOrdersHref } from "@/lib/employee/pending-orders";
 import {
   applicationsFile,
   filingStatusLabel,
@@ -621,7 +622,10 @@ export function courtOverviewTasks(record: CaseRecord, now: number): OverviewTas
       id: `court-sign-${order.id}`,
       title: "caseOverview_signTheOrder",
       detail: order.title,
-      href: "/employee/pending-orders",
+      /* That order's own page, where it is signed (ORD-06). */
+      href: order.pendingOrderKey
+        ? pendingOrderHref(order.pendingOrderKey)
+        : pendingOrdersHref("awaiting-signature"),
     });
   }
 

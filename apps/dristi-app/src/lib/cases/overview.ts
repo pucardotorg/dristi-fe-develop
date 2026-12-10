@@ -9,18 +9,27 @@
  * substage, counsel, cheque amount, filing date — is the header's job and
  * repeating it here was the redundancy this model dropped.
  */
-import type { HistoryRow } from "../employee/grouped-case-history";
-import { caseUpdates } from "./case-updates";
+import {
+  applicationsFile,
+  filingStatusLabel,
+  isOnboardedStatus,
+  type FilingStatus,
+} from "./applications";
 import {
   hearingOnDate,
   hearingStatusLabel,
   hearingStatusVariant,
+  hearingTypeFromCase,
+  hearingTypeLabel,
   hearingsFile,
+  isHearingHeld,
   type HearingStatus,
 } from "./hearings";
+import { ordersFile } from "./orders";
 import { taskHref } from "../tasks/routes";
 import { buildTasks } from "../tasks/sandbox";
 import {
+  applicationStatusLabel,
   dayStamp,
   dueStatusView,
   formatWeekdayDate,
@@ -30,8 +39,8 @@ import {
   type CaseTask,
   type DueStatusView,
 } from "./peek";
-import { caseSectionHref } from "./sections";
-import { formatCaseDate, type CaseRecord } from "./types";
+import { applicationHref, caseSectionHref, hearingHref, orderHref } from "./sections";
+import { formatCaseDate, outcomeLabel, type CaseRecord } from "./types";
 import { displayName } from "./names";
 
 export type OverviewNextHearing = {
@@ -118,6 +127,22 @@ export type OverviewTask = {
   action?: { label: string; href: string };
 };
 
+/** The PRD's category set (OVW-09). Process and Parties have no event source
+ *  in the prototype yet; the full catalogue is maintained outside it. */
+export type OverviewUpdateCategory =
+  "Filing" | "Orders" | "Submissions" | "Process" | "Hearing" | "Parties";
+
+export type OverviewUpdate = {
+  id: string;
+  /** One line saying what happened (OVW-06). */
+  title: string;
+  category: OverviewUpdateCategory;
+  date: string;
+  href: string;
+  /** Happened-only: today is current, everything else is past. */
+  status: "past" | "current";
+};
+
 export type CaseOverviewModel = {
   /** Absent once the case is disposed — there is no next date. */
   nextHearing: OverviewNextHearing;
@@ -125,9 +150,11 @@ export type CaseOverviewModel = {
   /** What the pending work is owed before, when that is true of all of it.
    *  Null otherwise — see `tasksBeforeHearing`. */
   tasksCaption: string | null;
-  /** Case updates down to the last order, grouped (§5.2, `caseUpdates`). */
-  updates: HistoryRow[];
+  updates: OverviewUpdate[];
 };
+
+/** A pulse, not a register — the owning tab holds the rest. */
+const UPDATE_LIMIT = 3;
 
 export function caseOverviewModel(record: CaseRecord, now: number): CaseOverviewModel {
   const extras = peekExtras(record.id);
@@ -135,7 +162,7 @@ export function caseOverviewModel(record: CaseRecord, now: number): CaseOverview
     nextHearing: overviewNextHearing(record, now),
     tasks: overviewTasks(record, extras, now),
     tasksCaption: tasksBeforeHearing(record, extras.tasks ?? []),
-    updates: caseUpdates(record, extras, now),
+    updates: overviewUpdates(record, extras, now),
   };
 }
 
@@ -305,4 +332,242 @@ function tasksBeforeHearing(record: CaseRecord, tasks: CaseTask[]): string | nul
   const hearingDay = dayStamp(on);
   const allBefore = tasks.every((task) => dayStamp(task.dueOn) <= hearingDay);
   return allBefore ? `Before the hearing on ${formatCaseDate(on)}` : null;
+}
+
+type UpdateKind = "hearing" | "order" | "application" | "document" | "filing";
+
+type RawUpdate = {
+  id: string;
+  kind: UpdateKind;
+  on: string;
+  title: string;
+  detail?: string;
+  href: string;
+};
+
+/**
+ * Newest first, capped. Only facts that already happened — in-flight
+ * filings stay on Applications / Pending tasks. Dates are clipped to
+ * the complaint window so a featured dummy pack from another story
+ * cannot leak into this case.
+ */
+function overviewUpdates(
+  record: CaseRecord,
+  extras: CasePeekExtras,
+  now: number,
+): OverviewUpdate[] {
+  const today = dayStamp(now);
+  const filedOn = dayStamp(record.filedOn);
+  const raw: RawUpdate[] = [
+    {
+      id: `${record.id}-filed`,
+      kind: "filing",
+      on: filedOn,
+      title: "Complaint filed",
+      href: caseSectionHref(record.id, "case-file"),
+    },
+  ];
+
+  if (record.previousHearingOn && inComplaintWindow(record.previousHearingOn, filedOn, today)) {
+    raw.push({
+      id: `${record.id}-last-hearing`,
+      kind: "hearing",
+      on: dayStamp(record.previousHearingOn),
+      title:
+        extras.lastHearingPurpose ??
+        record.substage ??
+        hearingTypeLabel(hearingTypeFromCase(record)),
+      detail: extras.lastHearingStatus,
+      href: lastHearingHref(record),
+    });
+  }
+
+  if (record.disposal && inComplaintWindow(record.disposal.on, filedOn, today)) {
+    raw.push({
+      id: `${record.id}-disposal`,
+      kind: "order",
+      on: dayStamp(record.disposal.on),
+      title: outcomeLabel(record.disposal.outcome),
+      href: caseSectionHref(record.id, "orders-and-notifications"),
+    });
+  }
+
+  for (const application of extras.applications ?? []) {
+    if (!inComplaintWindow(application.filedOn, filedOn, today)) continue;
+    raw.push({
+      id: application.id,
+      kind: "application",
+      on: dayStamp(application.filedOn),
+      title: application.title,
+      detail: applicationStatusLabel(application.status),
+      href: registeredApplicationHref(record, application.title),
+    });
+  }
+
+  collectRegisterUpdates(record, filedOn, today, raw);
+
+  const seen = new Set<string>();
+  return raw
+    .filter((item) => {
+      const key = `${item.kind}:${item.on}:${item.title.toLowerCase()}`;
+      if (seen.has(key) || seen.has(item.id)) return false;
+      seen.add(key);
+      seen.add(item.id);
+      return true;
+    })
+    .sort((a, b) => {
+      const byDate = b.on.localeCompare(a.on);
+      if (byDate !== 0) return byDate;
+      const byKind = updateKindRank(b.kind) - updateKindRank(a.kind);
+      return byKind !== 0 ? byKind : b.id.localeCompare(a.id);
+    })
+    .slice(0, UPDATE_LIMIT)
+    .map((item) => ({
+      id: item.id,
+      title: updateLine(item),
+      category: updateCategory(item.kind),
+      date: formatCaseDate(item.on),
+      href: item.href,
+      status: dayStamp(item.on) === today ? "current" : "past",
+    }));
+}
+
+/** The application's own record when the register holds one by that title. */
+function registeredApplicationHref(record: CaseRecord, title: string): string {
+  try {
+    const match = applicationsFile(record).submissions.find(
+      (item) => item.title.trim().toLowerCase() === title.trim().toLowerCase(),
+    );
+    if (match) return applicationHref(record.id, match.id);
+  } catch {
+    /* No applications register for this case: fall through to the tab. */
+  }
+  return caseSectionHref(record.id, "applications");
+}
+
+/** The last sitting's own record when the register has it, else the list. */
+function lastHearingHref(record: CaseRecord): string {
+  try {
+    const hearing = record.previousHearingOn
+      ? hearingOnDate(hearingsFile(record), record.previousHearingOn)
+      : undefined;
+    if (hearing) return hearingHref(record.id, hearing.id);
+  } catch {
+    /* No hearings register for this case: fall through to the list. */
+  }
+  return caseSectionHref(record.id, "hearings");
+}
+
+function collectRegisterUpdates(
+  record: CaseRecord,
+  filedOn: string,
+  today: string,
+  raw: RawUpdate[],
+) {
+  const lastHearingDay = record.previousHearingOn ? dayStamp(record.previousHearingOn) : null;
+  const disposalDay = record.disposal ? dayStamp(record.disposal.on) : null;
+
+  try {
+    for (const hearing of hearingsFile(record).hearings) {
+      if (!isHearingHeld(hearing)) continue;
+      if (!inComplaintWindow(hearing.on, filedOn, today)) continue;
+      if (lastHearingDay && dayStamp(hearing.on) === lastHearingDay) continue;
+      raw.push({
+        id: hearing.id,
+        kind: "hearing",
+        on: dayStamp(hearing.on),
+        title: hearingTypeLabel(hearing.type),
+        href: hearingHref(record.id, hearing.id),
+      });
+    }
+  } catch {
+    // Featured last sitting is already on the record when the pack disagrees.
+  }
+
+  for (const order of ordersFile(record).orders) {
+    if (order.status !== "published") continue;
+    if (!inComplaintWindow(order.issuedOn, filedOn, today)) continue;
+    if (disposalDay && dayStamp(order.issuedOn) === disposalDay) continue;
+    raw.push({
+      id: order.id,
+      kind: "order",
+      on: dayStamp(order.issuedOn),
+      title: order.title,
+      /* Opens over Overview, so closing it leaves the reader there (Nov 30). */
+      href: orderHref(record.id, order.id, "overview"),
+    });
+  }
+
+  /* No note on a submission row. `Submission.request` is the prayer in plain
+     words, and the register deliberately keeps it off the record dialog
+     because a paraphrase placed near the operative text invites reliance on
+     the paraphrase (see `applications.ts`). A three-row pulse is further from
+     the filed document than that dialog is, not closer, so the reasoning
+     applies harder here. It is also not a business entry, so it could not
+     travel under the one term this disclosure uses. */
+  for (const submission of applicationsFile(record).submissions) {
+    if (!submissionOccurred(submission.status)) continue;
+    if (!inComplaintWindow(submission.addedOn, filedOn, today)) continue;
+    raw.push({
+      id: submission.id,
+      kind: submission.kind === "document" ? "document" : "application",
+      on: dayStamp(submission.addedOn),
+      title: submission.title,
+      /* The status, not a gist of the order: only the order says why, and
+         it is its own update in this list (owner, Sept 24). */
+      detail: filingStatusLabel(submission.status),
+      href: applicationHref(record.id, submission.id),
+    });
+  }
+}
+
+/**
+ * A filing both sides may see. The overview has no viewer, so it lists only
+ * what the Application Lifecycle PRD shows everyone: an application the court
+ * has onboarded (ALC-17 hides it from the other side until then; a dismissed
+ * one never gets there), and a submission nobody decides (an objection, an
+ * affidavit, a memo). The filer's own not-yet-onboarded filings stay on the
+ * Applications tab, which knows who is looking.
+ */
+function submissionOccurred(status: FilingStatus): boolean {
+  return isOnboardedStatus(status) || status === "submitted";
+}
+
+function inComplaintWindow(on: string, filedOn: string, today: string): boolean {
+  const day = dayStamp(on);
+  return day >= filedOn && day <= today;
+}
+
+/** Same-day: the sitting outranks a filing; an order outranks a submission. */
+function updateKindRank(kind: UpdateKind): number {
+  switch (kind) {
+    case "hearing":
+      return 4;
+    case "order":
+      return 3;
+    case "application":
+    case "document":
+      return 2;
+    case "filing":
+      return 1;
+  }
+}
+
+function updateCategory(kind: UpdateKind): OverviewUpdateCategory {
+  switch (kind) {
+    case "hearing":
+      return "Hearing";
+    case "order":
+      return "Orders";
+    case "application":
+    case "document":
+      return "Submissions";
+    case "filing":
+      return "Filing";
+  }
+}
+
+/** The event and its outcome as the one line the row shows. */
+function updateLine(item: RawUpdate): string {
+  return item.detail ? `${item.title} · ${item.detail}` : item.title;
 }

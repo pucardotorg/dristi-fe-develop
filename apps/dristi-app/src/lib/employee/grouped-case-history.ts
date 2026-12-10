@@ -30,8 +30,6 @@ export type ThreadTone = "success" | "destructive" | "warning" | "info";
 export type ThreadStep = {
   on: string;
   label: string;
-  /** The placeholders of `label` when it is a message key (an event catalogue name). */
-  values?: Record<string, string>;
   /** The order behind the step, when an order caused it. */
   orderId?: string;
 };
@@ -43,8 +41,6 @@ export type HistoryRow =
       on: string;
       label: string;
       type: HistoryType | "other";
-      /** The placeholders of `label` when it is a message key. */
-      labelValues?: Record<string, string>;
       href?: string;
       note?: string;
     }
@@ -54,8 +50,6 @@ export type HistoryRow =
       on: string;
       /** The catalogue's event for the order, its title filled in. */
       label: string;
-      /** The placeholders of `label` when it is a message key. */
-      labelValues?: Record<string, string>;
       type: "orders";
       /** What the order decided, in a line or two. */
       summary: string;

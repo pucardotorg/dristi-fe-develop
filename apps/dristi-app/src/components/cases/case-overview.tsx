@@ -26,45 +26,42 @@ import {
 } from "@/lib/cases/header";
 import { BondTaskRow, useBondTaskVisible } from "@/components/cases/case-bail-flow";
 import { useRemovalConsentTask } from "@/components/cases/removal-consent-task";
+import { GroupedCaseHistory } from "@/components/employee/grouped-case-history";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { ItemGroup, ItemSeparator } from "@/components/ui/item";
 import { Separator } from "@/components/ui/separator";
+import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   caseOverviewModel,
   type OverviewHearingStatus,
   type OverviewNextHearing,
   type OverviewTask,
+  type OverviewUpdate,
 } from "@/lib/cases/overview";
-import { caseUpdateLines, rebaseCaseUpdates, type CaseUpdateLine } from "@/lib/cases/case-updates";
-import {
-  CaseHistoryList,
-  CategoryBadge,
-  useEventLabel,
-} from "@/components/employee/grouped-case-history";
-import { Timeline, TimelineItem } from "@/components/ui/timeline";
-import type { HistoryRow } from "@/lib/employee/grouped-case-history";
 import { caseSectionHref } from "@/lib/cases/sections";
 import { counselFor, formatCaseDate, outcomeLabel, type CaseRecord } from "@/lib/cases/types";
+import { CAUSE_LIST } from "@/lib/employee/hearings";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
 const BOND_TASK_ID = "bond";
+/** The cause list's listing this demo case stands in for (`HEARING_DEMO_CASE`). */
+const DEMO_LISTING = CAUSE_LIST.find((hearing) => hearing.id === "h-241")!;
 const CONSENT_TASK_ID = "removal-consent";
 
 /**
  * Overview is two panels (§5): where the case stands (next hearing, then the
- * updates down to the last order) and what is owed on it (pending tasks). The hearing
+ * last three updates) and what is owed on it (pending tasks). The hearing
  * block never drops out, so the hearings record stays reachable on a case
  * with nothing listed, disposed ones included (OVW-04).
  *
  * **Read by the court** (owner, 2026-10-23), it is the court's overview, not the
- * advocate's: no View All Hearings — its Hearings tab is one press away — and Take
- * action holds the court's own work on the case, never the advocate's. Case updates
- * are the same on both sides and come from the open case (§5; PRD check, Dec 10): the
- * court once read a demo listing's history here, the same on every case.
+ * advocate's: no View All Hearings — its Hearings tab is one press away — Case updates
+ * is the grouped case history from the newest line down to the last order issued, and
+ * Take action holds the court's own work on the case, never the advocate's.
  */
 export function CaseOverview({ record, now }: { record: CaseRecord; now: number }) {
   const t = useTranslations();
@@ -123,7 +120,7 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
               <>
                 <Separator className="bg-hairline" />
                 <CardContent>
-                  <CaseUpdatesBlock record={record} updates={model.updates} />
+                  <CaseUpdatesBlock record={record} updates={model.updates} court={court} />
                 </CardContent>
               </>
             ) : null}
@@ -447,10 +444,16 @@ function NextHearingBlock({
   );
 }
 
-function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: HistoryRow[] }) {
+function CaseUpdatesBlock({
+  record,
+  updates,
+  court,
+}: {
+  record: CaseRecord;
+  updates: OverviewUpdate[];
+  court: boolean;
+}) {
   const t = useTranslations();
-  const reader = useCaseReader();
-  const court = reader === "court";
   return (
     <section
       id="case-timeline"
@@ -469,83 +472,33 @@ function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: Hi
         }
       />
       {court ? (
-        /* The court's grouped list: an application or a process is one line that opens
-           to its events (OVW-18), and each line names its category (OVW-09). With no
-           filter: View all updates holds the whole history. */
-        <CaseHistoryList rows={rebaseCaseUpdates(updates, reader)} filter={false} category />
+        /* The court reads the grouped history — one line per process and application —
+           down to the last order (owner, 2026-10-23). The demo listing's, the one this
+           case stands in for on the cause list. */
+        <GroupedCaseHistory hearing={DEMO_LISTING} throughLastOrder />
       ) : (
-        <CaseUpdateLines updates={caseUpdateLines(updates)} />
+        <Timeline aria-label={t("caseOverview_caseUpdatesNewestFirst")}>
+          {updates.map((update) => (
+            <TimelineItem key={update.id} status={update.status}>
+              {/* The whole row is the link, bled out so the hover fill clears
+                the text while the text stays on the column. */}
+              <Link
+                href={update.href}
+                className="-mx-2 -my-1.5 flex min-h-10 min-w-0 flex-col gap-1 rounded-lg px-2 py-1.5 outline-none hover:bg-surface-sunken focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                <p className="text-body-compact font-medium text-foreground">{update.title}</p>
+                <span className="flex flex-wrap items-center gap-2">
+                  <Badge variant="secondary">{update.category}</Badge>
+                  <span className="text-caption font-medium tabular-nums text-muted-foreground">
+                    {update.date}
+                  </span>
+                </span>
+              </Link>
+            </TimelineItem>
+          ))}
+        </Timeline>
       )}
     </section>
-  );
-}
-
-/**
- * The advocate's Case updates: one line per update, newest first (owner, Dec 10: the
- * court's grouped list was too crowded here). Each line is its name, then its category
- * and date (OVW-19, OVW-09, OVW-07); the whole line opens its record (OVW-08). The last
- * order sits on a sunken well with its badge under the name and its diary text in full
- * (OVW-16, OVW-17), as the court's list has it.
- */
-function CaseUpdateLines({ updates }: { updates: CaseUpdateLine[] }) {
-  const t = useTranslations();
-  const eventLabel = useEventLabel();
-  return (
-    <Timeline aria-label={t("caseOverview_caseUpdatesNewestFirst")}>
-      {updates.map((update) => {
-        const body = (
-          <>
-            <p className="min-w-0 text-body-compact font-medium text-foreground">
-              {eventLabel(update.title, update.titleValues)}
-            </p>
-            {update.last ? (
-              <Badge variant="info">{t("employeeGroupedCaseHistory_lastOrder")}</Badge>
-            ) : null}
-            {update.note ? (
-              <p className="text-body-compact text-muted-foreground">{update.note}</p>
-            ) : null}
-            <span className="flex flex-wrap items-center gap-2">
-              <CategoryBadge type={update.type} />
-              <span className="text-caption font-medium tabular-nums text-muted-foreground">
-                {formatCaseDate(update.on)}
-              </span>
-            </span>
-          </>
-        );
-        const frame = cn(
-          "-mx-2 -my-1.5 flex min-h-10 min-w-0 flex-col gap-1 rounded-lg px-2 py-1.5",
-          update.last && "mx-0 my-0 border border-hairline bg-surface-sunken px-3 py-2",
-        );
-        return (
-          <TimelineItem
-            key={update.id}
-            status={update.last ? "current" : "past"}
-            aria-current={update.last ? "true" : undefined}
-            className="pb-0"
-          >
-            {/* Spacing inside the item, so the line runs on to the next circle, as in
-                the court's list (owner, Dec 10). */}
-            <div className="pb-4 group-last/timeline-item:pb-0">
-              {/* The whole line is the link, bled out so the hover fill clears the text
-                  while the text stays on the column. */}
-              {update.href ? (
-                <Link
-                  href={update.href}
-                  className={cn(
-                    frame,
-                    "outline-none hover:bg-surface-sunken focus-visible:ring-3 focus-visible:ring-ring/50",
-                  )}
-                >
-                  {body}
-                </Link>
-              ) : (
-                <div className={frame}>{body}</div>
-              )}
-            </div>
-          </TimelineItem>
-        );
-      })}
-    </Timeline>
   );
 }
 

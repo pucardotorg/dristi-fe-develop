@@ -33,7 +33,6 @@ import { FEATURE_NAME as NOTICE_PROCESS_STATUS } from "@/lib/cases/service";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
-import type { MessageKey } from "@/i18n/messages";
 
 type OrderRow = Extract<HistoryRow, { kind: "order" }>;
 type ThreadRow = Extract<HistoryRow, { kind: "thread" }>;
@@ -85,13 +84,10 @@ export function GroupedCaseHistory({
 export function CaseHistoryList({
   rows,
   filter = true,
-  category = false,
 }: {
   rows: HistoryRow[];
   /** The type filter above the list. */
   filter?: boolean;
-  /** Each line's category as a label (OVW-09): the case overview's Case updates. */
-  category?: boolean;
 }) {
   const t = useTranslations();
 
@@ -210,15 +206,14 @@ export function CaseHistoryList({
                 {row.kind === "thread" ? (
                   <ThreadLine
                     row={row}
-                    category={category}
                     open={expanded.has(row.id)}
                     onOpenChange={(open) => toggle(row.id, open)}
                     onGo={go}
                   />
                 ) : row.kind === "order" ? (
-                  <OrderLine row={row} category={category} onGo={go} />
+                  <OrderLine row={row} onGo={go} />
                 ) : (
-                  <EventLine row={row} category={category} />
+                  <EventLine row={row} />
                 )}
               </div>
             </TimelineItem>
@@ -241,35 +236,8 @@ function Head({ on, children }: { on: string; children: React.ReactNode }) {
   );
 }
 
-/**
- * A label that may be a message key with placeholders: an event catalogue name (OVW-19).
- * Anything else, such as the court's demo history text, reads as it is.
- */
-export function useEventLabel() {
+function EventLine({ row }: { row: Extract<HistoryRow, { kind: "event" }> }) {
   const t = useTranslations();
-  return (label: string, values?: Record<string, string>): string => {
-    // has() confirms the key exists before t() is called, so this cast never reaches t() with a non-key.
-    const key = label as MessageKey;
-    return t.has(key) ? t(key, values) : label;
-  };
-}
-
-/** The line's category (OVW-09), in the words the type filter uses. */
-export function CategoryBadge({ type }: { type: HistoryRow["type"] }) {
-  const t = useTranslations();
-  const label = HISTORY_TYPES.find((item) => item.value === type)?.label;
-  return label ? <Badge variant="secondary">{translateText(t, label)}</Badge> : null;
-}
-
-function EventLine({
-  row,
-  category,
-}: {
-  row: Extract<HistoryRow, { kind: "event" }>;
-  category: boolean;
-}) {
-  const t = useTranslations();
-  const eventLabel = useEventLabel();
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Head on={row.on}>
@@ -280,14 +248,13 @@ function EventLine({
             rel="noopener"
             className="rounded-sm text-primary underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            {eventLabel(row.label, row.labelValues)}
+            {row.label}
             <span className="sr-only"> {t("employeeGroupedCaseHistory_opensInANewTab")}</span>
           </a>
         ) : (
-          <span>{eventLabel(row.label, row.labelValues)}</span>
+          <span>{row.label}</span>
         )}
       </Head>
-      {category ? <CategoryBadge type={row.type} /> : null}
       {row.note ? <p className="text-muted-foreground">{row.note}</p> : null}
     </div>
   );
@@ -298,17 +265,8 @@ function EventLine({
  * browser tab — and the process or application it started or decided. The last order sits
  * on a sunken well with its badge, as before.
  */
-function OrderLine({
-  row,
-  category,
-  onGo,
-}: {
-  row: OrderRow;
-  category: boolean;
-  onGo: (id: string) => void;
-}) {
+function OrderLine({ row, onGo }: { row: OrderRow; onGo: (id: string) => void }) {
   const t = useTranslations();
-  const eventLabel = useEventLabel();
   const summaryId = `${row.id}-summary`;
   return (
     <div
@@ -318,24 +276,16 @@ function OrderLine({
       )}
     >
       <Head on={row.on}>
-        <span className="font-medium">{eventLabel(row.label, row.labelValues)}</span>
+        <span className="font-medium">{row.label}</span>
       </Head>
-      {category ? (
-        <div className={cn("flex flex-wrap items-center gap-2", row.last && "mb-1")}>
-          <CategoryBadge type={row.type} />
-          {row.last ? (
-            <Badge variant="info">{t("employeeGroupedCaseHistory_lastOrder")}</Badge>
-          ) : null}
-        </div>
-      ) : row.last ? (
+      {row.last ? (
         <Badge variant="info" className="mb-1">
           {t("employeeGroupedCaseHistory_lastOrder")}
         </Badge>
       ) : null}
-      {/* A disposal with no order of its own on the case's register has no summary. */}
-      {row.summary ? <p id={summaryId}>{row.summary}</p> : null}
+      <p id={summaryId}>{row.summary}</p>
       <div className="flex min-w-0 flex-wrap items-center gap-x-4">
-        <NewTabLink href={row.href} focusTarget describedBy={row.summary ? summaryId : undefined}>
+        <NewTabLink href={row.href} focusTarget describedBy={summaryId}>
           {t("employeeGroupedCaseHistory_openTheOrder")}
         </NewTabLink>
         {row.affects.map((thread) => (
@@ -395,19 +345,16 @@ const STEPS_PLURAL = new Intl.PluralRules("en-IN");
  */
 function ThreadLine({
   row,
-  category,
   open,
   onOpenChange,
   onGo,
 }: {
   row: ThreadRow;
-  category: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onGo: (id: string) => void;
 }) {
   const t = useTranslations();
-  const eventLabel = useEventLabel();
   const updatedOn = threadUpdatedOn(row);
   const count = row.steps.length;
   return (
@@ -432,7 +379,6 @@ function ThreadLine({
           </CollapsibleTrigger>
         </Head>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          {category ? <CategoryBadge type={row.type} /> : null}
           <Badge variant={row.tone}>{row.status}</Badge>
           <span className="text-muted-foreground">
             {/* With one step, the day it began is the day on the right. */}
@@ -470,7 +416,7 @@ function ThreadLine({
                   {formatTimelineDate(step.on)}
                 </time>
                 <span className="min-w-0">
-                  {eventLabel(step.label, step.values)}
+                  {translateText(t, step.label)}
                   {step.orderId ? (
                     <>
                       {" · "}

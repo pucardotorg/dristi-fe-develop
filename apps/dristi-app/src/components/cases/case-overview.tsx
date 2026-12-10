@@ -514,22 +514,27 @@ function CaseUpdateLines({ updates }: { updates: CaseUpdateLine[] }) {
             key={update.id}
             status={update.last ? "current" : "past"}
             aria-current={update.last ? "true" : undefined}
+            className="pb-0"
           >
-            {/* The whole line is the link, bled out so the hover fill clears the text
-                while the text stays on the column. */}
-            {update.href ? (
-              <Link
-                href={update.href}
-                className={cn(
-                  frame,
-                  "outline-none hover:bg-surface-sunken focus-visible:ring-3 focus-visible:ring-ring/50",
-                )}
-              >
-                {body}
-              </Link>
-            ) : (
-              <div className={frame}>{body}</div>
-            )}
+            {/* Spacing inside the item, so the line runs on to the next circle, as in
+                the court's list (owner, Dec 10). */}
+            <div className="pb-4 group-last/timeline-item:pb-0">
+              {/* The whole line is the link, bled out so the hover fill clears the text
+                  while the text stays on the column. */}
+              {update.href ? (
+                <Link
+                  href={update.href}
+                  className={cn(
+                    frame,
+                    "outline-none hover:bg-surface-sunken focus-visible:ring-3 focus-visible:ring-ring/50",
+                  )}
+                >
+                  {body}
+                </Link>
+              ) : (
+                <div className={frame}>{body}</div>
+              )}
+            </div>
           </TimelineItem>
         );
       })}

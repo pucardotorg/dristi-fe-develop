@@ -139,8 +139,12 @@ export type OverviewUpdate = {
   category: OverviewUpdateCategory;
   date: string;
   href: string;
-  /** Happened-only: today is current, everything else is past. */
+  /** Happened-only: the last order and today are current, the rest past. */
   status: "past" | "current";
+  /** The last order issued on the case, where the list ends (OVW-16). */
+  lastOrder?: boolean;
+  /** An order's diary entry text, under its name (OVW-17). */
+  note?: string;
 };
 
 export type CaseOverviewModel = {
@@ -152,9 +156,6 @@ export type CaseOverviewModel = {
   tasksCaption: string | null;
   updates: OverviewUpdate[];
 };
-
-/** A pulse, not a register — the owning tab holds the rest. */
-const UPDATE_LIMIT = 3;
 
 export function caseOverviewModel(record: CaseRecord, now: number): CaseOverviewModel {
   const extras = peekExtras(record.id);
@@ -342,11 +343,16 @@ type RawUpdate = {
   on: string;
   title: string;
   detail?: string;
+  /** An order's diary entry text. */
+  note?: string;
   href: string;
 };
 
 /**
- * Newest first, capped. Only facts that already happened — in-flight
+ * Newest first, down to and including the last order issued on the case
+ * (view-case.md §5.2), so the list is one update long or many; with no order
+ * yet, every update. The same list on the court side and the citizen side
+ * (§5). Only facts that already happened — in-flight
  * filings stay on Applications / Pending tasks. Dates are clipped to
  * the complaint window so a featured dummy pack from another story
  * cannot leak into this case.
@@ -407,7 +413,7 @@ function overviewUpdates(
   collectRegisterUpdates(record, filedOn, today, raw);
 
   const seen = new Set<string>();
-  return raw
+  const sorted = raw
     .filter((item) => {
       const key = `${item.kind}:${item.on}:${item.title.toLowerCase()}`;
       if (seen.has(key) || seen.has(item.id)) return false;
@@ -420,16 +426,22 @@ function overviewUpdates(
       if (byDate !== 0) return byDate;
       const byKind = updateKindRank(b.kind) - updateKindRank(a.kind);
       return byKind !== 0 ? byKind : b.id.localeCompare(a.id);
-    })
-    .slice(0, UPDATE_LIMIT)
-    .map((item) => ({
+    });
+  const lastOrder = sorted.findIndex((item) => item.kind === "order");
+  const shown = lastOrder < 0 ? sorted : sorted.slice(0, lastOrder + 1);
+  return shown.map((item, index) => {
+    const isLastOrder = index === lastOrder;
+    return {
       id: item.id,
       title: updateLine(item),
       category: updateCategory(item.kind),
       date: formatCaseDate(item.on),
       href: item.href,
-      status: dayStamp(item.on) === today ? "current" : "past",
-    }));
+      status: isLastOrder || dayStamp(item.on) === today ? "current" : "past",
+      ...(isLastOrder ? { lastOrder: true } : {}),
+      ...(item.note ? { note: item.note } : {}),
+    };
+  });
 }
 
 /** The application's own record when the register holds one by that title. */
@@ -493,6 +505,7 @@ function collectRegisterUpdates(
       kind: "order",
       on: dayStamp(order.issuedOn),
       title: order.title,
+      note: order.botd,
       /* Opens over Overview, so closing it leaves the reader there (Nov 30). */
       href: orderHref(record.id, order.id, "overview"),
     });
@@ -501,7 +514,7 @@ function collectRegisterUpdates(
   /* No note on a submission row. `Submission.request` is the prayer in plain
      words, and the register deliberately keeps it off the record dialog
      because a paraphrase placed near the operative text invites reliance on
-     the paraphrase (see `applications.ts`). A three-row pulse is further from
+     the paraphrase (see `applications.ts`). The Overview list is further from
      the filed document than that dialog is, not closer, so the reasoning
      applies harder here. It is also not a business entry, so it could not
      travel under the one term this disclosure uses. */

@@ -2042,6 +2042,7 @@
   "caseOverview_complainantAdvocates": "Complainant advocates",
   "caseOverview_caseUpdates": "Case updates",
   "caseOverview_caseUpdatesNewestFirst": "Case updates, newest first",
+  "caseOverview_lastOrder": "Last order",
   "caseOverview_lastHeardOnOnValue": "Last heard on {on}{value}",
   "caseOverview_nextHearing": "Next hearing",
   "caseOverview_nothingIsPendingOnThisCase": "Nothing is pending on this case.",

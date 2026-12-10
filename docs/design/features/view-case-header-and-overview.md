@@ -92,6 +92,10 @@ owner's review. Kept in its own section so this branch and the access code branc
 | 2026-12-10 | Submit documents waits for registration (DSB-29); the rule was missed when Make filings was widened.                                                                                                        | Owner            | Built  |
 | 2026-12-10 | Case updates left as on `main`: Abhiram takes them up. The changes built for them on this branch were undone.                                                                                               | Owner            | Undone |
 | 2026-12-10 | Court Take action lists the open case's own tasks (OVW-11, OVW-13): review and decide applications with due dates (ALC-03, ALC-21), then orders to sign. Before, every case showed the same two demo tasks. | Owner, PRD check | Built  |
+| 2026-12-10 | Task button says Act, as OVW-14 says. The button is shared, so every case tab's task list says Act.                                                                                                         | Owner, PRD check | Built  |
+| 2026-12-10 | Mark as evidence is not offered on a document that already has an exhibit number, the sample case's own included (CFL-31).                                                                                  | Owner, PRD check | Built  |
+| 2026-12-10 | Case File index gets Select: tick documents, then Download them as one PDF or, for the court, Mark them as evidence together, numbered in a row (CFL-24, CFL-26). Same bar grammar as the filings list.     | Owner, PRD check | Built  |
+| 2026-12-10 | Download case file lists the sections on screen with numbers and sub-sections, and can leave out linked kinds (CFL-10 to CFL-12). Nothing chosen: message and focus, not a greyed button.                   | Owner, PRD check | Built  |
 
 ### Verification and open work
 

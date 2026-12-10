@@ -37,6 +37,7 @@ import {
   ORDER_KIND_DEFAULT,
   ORDER_KIND_FILTERS,
   isOrderKindFilter,
+  orderStateType,
   ordersFile,
   type OrderKindFilter,
   type OrderRecord,
@@ -50,6 +51,7 @@ import {
   REGISTER_TABLE_ONLY,
 } from "@/components/cases/register-layout";
 import { StatusLine } from "@/components/feedback";
+import { useCourt } from "@/components/court/court-provider";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -63,6 +65,9 @@ const ORDER_PARAM = "order";
  */
 export function CaseOrders({ record }: { record: CaseRecord }) {
   const t = useTranslations();
+  const { court } = useCourt();
+  /* The order's type shows only where the state has more than one (ORD-11). */
+  const showType = orderStateType({}, court) !== null;
   const orders = useMemo(() => {
     try {
       return ordersFile(record)
@@ -95,6 +100,11 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
         </StatusLine>
       </OrdersPanel>
     );
+  }
+
+  function typeLabel(order: OrderRecord) {
+    const key = orderStateType(order, court);
+    return key ? t(key) : null;
   }
 
   const openOrder = orders.find((order) => order.id === searchParams.get(ORDER_PARAM)) ?? null;
@@ -168,12 +178,12 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
                     </Button>
                   }
                 >
-                  <time
-                    dateTime={order.issuedOn}
-                    className="-mt-2 text-caption tabular-nums text-muted-foreground"
-                  >
-                    {formatCaseDate(order.issuedOn)}
-                  </time>
+                  <p className="-mt-2 text-caption text-muted-foreground">
+                    <time dateTime={order.issuedOn} className="tabular-nums">
+                      {formatCaseDate(order.issuedOn)}
+                    </time>
+                    {showType ? <> · {typeLabel(order)}</> : null}
+                  </p>
                   {order.botd ? (
                     <p className="border-t border-hairline pt-3 text-body-compact text-muted-foreground">
                       {order.botd}
@@ -189,6 +199,9 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
                 <TableRow className={TABLE_HEAD_ROW}>
                   <TableHead className={cn(TABLE_HEAD, "w-36")}>{t("caseOrders_date")}</TableHead>
                   <TableHead className={cn(TABLE_HEAD, "w-1/3")}>{t("caseOrders_title")}</TableHead>
+                  {showType ? (
+                    <TableHead className={cn(TABLE_HEAD, "w-28")}>{t("caseOrders_type")}</TableHead>
+                  ) : null}
                   <TableHead className={TABLE_HEAD}>{t("caseOrders_diaryText")}</TableHead>
                   <TableHead className={cn(TABLE_HEAD, "w-24")}>{t("caseOrders_action")}</TableHead>
                 </TableRow>
@@ -212,6 +225,9 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
                     <TableCell className={cn(TABLE_CELL, "font-medium whitespace-normal")}>
                       {order.title}
                     </TableCell>
+                    {showType ? (
+                      <TableCell className={TABLE_CELL}>{typeLabel(order)}</TableCell>
+                    ) : null}
                     <TableCell
                       className={cn(TABLE_CELL, "whitespace-normal text-muted-foreground")}
                     >

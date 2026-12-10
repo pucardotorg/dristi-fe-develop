@@ -13,6 +13,7 @@
  */
 import pack from "./orders-dummy.json";
 import { counselFor, type CaseRecord } from "./types";
+import type { CourtId } from "@/lib/court/profiles";
 
 export type OrderClassId = "judicial" | "process" | "scheduling" | "workflow" | "other";
 
@@ -440,10 +441,28 @@ export type OrderRecord = {
    * Authored per record; absent until the order is actually passed.
    */
   botd?: string;
+  /** Where the order was started. An order started from a hearing has the
+   *  type Roznama (Gujarat) or Zimni (Punjab & Haryana) preselected
+   *  (order-generation `OTY-03`); absent means Normal. */
+  startedFrom?: "hearing";
   participantIds: string[];
   partiesDisplay: string;
   issuedDocument?: OrderDocument;
 };
+
+/**
+ * The order's type, in states that have more than one (ORD-11): Normal or
+ * Roznama in Gujarat, Normal or Zimni in Punjab & Haryana. Kerala has Normal
+ * only and shows none (order-generation `OTY-01`). A message key.
+ */
+export function orderStateType(
+  order: Pick<OrderRecord, "startedFrom">,
+  court: CourtId,
+): "caseOrders_typeNormal" | "caseOrders_typeRoznama" | "caseOrders_typeZimni" | null {
+  if (court === "kerala") return null;
+  if (order.startedFrom !== "hearing") return "caseOrders_typeNormal";
+  return court === "gujarat" ? "caseOrders_typeRoznama" : "caseOrders_typeZimni";
+}
 
 export type OrdersFile = {
   court: string;
@@ -519,6 +538,7 @@ function featuredPeople(): OrderPerson[] {
 type DummyOrderRow = (typeof pack.orders)[number] & {
   title?: string;
   botd?: string;
+  startedFrom?: string;
 };
 
 function featuredFile(): OrdersFile {
@@ -537,6 +557,7 @@ function featuredFile(): OrdersFile {
         status: statusFromPack(row.status),
         issuedOn: row.issuedOn,
         botd: row.botd?.trim() || undefined,
+        startedFrom: row.startedFrom === "hearing" ? "hearing" : undefined,
         participantIds: row.participantIds,
         partiesDisplay: row.partiesDisplay,
         issuedDocument: documentFromPack(row.issuedDocument),

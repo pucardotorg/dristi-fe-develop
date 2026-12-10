@@ -189,7 +189,7 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
                 <TableRow className={TABLE_HEAD_ROW}>
                   <TableHead className={cn(TABLE_HEAD, "w-36")}>{t("caseOrders_date")}</TableHead>
                   <TableHead className={cn(TABLE_HEAD, "w-1/3")}>{t("caseOrders_title")}</TableHead>
-                  <TableHead className={TABLE_HEAD}>{t("caseOrders_boTd")}</TableHead>
+                  <TableHead className={TABLE_HEAD}>{t("caseOrders_diaryText")}</TableHead>
                   <TableHead className={cn(TABLE_HEAD, "w-24")}>{t("caseOrders_action")}</TableHead>
                 </TableRow>
               </TableHeader>

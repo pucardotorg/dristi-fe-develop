@@ -57,6 +57,16 @@ apart on both screens; the upload's message line lives inside that gap.
 Remove sits beside Replace; replacing or removing a copy with an OTP in play asks first
 (a confirm over the window) and then says "The earlier OTPs no longer count" in a toast.
 
+**Numbers shown whole, one section pattern, 2026-12-10** (owner: no need to hide the
+numbers; craft still off). Numbers read `+91 9847012233` on both screens, under the name,
+after "PoA holder for …" where there is one: the filer is checking that each OTP goes to
+the right phone. Every section is a heading, one line, and its own action at the right
+(**Download complaint PDF** on screen 1, **Unsigned copy** on screen 2; at phone width
+the button goes full width under the text). The formats move to the upload's line, so the
+drop zone is one line at the file row's height, and attaching or removing a copy moves
+nothing. Until a copy is attached the OTP rows carry no disabled buttons; the section's
+line says to upload first.
+
 ### 1. Print and sign
 
 - **Print the complaint**, "Every party signs it by hand.", and **Download complaint PDF**
@@ -67,7 +77,7 @@ Remove sits beside Replace; replacing or removing a copy with an OTP in play ask
 - **Complainants confirm by OTP**: "After you upload, each gets an OTP and a link to
   record their oath." (without the oath where the state asks none: "…an OTP to confirm
   their signature."). Rows: name, **You**, "PoA holder for {name}" or "For {name}" when
-  they sign for someone (`SIG-03`), and `•••• 0000` at the right. **A row with no number
+  they sign for someone (`SIG-03`), and their number under the name. **A row with no number
   takes it inline** (the Complainant section's validation); changing a number later still
   voids that person's confirmation (`phoneConfirmed`). Advocates are not listed.
 - Primary: **Continue to upload**, disabled until every row has a number. **Nothing is
@@ -85,7 +95,7 @@ Remove sits beside Replace; replacing or removing a copy with an OTP in play ask
   is disabled. An OTP confirms the signature on one copy (`attachSignedCopy`,
   `confirmedOnCopy`): a new or removed copy clears every confirmation, asked first when
   an OTP was sent or confirmed.
-- A row before sending is a name, `•••• 0000` and **Send OTP**: nothing else to read. It
+- A row before sending is a name, the number and **Send OTP**: nothing else to read. It
   sends the OTP, and the oath link where one is due; the boxes open and take the focus,
   with "OTP and oath link sent at 11:38 AM" under them and **Resend OTP** at the right.
   How long an OTP stays valid is not decided (open question), so there is no countdown.
@@ -114,10 +124,10 @@ screen 2. Sent before the scan is uploaded, the complainant records the oath on 
 phone while the filer finishes, so the court fee is often open the moment the copy is
 submitted.
 
-- Screen 1: the row reads "OTP and oath link to •••• 0000" (just "OTP to" once their oath
-  is in). No extra paragraph: the row carries it.
+- Screen 1: the section's line says each complainant gets "an OTP and a link to record
+  their oath" (only "an OTP" where the state asks no oath).
 - Screen 2: the row reads "OTP and oath link sent at {time}" once sent. A row whose oath
-  is in shows "•••• 0000 · Oath recorded" beside "Confirmed". Submit never waits on an
+  is in shows "+91 9847012233 · Oath recorded" beside "Confirmed". Submit never waits on an
   oath.
 - After Submit, an oath still to come is "Oath pending" on the roster, and the outcome
   says "{name} has a link by SMS to record their oath. The court fee opens once it is in."

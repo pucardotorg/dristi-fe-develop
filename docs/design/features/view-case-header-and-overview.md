@@ -82,30 +82,32 @@ owner's review. Kept in its own section so this branch and the access code branc
   (DET-02; `caseNumberPoint`, Kerala formats).
 - Submit documents only once the case is registered, both sides (ACT-02, DSB-29;
   `canSubmitDocuments`).
-- Case updates: one list for the court and the citizen side, from the open case,
-  newest down to and including the last order (§5, §5.2; `overviewUpdates`,
-  `lib/cases/overview.ts`). The last order sits on a sunken well with "Last order" on
-  its name's line; its diary entry text shows under the name, three lines at most
-  (OVW-16, OVW-17).
+- Case updates: the court's grouped list on both sides, built from the open case,
+  newest down to and including the last order (§5, §5.2, OVW-18; `caseUpdates`,
+  `lib/cases/case-updates.ts`). Each application and each round of process is one line
+  that opens to its events; the last order keeps the court's look, "Last order" under
+  its name and its diary text in full (OVW-16, OVW-17).
 
 ### Decisions
 
-| Date       | Decision and reason                                                                                                                                      | Source           | Status |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------ |
-| 2026-12-10 | Closed case keeps its stage, with the outcome beside it, as DET-04 says. Compounded counts as Post-Disposal (the PRD calls it Settled); asked of the PM. | Owner, PRD check | Built  |
-| 2026-12-10 | Earlier case numbers say where they came from, as DET-02 says. Reverses Sept 18 ("the format already tells an advocate").                                | Owner, PRD check | Built  |
-| 2026-12-10 | Submit documents waits for registration (DSB-29); the rule was missed when Make filings was widened.                                                     | Owner            | Built  |
-| 2026-12-10 | Case updates go down to the last order, the same list on both sides; the court's demo listing history (the same on every case) is gone from Overview.    | Owner, PRD check | Built  |
-| 2026-12-10 | "Last order" badge at the far end of the order's name line; diary text capped at three lines, no Show more: the card already opens the order.            | Owner            | Built  |
+| Date       | Decision and reason                                                                                                                                                                       | Source              | Status |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------ |
+| 2026-12-10 | Closed case keeps its stage, with the outcome beside it, as DET-04 says. Compounded counts as Post-Disposal (the PRD calls it Settled); asked of the PM.                                  | Owner, PRD check    | Built  |
+| 2026-12-10 | Earlier case numbers say where they came from, as DET-02 says. Reverses Sept 18 ("the format already tells an advocate").                                                                 | Owner, PRD check    | Built  |
+| 2026-12-10 | Submit documents waits for registration (DSB-29); the rule was missed when Make filings was widened.                                                                                      | Owner               | Built  |
+| 2026-12-10 | Case updates go down to the last order, the same list on both sides; the court's demo listing history (the same on every case) is gone from Overview.                                     | Owner, PRD check    | Built  |
+| 2026-12-10 | Grouping is back, with the court's list on both sides (§5 "the same on the court side and the citizen side"), each case's own updates. Replaces the flat list built earlier the same day. | Owner, PRD check    | Built  |
+| 2026-12-10 | Last order keeps the court's look as it is: badge under the name, diary text in full. Replaces the name-line badge and three-line cap.                                                    | Owner               | Built  |
+| 2026-12-10 | Links in the list open a new browser tab, as on the court's order screen. The PRD does not say; kept as the court has it, so the component is unchanged.                                  | Reason not recorded | Built  |
 
 ### Changes and tradeoffs
 
-- Court Overview loses its grouped threads (Go to lines, expandable events); they stay
-  on the order screen's Case history. Applications already read once each with status,
-  which covers OVW-18's "can be shown together".
-- A Show more toggle was rejected for long diary text: a button inside the card's link
-  is invalid and unreachable by keyboard. A bottom-right chevron was rejected: it crowds
-  the date row on phones and chevrons in the app mean expand, not open.
+- The advocate's list loses its category badge per update (OVW-09): the court's list
+  has none. Step names inside a thread are plain words (Filed, Onboarded) until the
+  event catalogue names are wired (OVW-19).
+- A process thread is one round to one person, with each channel's latest status as a
+  step; channels still waiting to go out have no step. Only `c-1001` has process data.
+- An order with no diary text (a disposal without its own order) shows no summary line.
 
 ### Verification and open work
 

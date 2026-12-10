@@ -31,15 +31,16 @@ import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { ItemGroup, ItemSeparator } from "@/components/ui/item";
 import { Separator } from "@/components/ui/separator";
-import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   caseOverviewModel,
   type OverviewHearingStatus,
   type OverviewNextHearing,
   type OverviewTask,
-  type OverviewUpdate,
 } from "@/lib/cases/overview";
+import { rebaseCaseUpdates } from "@/lib/cases/case-updates";
+import { CaseHistoryList } from "@/components/employee/grouped-case-history";
+import type { HistoryRow } from "@/lib/employee/grouped-case-history";
 import { caseSectionHref } from "@/lib/cases/sections";
 import { counselFor, formatCaseDate, outcomeLabel, type CaseRecord } from "@/lib/cases/types";
 import { useTranslations } from "next-intl";
@@ -441,8 +442,9 @@ function NextHearingBlock({
   );
 }
 
-function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: OverviewUpdate[] }) {
+function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: HistoryRow[] }) {
   const t = useTranslations();
+  const reader = useCaseReader();
   return (
     <section
       id="case-timeline"
@@ -460,55 +462,11 @@ function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: Ov
           </Button>
         }
       />
-      {/* The last order sits on a sunken well with its badge, as the court's
-          grouped history has it (OVW-16); an order's diary entry text reads
-          under its name (OVW-17). */}
-      <Timeline aria-label={t("caseOverview_caseUpdatesNewestFirst")}>
-        {updates.map((update) => (
-          <TimelineItem
-            key={update.id}
-            status={update.status}
-            aria-current={update.lastOrder ? "true" : undefined}
-          >
-            {/* The whole row is the link, bled out so the hover fill clears
-                the text while the text stays on the column. */}
-            <Link
-              href={update.href}
-              className={cn(
-                "-mx-2 -my-1.5 flex min-h-10 min-w-0 flex-col gap-1 rounded-lg px-2 py-1.5 outline-none hover:bg-surface-sunken focus-visible:ring-3 focus-visible:ring-ring/50",
-                update.lastOrder && "mx-0 my-0 border border-hairline bg-surface-sunken px-3 py-2",
-              )}
-            >
-              {/* The badge labels the card, so it sits on the name's line at
-                  the far end (owner, Dec 10); a long name wraps beside it. */}
-              <div className="flex min-w-0 items-start justify-between gap-2">
-                <p className="min-w-0 text-body-compact font-medium text-foreground">
-                  {update.title}
-                </p>
-                {update.lastOrder ? (
-                  <Badge variant="info" className="shrink-0">
-                    {t("caseOverview_lastOrder")}
-                  </Badge>
-                ) : null}
-              </div>
-              {/* Three lines at most (owner, Dec 10): the card itself opens the
-                  order, where the whole text is, so no Show more inside a
-                  link. Screen readers still get every word. */}
-              {update.note ? (
-                <p className="line-clamp-3 text-body-compact text-muted-foreground">
-                  {update.note}
-                </p>
-              ) : null}
-              <span className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">{update.category}</Badge>
-                <span className="text-caption font-medium tabular-nums text-muted-foreground">
-                  {update.date}
-                </span>
-              </span>
-            </Link>
-          </TimelineItem>
-        ))}
-      </Timeline>
+      {/* The court's grouped list, on both sides (§5): an application or a process is
+          one line that opens to its events (OVW-18), and the last order sits on its
+          sunken well with its badge and diary text (OVW-16, OVW-17). As the court has
+          it, with no filter: View all updates holds the whole history. */}
+      <CaseHistoryList rows={rebaseCaseUpdates(updates, reader)} filter={false} />
     </section>
   );
 }

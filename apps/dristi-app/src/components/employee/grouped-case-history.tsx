@@ -283,9 +283,10 @@ function OrderLine({ row, onGo }: { row: OrderRow; onGo: (id: string) => void })
           {t("employeeGroupedCaseHistory_lastOrder")}
         </Badge>
       ) : null}
-      <p id={summaryId}>{row.summary}</p>
+      {/* A disposal with no order of its own on the case's register has no summary. */}
+      {row.summary ? <p id={summaryId}>{row.summary}</p> : null}
       <div className="flex min-w-0 flex-wrap items-center gap-x-4">
-        <NewTabLink href={row.href} focusTarget describedBy={summaryId}>
+        <NewTabLink href={row.href} focusTarget describedBy={row.summary ? summaryId : undefined}>
           {t("employeeGroupedCaseHistory_openTheOrder")}
         </NewTabLink>
         {row.affects.map((thread) => (

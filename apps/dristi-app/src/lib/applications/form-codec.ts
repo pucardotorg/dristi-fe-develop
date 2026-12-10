@@ -107,3 +107,35 @@ export function lostAttachments(stored: unknown): boolean {
   walk(stored);
   return found;
 }
+
+/**
+ * The names of the files a stored draft had attached, in the order the form holds them.
+ * The bytes are not stored (see the header); the names say what was filed with it.
+ */
+export function storedFileNames(stored: unknown): string[] {
+  const names: string[] = [];
+  const walk = (value: unknown) => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") {
+      const name: unknown = Reflect.get(value, FILE);
+      if (typeof name === "string") names.push(name);
+      else Object.values(value).forEach(walk);
+    }
+  };
+  walk(stored);
+  return names;
+}
+
+/** The files a draft held in memory this visit (`liveFormOf`), in form order. */
+export function liveFiles(form: unknown): File[] {
+  const files: File[] = [];
+  const walk = (value: unknown) => {
+    if (typeof File !== "undefined" && value instanceof File) files.push(value);
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object" && !(value instanceof Date)) {
+      Object.values(value).forEach(walk);
+    }
+  };
+  walk(form);
+  return files;
+}

@@ -250,11 +250,13 @@ export function processStatus(record: CaseRecord): ProcessPerson[] {
   const hearingIdByDate = new Map(
     hearingRecords(record).map((hearing) => [hearing.date, hearing.id]),
   );
-  const orderIdByDate = new Map<string, string>();
+  /* The order's title comes from the orders register, so a round names its
+     order the way Orders & Notifications does (SVC-08). */
+  const orderByDate = new Map<string, { id: string; title: string }>();
   try {
     for (const order of ordersFile(record).orders) {
       if (order.status === "published") {
-        orderIdByDate.set(formatCaseDate(order.issuedOn), order.id);
+        orderByDate.set(formatCaseDate(order.issuedOn), { id: order.id, title: order.title });
       }
     }
   } catch {
@@ -271,7 +273,7 @@ export function processStatus(record: CaseRecord): ProcessPerson[] {
       },
       order: round.order && {
         ...round.order,
-        id: orderIdByDate.get(round.order.on),
+        ...orderByDate.get(round.order.on),
       },
     })),
   }));

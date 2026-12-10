@@ -2108,7 +2108,6 @@
   "caseProcessStatus_roundNumberProcessTitle": "Round {number}: {processTitle}",
   "caseProcessStatus_sentVia": "Sent via",
   "caseProcessStatus_status": "Status",
-  "caseProcessStatus_viewOrder": "View order",
   "caseProcessStatus_viewProcess": "View process",
   "caseReview_theComplainantAppearsInPerson": "The complainant appears in person.",
   "cases_aHigherCourtHasFixedA": "A higher court has fixed a date by which this case must be disposed.",

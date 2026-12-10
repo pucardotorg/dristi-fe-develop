@@ -249,16 +249,22 @@ function Round({
             <FactRow label={t("caseProcessStatus_orderIssued")}>
               {round.order ? (
                 <>
-                  <span className="tabular-nums">{round.order.on}</span>
-                  {/* The order opens from its own fact (owner, Oct 6). */}
+                  {/* The order's title and the date it was issued (SVC-08),
+                      read like the linked hearing below: the name opens the
+                      order (owner, Oct 6), the date sits beside it. */}
                   {round.order.id ? (
                     <Link
                       href={orderHref(caseId, round.order.id, "notice-process-status")}
                       className={FACT_LINK}
                     >
-                      {t("caseProcessStatus_viewOrder")}
+                      {translateText(t, round.order.title)}
                     </Link>
-                  ) : null}
+                  ) : (
+                    translateText(t, round.order.title)
+                  )}
+                  <Muted>
+                    <span className="tabular-nums">{round.order.on}</span>
+                  </Muted>
                 </>
               ) : (
                 <Muted>{t("caseProcessStatus_none")}</Muted>

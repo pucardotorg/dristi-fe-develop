@@ -464,9 +464,10 @@ function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: Hi
       />
       {/* The court's grouped list, on both sides (§5): an application or a process is
           one line that opens to its events (OVW-18), and the last order sits on its
-          sunken well with its badge and diary text (OVW-16, OVW-17). As the court has
+          sunken well with its badge and diary text (OVW-16, OVW-17). Each line names its
+          category (OVW-09). As the court has
           it, with no filter: View all updates holds the whole history. */}
-      <CaseHistoryList rows={rebaseCaseUpdates(updates, reader)} filter={false} />
+      <CaseHistoryList rows={rebaseCaseUpdates(updates, reader)} filter={false} category />
     </section>
   );
 }

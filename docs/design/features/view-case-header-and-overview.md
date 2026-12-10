@@ -102,8 +102,8 @@ owner's review. Kept in its own section so this branch and the access code branc
 
 ### Changes and tradeoffs
 
-- The advocate's list loses its category badge per update (OVW-09): the court's list
-  has none. Step names inside a thread are plain words (Filed, Onboarded) until the
+- Each line shows its category (OVW-09), on both sides, only in Case updates; the
+  court's order screen Case history is unchanged. Step names inside a thread are plain words (Filed, Onboarded) until the
   event catalogue names are wired (OVW-19).
 - A process thread is one round to one person, with each channel's latest status as a
   step; channels still waiting to go out have no step. Only `c-1001` has process data.

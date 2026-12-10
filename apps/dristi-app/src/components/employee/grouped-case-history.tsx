@@ -84,10 +84,13 @@ export function GroupedCaseHistory({
 export function CaseHistoryList({
   rows,
   filter = true,
+  category = false,
 }: {
   rows: HistoryRow[];
   /** The type filter above the list. */
   filter?: boolean;
+  /** Each line's category as a label (OVW-09): the case overview's Case updates. */
+  category?: boolean;
 }) {
   const t = useTranslations();
 
@@ -206,14 +209,15 @@ export function CaseHistoryList({
                 {row.kind === "thread" ? (
                   <ThreadLine
                     row={row}
+                    category={category}
                     open={expanded.has(row.id)}
                     onOpenChange={(open) => toggle(row.id, open)}
                     onGo={go}
                   />
                 ) : row.kind === "order" ? (
-                  <OrderLine row={row} onGo={go} />
+                  <OrderLine row={row} category={category} onGo={go} />
                 ) : (
-                  <EventLine row={row} />
+                  <EventLine row={row} category={category} />
                 )}
               </div>
             </TimelineItem>
@@ -236,7 +240,20 @@ function Head({ on, children }: { on: string; children: React.ReactNode }) {
   );
 }
 
-function EventLine({ row }: { row: Extract<HistoryRow, { kind: "event" }> }) {
+/** The line's category (OVW-09), in the words the type filter uses. */
+function CategoryBadge({ type }: { type: HistoryRow["type"] }) {
+  const t = useTranslations();
+  const label = HISTORY_TYPES.find((item) => item.value === type)?.label;
+  return label ? <Badge variant="secondary">{translateText(t, label)}</Badge> : null;
+}
+
+function EventLine({
+  row,
+  category,
+}: {
+  row: Extract<HistoryRow, { kind: "event" }>;
+  category: boolean;
+}) {
   const t = useTranslations();
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -255,6 +272,7 @@ function EventLine({ row }: { row: Extract<HistoryRow, { kind: "event" }> }) {
           <span>{row.label}</span>
         )}
       </Head>
+      {category ? <CategoryBadge type={row.type} /> : null}
       {row.note ? <p className="text-muted-foreground">{row.note}</p> : null}
     </div>
   );
@@ -265,7 +283,15 @@ function EventLine({ row }: { row: Extract<HistoryRow, { kind: "event" }> }) {
  * browser tab — and the process or application it started or decided. The last order sits
  * on a sunken well with its badge, as before.
  */
-function OrderLine({ row, onGo }: { row: OrderRow; onGo: (id: string) => void }) {
+function OrderLine({
+  row,
+  category,
+  onGo,
+}: {
+  row: OrderRow;
+  category: boolean;
+  onGo: (id: string) => void;
+}) {
   const t = useTranslations();
   const summaryId = `${row.id}-summary`;
   return (
@@ -278,7 +304,14 @@ function OrderLine({ row, onGo }: { row: OrderRow; onGo: (id: string) => void })
       <Head on={row.on}>
         <span className="font-medium">{row.label}</span>
       </Head>
-      {row.last ? (
+      {category ? (
+        <div className={cn("flex flex-wrap items-center gap-2", row.last && "mb-1")}>
+          <CategoryBadge type={row.type} />
+          {row.last ? (
+            <Badge variant="info">{t("employeeGroupedCaseHistory_lastOrder")}</Badge>
+          ) : null}
+        </div>
+      ) : row.last ? (
         <Badge variant="info" className="mb-1">
           {t("employeeGroupedCaseHistory_lastOrder")}
         </Badge>
@@ -346,11 +379,13 @@ const STEPS_PLURAL = new Intl.PluralRules("en-IN");
  */
 function ThreadLine({
   row,
+  category,
   open,
   onOpenChange,
   onGo,
 }: {
   row: ThreadRow;
+  category: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onGo: (id: string) => void;
@@ -380,6 +415,7 @@ function ThreadLine({
           </CollapsibleTrigger>
         </Head>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          {category ? <CategoryBadge type={row.type} /> : null}
           <Badge variant={row.tone}>{row.status}</Badge>
           <span className="text-muted-foreground">
             {/* With one step, the day it began is the day on the right. */}

@@ -631,13 +631,25 @@ export function useScrutinyState(caseData: ScrutinyCase) {
   const raiseAgain = React.useCallback(
     (id: string, note: string) => {
       setState((s) => applyRaiseAgain(s, id, note, look));
-      // Tell the backend this carried flag is being raised again. Fire-and-forget:
-      // the composer opens immediately; a backend id is only present against the real API.
+      // Tell the backend this carried flag is being raised again. The backend creates a
+      // new draft flag for the current round and returns its id. We store it in flagIds so
+      // that saveFlag generates an edit instead of a duplicate create.
       const flagId = caseData.returned?.items.find((item) => item.fieldId === id)?.flagId;
       if (flagId) {
-        repo.raiseAgain(caseId, flagId).catch(() => {
-          patch({ actionError: "generic" });
-        });
+        repo
+          .raiseAgain(caseId, flagId, note || undefined)
+          .then((saved) => {
+            setState((st) => {
+              const flagIds = { ...st.flagIds };
+              for (const [feId, { flagId: fid }] of Object.entries(saved)) {
+                flagIds[feId] = fid;
+              }
+              return { ...st, flagIds };
+            });
+          })
+          .catch(() => {
+            patch({ actionError: "generic" });
+          });
       }
     },
     [caseData.returned, caseId, look, patch, repo],

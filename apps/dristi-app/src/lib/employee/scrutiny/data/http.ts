@@ -773,10 +773,19 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
     }
   }
 
-  async raiseAgain(caseId: string, flagId: string): Promise<void> {
-    await this.client.post(
+  async raiseAgain(caseId: string, flagId: string, note?: string): Promise<SavedFlagMap> {
+    const created = await this.client.post<FlagBody[]>(
       `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}/raise-again/`,
+      note ? { note } : {},
     );
+    const list = Array.isArray(created) ? created : [];
+    const docRow: Record<string, string> = {};
+    for (const flag of list) {
+      if (flag.target_type !== "DOCUMENT") continue;
+      const ref = text(flag.target_ref);
+      if (ref) docRow[ref] = docRowId(ref);
+    }
+    return buildSavedFlags(list, docRow);
   }
 
   async sendBack(caseId: string, expectedVersion: number | null): Promise<void> {

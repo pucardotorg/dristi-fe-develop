@@ -137,10 +137,12 @@ export interface ScrutinyRepository {
   /**
    * Mark a carried flag as being raised again in the current round
    * (`POST /scrutiny/cases/{case_id}/flags/{flag_id}/raise-again/`). Called when the
-   * officer clicks "Raise again" on a returned item. Fire-and-forget: the composer opens
-   * immediately; a failure surfaces as an `actionError` toast.
+   * officer clicks "Raise again" on a returned item. The composer opens immediately;
+   * the returned `SavedFlagMap` is merged into `flagIds` so the subsequent save
+   * generates an edit, not a duplicate create. `note` seeds the flag with the previous
+   * comment; a failure surfaces as an `actionError` toast.
    */
-  raiseAgain(caseId: string, flagId: string): Promise<void>;
+  raiseAgain(caseId: string, flagId: string, note?: string): Promise<SavedFlagMap>;
 }
 
 /**

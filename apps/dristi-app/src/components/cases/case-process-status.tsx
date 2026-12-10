@@ -299,6 +299,7 @@ function Round({
                   <DescriptionList>
                     <FactRow label={t("caseProcessStatus_sentVia")}>
                       <span className="font-medium">{channel.type}</span>
+                      <ProcessDocumentLink channel={channel} />
                     </FactRow>
                     <FactRow label={t("caseProcessStatus_destination")}>
                       <span className="wrap-anywhere">{translateText(t, channel.destination)}</span>
@@ -350,7 +351,12 @@ function Round({
                 {group.channels.map((channel) => {
                   return (
                     <TableRow key={channel.type} className={tableRowClass({ hover: false })}>
-                      <TableCell className={cn(CELL, "font-medium")}>{channel.type}</TableCell>
+                      <TableCell className={CELL}>
+                        <span className="flex flex-col items-start gap-1">
+                          <span className="font-medium">{channel.type}</span>
+                          <ProcessDocumentLink channel={channel} />
+                        </span>
+                      </TableCell>
                       <TableCell className={cn(CELL, "whitespace-normal wrap-anywhere")}>
                         {translateText(t, channel.destination)}
                       </TableCell>
@@ -386,6 +392,21 @@ function FactRow({ label, children }: { label: string; children: ReactNode }) {
         {children}
       </DescriptionDetails>
     </DescriptionRow>
+  );
+}
+
+/**
+ * The process as it was sent, beside the channel that carried it (SVC-22).
+ * It opens in a new tab, so the round stays where it is. Nothing shows
+ * until the process has been signed.
+ */
+function ProcessDocumentLink({ channel }: { channel: ProcessChannel }) {
+  const t = useTranslations();
+  if (!channel.document) return null;
+  return (
+    <a href={channel.document.href} target="_blank" rel="noreferrer" className={FACT_LINK}>
+      {t("caseProcessStatus_viewProcess")}
+    </a>
   );
 }
 

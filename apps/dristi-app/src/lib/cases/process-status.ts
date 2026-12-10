@@ -51,6 +51,9 @@ export type ProcessChannel = {
   feePaidOn?: string;
   /** Delivery confirmation or any other note (SVC-14). */
   remarks?: string;
+  /** The process itself, as sent: its final PDF (SVC-22). Absent until the
+   *  process has been signed. */
+  document?: { href: string };
   /** The executing agency's report, when one has been filed (owner, Oct 6). */
   executionReport?: { href: string; fileName: string };
 };
@@ -108,6 +111,10 @@ type ProcessPersonSeed = {
   rounds: ProcessRound[];
 };
 
+/* A stand-in: the prototype has no PDF of each process, so every signed
+   process opens the case file's compiled processes. */
+const PROCESS_PDF = { href: "/case-file/23-processes.pdf" };
+
 const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
   "c-1001": [
     {
@@ -126,6 +133,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
               status: "sent",
               statusOn: "3 July 2026",
               feePaidOn: "1 July 2026",
+              document: PROCESS_PDF,
               remarks: "Affixture at the address is recorded. The public reading is awaited.",
             },
             {
@@ -135,6 +143,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
               status: "sent",
               statusOn: "3 July 2026",
               feePaidOn: "1 July 2026",
+              document: PROCESS_PDF,
             },
           ],
         },
@@ -151,6 +160,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
               statusOn: "14 June 2026",
               nonDeliveryReason: "The accused was not found at the address on record.",
               feePaidOn: "8 May 2026",
+              document: PROCESS_PDF,
               remarks: "Returned unexecuted.",
               /* A placeholder file: the prototype has no real report. */
               executionReport: {
@@ -173,6 +183,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
               statusOn: "20 March 2026",
               nonDeliveryReason: "Addressee left.",
               feePaidOn: "1 March 2026",
+              document: PROCESS_PDF,
               remarks: "Returned to sender.",
             },
             {
@@ -181,6 +192,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
               status: "delivered",
               statusOn: "3 March 2026",
               feePaidOn: "1 March 2026",
+              document: PROCESS_PDF,
             },
             {
               type: "Email",
@@ -188,6 +200,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
               status: "delivered",
               statusOn: "3 March 2026",
               feePaidOn: "1 March 2026",
+              document: PROCESS_PDF,
             },
           ],
         },

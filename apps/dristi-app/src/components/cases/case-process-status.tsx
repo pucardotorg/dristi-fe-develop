@@ -40,7 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  channelStatusView,
+  channelStatusLabel,
   processGroups,
   processStatus,
   type ChannelStatus,
@@ -48,6 +48,7 @@ import {
   type ProcessGroup,
   type ProcessPerson,
   type ProcessRound,
+  type ProcessType,
 } from "@/lib/cases/process-status";
 import { hearingHref, orderHref } from "@/lib/cases/sections";
 import { type CaseRecord } from "@/lib/cases/types";
@@ -166,10 +167,15 @@ const FACT_LINK =
 /** The dot beside a channel's status in a closed round's one-line glance. It
  *  never carries the meaning alone: the status word sits beside it. */
 const STATUS_DOT: Record<ChannelStatus, string> = {
-  "pending-dispatch": "bg-input",
+  "pending-steps": "bg-input",
+  "pending-signature": "bg-input",
+  signed: "bg-input",
   sent: "bg-info",
   delivered: "bg-success",
   "not-delivered": "bg-warning",
+  errored: "bg-warning",
+  expired: "bg-input",
+  recalled: "bg-input",
 };
 
 /**
@@ -232,7 +238,7 @@ function Round({
                       aria-hidden
                       className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[channel.status])}
                     />
-                    {channel.type} · {translateText(t, channelStatusView(channel.status).label)}
+                    {channel.type} · {channelStatusLabel(channel.status, group.type)}
                   </span>
                 ))}
               </span>
@@ -311,7 +317,7 @@ function Round({
                       <span className="wrap-anywhere">{translateText(t, channel.destination)}</span>
                     </FactRow>
                     <FactRow label={t("caseProcessStatus_status")}>
-                      <StatusMark channel={channel} />
+                      <StatusMark channel={channel} process={group.type} />
                     </FactRow>
                     <FactRow label={t("caseProcessStatus_feePaidOn")}>
                       <FeePaid on={channel.feePaidOn} />
@@ -367,7 +373,7 @@ function Round({
                         {translateText(t, channel.destination)}
                       </TableCell>
                       <TableCell className={CELL}>
-                        <StatusMark channel={channel} />
+                        <StatusMark channel={channel} process={group.type} />
                       </TableCell>
                       <TableCell className={cn(CELL, "whitespace-nowrap")}>
                         <FeePaid on={channel.feePaidOn} />
@@ -473,14 +479,11 @@ function ChannelRemarks({ channel }: { channel: ProcessChannel }) {
  * round's glance, so a status looks the same open or closed; the word
  * always carries the meaning, never the colour alone.
  */
-function StatusMark({ channel }: { channel: ProcessChannel }) {
-  const t = useTranslations();
+function StatusMark({ channel, process }: { channel: ProcessChannel; process: ProcessType }) {
   return (
     <span className="grid grid-cols-[auto_1fr] items-center gap-x-2 whitespace-nowrap">
       <span aria-hidden className={cn("size-2 rounded-full", STATUS_DOT[channel.status])} />
-      <span className="text-foreground">
-        {translateText(t, channelStatusView(channel.status).label)}
-      </span>
+      <span className="text-foreground">{channelStatusLabel(channel.status, process)}</span>
       <span className="col-start-2 tabular-nums text-muted-foreground">{channel.statusOn}</span>
     </span>
   );

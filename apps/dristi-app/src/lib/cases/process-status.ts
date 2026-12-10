@@ -8,30 +8,58 @@ import { formatCaseDate, type CaseRecord } from "./types";
  * case, grouped by the person it was issued to, then by round, then by the
  * channels each round went out on.
  *
- * The channel types and their status words are not specified yet (SVC-15,
- * open question Q-3). What is here is a working guess taken from the legacy
- * product, kept in one place so it is one edit to correct.
+ * The channels and statuses are process.md's (SVC-15: §6.2 and §10.1).
  */
 /** The process types of process.md §2 (SVC-05). */
 export type ProcessType =
   "Notice" | "Summons" | "Warrant" | "Proclamation" | "Attachment" | "Custom process";
 
-export type ChannelType = "Registered post" | "Police" | "SMS" | "Email";
+/** The channels of process.md §6.2 (SVC-15). */
+export type ChannelType =
+  | "SMS"
+  | "Email"
+  | "RPAD"
+  | "e-Post"
+  | "Police (RPAD)"
+  | "Police (NSTEP)"
+  | "Police (iCOPS)"
+  | "By hand";
 
-export type ChannelStatus = "pending-dispatch" | "sent" | "delivered" | "not-delivered";
+/** The statuses of process.md §10.1 (SVC-15). */
+export type ChannelStatus =
+  | "pending-steps"
+  | "pending-signature"
+  | "signed"
+  | "sent"
+  | "delivered"
+  | "not-delivered"
+  | "errored"
+  | "expired"
+  | "recalled";
 
-const CHANNEL_STATUS: Record<
-  ChannelStatus,
-  { label: string; variant: "secondary" | "info" | "success" | "warning" }
-> = {
-  "pending-dispatch": { label: "Pending dispatch", variant: "secondary" },
-  sent: { label: "Sent", variant: "info" },
-  delivered: { label: "Delivered", variant: "success" },
-  "not-delivered": { label: "Not delivered", variant: "warning" },
+const CHANNEL_STATUS_LABEL: Record<ChannelStatus, string> = {
+  "pending-steps": "Pending steps",
+  "pending-signature": "Pending signature",
+  signed: "Signed",
+  sent: "Sent",
+  delivered: "Delivered",
+  "not-delivered": "Not delivered",
+  errored: "Errored",
+  expired: "Expired",
+  recalled: "Recalled",
 };
 
-export function channelStatusView(status: ChannelStatus) {
-  return CHANNEL_STATUS[status];
+/** "For warrant, proclamation and attachment, Delivered is labelled Executed
+ *  and Not delivered is labelled Not executed" (process.md §10.1). */
+const EXECUTED: ReadonlySet<ProcessType> = new Set(["Warrant", "Proclamation", "Attachment"]);
+
+/** A process's status in the words process.md gives it, for its type. */
+export function channelStatusLabel(status: ChannelStatus, process: ProcessType): string {
+  if (EXECUTED.has(process)) {
+    if (status === "delivered") return "Executed";
+    if (status === "not-delivered") return "Not executed";
+  }
+  return CHANNEL_STATUS_LABEL[status];
 }
 
 export type ProcessChannel = {
@@ -130,7 +158,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
           channels: [
             {
               process: "Proclamation",
-              type: "Police",
+              type: "Police (RPAD)",
               destination: "Punalur police station",
               status: "sent",
               statusOn: "3 July 2026",
@@ -140,7 +168,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
             },
             {
               process: "Attachment",
-              type: "Police",
+              type: "Police (RPAD)",
               destination: "Punalur police station",
               status: "sent",
               statusOn: "3 July 2026",
@@ -156,7 +184,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
           order: { title: "Warrant", on: "10 May 2026" },
           channels: [
             {
-              type: "Police",
+              type: "Police (RPAD)",
               destination: "Punalur police station",
               status: "not-delivered",
               statusOn: "14 June 2026",
@@ -179,7 +207,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
           order: { title: "Summons", on: "2 March 2026" },
           channels: [
             {
-              type: "Registered post",
+              type: "RPAD",
               destination: "14 Market Road, Punalur 691305",
               status: "not-delivered",
               statusOn: "20 March 2026",
@@ -218,16 +246,16 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
           order: { title: "Summons", on: "24 July 2026" },
           channels: [
             {
-              type: "Registered post",
+              type: "RPAD",
               destination: "South Kerala Bank",
-              status: "pending-dispatch",
+              status: "pending-steps",
               statusOn: "24 July 2026",
               remarks: "Waiting for the process fee.",
             },
             {
               type: "Email",
               destination: "priya.nair@southkeralabank.example",
-              status: "pending-dispatch",
+              status: "pending-steps",
               statusOn: "24 July 2026",
             },
           ],

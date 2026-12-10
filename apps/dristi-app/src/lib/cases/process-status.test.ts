@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { processGroups, type ProcessChannel, type ProcessRound } from "./process-status";
+import {
+  channelStatusLabel,
+  processGroups,
+  type ProcessChannel,
+  type ProcessRound,
+} from "./process-status";
 
 const police: ProcessChannel = {
-  type: "Police",
+  type: "Police (RPAD)",
   destination: "Punalur police station",
   status: "sent",
   statusOn: "3 July 2026",
@@ -48,5 +53,19 @@ describe("processGroups", () => {
       processGroups(round).map((group) => group.type),
       ["Proclamation"],
     );
+  });
+});
+
+describe("channelStatusLabel", () => {
+  it("uses process.md's words", () => {
+    assert.equal(channelStatusLabel("pending-steps", "Summons"), "Pending steps");
+    assert.equal(channelStatusLabel("delivered", "Summons"), "Delivered");
+    assert.equal(channelStatusLabel("not-delivered", "Notice"), "Not delivered");
+  });
+
+  it("says Executed and Not executed for warrant, proclamation and attachment", () => {
+    assert.equal(channelStatusLabel("delivered", "Warrant"), "Executed");
+    assert.equal(channelStatusLabel("not-delivered", "Proclamation"), "Not executed");
+    assert.equal(channelStatusLabel("sent", "Attachment"), "Sent");
   });
 });

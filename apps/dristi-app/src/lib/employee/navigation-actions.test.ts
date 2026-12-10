@@ -27,10 +27,17 @@ test("registration actions open Register cases but not Scrutinise", () => {
   assert.equal(navRowAllowedByActions("scrutiny", REGISTRATION_ONLY), false);
 });
 
-test("approve-registrations stays hidden for any backend account (action not surfaced yet)", () => {
+test("approve-registrations is hidden without requests.approve_registration action", () => {
   assert.equal(
     navRowAllowedByActions("approve-registrations", [...SCRUTINY_ACTIONS, ...REGISTRATION_ACTIONS]),
     false,
+  );
+});
+
+test("approve-registrations is visible with requests.approve_registration action", () => {
+  assert.equal(
+    navRowAllowedByActions("approve-registrations", ["requests.approve_registration"]),
+    true,
   );
 });
 

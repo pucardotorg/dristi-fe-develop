@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { SearchXIcon, UserCheckIcon } from "lucide-react";
+import { PlugZapIcon, SearchXIcon, TriangleAlertIcon, UserCheckIcon } from "lucide-react";
+
+import { Spinner } from "@/components/ui/spinner";
 
 import {
   CourtFilters,
@@ -33,11 +35,9 @@ import {
 import { PAGE_SIZE, formatListingDate, type HearingsPageSize } from "@/lib/employee/hearings";
 import {
   ACCOUNT_TYPE_OPTIONS,
-  DECIDED_REGISTRATIONS,
   DECIDED_SORTS,
   EMPTY_REGISTRATIONS_FILTERS,
   PENDING_SORTS,
-  REGISTRATIONS_QUEUE,
   REQUEST_TYPE_OPTIONS,
   WAIT_OPTIONS,
   decisionDay,
@@ -58,6 +58,8 @@ import {
   type RegistrationRequest,
   type RegistrationsFilters,
 } from "@/lib/employee/approve-registrations";
+import { useApproveRegistrations } from "@/lib/approve-registrations/use-approve-registrations";
+import type { ApproveRegistrationsStatus } from "@/lib/approve-registrations/use-approve-registrations";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { useTranslations } from "next-intl";
@@ -121,10 +123,33 @@ export function ApproveRegistrationsScreen() {
   const [announcement, setAnnouncement] = React.useState("");
   const searchRef = React.useRef<HTMLInputElement>(null);
 
+  const { queue, pendingStatus, reload, approve, reject, fetchDecided } = useApproveRegistrations();
+
+  /* Historical decided registrations loaded from the backend per tab, complementing
+     in-session `decided` rows which appear immediately after a decision is taken. */
+  const [decidedHistory, setDecidedHistory] = React.useState<DecidedRegistration[]>([]);
+  const [decidedHistoryOutcome, setDecidedHistoryOutcome] =
+    React.useState<RegistrationOutcome | null>(null);
+
+  React.useEffect(() => {
+    if (tab === "pending") return;
+    if (decidedHistoryOutcome === tab) return;
+    let cancelled = false;
+    fetchDecided(tab).then((rows) => {
+      if (!cancelled) {
+        setDecidedHistory(rows);
+        setDecidedHistoryOutcome(tab);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, fetchDecided, decidedHistoryOutcome]);
+
   const decidedIds = new Set(decided.map((entry) => entry.request.id));
-  const remaining = REGISTRATIONS_QUEUE.filter((request) => !decidedIds.has(request.id));
+  const remaining = queue.filter((request) => !decidedIds.has(request.id));
   const pendingRows = sortPending(filterRegistrations(remaining, filters), pendingSort);
-  const record = [...decided, ...DECIDED_REGISTRATIONS];
+  const record = [...decided, ...decidedHistory.filter((h) => !decidedIds.has(h.request.id))];
   const decidedRows =
     tab === "pending"
       ? []
@@ -160,9 +185,12 @@ export function ApproveRegistrationsScreen() {
 
   /* A tab is a different list: the search carries over (it is the same person being
      looked for), the pending-only filters reset so a hidden filter cannot narrow a tab
-     that does not show it. */
+     that does not show it. Switching to a decided tab triggers a fresh history load. */
   function changeTab(next: RegistrationsTab) {
     setTab(next);
+    if (next !== "pending" && next !== decidedHistoryOutcome) {
+      setDecidedHistory([]);
+    }
     setFilters((current) => ({
       ...EMPTY_REGISTRATIONS_FILTERS,
       query: current.query,
@@ -177,15 +205,18 @@ export function ApproveRegistrationsScreen() {
   }
 
   /* The overlay stays open through both: it ends on a settled stage that offers the next
-     request, and the row has already left the list behind it. */
-  function approveOne(request: RegistrationRequest) {
+     request, and the row has already left the list behind it. The backend call happens
+     first; on success the row moves optimistically in the UI. */
+  async function approveOne(request: RegistrationRequest) {
+    await approve(request.id);
     decide(
       { request, outcome: "approved", daysAgo: 0 },
       t("approveRegistrationsScreen_fullNameApprovedOnThisScreen", { fullName: request.fullName }),
     );
   }
 
-  function rejectOne(request: RegistrationRequest, reason: string) {
+  async function rejectOne(request: RegistrationRequest, reason: string) {
+    await reject(request.id, reason);
     decide(
       { request, outcome: "rejected", daysAgo: 0, reason },
       t("approveRegistrationsScreen_fullNameRejectedOnThisScreen", { fullName: request.fullName }),
@@ -263,52 +294,65 @@ export function ApproveRegistrationsScreen() {
                   }}
                 />
 
-                {/* Mounted whatever the list is doing, including empty — see `QueueAnnouncer`. */}
-                <QueueAnnouncer from={start + 1} to={start + shown} total={total} />
-
-                {shown === 0 ? (
-                  <RegistrationsEmpty tab={tab} isFiltered={isFiltered} onClear={clearFilters} />
+                {tab === "pending" && pendingStatus !== "ready" ? (
+                  <QueueStatusMessage
+                    kind={pendingStatus}
+                    onRetry={pendingStatus === "error" ? reload : undefined}
+                  />
                 ) : (
-                  <div className="flex min-w-0 flex-col gap-4">
-                    {/* The table swaps to stacked items below `xl`: measured on the render,
-                        the columns first fit the panel around 1150px. */}
-                    <div className="min-w-0 overflow-x-auto">
-                      {tab === "pending" ? (
-                        <>
-                          <div className="hidden xl:block">
-                            <RegistrationsTable rows={pagePending} onOpen={setOpen} />
-                          </div>
-                          <div className="xl:hidden">
-                            <RegistrationItemList rows={pagePending} onOpen={setOpen} />
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="hidden xl:block">
-                            <DecidedRegistrationsTable rows={pageDecided} outcome={tab} />
-                          </div>
-                          <div className="xl:hidden">
-                            <DecidedItemList rows={pageDecided} outcome={tab} />
-                          </div>
-                        </>
-                      )}
-                    </div>
+                  <>
+                    {/* Mounted whatever the list is doing, including empty — see `QueueAnnouncer`. */}
+                    <QueueAnnouncer from={start + 1} to={start + shown} total={total} />
 
-                    <ListFooter
-                      id="approve-registrations-page-size"
-                      from={start + 1}
-                      to={start + shown}
-                      total={total}
-                      page={currentPage}
-                      pageCount={pageCount}
-                      onPageChange={setPage}
-                      pageSize={pageSize}
-                      onPageSizeChange={(size) => {
-                        setPageSize(size);
-                        setPage(1);
-                      }}
-                    />
-                  </div>
+                    {shown === 0 ? (
+                      <RegistrationsEmpty
+                        tab={tab}
+                        isFiltered={isFiltered}
+                        onClear={clearFilters}
+                      />
+                    ) : (
+                      <div className="flex min-w-0 flex-col gap-4">
+                        {/* The table swaps to stacked items below `xl`: measured on the render,
+                        the columns first fit the panel around 1150px. */}
+                        <div className="min-w-0 overflow-x-auto">
+                          {tab === "pending" ? (
+                            <>
+                              <div className="hidden xl:block">
+                                <RegistrationsTable rows={pagePending} onOpen={setOpen} />
+                              </div>
+                              <div className="xl:hidden">
+                                <RegistrationItemList rows={pagePending} onOpen={setOpen} />
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="hidden xl:block">
+                                <DecidedRegistrationsTable rows={pageDecided} outcome={tab} />
+                              </div>
+                              <div className="xl:hidden">
+                                <DecidedItemList rows={pageDecided} outcome={tab} />
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        <ListFooter
+                          id="approve-registrations-page-size"
+                          from={start + 1}
+                          to={start + shown}
+                          total={total}
+                          page={currentPage}
+                          pageCount={pageCount}
+                          onPageChange={setPage}
+                          pageSize={pageSize}
+                          onPageSizeChange={(size) => {
+                            setPageSize(size);
+                            setPage(1);
+                          }}
+                        />
+                      </div>
+                    )}
+                  </>
                 )}
               </section>
             )}
@@ -578,5 +622,53 @@ function DecidedItemList({
         </QueueItemRow>
       ))}
     </ul>
+  );
+}
+
+function QueueStatusMessage({
+  kind,
+  onRetry,
+}: {
+  kind: ApproveRegistrationsStatus;
+  onRetry?: () => void;
+}) {
+  const t = useTranslations();
+  if (kind === "loading") {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex items-center justify-center gap-3 py-12 text-body text-muted-foreground"
+      >
+        <Spinner />
+        {t("approveRegistrationsScreen_loadingTheQueue")}
+      </div>
+    );
+  }
+  return (
+    <Empty className="border-0 p-0">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          {kind === "error" ? <TriangleAlertIcon aria-hidden /> : <PlugZapIcon aria-hidden />}
+        </EmptyMedia>
+        <EmptyTitle className="text-title-s font-semibold">
+          {kind === "error"
+            ? t("approveRegistrationsScreen_couldNotLoadTheQueue")
+            : t("approveRegistrationsScreen_notConnectedYet")}
+        </EmptyTitle>
+        <EmptyDescription className="text-body">
+          {kind === "error"
+            ? t("approveRegistrationsScreen_somethingWentWrongLoadingTheQueue")
+            : t("approveRegistrationsScreen_theRegistrationQueueIsNotConnected")}
+        </EmptyDescription>
+      </EmptyHeader>
+      {kind === "error" && onRetry ? (
+        <EmptyContent>
+          <Button variant="outline" onClick={onRetry}>
+            {t("approveRegistrationsScreen_tryAgain")}
+          </Button>
+        </EmptyContent>
+      ) : null}
+    </Empty>
   );
 }

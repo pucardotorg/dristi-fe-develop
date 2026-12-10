@@ -579,15 +579,14 @@ export function courtNavGroupsForSeat(
  * shows one only when the signed-in account holds the action, never from the seat name
  * (RLE-08). A row not listed here is not action-gated.
  *
- * `approve-registrations` approves advocate/clerk account registrations — an
- * account-approver action that `court-roles/me` does not carry yet — so once real actions
- * are known it stays hidden (empty requirement) until that action is surfaced, rather than
- * showing a fixtures-backed queue to a backend account (see `docs/product/open-questions.md`).
+ * `approve-registrations` approves advocate/clerk account registrations — held by the
+ * Account approver court action (`requests.approve_registration`, dristi-be #477, spec 0029 §3).
+ * Gujarat: Scrutiny Officer; Punjab & Haryana: Ahlmad; Kerala: granted in admin.
  */
 const ROW_REQUIRES_ACTION: Record<string, readonly string[]> = {
   scrutiny: SCRUTINY_ACTIONS,
   "register-cases": REGISTRATION_ACTIONS,
-  "approve-registrations": [],
+  "approve-registrations": ["requests.approve_registration"],
 };
 
 /**

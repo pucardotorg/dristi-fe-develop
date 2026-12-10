@@ -33,6 +33,7 @@ import { FEATURE_NAME as NOTICE_PROCESS_STATUS } from "@/lib/cases/service";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
+import type { MessageKey } from "@/i18n/messages";
 
 type OrderRow = Extract<HistoryRow, { kind: "order" }>;
 type ThreadRow = Extract<HistoryRow, { kind: "thread" }>;
@@ -240,6 +241,19 @@ function Head({ on, children }: { on: string; children: React.ReactNode }) {
   );
 }
 
+/**
+ * A label that may be a message key with placeholders: an event catalogue name (OVW-19).
+ * Anything else, such as the court's demo history text, reads as it is.
+ */
+export function useEventLabel() {
+  const t = useTranslations();
+  return (label: string, values?: Record<string, string>): string => {
+    // has() confirms the key exists before t() is called, so this cast never reaches t() with a non-key.
+    const key = label as MessageKey;
+    return t.has(key) ? t(key, values) : label;
+  };
+}
+
 /** The line's category (OVW-09), in the words the type filter uses. */
 export function CategoryBadge({ type }: { type: HistoryRow["type"] }) {
   const t = useTranslations();
@@ -255,6 +269,7 @@ function EventLine({
   category: boolean;
 }) {
   const t = useTranslations();
+  const eventLabel = useEventLabel();
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Head on={row.on}>
@@ -265,11 +280,11 @@ function EventLine({
             rel="noopener"
             className="rounded-sm text-primary underline underline-offset-4 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            {row.label}
+            {eventLabel(row.label, row.labelValues)}
             <span className="sr-only"> {t("employeeGroupedCaseHistory_opensInANewTab")}</span>
           </a>
         ) : (
-          <span>{row.label}</span>
+          <span>{eventLabel(row.label, row.labelValues)}</span>
         )}
       </Head>
       {category ? <CategoryBadge type={row.type} /> : null}
@@ -293,6 +308,7 @@ function OrderLine({
   onGo: (id: string) => void;
 }) {
   const t = useTranslations();
+  const eventLabel = useEventLabel();
   const summaryId = `${row.id}-summary`;
   return (
     <div
@@ -302,7 +318,7 @@ function OrderLine({
       )}
     >
       <Head on={row.on}>
-        <span className="font-medium">{row.label}</span>
+        <span className="font-medium">{eventLabel(row.label, row.labelValues)}</span>
       </Head>
       {category ? (
         <div className={cn("flex flex-wrap items-center gap-2", row.last && "mb-1")}>
@@ -391,6 +407,7 @@ function ThreadLine({
   onGo: (id: string) => void;
 }) {
   const t = useTranslations();
+  const eventLabel = useEventLabel();
   const updatedOn = threadUpdatedOn(row);
   const count = row.steps.length;
   return (
@@ -453,7 +470,7 @@ function ThreadLine({
                   {formatTimelineDate(step.on)}
                 </time>
                 <span className="min-w-0">
-                  {translateText(t, step.label)}
+                  {eventLabel(step.label, step.values)}
                   {step.orderId ? (
                     <>
                       {" · "}

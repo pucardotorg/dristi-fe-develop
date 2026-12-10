@@ -17,6 +17,8 @@ import {
   applicationsFile,
   filingStatusLabel,
   isOnboardedStatus,
+  othersTitle,
+  submissionTypeLabel,
   type FilingStatus,
   type Submission,
 } from "./applications";
@@ -43,14 +45,23 @@ type OrderRow = Extract<HistoryRow, { kind: "order" }>;
 type ThreadRow = Extract<HistoryRow, { kind: "thread" }>;
 type EventRow = Extract<HistoryRow, { kind: "event" }>;
 
-/** The step words inside an application or process thread. */
-const STEP = {
-  filed: "caseUpdates_filed",
-  onboarded: "caseUpdates_onboarded",
-  accepted: "caseUpdates_accepted",
-  rejected: "caseUpdates_rejected",
-  issued: "caseUpdates_issued",
-  feePaid: "caseUpdates_processFeePaid",
+/**
+ * Update names from the event catalogue (PUCAR Dashboard 2027, Events/Case Updates;
+ * OVW-19), as message keys with the braces filled in per case.
+ */
+const EVENT = {
+  caseFiled: "caseUpdates_caseFiled",
+  cognizanceTaken: "caseUpdates_cognizanceTaken",
+  orderIssued: "caseUpdates_orderIssued",
+  applicationFiled: "caseUpdates_applicationFiled",
+  applicationOnboarded: "caseUpdates_applicationOnboarded",
+  applicationAccepted: "caseUpdates_applicationAccepted",
+  applicationRejected: "caseUpdates_applicationRejected",
+  documentsSubmitted: "caseUpdates_documentsSubmittedBy",
+  processIssued: "caseUpdates_processIssued",
+  processPaid: "caseUpdates_processPaymentCompleted",
+  processSent: "caseUpdates_processSent",
+  processStatus: "caseUpdates_processStatusUpdated",
 } as const;
 
 export function caseUpdates(record: CaseRecord, extras: CasePeekExtras, now: number): HistoryRow[] {
@@ -124,7 +135,7 @@ function eventRows(
       kind: "event",
       id: `${record.id}-filed`,
       on: dayStamp(record.filedOn),
-      label: "Complaint filed",
+      label: EVENT.caseFiled,
       type: "filing",
       href: caseSectionHref(record.id, "case-file"),
     },
@@ -164,6 +175,7 @@ function eventRows(
   /* A document nobody decides (an objection, an affidavit, a memo) is one event, so it
      stays a line of its own. No note: `Submission.request` stays off every list (see
      `applications.ts`). */
+  const roleOf = filerRoles(record);
   for (const submission of submissions(record)) {
     if (submission.kind !== "document" || submission.status !== "submitted") continue;
     if (!happened(submission.addedOn)) continue;
@@ -171,7 +183,8 @@ function eventRows(
       kind: "event",
       id: submission.id,
       on: dayStamp(submission.addedOn),
-      label: `${submission.title} · ${filingStatusLabel(submission.status)}`,
+      label: EVENT.documentsSubmitted,
+      labelValues: { side: filerSide(roleOf.get(submission.submittedById)) },
       type: "submissions",
       href: applicationHref(record.id, submission.id),
     });
@@ -190,7 +203,9 @@ function orderRows(record: CaseRecord, happened: (on: string) => boolean): Order
       kind: "order",
       id: order.id,
       on: dayStamp(order.issuedOn),
-      label: order.title,
+      ...(order.type === "order-for-taking-cognizance"
+        ? { label: EVENT.cognizanceTaken }
+        : { label: EVENT.orderIssued, labelValues: { title: order.title } }),
       type: "orders",
       summary: order.botd ?? "",
       /* Opens over Overview, so closing it leaves the reader there (Nov 30). */
@@ -203,7 +218,8 @@ function orderRows(record: CaseRecord, happened: (on: string) => boolean): Order
       kind: "order",
       id: `${record.id}-disposal`,
       on: dayStamp(record.disposal.on),
-      label: outcomeLabel(record.disposal.outcome),
+      label: EVENT.orderIssued,
+      labelValues: { title: outcomeLabel(record.disposal.outcome) },
       type: "orders",
       summary: "",
       href: caseSectionHref(record.id, "orders-and-notifications"),
@@ -234,18 +250,35 @@ function applicationThreads(
   for (const submission of submissions(record)) {
     if (submission.kind === "document" || !isOnboardedStatus(submission.status)) continue;
     titles.add(submission.title.trim().toLowerCase());
+    /* {type} is the application's type; an Others application by its own title. */
+    const type = othersTitle(submission) ?? submissionTypeLabel(submission.type);
+    const number = submission.applicationNumber ? ` ${submission.applicationNumber}` : "";
     const steps: ThreadStep[] = [
-      { on: dayStamp(submission.submittedOn ?? submission.addedOn), label: STEP.filed },
+      {
+        on: dayStamp(submission.submittedOn ?? submission.addedOn),
+        label: EVENT.applicationFiled,
+        values: { type },
+      },
     ];
     if (submission.onboardedOn) {
-      steps.push({ on: dayStamp(submission.onboardedOn), label: STEP.onboarded });
+      steps.push({
+        on: dayStamp(submission.onboardedOn),
+        label: EVENT.applicationOnboarded,
+        values: { type },
+      });
     }
     const order = submission.linkedOrder;
-    const decided = order ? decidedOn.get(order.id) : undefined;
+    /* The deciding order's day; with no order on the register, the day it was set to
+       be decided, so a decided application never reads as still waiting. */
+    const decided =
+      (order ? decidedOn.get(order.id) : undefined) ??
+      (submission.decisionOn ? dayStamp(submission.decisionOn) : undefined);
     if (decided && (submission.status === "accepted" || submission.status === "rejected")) {
       steps.push({
         on: decided,
-        label: submission.status === "accepted" ? STEP.accepted : STEP.rejected,
+        label:
+          submission.status === "accepted" ? EVENT.applicationAccepted : EVENT.applicationRejected,
+        values: { type, number },
         ...(order && orderIds.has(order.id) ? { orderId: order.id } : {}),
       });
     }
@@ -283,7 +316,7 @@ function applicationThreads(
       tone: applicationTone(application.status),
       open: false,
       href: caseSectionHref(record.id, "applications"),
-      steps: [{ on, label: STEP.filed }],
+      steps: [{ on, label: EVENT.applicationFiled, values: { type: application.title } }],
     });
   }
   return threads;
@@ -325,12 +358,14 @@ function processThreads(
 }
 
 function roundSteps(round: ProcessRound, orderIds: Set<string>): ThreadStep[] {
+  const values = { process: round.processes.join(" and ") };
   const steps: ThreadStep[] = [];
   const issuedOn = round.order ? isoDay(round.order.on) : null;
   if (round.order && issuedOn) {
     steps.push({
       on: issuedOn,
-      label: STEP.issued,
+      label: EVENT.processIssued,
+      values,
       ...(round.order.id && orderIds.has(round.order.id) ? { orderId: round.order.id } : {}),
     });
   }
@@ -338,12 +373,25 @@ function roundSteps(round: ProcessRound, orderIds: Set<string>): ThreadStep[] {
     .map((channel) => (channel.feePaidOn ? isoDay(channel.feePaidOn) : null))
     .filter((day): day is string => day !== null)
     .sort()[0];
-  if (paid) steps.push({ on: paid, label: STEP.feePaid });
+  if (paid) steps.push({ on: paid, label: EVENT.processPaid, values });
+  /* One event per day and outcome, however many channels carried it. */
+  const seen = new Set<string>();
   for (const channel of round.channels) {
     if (channel.status === "pending-dispatch") continue;
     const on = isoDay(channel.statusOn);
-    if (on)
-      steps.push({ on, label: `${channel.type} · ${channelStatusView(channel.status).label}` });
+    if (!on) continue;
+    const step: ThreadStep =
+      channel.status === "sent"
+        ? { on, label: EVENT.processSent, values }
+        : {
+            on,
+            label: EVENT.processStatus,
+            values: { ...values, status: channelStatusView(channel.status).label },
+          };
+    const key = `${on}|${step.label}|${step.values?.status ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    steps.push(step);
   }
   return steps.sort((a, b) => a.on.localeCompare(b.on));
 }
@@ -372,6 +420,23 @@ function filingTone(status: FilingStatus): ThreadTone {
 
 function applicationTone(status: ApplicationStatus): ThreadTone {
   return status === "sent-back" ? "warning" : "success";
+}
+
+/** Who each filer is on the case, by person id. */
+function filerRoles(record: CaseRecord): Map<string, string> {
+  try {
+    return new Map(applicationsFile(record).people.map((person) => [person.id, person.role]));
+  } catch {
+    return new Map();
+  }
+}
+
+/** The catalogue's {complainant/accused/court}, read off the filer's role. */
+function filerSide(role: string | undefined): string {
+  const words = role?.toLowerCase() ?? "";
+  if (words.includes("accused")) return "accused";
+  if (words.includes("complainant")) return "complainant";
+  return "court";
 }
 
 function submissions(record: CaseRecord): Submission[] {
@@ -423,8 +488,10 @@ function isoDay(text: string): string | null {
 /** One update as a single line: the advocate's lean Case updates. */
 export type CaseUpdateLine = {
   id: string;
-  /** The update's name; an application or process with its status after it. */
+  /** The update's name from the event catalogue (OVW-19), as a message key or text;
+   *  an application or process by its latest event. */
   title: string;
+  titleValues?: Record<string, string>;
   /** ISO day: a thread's latest step. */
   on: string;
   /** The category (OVW-09), as the history's type. */
@@ -439,39 +506,32 @@ export type CaseUpdateLine = {
 /**
  * The same updates as the grouped list, one line each and nothing to open (owner,
  * Dec 10: the grouped list was too crowded for the advocate's Overview). An application
- * or a process reads as its name and where it stands, at its latest step; grouping is
+ * or a process reads as its latest event; grouping is
  * optional in the PRD ("can be shown together", OVW-18).
  */
 export function caseUpdateLines(rows: HistoryRow[]): CaseUpdateLine[] {
   return rows.map((row) => {
     if (row.kind === "thread") {
+      const latest = row.steps.at(-1);
       return {
         id: row.id,
-        title: `${row.label} · ${row.status}`,
+        title: latest?.label ?? row.label,
+        ...(latest?.values ? { titleValues: latest.values } : {}),
         on: threadUpdatedOn(row),
         type: row.type,
         href: row.href,
         last: false,
       };
     }
-    if (row.kind === "order") {
-      return {
-        id: row.id,
-        title: row.label,
-        on: row.on,
-        type: row.type,
-        href: row.href,
-        last: row.last === true,
-        ...(row.summary ? { note: row.summary } : {}),
-      };
-    }
     return {
       id: row.id,
       title: row.label,
+      ...(row.labelValues ? { titleValues: row.labelValues } : {}),
       on: row.on,
       type: row.type,
       ...(row.href ? { href: row.href } : {}),
-      last: false,
+      last: row.kind === "order" && row.last === true,
+      ...(row.kind === "order" && row.summary ? { note: row.summary } : {}),
     };
   });
 }

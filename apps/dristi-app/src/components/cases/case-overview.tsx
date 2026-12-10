@@ -39,7 +39,11 @@ import {
   type OverviewTask,
 } from "@/lib/cases/overview";
 import { caseUpdateLines, rebaseCaseUpdates, type CaseUpdateLine } from "@/lib/cases/case-updates";
-import { CaseHistoryList, CategoryBadge } from "@/components/employee/grouped-case-history";
+import {
+  CaseHistoryList,
+  CategoryBadge,
+  useEventLabel,
+} from "@/components/employee/grouped-case-history";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import type { HistoryRow } from "@/lib/employee/grouped-case-history";
 import { caseSectionHref } from "@/lib/cases/sections";
@@ -485,12 +489,15 @@ function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: Hi
  */
 function CaseUpdateLines({ updates }: { updates: CaseUpdateLine[] }) {
   const t = useTranslations();
+  const eventLabel = useEventLabel();
   return (
     <Timeline aria-label={t("caseOverview_caseUpdatesNewestFirst")}>
       {updates.map((update) => {
         const body = (
           <>
-            <p className="min-w-0 text-body-compact font-medium text-foreground">{update.title}</p>
+            <p className="min-w-0 text-body-compact font-medium text-foreground">
+              {eventLabel(update.title, update.titleValues)}
+            </p>
             {update.last ? (
               <Badge variant="info">{t("employeeGroupedCaseHistory_lastOrder")}</Badge>
             ) : null}

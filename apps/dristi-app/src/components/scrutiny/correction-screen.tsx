@@ -835,9 +835,7 @@ export function CorrectionScreen({
     update((d) => {
       d.scrutinyReturn = { resubmittedAt: new Date().toISOString() };
     });
-    /* No jump: the window says it went, and the advocate leaves when they choose
-       (owner, 2026-10-13). */
-    setSent(true);
+    router.push(back);
   };
 
   /* The roster's footer: while others are still to sign, the sandbox and a reminder;

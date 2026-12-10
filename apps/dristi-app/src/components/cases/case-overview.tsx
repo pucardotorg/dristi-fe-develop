@@ -36,6 +36,7 @@ import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   caseOverviewModel,
+  courtOverviewTasks,
   type OverviewHearingStatus,
   type OverviewNextHearing,
   type OverviewTask,
@@ -101,7 +102,7 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
     !court && removalConsent.visible && !archived.includes(CONSENT_TASK_ID)
       ? removalConsent.row
       : null;
-  const tasks = (court ? courtTasks(record) : model.tasks).filter(
+  const tasks = (court ? courtOverviewTasks(record, now) : model.tasks).filter(
     (task) => !archived.includes(task.id),
   );
 
@@ -538,11 +539,11 @@ function PendingTasksBlock({
                   <ItemSeparator className={cn("my-0 bg-hairline", REGISTER_TABLE_ONLY)} />
                 ) : null}
                 <PendingTaskRow
-                  title={task.title}
+                  title={translateText(t, task.title)}
                   respond={{
                     href: task.respondHref ?? task.action?.href ?? task.href,
                   }}
-                  onArchive={() => onArchive(task.id, task.title)}
+                  onArchive={() => onArchive(task.id, translateText(t, task.title))}
                 >
                   {task.due ? <DueStatusLine {...task.due} /> : null}
                   {task.detail ? <TaskNote>{task.detail}</TaskNote> : null}
@@ -562,26 +563,4 @@ function PendingTasksBlock({
       )}
     </section>
   );
-}
-
-/**
- * The court's own pending work on a case, in place of the advocate's (owner,
- * 2026-10-23). **Demo rows**, the same two on every case: an order awaiting the
- * magistrate's signature and an application to be onboarded. Not drawn from any store.
- */
-function courtTasks(record: CaseRecord): OverviewTask[] {
-  return [
-    {
-      id: "court-sign-order",
-      title: "Sign the order of the last hearing",
-      detail: "Drafted after the hearing and sent for your signature.",
-      href: "/employee/pending-orders",
-    },
-    {
-      id: "court-onboard-application",
-      title: "Onboard an application",
-      detail: "Filed by the accused. Onboard it, or list it for a hearing.",
-      href: caseSectionHref(record.id, "applications"),
-    },
-  ];
 }

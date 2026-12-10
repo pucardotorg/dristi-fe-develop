@@ -85,12 +85,13 @@ owner's review. Kept in its own section so this branch and the access code branc
 
 ### Decisions
 
-| Date       | Decision and reason                                                                                                                                      | Source           | Status |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------ |
-| 2026-12-10 | Closed case keeps its stage, with the outcome beside it, as DET-04 says. Compounded counts as Post-Disposal (the PRD calls it Settled); asked of the PM. | Owner, PRD check | Built  |
-| 2026-12-10 | Earlier case numbers say where they came from, as DET-02 says. Reverses Sept 18 ("the format already tells an advocate").                                | Owner, PRD check | Built  |
-| 2026-12-10 | Submit documents waits for registration (DSB-29); the rule was missed when Make filings was widened.                                                     | Owner            | Built  |
-| 2026-12-10 | Case updates left as on `main`: Abhiram takes them up. The changes built for them on this branch were undone.                                            | Owner            | Undone |
+| Date       | Decision and reason                                                                                                                                                                                         | Source           | Status |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------ |
+| 2026-12-10 | Closed case keeps its stage, with the outcome beside it, as DET-04 says. Compounded counts as Post-Disposal (the PRD calls it Settled); asked of the PM.                                                    | Owner, PRD check | Built  |
+| 2026-12-10 | Earlier case numbers say where they came from, as DET-02 says. Reverses Sept 18 ("the format already tells an advocate").                                                                                   | Owner, PRD check | Built  |
+| 2026-12-10 | Submit documents waits for registration (DSB-29); the rule was missed when Make filings was widened.                                                                                                        | Owner            | Built  |
+| 2026-12-10 | Case updates left as on `main`: Abhiram takes them up. The changes built for them on this branch were undone.                                                                                               | Owner            | Undone |
+| 2026-12-10 | Court Take action lists the open case's own tasks (OVW-11, OVW-13): review and decide applications with due dates (ALC-03, ALC-21), then orders to sign. Before, every case showed the same two demo tasks. | Owner, PRD check | Built  |
 
 ### Verification and open work
 

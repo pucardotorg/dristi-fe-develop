@@ -6824,6 +6824,8 @@
   "witnessesSection_addMore": "और जोड़ें",
   "witnessesSection_addWitness": "गवाह जोड़ें",
   "witnessesSection_age": "आयु",
+  "witnessesSection_ageMustBeANumber": "आयु एक पूर्ण संख्या होनी चाहिए।",
+  "witnessesSection_ageMustBeBetween1And150": "आयु 1 और 150 के बीच होनी चाहिए।",
   "witnessesSection_areYouSureYouWantTo": "क्या आप वाकई इस गवाह और उनके सभी विवरण हटाना चाहते हैं?",
   "witnessesSection_designation": "पदनाम",
   "witnessesSection_eG42": "जैसे 42",

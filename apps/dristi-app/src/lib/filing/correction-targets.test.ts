@@ -62,14 +62,52 @@ describe("fieldTargetForRef", () => {
     assert.equal(field("WIT-2[0]"), "witnesses:age:0");
     assert.equal(field("WIT-3[0]"), "witnesses:prove:0");
     assert.equal(field("WIT-4[0]"), "witnesses:designation:0");
+    // Extended fields: complainant permanent address/toggles, accused/witness contacts and addresses.
+    assert.equal(field("LIT-7[0]"), "complainant:perm:0");
+    assert.equal(field("LIT-8[0]"), "complainant:permSame:0");
+    assert.equal(field("LIT-10[0]"), "complainant:poa:0");
+    assert.equal(field("ACC-6[0]"), "accused:contacts.0.mobile:0");
+    assert.equal(field("ACC-7[0]"), "accused:contacts.0.email:0");
+    assert.equal(field("ACC-8[0]"), "accused:addresses.0.addr:0");
+    assert.equal(field("WIT-5[0]"), "witnesses:contacts.0.mobile:0");
+    assert.equal(field("WIT-6[0]"), "witnesses:contacts.0.email:0");
+    assert.equal(field("WIT-7[0]"), "witnesses:addresses.0.addr:0");
+  });
+
+  it("maps PoA holder, institution complainant, and institution accused fields (Group D)", () => {
+    const field = (ref: string) => {
+      const t = fieldTargetForRef(ref, "L", "S");
+      return t?.kind === "field" ? `${t.step}:${t.field}:${t.instance}` : null;
+    };
+    // PoA holder
+    assert.equal(field("LIT-11[0]"), "complainant:poaHolder.mobile:0");
+    assert.equal(field("LIT-12[0]"), "complainant:poaHolder.name:0");
+    assert.equal(field("LIT-15[0]"), "complainant:poaHolder.permSame:0");
+    assert.equal(field("LIT-16[0]"), "complainant:poaHolder.res:0");
+    // Institution complainant entity
+    assert.equal(field("LIT-17[0]"), "complainant:entType:0");
+    assert.equal(field("LIT-18[0]"), "complainant:entName:0");
+    assert.equal(field("LIT-18a[0]"), "complainant:entCinPan:0");
+    assert.equal(field("LIT-21[0]"), "complainant:entAddr:0");
+    // Institution complainant rep
+    assert.equal(field("LIT-22[0]"), "complainant:rep.mobile:0");
+    assert.equal(field("LIT-24a[0]"), "complainant:rep.gender:0");
+    assert.equal(field("LIT-24b[0]"), "complainant:rep.differentlyAbled:0");
+    assert.equal(field("LIT-26[0]"), "complainant:rep.addr:0");
+    // Institution accused
+    assert.equal(field("ACC-4[0]"), "accused:entType:0");
+    assert.equal(field("ACC-5[0]"), "accused:name:0");
+    assert.equal(field("ACC-14[0]"), "accused:reps.0.name:0");
+    assert.equal(field("ACC-15[0]"), "accused:reps.0.designation:0");
+    assert.equal(field("ACC-16[0]"), "accused:reps.0.mobile:0");
+    assert.equal(field("ACC-17[0]"), "accused:reps.0.email:0");
+    assert.equal(field("ACC-18[0]"), "accused:reps.0.addr:0");
+    assert.equal(field("ACC-24[0]"), "accused:jurisdiction:0");
   });
 
   it("has no mapping for what the form cannot correct as a plain field", () => {
-    // Mobile (verified by OTP), the toggles, an accused's age and lists of contacts/addresses.
-    for (const ref of ["LIT-3[0]", "LIT-1[0]", "LIT-2[0]", "LIT-8[0]", "LIT-10[0]", "ACC-3[0]"]) {
-      assert.equal(fieldTargetForRef(ref, "", ""), null, ref);
-    }
-    for (const ref of ["ACC-6[0]", "ACC-7[0]", "ACC-8[0]", "WIT-5[0]", "WIT-6[0]", "WIT-7[0]"]) {
+    // Mobile (verified by OTP), party-in-person / type, an accused's age: no plain editable control.
+    for (const ref of ["LIT-3[0]", "LIT-1[0]", "LIT-2[0]", "ACC-3[0]"]) {
       assert.equal(fieldTargetForRef(ref, "", ""), null, ref);
     }
     for (const ref of ["ADV-2[0]", "ADV-3[0]", "ADV-4[0]"]) {

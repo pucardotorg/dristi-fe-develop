@@ -31,7 +31,7 @@ import { FilingMain } from "@/components/filing/filing-shell";
 import { FormCard, HalfWidth } from "@/components/filing/form-card";
 import { FormField } from "@/components/filing/form-field";
 import { useMobileConflictMessage } from "@/components/filing/mobile-field";
-import { CorrectionInstance } from "@/components/filing/posture";
+import { CorrectionInstance, useCorrectionInstanceRequest } from "@/components/filing/posture";
 import { TextField } from "@/components/filing/inputs";
 import { SectionNotice, UnsavedNotice } from "@/components/filing/notices";
 import { AddressBlockList, ContactList } from "@/components/filing/repeat-lists";
@@ -59,6 +59,11 @@ export function WitnessesSection() {
   // A party with the advocate's own number stops the step the same way.
   const clashAt = partyClashAt ?? advocateMobileClashes(draft, advocateMobile).witness;
   const conflictMessage = useMobileConflictMessage();
+
+  useCorrectionInstanceRequest("witnesses", (instance) => {
+    const wit = draft.witnesses[instance];
+    if (wit) setActiveId(wit.id);
+  });
 
   const ageError = (() => {
     const v = w?.age.trim() ?? "";

@@ -290,7 +290,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           if (committed.get(change.n) === signature) continue;
           try {
             await saveCorrectionField(repo, caseId, flag.ref, working);
-            evidenceDateSaved = true;
+            if (prefix === "CHQ" || prefix === "LDN") evidenceDateSaved = true;
           } catch (error) {
             failed(error);
           }

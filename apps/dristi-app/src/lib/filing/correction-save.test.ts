@@ -9,17 +9,20 @@ import { accusedBodies, complainantBodies, witnessBodies } from "./parties";
 import { intakeSlots } from "./selectors";
 import type { FilingDraft } from "./types";
 
-type Call = { op: "participant" | "evidence"; id: string; body: unknown };
+type Call = { op: "participant" | "evidence" | "details"; id: string; body: unknown };
 
 function fakeApi() {
   const calls: Call[] = [];
-  const api: Pick<CaseFilingRepository, "updateEvidence" | "updateParticipant"> = {
+  const api: Pick<CaseFilingRepository, "updateEvidence" | "updateParticipant" | "saveDetails"> = {
     async updateEvidence(_caseId, id, patch) {
       calls.push({ op: "evidence", id, body: patch });
       return { caseEvidenceId: id, evidenceType: "CHEQUE", ordinal: 1 };
     },
     async updateParticipant(_caseId, id, patch) {
       calls.push({ op: "participant", id, body: patch });
+    },
+    async saveDetails(_caseId, section, body) {
+      calls.push({ op: "details", id: section, body });
     },
   };
   return { api, calls };
@@ -176,12 +179,21 @@ describe("saveCorrectionField — the other parts of the case", () => {
     assert.deepEqual([calls[0]?.op, calls[0]?.id], ["evidence", "ev-1"]);
   });
 
-  it("has no write for the derived dates (JUR) or an unknown ref", async () => {
+  it("has no write for an unknown ref", async () => {
     const { api, calls } = fakeApi();
     const d = savedDraft();
-    assert.equal(await saveCorrectionField(api, "case-1", "JUR-9", d), false);
     assert.equal(await saveCorrectionField(api, "case-1", "junk", d), false);
     assert.equal(calls.length, 0);
+  });
+
+  it("saves the whole jurisdiction section for any JUR field (the screen enforces explain-only)", async () => {
+    const { api, calls } = fakeApi();
+    const d = savedDraft();
+    // JUR-9 is auto-derived and explain-only on screen, but the save layer does not distinguish —
+    // it PUT-s the whole section. In practice, JUR-9 never arrives here from the correction screen.
+    assert.equal(await saveCorrectionField(api, "case-1", "JUR-9", d), true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0]?.op, "details");
   });
 });
 

@@ -46,9 +46,67 @@ export const TARGETABLE_FIELDS = {
     "returnDate",
     "returnReason",
   ],
-  complainant: ["name", "age", "email", "gender", "differentlyAbled", "res"],
-  accused: ["name"],
-  witnesses: ["fullName", "designation", "age", "prove"],
+  complainant: [
+    "name",
+    "age",
+    "email",
+    "gender",
+    "differentlyAbled",
+    "res",
+    "perm",
+    "permSame",
+    "poa",
+    // PoA holder fields — present when the complainant has authorised an agent.
+    "poaHolder.mobile",
+    "poaHolder.name",
+    "poaHolder.age",
+    "poaHolder.permSame",
+    "poaHolder.perm",
+    "poaHolder.res",
+    // Institution complainant entity fields — present on the institution branch.
+    "entType",
+    "entName",
+    "entCinPan",
+    "entPhone",
+    "entEmail",
+    "entAddr",
+    // Institution rep fields — present on the institution branch.
+    "rep.mobile",
+    "rep.name",
+    "rep.age",
+    "rep.designation",
+    "rep.email",
+    "rep.gender",
+    "rep.differentlyAbled",
+    "rep.addr",
+  ],
+  // contacts.0 and addresses.0 are the first row in each list; ContactList and AddressBlockList
+  // already give them name= in that form, so the frame can find them.
+  accused: [
+    "name",
+    "contacts.0.mobile",
+    "contacts.0.email",
+    "addresses.0.addr",
+    // Institution entity field — present on the institution branch.
+    "entType",
+    // The first summoned rep's fields — RepresentativeList gives them name=.
+    "reps.0.name",
+    "reps.0.designation",
+    "reps.0.mobile",
+    "reps.0.email",
+    "reps.0.addr",
+    // Per-accused jurisdiction answer.
+    "jurisdiction",
+  ],
+  witnesses: [
+    "fullName",
+    "designation",
+    "age",
+    "prove",
+    "contacts.0.mobile",
+    "contacts.0.email",
+    "addresses.0.addr",
+  ],
   "demand-notice": [
     "natureDebt",
     "natureDebtOther",
@@ -69,6 +127,10 @@ export const TARGETABLE_FIELDS = {
     "filingDate",
     "condonationReason",
   ],
+  // PRY-5 (ADR preference) is a plain three-way radio — correctable. PRY-1/2/3/4 are rich
+  // text and the affidavit's own screen; they stay explain-only (not listed here, so they
+  // fall through to `explainOnlyTargetForRef` in correction-draft.ts).
+  "adr-prayer": ["adr"],
 } as const satisfies Partial<Record<StepId, readonly string[]>>;
 
 /** The steps a *field* defect may name. Document defects target the intake step. */
@@ -76,10 +138,13 @@ export type TargetableStep = keyof typeof TARGETABLE_FIELDS;
 
 /**
  * Steps whose flags can only be kept as filed, never corrected here: their sections carry no
- * fields a defect can find (the advocate is picked from a directory, the prayer and affidavit
- * are rich text). A defect on one is `explainOnly`.
+ * fields a defect can find (the advocate is picked from a directory; the affidavit is a rich
+ * text screen of its own). A defect on one is `explainOnly`.
+ *
+ * `adr-prayer` is NOT here — PRY-5 (ADR preference) is correctable. PRY-1/2/3/4 (rich text)
+ * are still explain-only because they are not listed in `TARGETABLE_FIELDS["adr-prayer"]`.
  */
-export const EXPLAIN_ONLY_STEPS = ["advocate", "adr-prayer", "affidavit"] as const;
+export const EXPLAIN_ONLY_STEPS = ["advocate", "affidavit"] as const;
 export type ExplainOnlyStep = (typeof EXPLAIN_ONLY_STEPS)[number];
 
 export const TARGETABLE_STEPS = Object.keys(TARGETABLE_FIELDS) as TargetableStep[];
@@ -114,6 +179,8 @@ function rowFor(draft: FilingDraft, target: DefectTarget): Row | undefined {
       return draft.notices[i] as unknown as Row;
     case "jurisdiction":
       return draft.jurisdiction as unknown as Row;
+    case "adr-prayer":
+      return draft.adr as unknown as Row;
     default:
       return undefined;
   }
@@ -133,6 +200,38 @@ export function intakeSlot(draft: FilingDraft, slotKey: string) {
 }
 
 /**
+ * Read `obj` at a dot-separated path ("contacts.0.mobile", "res", "addresses.0.addr").
+ * Numeric path segments traverse arrays via bracket access, which JS handles transparently.
+ */
+function getAtPath(obj: Row, path: string): unknown {
+  const parts = path.split(".");
+  let curr: unknown = obj;
+  for (const part of parts) {
+    if (typeof curr !== "object" || curr === null) return undefined;
+    curr = (curr as Record<string, unknown>)[part];
+  }
+  return curr;
+}
+
+/**
+ * Write `value` at a dot-separated path inside `obj`, mutating in place. No-ops when any
+ * intermediate segment is missing or not an object.
+ */
+function setAtPath(obj: Row, path: string, value: unknown): void {
+  const parts = path.split(".");
+  let curr: unknown = obj;
+  for (let i = 0; i < parts.length - 1; i++) {
+    const part = parts[i]!;
+    if (typeof curr !== "object" || curr === null) return;
+    curr = (curr as Record<string, unknown>)[part];
+  }
+  const last = parts[parts.length - 1]!;
+  if (typeof curr === "object" && curr !== null) {
+    (curr as Record<string, unknown>)[last] = value;
+  }
+}
+
+/**
  * What the filing currently holds at this target: the field's value, or — for a document
  * — the id of the file in its slot. `undefined` means the target does not resolve on this
  * draft at all.
@@ -143,7 +242,7 @@ export function readTarget(draft: FilingDraft, target: DefectTarget): string | u
   if (target.explainOnly) return "";
   const row = rowFor(draft, target);
   if (!row) return undefined;
-  const value = row[target.field];
+  const value = getAtPath(row, target.field);
   if (ADDRESS_FIELDS.has(target.field)) {
     const address = toAddress(value);
     return address ? encodeAddress(address) : undefined;
@@ -163,8 +262,20 @@ const AMOUNT_FIELDS = new Set(["amount", "claimAmount"]);
  * defect's value is one string, compared with what scrutiny saw to tell whether the filer
  * changed it, so an address travels as a canonical string (`encodeAddress`) and is parsed back
  * on write — the whole resolution model stays as it is for every other field.
+ *
+ * Dot-path fields (e.g. `addresses.0.addr`) are included here too — `getAtPath` reaches them,
+ * and the correction frame's prefix-match covers their sub-fields.
  */
-const ADDRESS_FIELDS = new Set(["res"]);
+const ADDRESS_FIELDS = new Set([
+  "res",
+  "perm",
+  "addresses.0.addr",
+  "entAddr",
+  "rep.addr",
+  "poaHolder.res",
+  "poaHolder.perm",
+  "reps.0.addr",
+]);
 const DATE_FIELDS = new Set([
   "dateOnCheque",
   "presentDate",
@@ -185,16 +296,28 @@ export type TargetControlKind =
   | "address"
   | "gender"
   | "yesno"
+  | "adr"
   | "text"
   /** Nothing to edit: the flag can only be kept as filed. */
   | "none";
+
+const GENDER_FIELDS = new Set(["gender", "rep.gender"]);
+const YESNO_FIELDS = new Set([
+  "differentlyAbled",
+  "permSame",
+  "poa",
+  "rep.differentlyAbled",
+  "poaHolder.permSame",
+  "jurisdiction",
+]);
 
 export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (target.kind !== "field") return "text";
   if (target.explainOnly) return "none";
   if (ADDRESS_FIELDS.has(target.field)) return "address";
-  if (target.field === "gender") return "gender";
-  if (target.field === "differentlyAbled") return "yesno";
+  if (GENDER_FIELDS.has(target.field)) return "gender";
+  if (YESNO_FIELDS.has(target.field)) return "yesno";
+  if (target.field === "adr") return "adr";
   if (AMOUNT_FIELDS.has(target.field)) return "amount";
   if (DATE_FIELDS.has(target.field)) return "date";
   return "text";
@@ -248,10 +371,10 @@ export function writeTarget(draft: FilingDraft, target: DefectTarget, value: str
   if (!row) return;
   if (ADDRESS_FIELDS.has(target.field)) {
     const address = decodeAddress(value);
-    if (address) row[target.field] = address;
+    if (address) setAtPath(row, target.field, address);
     return;
   }
-  row[target.field] = value;
+  setAtPath(row, target.field, value);
   // A corrected IFSC retires whatever the last registry lookup filled from it.
   if (target.step === "cheque" && target.field === "ifsc") row.ifscFetched = false;
 }

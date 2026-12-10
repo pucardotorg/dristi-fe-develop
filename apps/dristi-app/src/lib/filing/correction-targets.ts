@@ -23,30 +23,81 @@ import type { FilingDraft } from "./types";
  * days; today) and shows them read-only, so they are not correctable fields. The backend
  * answers a chain-marked date when its source date is answered, so leaving them out here is
  * safe for submit — the filer corrects the source date and these follow.
+ *
+ * `PRY-1/2/3/4` (rich text prayer and affidavit) are also absent — there is no rich-text
+ * control in the correction card yet. `PRY-5` (ADR preference) is a simple three-way radio
+ * and is correctable.
  */
 const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
-  // Complainant. Mobile (`LIT-3`, verified by OTP), the party-in-person / type / PoA toggles and
-  // the permanent address are not correctable here.
+  // Complainant. Mobile (`LIT-3`, verified by OTP) and party-in-person / type are not
+  // correctable here (no plain field control). Permanent address, perm-same toggle, and PoA
+  // toggle are now correctable.
   "LIT-4": { step: "complainant", field: "name" },
   "LIT-5": { step: "complainant", field: "age" },
   "LIT-5a": { step: "complainant", field: "gender" },
   "LIT-5b": { step: "complainant", field: "differentlyAbled" },
   "LIT-6": { step: "complainant", field: "email" },
+  "LIT-7": { step: "complainant", field: "perm" },
+  "LIT-8": { step: "complainant", field: "permSame" },
   "LIT-9": { step: "complainant", field: "res" },
-  // Accused: only the name is a plain field of the form (an accused has no age; the email and
-  // addresses sit inside lists of contacts and address blocks).
+  "LIT-10": { step: "complainant", field: "poa" },
+  // PoA holder: present when the complainant has authorised an agent (c.poa === "yes").
+  "LIT-11": { step: "complainant", field: "poaHolder.mobile" },
+  "LIT-12": { step: "complainant", field: "poaHolder.name" },
+  "LIT-13": { step: "complainant", field: "poaHolder.age" },
+  "LIT-14": { step: "complainant", field: "poaHolder.perm" },
+  "LIT-15": { step: "complainant", field: "poaHolder.permSame" },
+  "LIT-16": { step: "complainant", field: "poaHolder.res" },
+  // Institution complainant: entity details and its authorised representative.
+  // LIT-18a (CIN/PAN) is skippable but the field still accepts a corrected value.
+  "LIT-17": { step: "complainant", field: "entType" },
+  "LIT-18": { step: "complainant", field: "entName" },
+  "LIT-18a": { step: "complainant", field: "entCinPan" },
+  "LIT-19": { step: "complainant", field: "entPhone" },
+  "LIT-20": { step: "complainant", field: "entEmail" },
+  "LIT-21": { step: "complainant", field: "entAddr" },
+  "LIT-22": { step: "complainant", field: "rep.mobile" },
+  "LIT-23": { step: "complainant", field: "rep.name" },
+  "LIT-24": { step: "complainant", field: "rep.age" },
+  "LIT-24a": { step: "complainant", field: "rep.gender" },
+  "LIT-24b": { step: "complainant", field: "rep.differentlyAbled" },
+  "LIT-25": { step: "complainant", field: "rep.email" },
+  "LIT-25a": { step: "complainant", field: "rep.designation" },
+  "LIT-26": { step: "complainant", field: "rep.addr" },
+  // Accused: individual name and first contact/address; institution entity, first rep, jurisdiction.
+  // ACC-5 (institution entity name) shares the same draft field as ACC-2 (individual name).
   "ACC-2": { step: "accused", field: "name" },
+  "ACC-4": { step: "accused", field: "entType" },
+  "ACC-5": { step: "accused", field: "name" },
+  "ACC-6": { step: "accused", field: "contacts.0.mobile" },
+  "ACC-7": { step: "accused", field: "contacts.0.email" },
+  "ACC-8": { step: "accused", field: "addresses.0.addr" },
+  "ACC-14": { step: "accused", field: "reps.0.name" },
+  "ACC-15": { step: "accused", field: "reps.0.designation" },
+  "ACC-16": { step: "accused", field: "reps.0.mobile" },
+  "ACC-17": { step: "accused", field: "reps.0.email" },
+  "ACC-18": { step: "accused", field: "reps.0.addr" },
+  "ACC-24": { step: "accused", field: "jurisdiction" },
   // Witnesses.
   "WIT-1": { step: "witnesses", field: "fullName" },
   "WIT-2": { step: "witnesses", field: "age" },
   "WIT-3": { step: "witnesses", field: "prove" },
   "WIT-4": { step: "witnesses", field: "designation" },
+  "WIT-5": { step: "witnesses", field: "contacts.0.mobile" },
+  "WIT-6": { step: "witnesses", field: "contacts.0.email" },
+  "WIT-7": { step: "witnesses", field: "addresses.0.addr" },
   "CHQ-1": { step: "cheque", field: "dateOnCheque" },
   "CHQ-3": { step: "cheque", field: "amount" },
   "CHQ-8": { step: "cheque", field: "presentDate" },
   "CHQ-9": { step: "cheque", field: "returnDate" },
   "LDN-2": { step: "demand-notice", field: "dispatchDate" },
   "LDN-6": { step: "demand-notice", field: "deliveryDate" },
+  // Jurisdiction: only the condonation reason is a user-typed field. JUR-9/10/11 are
+  // auto-computed (service + 15 days; today; delay duration) and stay explain-only.
+  "JUR-12": { step: "jurisdiction", field: "condonationReason" },
+  // ADR preference: a three-way radio (yes / no / maybe). PRY-1/2/3/4 (rich text) stay
+  // explain-only until the correction card has a rich-text control.
+  "PRY-5": { step: "adr-prayer", field: "adr" },
 };
 
 /** The field id and 0-based ordinal of a ref like `CHQ-1[0]`, or `null` if it is not one. */

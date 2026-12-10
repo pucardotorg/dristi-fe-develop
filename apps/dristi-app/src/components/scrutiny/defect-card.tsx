@@ -33,6 +33,7 @@ import * as React from "react";
 import { CircleCheckIcon, CircleDashedIcon, RefreshCwIcon, Undo2Icon } from "lucide-react";
 
 import { GENDER_OPTIONS } from "@/lib/filing/options";
+import type { Option } from "@/lib/filing/options";
 import { decodeAddress, encodeAddress, targetControlKind } from "@/lib/filing/targets";
 import { defectState, resolutionLabel } from "@/lib/tasks/defects";
 import type { Defect } from "@/lib/tasks/types";
@@ -49,6 +50,12 @@ import { OptionSelect, PrefixInput, TextField } from "@/components/filing/inputs
 import { CorrectionSuspended } from "@/components/filing/posture";
 import { YesNoChoice } from "@/components/filing/yes-no-choice";
 import { useTranslations } from "next-intl";
+
+const ADR_PREFERENCE_OPTIONS: Option[] = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+  { value: "maybe", label: "Maybe" },
+];
 
 /* ───────────────────────────── Pacing ───────────────────────────── */
 
@@ -183,6 +190,15 @@ function OwnValue({
           value={value}
           onValueChange={onChange}
           options={GENDER_OPTIONS}
+          placeholder={t("complainantSection_select")}
+          ariaLabel={defect.target.label}
+        />
+      ) : kind === "adr" ? (
+        <OptionSelect
+          id={id}
+          value={value}
+          onValueChange={onChange}
+          options={ADR_PREFERENCE_OPTIONS}
           placeholder={t("complainantSection_select")}
           ariaLabel={defect.target.label}
         />

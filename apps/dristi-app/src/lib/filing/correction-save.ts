@@ -8,6 +8,7 @@
 import { chequeEvidenceInfo, demandNoticeEvidenceInfo, returnMemoEvidenceInfo } from "./evidence";
 import { slotForFlaggedDocument } from "./correction-documents";
 import { accusedRowForOrdinal, parseFieldRef } from "./correction-targets";
+import { adrPrayerDetails, jurisdictionDetails } from "./details";
 import type { PartyRole } from "./data/cases-api";
 import type { CaseFilingRepository } from "./data/repository";
 import { isCaseDocumentRefId } from "./files";
@@ -21,7 +22,7 @@ import {
 import { addressFilled } from "./selectors";
 import type { FilingDraft } from "./types";
 
-type SaveApi = Pick<CaseFilingRepository, "updateEvidence" | "updateParticipant">;
+type SaveApi = Pick<CaseFilingRepository, "updateEvidence" | "updateParticipant" | "saveDetails">;
 
 /**
  * Told when a party was written to the case, so the caller can record on the draft what the
@@ -171,6 +172,25 @@ export async function saveCorrectionField(
       body: witnessBodies(witness)[0],
       savedJson: witness.savedBodies?.[0],
     });
+  }
+
+  // Jurisdiction details section. JUR-9/10/11 are auto-computed and stay explain-only, so
+  // the only correctable JUR field arriving here is JUR-12 (condonation reason). The whole
+  // section is PUT — the backend replaces whatever it held — so we always send the full body.
+  if (fieldId.startsWith("JUR")) {
+    const body = jurisdictionDetails(draft);
+    if (!body) return false;
+    await api.saveDetails(caseId, "jurisdiction_limitation", body);
+    return true;
+  }
+
+  // ADR/prayer section. PRY-5 (ADR preference) is the only correctable PRY field. The
+  // whole section is PUT, same as jurisdiction.
+  if (fieldId.startsWith("PRY")) {
+    const body = adrPrayerDetails(draft);
+    if (!body) return false;
+    await api.saveDetails(caseId, "adr_other_prayer", body);
+    return true;
   }
 
   return false;

@@ -71,6 +71,7 @@ export type QueueRow = {
   caseType?: string;
   /** When the draft was last touched. Drafts only. */
   progress?: { savedOn: string };
+
   /**
    * Whether the signed-in profile still has a signature to add. Pending-signature rows
    * only — this is what a bulk sign can actually act on: you cannot sign for a party who
@@ -79,7 +80,8 @@ export type QueueRow = {
   youPending?: boolean;
   /** The court fee still owed, in rupees. Pending-payment rows only — for the bulk total. */
   amount?: number;
-  action: { label: string; href: string };
+  /** Absent on rows that have no destination yet — the row is then inert (non-clickable). */
+  action?: { label: string; href: string };
   /** When this row needs attention — ascending puts the most pressing first. */
   urgencyAt: string;
   /** When this row last moved — descending puts the freshest first. */
@@ -466,6 +468,60 @@ export function scrutinyRows(today: string, cases: CaseRecord[] = CASES): QueueR
         haystack: `${parties} ${record.caseNumber} ${record.court}`.toLowerCase(),
       };
     });
+}
+
+/**
+ * Cases in UNDER_SCRUTINY, from the backend case list (`useCaseList`). The fixture-based
+ * `scrutinyRows` remains for the sandbox; this one is for API mode.
+ */
+export function scrutinySummaryRows(cases: CaseSummary[], today: string): QueueRow[] {
+  return cases.map((c) => {
+    const parties = c.partyTitle ?? "";
+    const filed = c.filedAt?.slice(0, 10) ?? "";
+    const days = daysBetween(filed, today);
+    const ref = c.filingNumber || undefined;
+    return {
+      id: c.id,
+      ref,
+      parties,
+      court: "",
+      info: {
+        lead: filed ? toDisplayDate(filed) : "",
+        sub:
+          days !== null && days >= 0
+            ? `In scrutiny ${days} ${days === 1 ? "day" : "days"}`
+            : undefined,
+        tone: "default" as InfoTone,
+      },
+      urgencyAt: filed,
+      recencyAt: filed,
+      caseType: CASE_TYPE.label,
+      haystack: `${parties} ${ref ?? c.id}`.toLowerCase(),
+    };
+  });
+}
+
+/**
+ * Registered cases, from the backend case list (`useCaseList`). Court and hearing details
+ * are not yet in `CaseSummary`; they show once engineering adds them to the cases endpoint.
+ */
+export function registeredSummaryRows(cases: CaseSummary[]): QueueRow[] {
+  return cases.map((c) => {
+    const parties = c.partyTitle ?? "";
+    const ref = c.filingNumber || undefined;
+    return {
+      id: c.id,
+      ref,
+      parties,
+      court: "",
+      info: { lead: "Registered", sub: undefined, tone: "default" as InfoTone },
+      action: { label: "Open case", href: `/cases/${c.id}` },
+      urgencyAt: NO_URGENCY,
+      recencyAt: c.updatedAt.slice(0, 10),
+      caseType: CASE_TYPE.label,
+      haystack: `${parties} ${ref ?? c.id}`.toLowerCase(),
+    };
+  });
 }
 
 /**

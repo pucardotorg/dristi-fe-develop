@@ -413,6 +413,7 @@ export type CaseListItem = {
   created_at: string;
   updated_at: string;
   filed_at: string | null;
+  filing_number?: string | null;
 };
 
 const CASE_STATUSES: readonly CaseStatus[] = [
@@ -448,6 +449,7 @@ export function toCaseSummary(row: CaseListItem): CaseSummary | null {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     filedAt: row.filed_at,
+    filingNumber: row.filing_number ?? null,
   };
 }
 

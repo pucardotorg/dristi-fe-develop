@@ -791,6 +791,8 @@ export type CaseSummary = {
   createdAt: string;
   updatedAt: string;
   filedAt: string | null;
+  /** Assigned when the case is filed; `null` until then. */
+  filingNumber?: string | null;
 };
 
 /* ─────────────────────────────────── Profile────────────────────────────────────── */

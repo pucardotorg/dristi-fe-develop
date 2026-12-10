@@ -116,7 +116,7 @@ describe("draftClock — the File by column", () => {
   it("sends a PSA draft to the placeholder, since it has no filing flow yet", () => {
     const [row] = draftRows([{ ...draftAt(5), caseType: "pss25" }]);
     assert.equal(row.caseType, "S25 of PSA");
-    assert.equal(row.action.href, "/filings/new/pss-act");
+    assert.equal(row.action!.href, "/filings/new/pss-act");
   });
 });
 
@@ -260,12 +260,12 @@ describe("pendingSignatureRows and pendingPaymentRows — where a draft goes onc
     assert.ok(complainant?.you, "with no profile and no advocate, the complainant is 'you'");
 
     const [before] = pendingSignatureRows([draft], null);
-    assert.equal(before.action.label, "Sign and take oath");
+    assert.equal(before.action!.label, "Sign and take oath");
     assert.equal(before.youPending, true);
 
     draft.sign.signed[complainant.id] = { at: "2026-08-20T10:05:00.000Z", with: "aadhaar" };
     const [after] = pendingSignatureRows([draft], null);
-    assert.equal(after.action.label, "Take oath");
+    assert.equal(after.action!.label, "Take oath");
     assert.equal(after.youPending, false, "an oath is not something a bulk sign can give");
     assert.match(after.info.sub ?? "", /waiting on you/i);
     assert.equal(after.info.tone, "warning");
@@ -279,7 +279,7 @@ describe("pendingSignatureRows and pendingPaymentRows — where a draft goes onc
     const advocate = signatories(draft, null).advocates[0];
     assert.ok(advocate?.you, "with no profile, the advocate slot is 'you'");
     const [row] = pendingSignatureRows([draft], null);
-    assert.equal(row.action.label, "Sign");
+    assert.equal(row.action!.label, "Sign");
   });
 
   it("moves to Pending payment once everyone has signed, and drops off it once paid", () => {
@@ -414,8 +414,8 @@ describe("returnedFilingRows", () => {
     assert.equal(row.info.tone, "danger");
     assert.equal(row.caseType, "S138 of NIA");
     // "Fix defects" navigates by the row id (the case id against the backend).
-    assert.equal(row.action.label, "Fix defects");
-    assert.ok(row.action.href.includes("c-1"));
+    assert.equal(row.action!.label, "Fix defects");
+    assert.ok(row.action!.href.includes("c-1"));
   });
 
   it("falls back to the filing number, then the id, when parties are missing", () => {
@@ -450,7 +450,7 @@ describe("caseDraftRows — the Drafts tab from the backend case list", () => {
 
   it("opens the draft where it was left, and cannot be discarded without a backend delete", () => {
     const [row] = caseDraftRows([summary], TODAY);
-    assert.equal(row.action.href, "/filings/case-1");
+    assert.equal(row.action!.href, "/filings/case-1");
     assert.equal(row.discardable, false);
   });
 

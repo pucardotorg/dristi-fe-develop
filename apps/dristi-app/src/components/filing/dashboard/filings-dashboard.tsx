@@ -10,15 +10,20 @@ import {
   caseDraftRows,
   pendingPaymentRows,
   pendingSignatureRows,
-  registeredRows,
+  registeredSummaryRows,
   returnedFilingRows,
-  scrutinyRows,
+  scrutinySummaryRows,
   type QueueRow,
   type QueueTab,
 } from "@/lib/filing/queue";
 import { firstNameOf, useProfile } from "@/lib/filing/profile";
 import { useMounted } from "@/lib/filing/store";
-import { DRAFTING, useCaseList } from "@/lib/filing/use-case-list";
+import {
+  DRAFTING,
+  REGISTERED_STATUSES,
+  SCRUTINY_STATUSES,
+  useCaseList,
+} from "@/lib/filing/use-case-list";
 import { useDrafts } from "@/lib/filing/use-drafts";
 import { useReturnedFilings } from "@/lib/filing/use-returned-filings";
 import { ConfirmDialog } from "@/components/filing/confirm-dialog";
@@ -93,6 +98,8 @@ export function FilingsDashboard() {
   // The "Returned from scrutiny" tab, from the filing repository (not the tasks store).
   const { returnedFilings } = useReturnedFilings();
   const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING);
+  const { state: scrutinyCaseList } = useCaseList(SCRUTINY_STATUSES);
+  const { state: registeredCaseList } = useCaseList(REGISTERED_STATUSES);
   // The drafts awaiting a discard confirmation — one from a row's bin, several from
   // the selection. Empty means the dialog is closed.
   const [confirmIds, setConfirmIds] = React.useState<string[]>([]);
@@ -111,6 +118,8 @@ export function FilingsDashboard() {
     // shows its signing, not twice.
     const later = new Set([...pendingSignature, ...pendingPayment].map((row) => row.id));
     const cases = caseList.status === "ready" ? caseList.cases : [];
+    const scrutinyCases = scrutinyCaseList.status === "ready" ? scrutinyCaseList.cases : [];
+    const registeredCases = registeredCaseList.status === "ready" ? registeredCaseList.cases : [];
     return {
       drafts: caseDraftRows(
         cases.filter((c) => !later.has(c.id)),
@@ -118,11 +127,20 @@ export function FilingsDashboard() {
       ),
       pendingSignature,
       pendingPayment,
-      scrutiny: scrutinyRows(today),
+      scrutiny: scrutinySummaryRows(scrutinyCases, today),
       returned: returnedFilingRows(returnedFilings),
-      registered: registeredRows(today),
+      registered: registeredSummaryRows(registeredCases),
     };
-  }, [drafts, caseList, profile, courtFees, returnedFilings, today]);
+  }, [
+    drafts,
+    caseList,
+    scrutinyCaseList,
+    registeredCaseList,
+    profile,
+    courtFees,
+    returnedFilings,
+    today,
+  ]);
 
   return (
     <div className={cn("flex w-full flex-1 flex-col gap-6", PAGE_GROUND, PAGE_GUTTER)}>

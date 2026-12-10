@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { threadUpdatedOn } from "../employee/grouped-case-history";
-import { rebaseCaseUpdates } from "./case-updates";
+import { caseUpdateLines, rebaseCaseUpdates } from "./case-updates";
 import { CASES, FIXTURE_TODAY } from "./fixtures";
 import { caseOverviewModel } from "./overview";
 
@@ -63,6 +63,17 @@ describe("Overview case updates", () => {
     const rows = rebaseCaseUpdates(caseOverviewModel(record, NOW).updates, "court");
     for (const row of rows) {
       if (row.href) assert.ok(row.href.startsWith("/employee/cases/"), row.href);
+    }
+  });
+
+  it("gives the advocate one line per update, the last order marked once", () => {
+    for (const record of CASES) {
+      const { updates } = caseOverviewModel(record, NOW);
+      const lines = caseUpdateLines(updates);
+      assert.equal(lines.length, updates.length);
+      const hasOrder = updates.some((row) => row.kind === "order");
+      assert.equal(lines.filter((line) => line.last).length, hasOrder ? 1 : 0);
+      if (hasOrder) assert.equal(lines.at(-1)?.last, true);
     }
   });
 });

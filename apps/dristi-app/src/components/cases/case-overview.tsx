@@ -38,8 +38,9 @@ import {
   type OverviewNextHearing,
   type OverviewTask,
 } from "@/lib/cases/overview";
-import { rebaseCaseUpdates } from "@/lib/cases/case-updates";
-import { CaseHistoryList } from "@/components/employee/grouped-case-history";
+import { caseUpdateLines, rebaseCaseUpdates, type CaseUpdateLine } from "@/lib/cases/case-updates";
+import { CaseHistoryList, CategoryBadge } from "@/components/employee/grouped-case-history";
+import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import type { HistoryRow } from "@/lib/employee/grouped-case-history";
 import { caseSectionHref } from "@/lib/cases/sections";
 import { counselFor, formatCaseDate, outcomeLabel, type CaseRecord } from "@/lib/cases/types";
@@ -445,6 +446,7 @@ function NextHearingBlock({
 function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: HistoryRow[] }) {
   const t = useTranslations();
   const reader = useCaseReader();
+  const court = reader === "court";
   return (
     <section
       id="case-timeline"
@@ -462,13 +464,76 @@ function CaseUpdatesBlock({ record, updates }: { record: CaseRecord; updates: Hi
           </Button>
         }
       />
-      {/* The court's grouped list, on both sides (§5): an application or a process is
-          one line that opens to its events (OVW-18), and the last order sits on its
-          sunken well with its badge and diary text (OVW-16, OVW-17). Each line names its
-          category (OVW-09). As the court has
-          it, with no filter: View all updates holds the whole history. */}
-      <CaseHistoryList rows={rebaseCaseUpdates(updates, reader)} filter={false} category />
+      {court ? (
+        /* The court's grouped list: an application or a process is one line that opens
+           to its events (OVW-18), and each line names its category (OVW-09). With no
+           filter: View all updates holds the whole history. */
+        <CaseHistoryList rows={rebaseCaseUpdates(updates, reader)} filter={false} category />
+      ) : (
+        <CaseUpdateLines updates={caseUpdateLines(updates)} />
+      )}
     </section>
+  );
+}
+
+/**
+ * The advocate's Case updates: one line per update, newest first (owner, Dec 10: the
+ * court's grouped list was too crowded here). Each line is its name, then its category
+ * and date (OVW-19, OVW-09, OVW-07); the whole line opens its record (OVW-08). The last
+ * order sits on a sunken well with its badge under the name and its diary text in full
+ * (OVW-16, OVW-17), as the court's list has it.
+ */
+function CaseUpdateLines({ updates }: { updates: CaseUpdateLine[] }) {
+  const t = useTranslations();
+  return (
+    <Timeline aria-label={t("caseOverview_caseUpdatesNewestFirst")}>
+      {updates.map((update) => {
+        const body = (
+          <>
+            <p className="min-w-0 text-body-compact font-medium text-foreground">{update.title}</p>
+            {update.last ? (
+              <Badge variant="info">{t("employeeGroupedCaseHistory_lastOrder")}</Badge>
+            ) : null}
+            {update.note ? (
+              <p className="text-body-compact text-muted-foreground">{update.note}</p>
+            ) : null}
+            <span className="flex flex-wrap items-center gap-2">
+              <CategoryBadge type={update.type} />
+              <span className="text-caption font-medium tabular-nums text-muted-foreground">
+                {formatCaseDate(update.on)}
+              </span>
+            </span>
+          </>
+        );
+        const frame = cn(
+          "-mx-2 -my-1.5 flex min-h-10 min-w-0 flex-col gap-1 rounded-lg px-2 py-1.5",
+          update.last && "mx-0 my-0 border border-hairline bg-surface-sunken px-3 py-2",
+        );
+        return (
+          <TimelineItem
+            key={update.id}
+            status={update.last ? "current" : "past"}
+            aria-current={update.last ? "true" : undefined}
+          >
+            {/* The whole line is the link, bled out so the hover fill clears the text
+                while the text stays on the column. */}
+            {update.href ? (
+              <Link
+                href={update.href}
+                className={cn(
+                  frame,
+                  "outline-none hover:bg-surface-sunken focus-visible:ring-3 focus-visible:ring-ring/50",
+                )}
+              >
+                {body}
+              </Link>
+            ) : (
+              <div className={frame}>{body}</div>
+            )}
+          </TimelineItem>
+        );
+      })}
+    </Timeline>
   );
 }
 

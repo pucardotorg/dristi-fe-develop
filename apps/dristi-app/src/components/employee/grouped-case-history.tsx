@@ -241,7 +241,7 @@ function Head({ on, children }: { on: string; children: React.ReactNode }) {
 }
 
 /** The line's category (OVW-09), in the words the type filter uses. */
-function CategoryBadge({ type }: { type: HistoryRow["type"] }) {
+export function CategoryBadge({ type }: { type: HistoryRow["type"] }) {
   const t = useTranslations();
   const label = HISTORY_TYPES.find((item) => item.value === type)?.label;
   return label ? <Badge variant="secondary">{translateText(t, label)}</Badge> : null;

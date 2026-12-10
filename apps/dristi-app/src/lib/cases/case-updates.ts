@@ -419,3 +419,59 @@ function isoDay(text: string): string | null {
   if (month < 0) return null;
   return `${year}-${String(month + 1).padStart(2, "0")}-${day.padStart(2, "0")}`;
 }
+
+/** One update as a single line: the advocate's lean Case updates. */
+export type CaseUpdateLine = {
+  id: string;
+  /** The update's name; an application or process with its status after it. */
+  title: string;
+  /** ISO day: a thread's latest step. */
+  on: string;
+  /** The category (OVW-09), as the history's type. */
+  type: HistoryRow["type"];
+  href?: string;
+  /** The last order issued on the case, where the list ends (OVW-16). */
+  last: boolean;
+  /** An order's diary text (OVW-17). Other updates have none. */
+  note?: string;
+};
+
+/**
+ * The same updates as the grouped list, one line each and nothing to open (owner,
+ * Dec 10: the grouped list was too crowded for the advocate's Overview). An application
+ * or a process reads as its name and where it stands, at its latest step; grouping is
+ * optional in the PRD ("can be shown together", OVW-18).
+ */
+export function caseUpdateLines(rows: HistoryRow[]): CaseUpdateLine[] {
+  return rows.map((row) => {
+    if (row.kind === "thread") {
+      return {
+        id: row.id,
+        title: `${row.label} · ${row.status}`,
+        on: threadUpdatedOn(row),
+        type: row.type,
+        href: row.href,
+        last: false,
+      };
+    }
+    if (row.kind === "order") {
+      return {
+        id: row.id,
+        title: row.label,
+        on: row.on,
+        type: row.type,
+        href: row.href,
+        last: row.last === true,
+        ...(row.summary ? { note: row.summary } : {}),
+      };
+    }
+    return {
+      id: row.id,
+      title: row.label,
+      on: row.on,
+      type: row.type,
+      ...(row.href ? { href: row.href } : {}),
+      last: false,
+    };
+  });
+}

@@ -2041,6 +2041,7 @@
   "caseOverview_caseDetails": "Case details",
   "caseOverview_complainantAdvocates": "Complainant advocates",
   "caseOverview_caseUpdates": "Case updates",
+  "caseOverview_caseUpdatesNewestFirst": "Case updates, newest first",
   "caseUpdates_filed": "Filed",
   "caseUpdates_onboarded": "Onboarded",
   "caseUpdates_accepted": "Accepted",

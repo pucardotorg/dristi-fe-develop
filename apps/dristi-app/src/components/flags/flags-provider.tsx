@@ -2,7 +2,8 @@
 
 import * as React from "react";
 
-import { FLAGS_OFF, type FlagName, type Flags } from "@/lib/flags/flags";
+import type { FlagName } from "@/lib/flags/flags";
+import { FLAGS_OFF, type Flags } from "@/lib/flags/resolve";
 
 /**
  * Hands the flags the root layout read on the server (`getFlags()`) to client components.
@@ -22,4 +23,9 @@ export function FlagsProvider({ flags, children }: { flags: Flags; children: Rea
  */
 export function useFlag(name: FlagName): boolean {
   return React.useContext(FlagsContext)[name];
+}
+
+/** Every flag at once, for a list filtered with `shownBy` (`@/lib/flags/resolve`). */
+export function useFlags(): Flags {
+  return React.useContext(FlagsContext);
 }

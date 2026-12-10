@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { FLAGS, FLAGS_OFF, isOn, resolveFlags } from "./flags";
+import { FLAGS } from "./flags";
+import { FLAGS_OFF, isOn, resolveFlags, shownBy } from "./resolve";
 
 describe("isOn", () => {
   it("reads true in any case, as .env.example and the release notes write it", () => {
@@ -35,6 +36,30 @@ describe("resolveFlags", () => {
   it("answers every declared flag, and nothing else", () => {
     const flags = resolveFlags({ FF_ALPHA_RELEASE: "true" });
     assert.deepEqual(Object.keys(flags).sort(), Object.keys(FLAGS).sort());
+  });
+});
+
+describe("shownBy", () => {
+  const items = [
+    { id: "home" },
+    { id: "cases", flag: "FF_CASES" as const },
+    { id: "file-case" },
+    { id: "people", flag: "FF_PEOPLE" as const },
+  ];
+
+  it("drops entries whose flag is off and keeps entries with no flag, in order", () => {
+    assert.deepEqual(
+      shownBy(items, FLAGS_OFF).map((item) => item.id),
+      ["home", "file-case"],
+    );
+  });
+
+  it("keeps every entry when the flags are on", () => {
+    const on = resolveFlags({ FF_ALPHA_RELEASE: "true" });
+    assert.deepEqual(
+      shownBy(items, on).map((item) => item.id),
+      ["home", "cases", "file-case", "people"],
+    );
   });
 });
 

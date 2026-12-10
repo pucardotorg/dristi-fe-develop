@@ -1,6 +1,4 @@
-import { notFound } from "next/navigation";
-
-import { getFlag } from "@/lib/flags/server";
+import { requireFlag } from "@/lib/flags/server";
 
 /**
  * Every bulk filing screen sits behind `FF_BULK_EFILING`. With it off, a typed or saved
@@ -8,6 +6,6 @@ import { getFlag } from "@/lib/flags/server";
  * that leads here is hidden too (`filings-dashboard.tsx`).
  */
 export default function BulkFilingLayout({ children }: { children: React.ReactNode }) {
-  if (!getFlag("FF_BULK_EFILING")) notFound();
+  requireFlag("FF_BULK_EFILING");
   return children;
 }

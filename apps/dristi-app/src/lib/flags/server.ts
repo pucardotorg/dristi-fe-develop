@@ -7,7 +7,10 @@
  * Read per call, never cached, so the same build follows whatever the deployment sets.
  */
 
-import { resolveFlags, type FlagName, type Flags } from "./flags";
+import { notFound } from "next/navigation";
+
+import type { FlagName } from "./flags";
+import { resolveFlags, type Flags } from "./resolve";
 
 export function getFlags(): Flags {
   return resolveFlags({ FF_ALPHA_RELEASE: process.env.FF_ALPHA_RELEASE });
@@ -15,4 +18,12 @@ export function getFlags(): Flags {
 
 export function getFlag(name: FlagName): boolean {
   return getFlags()[name];
+}
+
+/**
+ * For a route's layout or page: answer "not found" when the feature is off, so a typed or
+ * saved address cannot reach a screen its menu entry no longer shows.
+ */
+export function requireFlag(name: FlagName): void {
+  if (!getFlag(name)) notFound();
 }

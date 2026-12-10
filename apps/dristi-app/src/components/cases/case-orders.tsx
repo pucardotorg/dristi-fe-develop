@@ -39,6 +39,8 @@ import {
   isOrderKindFilter,
   orderStateType,
   ordersFile,
+  ordersForReader,
+  unfinishedOrderStage,
   type OrderKindFilter,
   type OrderRecord,
 } from "@/lib/cases/orders";
@@ -52,15 +54,19 @@ import {
 } from "@/components/cases/register-layout";
 import { StatusLine } from "@/components/feedback";
 import { useCourt } from "@/components/court/court-provider";
+import { useCaseReader } from "@/components/cases/case-reader";
+import { Badge } from "@/components/ui/badge";
+import { pendingOrdersHref } from "@/lib/employee/pending-orders";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
 const ORDER_PARAM = "order";
 
 /**
- * Orders & Notifications (§8). A party sees published orders only (ORD-04);
- * the draft and pending-signature states belong to court staff and are not
- * designed in this pass. The open order lives in `?order=`, so a hearing or a
+ * Orders & Notifications (§8). A party sees published orders only; court
+ * staff also see orders in draft and pending signature, and opening one takes
+ * them to drafting or signing in Pending orders (ORD-04 to ORD-06). A
+ * published order opens in place; it lives in `?order=`, so a hearing or a
  * case update can link straight to it.
  */
 export function CaseOrders({ record }: { record: CaseRecord }) {
@@ -68,18 +74,14 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
   const { court } = useCourt();
   /* The order's type shows only where the state has more than one (ORD-11). */
   const showType = orderStateType({}, court) !== null;
+  const reader = useCaseReader();
   const orders = useMemo(() => {
     try {
-      return ordersFile(record)
-        .orders.filter((order) => order.status === "published")
-        .sort((a, b) => {
-          const byDate = b.issuedOn.localeCompare(a.issuedOn);
-          return byDate !== 0 ? byDate : b.id.localeCompare(a.id);
-        });
+      return ordersForReader(ordersFile(record).orders, reader);
     } catch {
       return null;
     }
-  }, [record]);
+  }, [record, reader]);
 
   const router = useRouter();
   const pathname = usePathname();
@@ -107,7 +109,10 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
     return key ? t(key) : null;
   }
 
-  const openOrder = orders.find((order) => order.id === searchParams.get(ORDER_PARAM)) ?? null;
+  const openOrder =
+    orders.find(
+      (order) => order.status === "published" && order.id === searchParams.get(ORDER_PARAM),
+    ) ?? null;
   const rows = orders.filter((order) => order.kind === kind);
 
   function setOpenOrder(order: OrderRecord | null) {
@@ -117,6 +122,20 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
       next.set(ORDER_PARAM, order.id);
     } else next.delete(ORDER_PARAM);
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  }
+
+  /* An unfinished order is court work: it opens where that work is done. */
+  function openRow(order: OrderRecord) {
+    const stage = unfinishedOrderStage(order);
+    if (stage) router.push(pendingOrdersHref(stage));
+    else setOpenOrder(order);
+  }
+
+  function openLabel(order: OrderRecord) {
+    const stage = unfinishedOrderStage(order);
+    if (stage === "drafting") return t("caseOrders_openForDrafting");
+    if (stage === "awaiting-signature") return t("caseOrders_openForSigning");
+    return t("caseOrders_viewOrder");
   }
 
   return (
@@ -173,18 +192,22 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
                   marked={openOrder?.id === order.id}
                   className={cn(recentId === order.id && RECENT_ROW)}
                   actions={
-                    <Button type="button" onClick={() => setOpenOrder(order)}>
-                      {t("caseOrders_viewOrder")}
+                    <Button type="button" onClick={() => openRow(order)}>
+                      {openLabel(order)}
                     </Button>
                   }
                 >
-                  <p className="-mt-2 text-caption text-muted-foreground">
-                    <time dateTime={order.issuedOn} className="tabular-nums">
-                      {formatCaseDate(order.issuedOn)}
-                    </time>
-                    {showType ? <> · {typeLabel(order)}</> : null}
+                  <p className="-mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 text-caption text-muted-foreground">
+                    {order.status === "published" ? (
+                      <time dateTime={order.issuedOn} className="tabular-nums">
+                        {formatCaseDate(order.issuedOn)}
+                      </time>
+                    ) : (
+                      <StatusBadge order={order} />
+                    )}
+                    {showType ? <span>· {typeLabel(order)}</span> : null}
                   </p>
-                  {order.botd ? (
+                  {order.status === "published" && order.botd ? (
                     <p className="border-t border-hairline pt-3 text-body-compact text-muted-foreground">
                       {order.botd}
                     </p>
@@ -217,13 +240,20 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
                       "cursor-pointer",
                       recentId === order.id && RECENT_ROW,
                     )}
-                    onClick={() => setOpenOrder(order)}
+                    onClick={() => openRow(order)}
                   >
                     <TableCell className={cn(TABLE_CELL, "tabular-nums")}>
-                      <time dateTime={order.issuedOn}>{formatCaseDate(order.issuedOn)}</time>
+                      {order.status === "published" ? (
+                        <time dateTime={order.issuedOn}>{formatCaseDate(order.issuedOn)}</time>
+                      ) : (
+                        <EmptyMark label={t("caseOrders_notIssuedYet")} />
+                      )}
                     </TableCell>
                     <TableCell className={cn(TABLE_CELL, "font-medium whitespace-normal")}>
-                      {order.title}
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {order.title}
+                        {order.status === "published" ? null : <StatusBadge order={order} />}
+                      </span>
                     </TableCell>
                     {showType ? (
                       <TableCell className={TABLE_CELL}>{typeLabel(order)}</TableCell>
@@ -231,17 +261,15 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
                     <TableCell
                       className={cn(TABLE_CELL, "whitespace-normal text-muted-foreground")}
                     >
-                      {order.botd ? (
+                      {/* Diary text is "absent until the order is passed" (ORD-09). */}
+                      {order.status === "published" && order.botd ? (
                         <span className="line-clamp-2">{order.botd}</span>
                       ) : (
-                        <>
-                          <span aria-hidden>—</span>
-                          <span className="sr-only">{t("caseOrders_notRecorded")}</span>
-                        </>
+                        <EmptyMark label={t("caseOrders_notRecorded")} />
                       )}
                     </TableCell>
                     <TableCell className={TABLE_CELL}>
-                      <RowViewButton label={order.title} onClick={() => setOpenOrder(order)} />
+                      <RowViewButton label={order.title} onClick={() => openRow(order)} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -261,6 +289,30 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
         }}
       />
     </OrdersPanel>
+  );
+}
+
+/** An unfinished order's status, in §8.3's words. */
+function StatusBadge({ order }: { order: OrderRecord }) {
+  const t = useTranslations();
+  return (
+    <Badge variant="warning">
+      {order.status === "draft-in-progress"
+        ? t("caseOrders_statusDraftInProgress")
+        : t("caseOrders_statusPendingSignature")}
+    </Badge>
+  );
+}
+
+/** An empty cell: the grey dash, with words for a screen reader. */
+function EmptyMark({ label }: { label: string }) {
+  return (
+    <>
+      <span aria-hidden className="text-muted-foreground">
+        —
+      </span>
+      <span className="sr-only">{label}</span>
+    </>
   );
 }
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { orderStateType } from "./orders";
+import { orderStateType, ordersForReader, unfinishedOrderStage, type OrderRecord } from "./orders";
 
 describe("orderStateType", () => {
   it("shows no type in Kerala, which has Normal only", () => {
@@ -20,5 +20,40 @@ describe("orderStateType", () => {
       orderStateType({ startedFrom: "hearing" }, "punjab-haryana"),
       "caseOrders_typeZimni",
     );
+  });
+});
+
+describe("ordersForReader", () => {
+  /* Only id, status and date are read by ordersForReader, so the rest of
+     the record is left out. */
+  const order = (id: string, status: OrderRecord["status"], issuedOn: string) =>
+    ({ id, status, issuedOn }) as OrderRecord;
+  const all = [
+    order("published-old", "published", "2025-01-01"),
+    order("signing", "pending-signature", "2026-01-05"),
+    order("published-new", "published", "2026-07-02"),
+    order("draft", "draft-in-progress", "2026-08-19"),
+  ];
+
+  it("shows a party published orders only, newest first", () => {
+    assert.deepEqual(
+      ordersForReader(all, "advocate").map((item) => item.id),
+      ["published-new", "published-old"],
+    );
+  });
+
+  it("shows court staff drafts and pending signature first", () => {
+    assert.deepEqual(
+      ordersForReader(all, "court").map((item) => item.id),
+      ["draft", "signing", "published-new", "published-old"],
+    );
+  });
+});
+
+describe("unfinishedOrderStage", () => {
+  it("sends a draft to drafting and a pending order to signing", () => {
+    assert.equal(unfinishedOrderStage({ status: "draft-in-progress" }), "drafting");
+    assert.equal(unfinishedOrderStage({ status: "pending-signature" }), "awaiting-signature");
+    assert.equal(unfinishedOrderStage({ status: "published" }), null);
   });
 });

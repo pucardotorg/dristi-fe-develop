@@ -14,6 +14,8 @@
 import pack from "./orders-dummy.json";
 import { counselFor, type CaseRecord } from "./types";
 import type { CourtId } from "@/lib/court/profiles";
+import type { PendingOrderStage } from "@/lib/employee/pending-orders";
+import type { CaseReader } from "./case-reader";
 
 export type OrderClassId = "judicial" | "process" | "scheduling" | "workflow" | "other";
 
@@ -449,6 +451,43 @@ export type OrderRecord = {
   partiesDisplay: string;
   issuedDocument?: OrderDocument;
 };
+
+const STATUS_RANK: Record<OrderStatus, number> = {
+  "draft-in-progress": 0,
+  "pending-signature": 1,
+  published: 2,
+};
+
+/**
+ * The orders a reader sees on Orders & Notifications (ORD-04): a party sees
+ * published orders; court staff also see orders in draft and pending
+ * signature. The court's unfinished work leads, then published orders,
+ * newest first.
+ */
+export function ordersForReader(orders: OrderRecord[], reader: CaseReader): OrderRecord[] {
+  return orders
+    .filter((order) => reader === "court" || order.status === "published")
+    .sort((a, b) => {
+      const byStatus = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+      if (byStatus !== 0) return byStatus;
+      const byDate = b.issuedOn.localeCompare(a.issuedOn);
+      return byDate !== 0 ? byDate : b.id.localeCompare(a.id);
+    });
+}
+
+/**
+ * Where opening an unfinished order takes court staff: a draft into drafting
+ * (ORD-05), one pending signature to signing (ORD-06). Both are worked in
+ * the court's Pending orders, on the stage's own tab. Null for a published
+ * order, which opens in place.
+ */
+export function unfinishedOrderStage(
+  order: Pick<OrderRecord, "status">,
+): Extract<PendingOrderStage, "drafting" | "awaiting-signature"> | null {
+  if (order.status === "draft-in-progress") return "drafting";
+  if (order.status === "pending-signature") return "awaiting-signature";
+  return null;
+}
 
 /**
  * The order's type, in states that have more than one (ORD-11): Normal or

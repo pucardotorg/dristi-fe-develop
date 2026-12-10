@@ -30,6 +30,16 @@
   },
   "orders": [
     {
+      "orderId": "KL-DUMMY-001386-2026-OR15",
+      "type": "Schedule of hearing date",
+      "startedFrom": "hearing",
+      "status": "Draft in progress",
+      "issuedOn": "2026-08-19",
+      "participantIds": ["PARTY-C-001", "PARTY-A-001"],
+      "partiesDisplay": "Sunil Varghese (Complainant), Arun Das (Accused)",
+      "issuedDocument": null
+    },
+    {
       "orderId": "KL-DUMMY-001386-2026-OR14",
       "type": "Summons",
       "status": "Published",

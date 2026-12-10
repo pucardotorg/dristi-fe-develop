@@ -19,7 +19,7 @@ const READING_WIDTH = 820;
 let pdfjsPromise: Promise<typeof import("pdfjs-dist")> | null = null;
 
 /** Same worker the filing flow loads, copied to public/vendor at dev/build. */
-function pdfjs() {
+export function pdfjs() {
   if (!pdfjsPromise) {
     pdfjsPromise = import("pdfjs-dist").then((lib) => {
       lib.GlobalWorkerOptions.workerSrc = "/vendor/pdf.worker.min.mjs";
@@ -345,7 +345,7 @@ export function ComposedDocumentViewer({
  * While a zoom gesture runs the old bitmap stretches; the sharp one replaces
  * it once the width settles.
  */
-function PdfPage({
+export function PdfPage({
   doc,
   number,
   width,

@@ -1,5 +1,7 @@
 "use client";
 
+import type { CaseRecord } from "@/lib/cases/types";
+
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -60,6 +62,7 @@ const GENERATE_ORDER =
 const TABLET_WORD = "hidden sm:inline md:pointer-fine:hidden md:landscape:hidden";
 
 export function CaseHeaderActions({
+  record,
   accessCase,
   disposed = false,
   canSubmitDocuments = true,
@@ -67,6 +70,8 @@ export function CaseHeaderActions({
   shareExtraPeople,
   orderHref,
 }: {
+  /** The case, for what Download case file offers (its case file, CFL-10). */
+  record: CaseRecord;
   accessCase: AccessCase;
   /** A disposed case still takes applications and documents (certified
    *  copies, restoration, return of documents), but no fresh bail filings.
@@ -279,6 +284,7 @@ export function CaseHeaderActions({
       <DownloadCaseFileDialog
         open={downloadOpen}
         onOpenChange={setDownloadOpen}
+        record={record}
         caseNumber={accessCase.caseNumber}
         title={accessCase.title}
         court={accessCase.court}

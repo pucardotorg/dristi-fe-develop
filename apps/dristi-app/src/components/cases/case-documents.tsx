@@ -621,7 +621,7 @@ function DocumentsReady({
       </DocumentsPanel>
       <MarkEvidenceDialog
         caseId={record.id}
-        document={marking}
+        documents={marking ? [marking] : null}
         /* Every number given in the case, a case file item's included. */
         taken={[
           ...documents.map((document) => document.evidenceNumber),

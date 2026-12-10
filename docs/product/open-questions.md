@@ -32,6 +32,12 @@ in orientation docs until PUCAR confirms them.
   expires. How long should this be kept, and should it be cleared when the filing leaves
   the draft stage? Another device starts from the first step, with no ticks and nothing
   dismissed.
+- Case stages and outcomes: the app has 7 stages (Scrutiny to Reserved for judgment) and
+  shows Compounded as an outcome. The Case Lifecycle PRD (dristi-be `case-lifecycle.md`)
+  has 17 primary stages and lists Settled, Transferred and Abated, with no Compounded.
+  View Case now shows a closed case as Post-Judgement or Post-Disposal with its outcome
+  beside it (2026-12-10), counting Compounded as Post-Disposal. Should Compounded read as
+  Settled, and should the full stage list be aligned now? Asked of the PM.
 
 ## Evidence still needed
 

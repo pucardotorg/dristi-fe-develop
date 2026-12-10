@@ -1,8 +1,9 @@
 # View Case: header, Overview and linked records
 
-Updated: 2026-12-07
+Updated: 2026-12-10
 Status: implemented on `feature/view-case-meeting-fixes`; checked in the sandbox at
-375, 744, 1024 and 1440px, light and dark; not yet reviewed by engineering
+375, 744, 1024 and 1440px, light and dark; not yet reviewed by engineering. PRD check
+fixes (below) implemented on `feature/view-case-prd-fixes`, built on it.
 
 ## Current outcome
 
@@ -29,19 +30,37 @@ Changes to the case page (`/cases/<id>`) from the owner and lead designer's meet
   the card, menu as wide as the button, "Show all event types" ticked under the
   divider (`case-timeline.tsx`, `register-controls.tsx`).
 
+- **PRD check fixes (Dec 10)**, against view-case.md v1.88 in dristi-be:
+  - Stage on a closed case: Post-Judgement or Post-Disposal, outcome badge beside it
+    (DET-04; `closingStage`, `lib/cases/header.ts`).
+  - Earlier case numbers name their lifecycle point: "Generated at filing on …"
+    (DET-02; `caseNumberPoint`, Kerala formats).
+  - Submit documents only once the case is registered, both sides (ACT-02, DSB-29;
+    `canSubmitDocuments`).
+  - Case updates: one list for the court and the citizen side, from the open case,
+    newest down to and including the last order (§5, §5.2; `overviewUpdates`,
+    `lib/cases/overview.ts`). The last order sits on a sunken well with "Last order" on
+    its name's line; its diary entry text shows under the name, three lines at most
+    (OVW-16, OVW-17).
+
 ## Decisions
 
-| Date       | Decision and reason                                                                                                                     | Source                                         | Status                            |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------- |
-| 2026-12-02 | Case details leave the header for their own card on Overview. Reason not recorded.                                                      | Meeting 30 Nov, owner                          | Built                             |
-| 2026-12-02 | "View order" opens where it is linked, not on the Orders tab, which lost the reader's place.                                            | Meeting 30 Nov                                 | Built; owner to confirm after use |
-| 2026-12-02 | A hearing opened from a link closes straight back to the page, no detour through the hearings list.                                     | Owner                                          | Built                             |
-| 2026-12-02 | Share access spelled out as a full button: the icon alone was not read as giving access.                                                | Owner and lead designer                        | Built                             |
-| 2026-12-07 | Only the tabs stay pinned; the header scrolls away. Reason not recorded.                                                                | Lead designer, owner agreed                    | Built                             |
-| 2026-12-07 | Tabs stay pinned when switching sections; 16px headroom above them (24px was too much).                                                 | Owner                                          | Built                             |
-| 2026-12-07 | Case History's event filter restyled as the register filter; it was not read as a filter. Copy unchanged.                               | Owner                                          | Built                             |
-| 2026-12-07 | Wide layouts show each case detail as its own card: one strip parted by hairlines never looked evenly divided.                          | Owner                                          | Built                             |
-| 2026-12-07 | Download on upright tablets sized to its word; Make filings as wide as its menu on the desk, label and arrow kept centred as an action. | Owner (centring: recommended, not objected to) | Built                             |
+| Date       | Decision and reason                                                                                                                                                      | Source                                         | Status                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | --------------------------------- |
+| 2026-12-02 | Case details leave the header for their own card on Overview. Reason not recorded.                                                                                       | Meeting 30 Nov, owner                          | Built                             |
+| 2026-12-02 | "View order" opens where it is linked, not on the Orders tab, which lost the reader's place.                                                                             | Meeting 30 Nov                                 | Built; owner to confirm after use |
+| 2026-12-02 | A hearing opened from a link closes straight back to the page, no detour through the hearings list.                                                                      | Owner                                          | Built                             |
+| 2026-12-02 | Share access spelled out as a full button: the icon alone was not read as giving access.                                                                                 | Owner and lead designer                        | Built                             |
+| 2026-12-07 | Only the tabs stay pinned; the header scrolls away. Reason not recorded.                                                                                                 | Lead designer, owner agreed                    | Built                             |
+| 2026-12-07 | Tabs stay pinned when switching sections; 16px headroom above them (24px was too much).                                                                                  | Owner                                          | Built                             |
+| 2026-12-07 | Case History's event filter restyled as the register filter; it was not read as a filter. Copy unchanged.                                                                | Owner                                          | Built                             |
+| 2026-12-07 | Wide layouts show each case detail as its own card: one strip parted by hairlines never looked evenly divided.                                                           | Owner                                          | Built                             |
+| 2026-12-07 | Download on upright tablets sized to its word; Make filings as wide as its menu on the desk, label and arrow kept centred as an action.                                  | Owner (centring: recommended, not objected to) | Built                             |
+| 2026-12-10 | Closed case keeps its stage, with the outcome beside it, as DET-04 says. Compounded counts as Post-Disposal (the PRD calls it Settled); asked of the PM.                 | Owner, PRD check                               | Built                             |
+| 2026-12-10 | Earlier case numbers say where they came from, as DET-02 says. Reverses Sept 18 ("the format already tells an advocate").                                                | Owner, PRD check                               | Built                             |
+| 2026-12-10 | Submit documents waits for registration (DSB-29); the rule was missed when Make filings was widened.                                                                     | Owner                                          | Built                             |
+| 2026-12-10 | Case updates go down to the last order, the same list on both sides; the court's demo listing history (the same on every case) is gone from Overview.                    | Owner, PRD check                               | Built                             |
+| 2026-12-10 | "Last order" badge at the far end of the order's name line; diary text capped at three lines, no Show more: the card already opens the order. Recommended, owner agreed. | Owner                                          | Built                             |
 
 ## Changes and tradeoffs
 
@@ -55,6 +74,13 @@ Changes to the case page (`/cases/<id>`) from the owner and lead designer's meet
 - Scroll anchoring is switched off on `<html>` while a case page is open: the browser
   kept moving the page on tab switch.
 
+- Court Overview loses its grouped threads (Go to lines, expandable events); they stay
+  on the order screen's Case history. Applications already read once each with status,
+  which covers OVW-18's "can be shown together".
+- A Show more toggle was rejected for long diary text: a button inside the card's link
+  is invalid and unreachable by keyboard. A bottom-right chevron was rejected: it crowds
+  the date row on phones and chevrons in the app mean expand, not open.
+
 ## Verification and open work
 
 - Checked in the sandbox (`c-1001`, disposed `c-2001`) at 375, 744, 1024 and 1440px,
@@ -66,3 +92,12 @@ Changes to the case page (`/cases/<id>`) from the owner and lead designer's meet
   (not on `main` yet); whether Home and Take action skip Overview (owner unsure, maybe
   a setting); hearings as a filter inside Case History; "Case updates" vs "Case
   history" naming (PM).
+- PRD check fixes (Dec 10): checked in the sandbox on `c-1001`, `c-1003` (Scrutiny) and
+  disposed `c-2001`, advocate and court, at 375px and desktop width, light. Dark was
+  forced by class: every badge on the page looked faded, existing ones too, so not
+  judged. Tablets not checked. Demo data lists an ST number as older than the current
+  CMP number on `c-1001`, which the new labels make visible; the fixture, not the rule,
+  is off (case-numbers.md CNO-13).
+- Still open from the PRD check: court Share access contents (ACT-04), the access code
+  placement (call on Dec 10), the event catalogue for update names and categories
+  (OVW-09, OVW-19), the Document submitter role (ACT-03, developers).

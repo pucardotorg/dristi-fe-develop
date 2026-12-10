@@ -12,7 +12,7 @@
  * law), so a section number in a label is wrong for half the caseload.
  */
 import pack from "./orders-dummy.json";
-import { counselFor, type CaseRecord } from "./types";
+import { counselFor, formatCaseDate, type CaseRecord } from "./types";
 import type { CourtId } from "@/lib/court/profiles";
 import type { PendingOrderStage } from "@/lib/employee/pending-orders";
 import type { CaseReader } from "./case-reader";
@@ -26,7 +26,9 @@ export type OrderClassId = "judicial" | "process" | "scheduling" | "workflow" | 
  * the button — summons and other process issue over court staff signatures
  * "by order of the Court" and are still orders.
  */
-export type OrderKind = "order" | "notification";
+/** §8.2. A diary entry is listed only where a state keeps it as a document
+ *  of its own: today Gujarat's Roznama of a normal order. */
+export type OrderKind = "order" | "notification" | "diary-entry";
 
 export type OrderStatus = "draft-in-progress" | "pending-signature" | "published";
 
@@ -373,7 +375,14 @@ export type OrderKindFilter = OrderKind;
 export const ORDER_KIND_FILTERS: { id: OrderKindFilter; label: string }[] = [
   { id: "order", label: "orders_orders" },
   { id: "notification", label: "orders_notifications" },
+  { id: "diary-entry", label: "caseOrders_roznamas" },
 ];
+
+/** The kinds a court's register offers: diary entries only where the state
+ *  keeps them as documents of their own (ORD-01; order-generation DEN-06). */
+export function orderKindFilters(court: CourtId): typeof ORDER_KIND_FILTERS {
+  return ORDER_KIND_FILTERS.filter((item) => item.id !== "diary-entry" || court === "gujarat");
+}
 
 /** The kind the register opens on, and what "Clear filters" returns to. */
 export const ORDER_KIND_DEFAULT: OrderKindFilter = "order";
@@ -487,6 +496,33 @@ export function unfinishedOrderStage(
   if (order.status === "draft-in-progress") return "drafting";
   if (order.status === "pending-signature") return "awaiting-signature";
   return null;
+}
+
+const ROZNAMAS_PDF = "/case-file/20-roznamas.pdf";
+
+/**
+ * Gujarat's Roznamas of normal orders, each a document of its own (ORD-01,
+ * order-generation DEN-06, RZN-06), listed as diary entries. A Roznama-type
+ * order has none: its Roznama is its order text (DEN-03). Named as the case
+ * file names them. Every other state: none.
+ *
+ * Demo: each published normal order's Roznama is taken as signed on the day
+ * the order was issued, and opens the case file's compiled Roznamas.
+ */
+export function diaryEntries(orders: OrderRecord[], court: CourtId): OrderRecord[] {
+  if (court !== "gujarat") return [];
+  return orders
+    .filter(
+      (order) =>
+        order.kind === "order" && order.status === "published" && order.startedFrom !== "hearing",
+    )
+    .map((order) => ({
+      ...order,
+      id: `${order.id}-roznama`,
+      kind: "diary-entry",
+      title: `Roznama - ${formatCaseDate(order.issuedOn)}`,
+      issuedDocument: { label: "Roznama", href: ROZNAMAS_PDF },
+    }));
 }
 
 /**

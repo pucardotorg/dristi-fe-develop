@@ -35,8 +35,9 @@ import {
 } from "@/components/ui/table";
 import {
   ORDER_KIND_DEFAULT,
-  ORDER_KIND_FILTERS,
+  diaryEntries,
   isOrderKindFilter,
+  orderKindFilters,
   orderStateType,
   ordersFile,
   ordersForReader,
@@ -73,15 +74,17 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
   const t = useTranslations();
   const { court } = useCourt();
   /* The order's type shows only where the state has more than one (ORD-11). */
-  const showType = orderStateType({}, court) !== null;
+  const stateHasTypes = orderStateType({}, court) !== null;
   const reader = useCaseReader();
   const orders = useMemo(() => {
     try {
-      return ordersForReader(ordersFile(record).orders, reader);
+      const visible = ordersForReader(ordersFile(record).orders, reader);
+      /* Gujarat's Roznamas are listed as their own kind (ORD-01). */
+      return [...visible, ...diaryEntries(visible, court)];
     } catch {
       return null;
     }
-  }, [record, reader]);
+  }, [record, reader, court]);
 
   const router = useRouter();
   const pathname = usePathname();
@@ -114,6 +117,8 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
       (order) => order.status === "published" && order.id === searchParams.get(ORDER_PARAM),
     ) ?? null;
   const rows = orders.filter((order) => order.kind === kind);
+  /* A Roznama is not an order, so it has no order type. */
+  const showType = stateHasTypes && kind !== "diary-entry";
 
   function setOpenOrder(order: OrderRecord | null) {
     const next = new URLSearchParams(searchParams);
@@ -151,7 +156,7 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
           }}
           aria-label={t("caseOrders_showOrdersOrNotifications")}
         >
-          {ORDER_KIND_FILTERS.map((item) => (
+          {orderKindFilters(court).map((item) => (
             <SegmentedControlItem key={item.id} value={item.id}>
               {translateText(t, item.label)}
             </SegmentedControlItem>
@@ -168,12 +173,16 @@ export function CaseOrders({ record }: { record: CaseRecord }) {
             <EmptyTitle className="text-body font-semibold">
               {kind === "notification"
                 ? t("caseOrders_noNotificationsYet")
-                : t("caseOrders_noOrdersYet")}
+                : kind === "diary-entry"
+                  ? t("caseOrders_noRoznamasYet")
+                  : t("caseOrders_noOrdersYet")}
             </EmptyTitle>
             <EmptyDescription>
               {kind === "notification"
                 ? t("caseOrders_noticesFromTheCourtAboutListings")
-                : t("caseOrders_ordersAppearHereOnceTheCourt")}
+                : kind === "diary-entry"
+                  ? t("caseOrders_roznamasAppearHereOnceSigned")
+                  : t("caseOrders_ordersAppearHereOnceTheCourt")}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

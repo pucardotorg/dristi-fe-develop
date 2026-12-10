@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { orderStateType, ordersForReader, unfinishedOrderStage, type OrderRecord } from "./orders";
+import {
+  diaryEntries,
+  orderKindFilters,
+  orderStateType,
+  ordersForReader,
+  unfinishedOrderStage,
+  type OrderRecord,
+} from "./orders";
 
 describe("orderStateType", () => {
   it("shows no type in Kerala, which has Normal only", () => {
@@ -55,5 +62,32 @@ describe("unfinishedOrderStage", () => {
     assert.equal(unfinishedOrderStage({ status: "draft-in-progress" }), "drafting");
     assert.equal(unfinishedOrderStage({ status: "pending-signature" }), "awaiting-signature");
     assert.equal(unfinishedOrderStage({ status: "published" }), null);
+  });
+});
+
+describe("diaryEntries", () => {
+  /* Only the fields diaryEntries reads or copies are set. */
+  const order = (id: string, extra: Partial<OrderRecord>) =>
+    ({ id, kind: "order", status: "published", issuedOn: "2025-08-04", ...extra }) as OrderRecord;
+  const orders = [
+    order("normal", {}),
+    order("roznama-type", { startedFrom: "hearing" }),
+    order("draft", { status: "draft-in-progress" }),
+    order("notice", { kind: "notification" }),
+  ];
+
+  it("gives Gujarat one Roznama per published normal order", () => {
+    const entries = diaryEntries(orders, "gujarat");
+    assert.deepEqual(
+      entries.map((entry) => [entry.id, entry.kind, entry.title]),
+      [["normal-roznama", "diary-entry", "Roznama - 4 August 2025"]],
+    );
+  });
+
+  it("gives other states none, and offers the kind only in Gujarat", () => {
+    assert.deepEqual(diaryEntries(orders, "kerala"), []);
+    assert.deepEqual(diaryEntries(orders, "punjab-haryana"), []);
+    assert.ok(orderKindFilters("gujarat").some((item) => item.id === "diary-entry"));
+    assert.ok(!orderKindFilters("kerala").some((item) => item.id === "diary-entry"));
   });
 });

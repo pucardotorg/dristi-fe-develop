@@ -1,7 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { caseNumberPoint, closingStage } from "./header";
+import { canSubmitDocuments, caseNumberPoint, closingStage } from "./header";
+import type { CaseRecord } from "./types";
 
 describe("closingStage", () => {
   it("puts a case decided by judgement in Post-Judgement", () => {
@@ -28,5 +29,32 @@ describe("caseNumberPoint", () => {
   it("leaves any other format unnamed", () => {
     assert.equal(caseNumberPoint("eCC/7/2026"), undefined);
     assert.equal(caseNumberPoint("STAR-1"), undefined);
+  });
+});
+
+describe("canSubmitDocuments", () => {
+  const base: CaseRecord = {
+    id: "c-x",
+    caseNumber: "CMP/1/2026",
+    parties: { complainant: "A", accused: "B" },
+    court: "JMFC-I",
+    filedOn: "2026-01-01",
+    updatedOn: "2026-01-02",
+    latestUpdate: "",
+    stage: "evidence",
+    longPending: false,
+    bookmarked: false,
+  };
+
+  it("holds documents back while the case is in Scrutiny", () => {
+    assert.equal(canSubmitDocuments({ ...base, stage: "scrutiny" }), false);
+  });
+
+  it("takes documents once registered, and after disposal", () => {
+    assert.equal(canSubmitDocuments(base), true);
+    assert.equal(
+      canSubmitDocuments({ ...base, disposal: { outcome: "dismissed", on: "2026-02-01" } }),
+      true,
+    );
   });
 });

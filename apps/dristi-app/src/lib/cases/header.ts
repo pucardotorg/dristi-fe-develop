@@ -42,6 +42,16 @@ const SECONDARY_STAGES: Partial<Record<string, SecondaryStage[]>> = {
   "c-1004": ["warrant", "proclamation-attachment"],
 };
 
+/**
+ * Documents can be submitted once the case is registered, and disposal does
+ * not change that (document-submission.md DSB-29). Here registration is the
+ * end of the scrutiny stage (types.ts), so a case still in Scrutiny cannot
+ * take documents.
+ */
+export function canSubmitDocuments(record: CaseRecord): boolean {
+  return record.stage !== "scrutiny";
+}
+
 /** Empty for a disposed case: a closed matter has no process still running. */
 export function secondaryStages(record: CaseRecord): SecondaryStage[] {
   if (record.disposal) return [];

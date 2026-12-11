@@ -18,7 +18,8 @@
  *     evidence rows, both details sections and the affidavit. Signing works as on the
  *     backend: `submitForSigning` freezes the case (every save is then refused, E07001)
  *     until `returnToDraft`; the package lists each complainant and PoA holder with a box
- *     on page 3, and each recorded signature becomes the current copy. The complaint PDF
+ *     on page 3, and each recorded signature becomes the current copy. A paper signing's
+ *     confirmation OTP (`sendSigningOtp`) is never sent: any 6 digits confirms. The complaint PDF
  *     is one sample file for every case, and no PDF is signed or stored. Storage is passed in
  *     (`CaseStore`): IndexedDB here (`dristi-efiling-cases`), memory in tests. Calls run one
  *     at a time, so steps saving together cannot overwrite each other's changes.
@@ -330,6 +331,14 @@ export type SandboxCase = {
 
 /** The sample PDF the sandbox shows for every complaint: no PDF is rendered here. */
 const SAMPLE_COMPLAINT_PDF = "/case-file/01-complaint.pdf";
+/** The ids `sample-drafts.ts` seeds its drafts under. */
+const SAMPLE_DRAFT_PREFIX = "sample-draft-";
+
+async function fetchSampleComplaint(): Promise<Blob> {
+  const response = await fetch(SAMPLE_COMPLAINT_PDF);
+  if (!response.ok) throw refused(500, "The complaint PDF could not be built.", "E04011");
+  return response.blob();
+}
 
 /** Where the sandbox keeps its cases. */
 export type CaseStore = {
@@ -1139,12 +1148,13 @@ export class SandboxCaseFiling implements CaseFilingRepository {
 
   async getComplaintPdf(caseId: string): Promise<Blob> {
     return this.serial(async () => {
+      /* A seeded sample draft (`sample-drafts.ts`) was never sent to a case, so it has no
+         case id; it asks by its draft id and gets the sample PDF, as a case would. */
+      if (caseId.startsWith(SAMPLE_DRAFT_PREFIX)) return fetchSampleComplaint();
       // As the backend does (devs, 2026-12-02): the PDF renders from the saved case
       // whether or not it is complete; only signing waits for a complete filing.
       await this.forRead(caseId);
-      const response = await fetch(SAMPLE_COMPLAINT_PDF);
-      if (!response.ok) throw refused(500, "The complaint PDF could not be built.", "E04011");
-      return response.blob();
+      return fetchSampleComplaint();
     });
   }
 
@@ -1216,6 +1226,29 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       c.status = "DRAFT_IN_PROGRESS";
       c.signing = null;
       await this.save(c);
+    });
+  }
+
+  /* The sandbox sends nothing: any 6 digits confirms, as demo sign-in does. It still
+     refuses what the backend would: a case that is not frozen for signing. */
+  async sendSigningOtp(caseId: string, signatoryId: string): Promise<void> {
+    return this.serial(async () => {
+      const c = await this.forRead(caseId);
+      if (c.status !== "PENDING_SIGN") {
+        throw refused(409, "The case is not pending signature.", "E07004");
+      }
+      if (!signatoryId.trim()) throw refused(400, "Name the signatory.");
+    });
+  }
+
+  async verifySigningOtp(caseId: string, signatoryId: string, otp: string): Promise<boolean> {
+    return this.serial(async () => {
+      const c = await this.forRead(caseId);
+      if (c.status !== "PENDING_SIGN") {
+        throw refused(409, "The case is not pending signature.", "E07004");
+      }
+      if (!signatoryId.trim()) throw refused(400, "Name the signatory.");
+      return /^\d{6}$/.test(otp);
     });
   }
 

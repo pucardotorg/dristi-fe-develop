@@ -42,6 +42,7 @@ import {
   CopyIcon,
   FlaskConicalIcon,
   PrinterIcon,
+  DownloadIcon,
   SignatureIcon,
   UploadIcon,
   PenOffIcon,
@@ -82,12 +83,8 @@ import {
 } from "@/lib/filing/options";
 import { useProfile } from "@/lib/filing/profile";
 import {
-  confirmationComplete,
-  confirmerSlot,
   feeBill,
   isOutstanding,
-  isYourConfirmation,
-  phoneConfirmers,
   processPlan,
   signatories,
   type AccusedPlan,
@@ -95,6 +92,7 @@ import {
 import { FILINGS_HOME, neighbours } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { markDraftPaid, readCasePayment } from "@/lib/filing/case-payment";
+import { useComplaintDownload } from "@/lib/filing/use-complaint-download";
 import { PAYMENT_RESULT_PARAM } from "@/lib/payments/payment-flow";
 import type { Payment } from "@/lib/payments/types";
 import { useTasks } from "@/lib/tasks/store";
@@ -614,23 +612,12 @@ export function SignSection() {
   const yourOathOwed = oathsOwed.some((s) => s.you);
   /** Your oath follows your signature — one act, one CTA. */
   const yourOathAhead = yous.some((s) => s.oathTaken === false);
-  /**
-   * Other people with something still to do, by link. On paper that is the complainants
-   * still to confirm on their own device (with their oath), not the signature rows: the
-   * copy carries the signatures (`SIG-05`).
-   */
-  const paperOthers = React.useMemo(
-    () =>
-      onPaper && !allSigned
-        ? phoneConfirmers(draft).filter(
-            (p) => !isYourConfirmation(p, profile) && !confirmationComplete(draft, p),
-          )
-        : [],
-    [onPaper, allSigned, draft, profile],
-  );
+  /* Other people with something still to do, by link. On paper that is only an oath:
+     each OTP is read out and typed into the signing window, and the oath link goes out
+     with it (owner, 2026-12-10), so before the upload only those already sent count. */
   const othersOutstanding: Signatory[] =
     onPaper && !allSigned
-      ? complainants.filter((s) => paperOthers.some((p) => confirmerSlot(p.id) === s.id))
+      ? everyone.filter((s) => !s.you && s.oathTaken === false && !!sign.notified[s.id])
       : everyone.filter((s) => !s.you && isOutstanding(s));
   /*
    * Sandbox only: back signed from the stand-in C-DAC page on a draft with no backend case
@@ -814,6 +801,15 @@ export function SignSection() {
   const printFile = () => {
     if (typeof window !== "undefined") window.print();
   };
+  /* The complaint itself downloads as the backend renders it; a draft with no backend
+     case prints the page. A failure is a toast: this is the page, not a dialog. */
+  const complaint = useComplaintDownload(draft);
+  const getComplaint = async () => {
+    if (!complaint.download) return printFile();
+    const result = await complaint.download();
+    if (result.status === "not-connected") notify.neutral(tr("complaintPdf_notConnected"));
+    if (result.status === "failed") notify.error(tr("complaintPdf_couldNotLoad"));
+  };
 
   const closeModal = () => setModal(null);
 
@@ -909,18 +905,10 @@ export function SignSection() {
   const sandboxSignOthers = () => {
     const at = new Date().toISOString();
     update((d) => {
-      if (onPaper) {
-        // On paper the others confirm, and swear, on their own devices.
-        for (const p of paperOthers) {
-          d.sign.confirmed[p.id] = { mobileTail: p.mobile.replace(/\D/g, "").slice(-4), at };
-          const slot = confirmerSlot(p.id);
-          if (signingRules().oath && !d.sign.oaths[slot]) d.sign.oaths[slot] = { at, video: null };
-        }
-        return;
-      }
       for (const s of everyone) {
         if (s.you) continue;
-        if (!d.sign.signed[s.id]) d.sign.signed[s.id] = { at, with: "aadhaar" };
+        // On paper the signatures are the copy's; only the oaths are by link.
+        if (!onPaper && !d.sign.signed[s.id]) d.sign.signed[s.id] = { at, with: "aadhaar" };
         // No recording stands behind this one, and the roster says so.
         if (s.oathTaken === false) d.sign.oaths[s.id] = { at, video: null };
       }
@@ -1344,9 +1332,21 @@ export function SignSection() {
           <h2 className="text-body font-semibold text-foreground">
             {tr("signSection_theComplaint")}
           </h2>
-          <Button type="button" variant="outline" size="sm" onClick={printFile}>
-            <PrinterIcon data-icon="inline-start" aria-hidden />
-            {tr("signSection_printOrSaveAsPdf")}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={complaint.state.status === "preparing"}
+            onClick={() => void getComplaint()}
+          >
+            {complaint.download ? (
+              <DownloadIcon data-icon="inline-start" aria-hidden />
+            ) : (
+              <PrinterIcon data-icon="inline-start" aria-hidden />
+            )}
+            {complaint.download
+              ? tr("paperSigningStages_downloadComplaintPdf")
+              : tr("signSection_printOrSaveAsPdf")}
           </Button>
         </div>
 

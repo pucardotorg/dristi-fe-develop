@@ -352,6 +352,17 @@ describe("signing in the sandbox", () => {
     assert.deepEqual(await api.getSigningPackage(caseId), pkg);
   });
 
+  it("sends and checks a paper signing OTP only once the case is frozen (SIG-05)", async () => {
+    const { api, caseId } = await completeCase();
+    await rejectsWith(api.sendSigningOtp(caseId, "sig-c-1"), 409, "E07004");
+    await rejectsWith(api.verifySigningOtp(caseId, "sig-c-1", "123456"), 409, "E07004");
+
+    await api.submitForSigning(caseId);
+    await api.sendSigningOtp(caseId, "sig-c-1");
+    assert.equal(await api.verifySigningOtp(caseId, "sig-c-1", "123456"), true);
+    assert.equal(await api.verifySigningOtp(caseId, "sig-c-1", "12345"), false);
+  });
+
   it("refuses edits while frozen, and allows them after going back to draft", async () => {
     const { api, caseId } = await completeCase();
     await api.submitForSigning(caseId);
@@ -374,5 +385,14 @@ describe("signing in the sandbox", () => {
     assert.equal(pkg?.signatories[0].hasSigned, true);
     assert.equal(pkg?.status, "COMPLETE");
     await rejectsWith(api.recordSignature(caseId, participantId, "signed-file-2"), 409);
+  });
+
+  it("answers a seeded sample draft, which has no case, with the sample PDF", async (t) => {
+    const api = sandbox();
+    const pdf = new Blob(["%PDF-"], { type: "application/pdf" });
+    t.mock.method(globalThis, "fetch", async () => new Response(pdf));
+    const got = await api.getComplaintPdf("sample-draft-7");
+    assert.equal(got.type, "application/pdf");
+    await rejectsWith(api.getComplaintPdf("not-a-case"), 404);
   });
 });

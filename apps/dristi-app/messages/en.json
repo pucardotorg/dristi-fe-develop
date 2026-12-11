@@ -1287,6 +1287,7 @@
   "approveRegistrationsDialog_accountCreated": "Account created",
   "approveRegistrationsDialog_accountRejected": "Account rejected",
   "approveRegistrationsDialog_approve": "Approve",
+  "approveRegistrationsDialog_actionFailed": "Something went wrong. Please try again.",
   "approveRegistrationsDialog_confirmApproval": "Confirm approval",
   "approveRegistrationsDialog_confirmRejection": "Confirm rejection",
   "approveRegistrationsDialog_detail": "Detail",

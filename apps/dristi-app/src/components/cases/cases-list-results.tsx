@@ -54,6 +54,8 @@ export function CasesListResults({
   framed = true,
   hideStage = false,
   hideLongPendingFlag = false,
+  tableOnly = TABLE_ONLY,
+  cardsOnly = CARDS_ONLY,
 }: {
   selection: CasesSelection;
   pageSize: CasesPageSize;
@@ -64,6 +66,10 @@ export function CasesListResults({
   framed?: boolean;
   hideStage?: boolean;
   hideLongPendingFlag?: boolean;
+  /** Which of table or cards shows where. Defaults to the shared case-screen rule; the
+   *  Cases page passes its own, which also weighs the list's room (`cases-layout.ts`). */
+  tableOnly?: string;
+  cardsOnly?: string;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -77,7 +83,7 @@ export function CasesListResults({
           !framed && "overflow-x-auto",
         )}
       >
-        <div className={TABLE_ONLY}>
+        <div className={tableOnly}>
           <CasesTable
             rows={selection.rows}
             allIds={selection.ids}
@@ -87,7 +93,7 @@ export function CasesListResults({
             hideLongPendingFlag={hideLongPendingFlag}
           />
         </div>
-        <div className={cn(CARDS_ONLY, framed && "p-4")}>
+        <div className={cn(cardsOnly, framed && "p-4")}>
           <CasesItemList
             rows={selection.rows}
             bookmarks={bookmarks}

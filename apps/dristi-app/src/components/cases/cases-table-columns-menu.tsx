@@ -54,7 +54,7 @@ export function CasesTableColumnsMenu({
         <Button
           type="button"
           variant="outline"
-          className={"shrink-0 gap-0 duration-300 " + (compact ? "px-2.5" : "px-4")}
+          className={"shrink-0 gap-0 duration-300 " + (compact ? "min-w-10 px-2.5" : "px-4")}
           aria-label={compact ? t("casesTableColumnsMenu_editColumns") : undefined}
         >
           <Columns3Icon aria-hidden />

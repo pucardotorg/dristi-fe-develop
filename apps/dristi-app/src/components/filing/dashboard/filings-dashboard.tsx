@@ -5,8 +5,9 @@ import { UnplugIcon } from "lucide-react";
 
 import { StatusLine } from "@/components/feedback";
 
+import { Button } from "@/components/ui/button";
 import {
-  draftRows,
+  caseDraftRows,
   pendingPaymentRows,
   pendingSignatureRows,
   registeredRows,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/filing/queue";
 import { firstNameOf, useProfile } from "@/lib/filing/profile";
 import { useMounted } from "@/lib/filing/store";
+import { DRAFTING, useCaseList } from "@/lib/filing/use-case-list";
 import { useDrafts } from "@/lib/filing/use-drafts";
 import { useTasks } from "@/lib/tasks/store";
 import { ConfirmDialog } from "@/components/filing/confirm-dialog";
@@ -28,6 +30,7 @@ import { StartFilingCard } from "./start-filing-card";
 import { PAGE_GROUND, PAGE_GUTTER, PAGE_SUBTITLE, PAGE_TITLE } from "@/components/shell/page-frame";
 import { cn } from "@/lib/utils";
 import { useCourt } from "@/components/court/court-provider";
+import { useFlag } from "@/components/flags/flags-provider";
 import { bulkFetch, type BatchSummary } from "@/components/bulk/api";
 import { toLongDate } from "@/lib/filing/format";
 import { useTranslations } from "next-intl";
@@ -70,6 +73,15 @@ function useLatestBatch(): { batch: BulkBatch | null; needAction: number } {
 }
 
 /**
+ * The bulk card with the batch it shows. Its own component so that, with bulk filing off
+ * (`FF_BULK_EFILING`), not rendering it also skips the `/api/bulk/batches` read.
+ */
+function BulkImportPanel() {
+  const { batch, needAction } = useLatestBatch();
+  return <BulkImportCard batch={batch} needAction={needAction} />;
+}
+
+/**
  * File a case — the entry to e-filing and the state of everything already filed.
  *
  * Two decisions shape this screen. The entry points sit above the fold and are the only
@@ -82,10 +94,13 @@ export function FilingsDashboard() {
   const t = useTranslations();
   // What a pending payment costs follows the selected state's schedule (Settings).
   const courtFees = useCourt().profile.fees;
-  const { batch: latestBatch, needAction } = useLatestBatch();
+  const bulkFiling = useFlag("FF_BULK_EFILING");
   const mounted = useMounted();
   const { profile } = useProfile();
+  // Drafts come from the backend case list. Signing and payment still read this browser's
+  // copy, which is the only place their progress is kept today.
   const { ready, error, notConnected, readAt, drafts, discard, reload } = useDrafts();
+  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING);
   const { tasks, cases: taskCases } = useTasks();
   // The drafts awaiting a discard confirmation — one from a row's bin, several from
   // the selection. Empty means the dialog is closed.
@@ -94,21 +109,29 @@ export function FilingsDashboard() {
   // never restated. Empty (null) means the dialog is closed.
   const [batch, setBatch] = React.useState<{ kind: "sign" | "pay"; rows: QueueRow[] } | null>(null);
 
-  const showData = mounted && ready;
+  const showData = mounted && ready && caseList.status !== "loading";
   const firstName = firstNameOf(profile?.name ?? "");
   const today = new Date(readAt).toISOString().slice(0, 10);
 
-  const data = React.useMemo<QueueData>(
-    () => ({
-      drafts: draftRows(drafts),
-      pendingSignature: pendingSignatureRows(drafts, profile),
-      pendingPayment: pendingPaymentRows(drafts, profile, courtFees),
+  const data = React.useMemo<QueueData>(() => {
+    const pendingSignature = pendingSignatureRows(drafts, profile);
+    const pendingPayment = pendingPaymentRows(drafts, profile, courtFees);
+    // A draft signed on paper is still a draft to the backend; it belongs on the tab that
+    // shows its signing, not twice.
+    const later = new Set([...pendingSignature, ...pendingPayment].map((row) => row.id));
+    const cases = caseList.status === "ready" ? caseList.cases : [];
+    return {
+      drafts: caseDraftRows(
+        cases.filter((c) => !later.has(c.id)),
+        today,
+      ),
+      pendingSignature,
+      pendingPayment,
       scrutiny: scrutinyRows(today),
       returned: returnedRows(tasks, taskCases),
       registered: registeredRows(today),
-    }),
-    [drafts, profile, courtFees, tasks, taskCases, today],
-  );
+    };
+  }, [drafts, caseList, profile, courtFees, tasks, taskCases, today]);
 
   return (
     <div className={cn("flex w-full flex-1 flex-col gap-6", PAGE_GROUND, PAGE_GUTTER)}>
@@ -122,6 +145,22 @@ export function FilingsDashboard() {
       </header>
 
       {/* Not connected is a known state, not a failure: neutral (AGENTS.md, Data). */}
+      {caseList.status === "not-connected" ? (
+        <StatusLine tone="neutral" icon={UnplugIcon}>
+          {t("useDrafts_draftsArentConnectedYet")}
+        </StatusLine>
+      ) : caseList.status === "failed" ? (
+        <StatusLine
+          tone="error"
+          action={
+            <Button variant="outline" size="sm" onClick={reloadCases}>
+              {t("filingsDashboard_tryAgain")}
+            </Button>
+          }
+        >
+          {t("filingsDashboard_weCouldntReadYourDrafts")}
+        </StatusLine>
+      ) : null}
       {error ? (
         notConnected ? (
           <StatusLine tone="neutral" icon={UnplugIcon}>
@@ -134,7 +173,7 @@ export function FilingsDashboard() {
 
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
         <StartFilingCard />
-        <BulkImportCard batch={latestBatch} needAction={needAction} />
+        {bulkFiling ? <BulkImportPanel /> : null}
       </div>
 
       {/* Gated on the drafts read only. Cases are a static import and the tasks store
@@ -187,6 +226,7 @@ export function FilingsDashboard() {
         onFinished={() => {
           setBatch(null);
           reload();
+          reloadCases();
         }}
       />
     </div>

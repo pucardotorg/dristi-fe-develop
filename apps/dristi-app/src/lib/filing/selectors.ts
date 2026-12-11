@@ -1,7 +1,7 @@
 /** Derived reads over the draft — pure functions so screens and the shell agree. */
 
 import { isIndianMobile, toNationalMobile } from "@/lib/auth/mobile";
-import { signingRules } from "./config";
+import { advocateSigning, signingRules } from "./config";
 import { mobileFieldCopy } from "./content";
 import {
   addDays,
@@ -26,6 +26,7 @@ import {
   NATURE_OF_DEBT,
   PROCESS_OPTIONS,
 } from "./options";
+import { sectionOpened, type DraftProgress } from "./draft-progress";
 import { WALK_ORDER } from "./steps";
 import type {
   Accused,
@@ -33,6 +34,7 @@ import type {
   AddressBlock,
   Advocate,
   CaseDocument,
+  CaseSummary,
   ChequeDetails,
   Complainant,
   DemandNotice,
@@ -588,6 +590,8 @@ export function signatories(
   oath: boolean = signingRules().oath,
   /** Whether every advocate signs as themselves, or one per complainant (`config.ts`). */
   everyAdvocate: boolean = signingRules().everyAdvocate,
+  /** Whether advocates sign at all (`FF_ADVOCATE_SIGNING`). Off: no advocate slots. */
+  advocatesSign: boolean = advocateSigning(),
 ): { complainants: Signatory[]; advocates: Signatory[] } {
   const signedOf = (id: string): Signatory["status"] =>
     draft.sign.signed[id] ? "signed" : "pending";
@@ -629,34 +633,39 @@ export function signatories(
    * complainant that any one of their advocates may fill: the row names the slot, and
    * the system does not know which of them will sign.
    */
-  const advocates: Signatory[] = everyAdvocate
-    ? everyAdvocateRows(draft, myBar, signedOf, signedWith)
-    : draft.complainants.flatMap((c, i) => {
-        if (isPartyInPerson(c)) return [];
-        const acting = advocatesForComplainant(draft.advocates, i);
-        if (!acting.length) return [];
-        const id = `sig-a-${c.id}`;
-        const role =
-          acting.length === 1
-            ? "Advocate on record"
-            : `Any one of ${acting.length} advocates on record`;
-        const you = !!myBar && acting.some((a) => a.barNumber.trim().toUpperCase() === myBar);
-        return [
-          {
-            id,
-            name: `Advocate for Complainant ${i + 1}`,
-            role,
-            status: signedOf(id),
-            signedWith: signedWith(id),
-            you,
-          },
-        ];
-      });
+  const advocates: Signatory[] = !advocatesSign
+    ? []
+    : everyAdvocate
+      ? everyAdvocateRows(draft, myBar, signedOf, signedWith)
+      : draft.complainants.flatMap((c, i) => {
+          if (isPartyInPerson(c)) return [];
+          const acting = advocatesForComplainant(draft.advocates, i);
+          if (!acting.length) return [];
+          const id = `sig-a-${c.id}`;
+          const role =
+            acting.length === 1
+              ? "Advocate on record"
+              : `Any one of ${acting.length} advocates on record`;
+          const you = !!myBar && acting.some((a) => a.barNumber.trim().toUpperCase() === myBar);
+          return [
+            {
+              id,
+              name: `Advocate for Complainant ${i + 1}`,
+              role,
+              status: signedOf(id),
+              signedWith: signedWith(id),
+              you,
+            },
+          ];
+        });
 
   const anyYou = [...complainants, ...advocates].some((s) => s.you);
+  // With advocates not signing, an advocate or clerk at this keyboard has nothing to sign:
+  // they send the links, and are never taken for the first complainant.
+  const advocateOffice = profile?.role === "ADVOCATE" || profile?.role === "CLERK";
   if (!anyYou) {
     if (advocates[0]) advocates[0].you = true;
-    else if (complainants[0]) complainants[0].you = true;
+    else if (complainants[0] && (advocatesSign || !advocateOffice)) complainants[0].you = true;
   }
   return { complainants, advocates };
 }
@@ -854,6 +863,11 @@ export function draftTitle(draft: FilingDraft): string {
   return "Untitled filing";
 }
 
+/** A listed case's title: the backend's "first complainant vs first accused" when set. */
+export function caseTitle(summary: CaseSummary): string {
+  return summary.partyTitle ?? "Untitled filing";
+}
+
 /** Whether a section has everything it needs — drives the sidebar progress. */
 export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
   switch (step) {
@@ -909,16 +923,6 @@ export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
 }
 
 /**
- * Whether the person has opened this section (`FilingDraft.visited`). A draft saved
- * before that was recorded is read as walked in order up to where it was left.
- */
-export function sectionOpened(draft: FilingDraft, step: StepId): boolean {
-  if (draft.visited) return draft.visited.includes(step);
-  const reached = WALK_ORDER.indexOf(draft.lastStep);
-  return WALK_ORDER.indexOf(step) <= reached;
-}
-
-/**
  * Where a section stands in the rail: `done` once it is complete and has been opened,
  * `started` once opened but not complete, and `untouched` before anyone opens it — a
  * section that happens to be complete by default (the pre-written prayer, the optional
@@ -926,9 +930,13 @@ export function sectionOpened(draft: FilingDraft, step: StepId): boolean {
  */
 export type SectionState = "done" | "started" | "untouched";
 
-export function sectionState(draft: FilingDraft, step: StepId): SectionState {
+export function sectionState(
+  draft: FilingDraft,
+  step: StepId,
+  progress: DraftProgress,
+): SectionState {
   if (step === "sign" && draft.status === "filed") return "done";
-  if (!sectionOpened(draft, step)) return "untouched";
+  if (!sectionOpened(progress, step)) return "untouched";
   return sectionComplete(draft, step) ? "done" : "started";
 }
 
@@ -951,9 +959,9 @@ export const PROGRESS_STEPS: StepId[] = [
 ];
 
 /** 0–100: share of the sections that ask for input which are done. */
-export function draftProgress(draft: FilingDraft): number {
+export function draftProgress(draft: FilingDraft, progress: DraftProgress): number {
   if (draft.status === "filed") return 100;
-  const done = PROGRESS_STEPS.filter((s) => sectionState(draft, s) === "done").length;
+  const done = PROGRESS_STEPS.filter((s) => sectionState(draft, s, progress) === "done").length;
   return Math.round((done / PROGRESS_STEPS.length) * 100);
 }
 

@@ -100,6 +100,8 @@ export function FilingsDashboard() {
   // What a pending payment costs follows the selected state's schedule (Settings).
   const courtFees = useCourt().profile.fees;
   const bulkFiling = useFlag("FF_BULK_EFILING");
+  // With the case screens switched off, a registered row has nowhere to open.
+  const casesShown = useFlag("FF_CASES");
   const mounted = useMounted();
   const { profile } = useProfile();
   // Drafts come from the backend case list. Signing and payment still read this browser's
@@ -139,9 +141,10 @@ export function FilingsDashboard() {
       pendingPayment,
       scrutiny: scrutinySummaryRows(scrutinyCases, today),
       returned: returnedFilingRows(returnedFilings),
-      registered: registeredSummaryRows(registeredCases),
+      registered: registeredSummaryRows(registeredCases, casesShown),
     };
   }, [
+    casesShown,
     drafts,
     caseList,
     scrutinyCaseList,

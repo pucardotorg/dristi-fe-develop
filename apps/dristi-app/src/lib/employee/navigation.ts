@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 
 import { REGISTRATION_ACTIONS, SCRUTINY_ACTIONS } from "@/lib/court-roles/actions";
+import type { FlagName } from "@/lib/flags/flags";
+import type { Flags } from "@/lib/flags/resolve";
 
 import { seatHolds, seatsIn } from "./seat-roles";
 import { APPROVE_COPY_QUEUE_COUNT } from "./approve-copy-application";
@@ -619,6 +621,54 @@ export function courtNavGroupsForActions(
 ): CourtNavGroup[] {
   return groups
     .map((group) => ({ ...group, items: courtNavItemsForActions(group.items, actions) }))
+    .filter((group) => group.items.length > 0);
+}
+
+/**
+ * Rail rows behind a feature flag (`lib/flags/flags.ts`): with the flag off the row is
+ * not offered, and its route answers "not found". A row not listed here is not flagged —
+ * All cases, Register cases, Scrutinise cases and Approve registrations, the screens
+ * connected to the backend.
+ */
+const ROW_FLAG: Readonly<Record<string, FlagName>> = {
+  dashboard: "FF_COURT_DASHBOARD",
+  registers: "FF_COURT_REGISTERS",
+  "todays-hearings": "FF_COURT_HEARINGS",
+  "schedule-hearing": "FF_COURT_HEARINGS",
+  "bulk-reschedule": "FF_COURT_HEARINGS",
+  "todays-actions": "FF_COURT_COMBINED_VIEWS",
+  "todays-schedule": "FF_COURT_COMBINED_VIEWS",
+  "pending-orders": "FF_COURT_PENDING_ORDERS",
+  cognizance: "FF_COURT_COGNIZANCE",
+  "cognizance-without-delay": "FF_COURT_COGNIZANCE",
+  "cognizance-with-delay": "FF_COURT_COGNIZANCE",
+  applications: "FF_COURT_APPLICATIONS",
+  "approve-copy": "FF_COURT_APPROVE_COPY",
+  "sign-forms": "FF_COURT_SIGNING",
+  "sign-orders": "FF_COURT_SIGNING",
+  "sign-process": "FF_COURT_SIGNING",
+  "sign-bail-bonds": "FF_COURT_SIGNING",
+  "sign-deposition": "FF_COURT_SIGNING",
+  "sign-evidence": "FF_COURT_SIGNING",
+  "sign-a-diary": "FF_COURT_SIGNING",
+  configurations: "FF_COURT_CONFIGURATIONS",
+};
+
+/** Whether this row's feature is on. A row with no flag always is. */
+export function navRowShownByFlags(id: string, flags: Flags): boolean {
+  const flag = ROW_FLAG[id];
+  return flag === undefined || flags[flag];
+}
+
+/** A list of rows, less the ones whose feature is off. */
+export function courtNavItemsForFlags(items: CourtNavItem[], flags: Flags): CourtNavItem[] {
+  return items.filter((item) => navRowShownByFlags(item.id, flags));
+}
+
+/** Groups, less the rows whose feature is off — and less any group left empty. */
+export function courtNavGroupsForFlags(groups: CourtNavGroup[], flags: Flags): CourtNavGroup[] {
+  return groups
+    .map((group) => ({ ...group, items: courtNavItemsForFlags(group.items, flags) }))
     .filter((group) => group.items.length > 0);
 }
 

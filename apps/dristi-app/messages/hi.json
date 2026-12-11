@@ -6353,7 +6353,7 @@
   "signWitnessDepositionTable_selectTheDepositionOfNameTag": "{courtText} में {name}, {tag}, का बयान चुनें",
   "signWitnessDepositionTable_selectTheDepositionsOnThisPage": "इस पृष्ठ के बयान चुनें",
   "signWitnessDepositionTable_witnessName": "गवाह का नाम",
-  "slotRow_optional": "Optional",
+  "slotRow_optional": "वैकल्पिक",
   "slotRow_removeTheFileAddedForLabel": "{label} के लिए जोड़ी गई फ़ाइल हटाएँ",
   "sourcePanel_addDocuments": "दस्तावेज़ जोड़ें",
   "sourcePanel_correctItHereIfWeMisread": "यदि हमने गलत पढ़ा है तो यहाँ सुधारें। इससे फ़ॉर्म अपडेट हो जाता है और स्वतः भरे जाने का चिह्न हट जाता है।",

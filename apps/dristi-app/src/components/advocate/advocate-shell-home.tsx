@@ -14,6 +14,7 @@ import {
   type AdvocateJoinResult,
 } from "@/components/advocate/join-case-dialog";
 import { useProfile } from "@/components/shell/profile";
+import { useFlag } from "@/components/flags/flags-provider";
 import { advShellHome } from "@/lib/advocate/content";
 import { JOIN_DEMO_CASE_ID } from "@/lib/cases/party-cases";
 import { fill } from "@/lib/join/content";
@@ -35,6 +36,10 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
   const name = displayName.replace(/^Adv\.\s*/, "");
   const [joinOpen, setJoinOpen] = React.useState(false);
   const [joined, setJoined] = React.useState<AdvocateJoinResult[]>([]);
+  // Hidden from the release build (`lib/flags/flags.ts`): only the welcome and the File a
+  // case card are left.
+  const showCases = useFlag("FF_HOME_CASES");
+  const showJoin = useFlag("FF_JOIN_CASE");
 
   return (
     <>
@@ -43,85 +48,94 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
           {fill(advShellHome.welcome, locale, { name })}
         </h1>
 
-        <section
-          className="flex flex-col gap-5"
-          aria-label={pick(advShellHome.casesHeading, locale)}
-        >
-          <h2 className="text-title-s font-semibold">{pick(advShellHome.casesHeading, locale)}</h2>
-          {joined.length ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {joined.map((entry) => (
-                <Card key={entry.joinCase.cnr} size="sm" className="h-full max-w-sm">
-                  <CardContent className="flex h-full flex-col gap-5">
-                    <div className="flex flex-col items-start gap-3">
-                      <Badge variant={entry.joined ? "success" : "warning"}>
-                        {pick(
-                          entry.joined ? advShellHome.statusJoined : advShellHome.statusUnpaid,
-                          locale,
-                        )}
-                      </Badge>
-                      <p className="text-body font-semibold text-pretty">{entry.joinCase.title}</p>
-                    </div>
-                    <div className="flex flex-col gap-2 text-caption text-muted-foreground">
-                      <p>
-                        <span className="font-medium text-foreground">
-                          {pick(advShellHome.caseNumberLabel, locale)}
-                        </span>
-                        <br />
-                        <Identifier
-                          value={entry.joinCase.caseNumber}
-                          label={t("advocateShellHome_caseNumber")}
-                        />
-                      </p>
-                      <p>
-                        <span className="font-medium text-foreground">
-                          {pick(advShellHome.hearingLabel, locale)}
-                        </span>
-                        <br />
-                        {entry.joinCase.hearingDate}
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      className="mt-auto w-full"
-                      onClick={() => router.push(`/cases/${JOIN_DEMO_CASE_ID}`)}
-                    >
-                      {pick(advShellHome.viewCase, locale)}
-                      <ArrowRightIcon data-icon="inline-end" aria-hidden />
-                    </Button>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          ) : (
-            <p className="text-body-compact text-muted-foreground">
-              {pick(advShellHome.casesEmpty, locale)}
-            </p>
-          )}
-        </section>
+        {showCases ? (
+          <section
+            className="flex flex-col gap-5"
+            aria-label={pick(advShellHome.casesHeading, locale)}
+          >
+            <h2 className="text-title-s font-semibold">
+              {pick(advShellHome.casesHeading, locale)}
+            </h2>
+            {joined.length ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {joined.map((entry) => (
+                  <Card key={entry.joinCase.cnr} size="sm" className="h-full max-w-sm">
+                    <CardContent className="flex h-full flex-col gap-5">
+                      <div className="flex flex-col items-start gap-3">
+                        <Badge variant={entry.joined ? "success" : "warning"}>
+                          {pick(
+                            entry.joined ? advShellHome.statusJoined : advShellHome.statusUnpaid,
+                            locale,
+                          )}
+                        </Badge>
+                        <p className="text-body font-semibold text-pretty">
+                          {entry.joinCase.title}
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-2 text-caption text-muted-foreground">
+                        <p>
+                          <span className="font-medium text-foreground">
+                            {pick(advShellHome.caseNumberLabel, locale)}
+                          </span>
+                          <br />
+                          <Identifier
+                            value={entry.joinCase.caseNumber}
+                            label={t("advocateShellHome_caseNumber")}
+                          />
+                        </p>
+                        <p>
+                          <span className="font-medium text-foreground">
+                            {pick(advShellHome.hearingLabel, locale)}
+                          </span>
+                          <br />
+                          {entry.joinCase.hearingDate}
+                        </p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        className="mt-auto w-full"
+                        onClick={() => router.push(`/cases/${JOIN_DEMO_CASE_ID}`)}
+                      >
+                        {pick(advShellHome.viewCase, locale)}
+                        <ArrowRightIcon data-icon="inline-end" aria-hidden />
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <p className="text-body-compact text-muted-foreground">
+                {pick(advShellHome.casesEmpty, locale)}
+              </p>
+            )}
+          </section>
+        ) : null}
 
         <div className="flex flex-col gap-8">
-          <Separator />
+          {/* It rules the cards off from Your cases; with that hidden there is nothing to rule off. */}
+          {showCases ? <Separator /> : null}
           <div className="grid grid-cols-1 gap-4 pb-4 md:grid-cols-2">
-            <Card size="sm">
-              <CardContent className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-muted text-brand-muted-foreground">
-                  <ScaleIcon className="size-5" aria-hidden />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <p className="text-body-compact font-semibold">
-                    {pick(advShellHome.joinTitle, locale)}
-                  </p>
-                  <p className="text-caption text-muted-foreground">
-                    {pick(advShellHome.joinBody, locale)}
-                  </p>
-                </div>
-                <Button className="shrink-0" onClick={() => setJoinOpen(true)}>
-                  {pick(advShellHome.joinAction, locale)}
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden />
-                </Button>
-              </CardContent>
-            </Card>
+            {showJoin ? (
+              <Card size="sm">
+                <CardContent className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-muted text-brand-muted-foreground">
+                    <ScaleIcon className="size-5" aria-hidden />
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <p className="text-body-compact font-semibold">
+                      {pick(advShellHome.joinTitle, locale)}
+                    </p>
+                    <p className="text-caption text-muted-foreground">
+                      {pick(advShellHome.joinBody, locale)}
+                    </p>
+                  </div>
+                  <Button className="shrink-0" onClick={() => setJoinOpen(true)}>
+                    {pick(advShellHome.joinAction, locale)}
+                    <ArrowRightIcon data-icon="inline-end" aria-hidden />
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
             <Card size="sm">
               <CardContent className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -149,23 +163,25 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
         </div>
       </main>
 
-      <AdvocateJoinCaseDialog
-        open={joinOpen}
-        onOpenChange={setJoinOpen}
-        mode="manual"
-        locale={locale}
-        onJoined={(result) =>
-          setJoined((current) => [
-            result,
-            ...current.filter((entry) => entry.joinCase.cnr !== result.joinCase.cnr),
-          ])
-        }
-        onJoinAsLitigant={(kind) => {
-          setJoinOpen(false);
-          switchProfile();
-          router.push(`/home?join=handoff&as=${kind}`);
-        }}
-      />
+      {showJoin ? (
+        <AdvocateJoinCaseDialog
+          open={joinOpen}
+          onOpenChange={setJoinOpen}
+          mode="manual"
+          locale={locale}
+          onJoined={(result) =>
+            setJoined((current) => [
+              result,
+              ...current.filter((entry) => entry.joinCase.cnr !== result.joinCase.cnr),
+            ])
+          }
+          onJoinAsLitigant={(kind) => {
+            setJoinOpen(false);
+            switchProfile();
+            router.push(`/home?join=handoff&as=${kind}`);
+          }}
+        />
+      ) : null}
     </>
   );
 }

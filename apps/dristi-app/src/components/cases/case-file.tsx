@@ -16,6 +16,7 @@ import { DocumentPreviewActions } from "@/components/cases/document-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { BranchElbow, BranchStem } from "@/components/chrome/tree-branch";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -247,8 +248,14 @@ function CaseFileReady({
     },
   };
 
+  /* On the desk layout the tab row stays put under the top bar
+     (`CaseSectionTabs`), so the viewer sticks just under the tabs' divider and
+     gives up their height, read off the variable the row publishes. Less the
+     gap above it and the page's bottom padding, it fits the window exactly:
+     the page scrolls only as far as the header's height, then the list and
+     the document do the scrolling. */
   return (
-    <div className="sticky top-0 z-10 flex h-[calc(100svh-theme(spacing.14)-theme(spacing.6))] w-full flex-col gap-4 bg-muted dark:bg-background md:pointer-fine:h-[calc(100svh-theme(spacing.14)-theme(spacing.8))] md:landscape:h-[calc(100svh-theme(spacing.14)-theme(spacing.8))] md:pointer-fine:gap-0 md:landscape:gap-0">
+    <div className="sticky top-0 z-10 flex h-[calc(100svh-theme(spacing.14)-theme(spacing.6))] w-full flex-col gap-4 bg-muted dark:bg-background md:pointer-fine:top-[calc(theme(spacing.14)+var(--case-tabs-h,0px))] md:landscape:top-[calc(theme(spacing.14)+var(--case-tabs-h,0px))] md:pointer-fine:h-[calc(100svh-theme(spacing.14)-var(--case-tabs-h,0px)-theme(spacing.4)-theme(spacing.8))] md:landscape:h-[calc(100svh-theme(spacing.14)-var(--case-tabs-h,0px)-theme(spacing.4)-theme(spacing.8))] md:pointer-fine:gap-0 md:landscape:gap-0">
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetTrigger asChild>
           <Button
@@ -401,14 +408,14 @@ export function CaseFileIndex({
   const t = useTranslations();
   return (
     <ul className="flex flex-col">
-      {nodes.map((node) => (
-        <li key={node.id}>
+      {nodes.map((node, index) => (
+        <li key={node.id} className={depth > 0 ? "relative" : undefined}>
           {isCaseFileFolder(node) ? (
             <Collapsible
               open={openIds.has(node.id)}
               onOpenChange={(open) => onFolderOpenChange(node.id, open)}
             >
-              <div className={rowShell}>
+              <div className={cn(rowShell, "relative")}>
                 <CollapsibleTrigger
                   className={cn(
                     rowClass,
@@ -434,6 +441,10 @@ export function CaseFileIndex({
                     aria-hidden
                   />
                 </CollapsibleTrigger>
+                {/* The folder's stem down to its items (owner, Dec 2). */}
+                {openIds.has(node.id) && node.children?.length ? (
+                  <BranchStem x={branchX(depth)} className={BRANCH_STEM_TOP} />
+                ) : null}
               </div>
               <CollapsibleContent className={COLLAPSE_MOTION}>
                 {node.children && node.children.length > 0 ? (
@@ -463,7 +474,7 @@ export function CaseFileIndex({
               open={openIds.has(node.id)}
               onOpenChange={(open) => onFolderOpenChange(node.id, open)}
             >
-              <div className={rowShell}>
+              <div className={cn(rowShell, "relative")}>
                 {/* DET-12. The row's actions twice over: on a ⋮ at its right end,
                     where they can be seen (owner, Oct 26), and on right-click,
                     the menu key or a long press. Marking is the court's;
@@ -553,6 +564,10 @@ export function CaseFileIndex({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
+                {/* A document's stem down to the documents linked to it (owner, Dec 7). */}
+                {openIds.has(node.id) && node.children?.length ? (
+                  <BranchStem x={branchX(depth)} className={BRANCH_STEM_TOP} />
+                ) : null}
               </div>
               {node.children ? (
                 <CollapsibleContent className={COLLAPSE_MOTION}>
@@ -569,6 +584,15 @@ export function CaseFileIndex({
               ) : null}
             </Collapsible>
           )}
+          {/* After the row, so the line draws over its hover and selected fill. */}
+          {depth > 0 ? (
+            <BranchElbow
+              x={branchX(depth - 1)}
+              reach={branchReach(depth)}
+              last={index === nodes.length - 1}
+              elbowClassName={BRANCH_ELBOW}
+            />
+          ) : null}
         </li>
       ))}
     </ul>
@@ -581,7 +605,31 @@ const rowShell = "py-1";
 const rowClass =
   "group/file-row flex min-h-10 w-full min-w-0 items-start justify-between gap-2 rounded-lg py-2.5 text-left text-body-compact text-foreground outline-none hover:bg-surface-sunken focus-visible:ring-3 focus-visible:ring-ring/50 md:pointer-fine:min-h-8 md:pointer-fine:py-1.5 md:landscape:min-h-8 md:landscape:py-1.5";
 
-const depthPad = ["px-2", "pr-2 pl-6", "pr-2 pl-8", "pr-2 pl-12"] as const;
+/* Each level sits 24px in from the one above, so the branch's elbow runs 16px
+   before it ends and its curve reads in full, as on the home filters (owner,
+   Dec 2), at every level (owner, Dec 7). Numbers start at 8, 32, 56 and 80px. */
+// ds-spacing-allow: the indents are the branch geometry (24px steps), not spacing rungs.
+const depthPad = ["px-2", "pr-2 pl-8", "pr-2 pl-14", "pr-2 pl-20"] as const;
+const DEPTH_STEP = 24;
+
+/*
+ * The branch lines from a row to the rows under it (owner, Dec 2: 5 joins 5.1,
+ * 5.2 with the curved line the advocate home's filters use; Dec 7: 5.2 joins
+ * 5.2.1 the same way). Measured off the row metrics above, so they move if
+ * those do:
+ * - x: the middle of the parent number's first digit (its start + 4px).
+ * - reach: 4px short of the child's number, one step further in.
+ * - the elbow drops to the middle of the item's first line: the shell's 4px,
+ *   the row's top padding (10px under a finger, 6px on the desk) and half a
+ *   20px line. The stem starts just under the folder number, 8px further down.
+ */
+const BRANCH_X = 12;
+/** The stem's x under a row at `depth`. */
+const branchX = (depth: number) => BRANCH_X + depth * DEPTH_STEP;
+/** Where the elbow into a row at `depth` ends: a 16px run, 4px short of its number. */
+const branchReach = (depth: number) => `${branchX(depth - 1) + 16}px`;
+const BRANCH_ELBOW = "h-6 md:pointer-fine:h-5 md:landscape:h-5";
+const BRANCH_STEM_TOP = "top-8 md:pointer-fine:top-7 md:landscape:top-7";
 
 function scrollNodeIntoIndex(node: HTMLElement) {
   const viewport = node.closest("[data-slot=scroll-area-viewport]");

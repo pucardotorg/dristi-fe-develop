@@ -47,7 +47,7 @@
  * demo-server storage, and is not switched.
  */
 
-import { api, type ApiClient, type Page } from "@/lib/api";
+import { api, isApiError, type ApiClient, type Page } from "@/lib/api";
 
 import type { EvidenceType } from "../evidence";
 import {
@@ -77,7 +77,101 @@ import type {
   WitnessInput,
 } from "./cases-api";
 import { ADVOCATE_SEARCH_MIN_LENGTH, isCaseStatus, newestFirst, toCaseSummary } from "./cases-api";
-import type { CaseFilingRepository, FilingRepository } from "./repository";
+import type {
+  CaseFilingRepository,
+  CorrectionDefect,
+  CorrectionDefectKind,
+  Corrections,
+  CorrectionsSubmitResult,
+  FilingRepository,
+  ReturnedFiling,
+} from "./repository";
+import { CASE_TYPE } from "../options";
+
+/** `GET /cases` list row — only the fields the returned-filings list reads. */
+type CaseListRow = {
+  case_id?: unknown;
+  filing_number?: unknown;
+  party_title?: unknown;
+};
+/** `GET /cases/{id}/corrections/` — only the two arrays the defect count sums. */
+type CorrectionsCountBody = { flags?: unknown; document_issues?: unknown };
+
+/** One flagged item from `GET /cases/{id}/corrections/`. */
+type CorrectionItemBody = {
+  id?: unknown;
+  target_type?: unknown;
+  target_ref?: unknown;
+  target_label?: unknown;
+  section_id?: unknown;
+  reason_code?: unknown;
+  note?: unknown;
+  /** The flag this one was marked because of (a date down the chain), or `null`. */
+  auto_marked_by?: unknown;
+  /** The filer's answer, when one has been given. */
+  response?: { kind?: unknown; note?: unknown } | null;
+};
+/** The corrections payload. */
+type CorrectionsBody = {
+  open?: unknown;
+  round?: unknown;
+  comment?: unknown;
+  mode?: unknown;
+  flags?: unknown;
+  document_issues?: unknown;
+};
+
+/** The backend's `DocumentIssue` codes → the human label the correction view shows. */
+const REASON_LABEL: Record<string, string> = {
+  BLURRY_UNREADABLE: "Blurry / unreadable",
+  WRONG_DOCUMENT: "Wrong document",
+  PAGE_MISSING: "Page missing",
+  OTHER: "Other",
+};
+
+/** `FlagTarget` code → the screen's defect kind. */
+const DEFECT_KIND: Record<string, CorrectionDefectKind> = {
+  FIELD: "field",
+  DOCUMENT: "document",
+  SECTION: "section",
+  OATH: "oath",
+};
+
+function toCorrectionDefect(item: CorrectionItemBody): CorrectionDefect {
+  const code = typeof item.reason_code === "string" ? item.reason_code : "";
+  const answer =
+    item.response && typeof item.response.note === "string" ? item.response.note : null;
+  return {
+    id: typeof item.id === "string" ? item.id : "",
+    ref: typeof item.target_ref === "string" ? item.target_ref : "",
+    kind: DEFECT_KIND[String(item.target_type)] ?? "field",
+    label: typeof item.target_label === "string" ? item.target_label : "",
+    section: typeof item.section_id === "string" ? item.section_id : "",
+    reason: REASON_LABEL[code] ?? null,
+    note: typeof item.note === "string" ? item.note : "",
+    answer,
+    answerKind: typeof item.response?.kind === "string" ? item.response.kind : null,
+    autoMarked: typeof item.auto_marked_by === "string",
+  };
+}
+
+function toCorrectionList(value: unknown): CorrectionDefect[] {
+  return Array.isArray(value) ? (value as CorrectionItemBody[]).map(toCorrectionDefect) : [];
+}
+
+/** The number of items a send-back flagged, 0 when the corrections read is unavailable. */
+async function defectCountOf(client: ApiClient, caseId: string): Promise<number> {
+  try {
+    const body = await client.get<CorrectionsCountBody>(
+      `cases/${encodeURIComponent(caseId)}/corrections/`,
+    );
+    const flags = Array.isArray(body?.flags) ? body.flags.length : 0;
+    const docs = Array.isArray(body?.document_issues) ? body.document_issues.length : 0;
+    return flags + docs;
+  } catch {
+    return 0; // the row still shows; the count just reads 0 until the corrections load
+  }
+}
 
 export class HttpFilingRepository implements Partial<FilingRepository> {}
 
@@ -92,6 +186,19 @@ const MAX_LIST_PAGES = 50;
 
 type DraftSessionBody = { draft_session_id?: unknown };
 type CaseDocumentBody = { case_id?: unknown; case_document_id?: unknown; document_type?: unknown };
+
+/** One row of `GET /cases/{id}/case-documents/`. */
+type CaseDocumentListBody = {
+  case_document_id?: unknown;
+  document_type?: unknown;
+  case_participant_id?: unknown;
+  case_evidence_id?: unknown;
+  file_name?: unknown;
+  file_size?: unknown;
+};
+
+/** A case with more pages of documents than this is cut off, not looped on for ever. */
+const DOCUMENT_LIST_MAX_PAGES = 20;
 type ParticipantBody = { case_participant_id?: unknown; institution_id?: unknown };
 type AdvocateCreatedBody = { representation_ids?: unknown };
 type PoaHolderCreatedBody = {
@@ -147,6 +254,87 @@ export function createCaseFilingApi(client: ApiClient = api) {
       return { caseId: body.draft_session_id };
     },
 
+    /** The filer's cases scrutiny sent back, with the number of items flagged on each. */
+    async listReturnedFilings(): Promise<ReturnedFiling[]> {
+      const page = await client.get<Page<CaseListRow>>(
+        "cases?status=PENDING_CORRECTION&created_by=me",
+      );
+      const rows = Array.isArray(page?.results) ? page.results : [];
+      return Promise.all(
+        rows.map(async (row) => {
+          const id = typeof row.case_id === "string" ? row.case_id : "";
+          return {
+            id,
+            filingNumber: typeof row.filing_number === "string" ? row.filing_number : "",
+            parties: typeof row.party_title === "string" ? row.party_title : "",
+            // Only cheque-bounce filings exist today; map case_type when more do.
+            caseType: CASE_TYPE.label,
+            defectCount: id ? await defectCountOf(client, id) : 0,
+          };
+        }),
+      );
+    },
+
+    /** What the latest send-back asks the filer to fix; `null` when no such case is theirs. */
+    async getCorrections(caseId: string): Promise<Corrections | null> {
+      try {
+        const body = await client.get<CorrectionsBody>(
+          `cases/${encodeURIComponent(caseId)}/corrections/`,
+        );
+        const mode = body?.mode;
+        return {
+          open: body?.open === true,
+          round: typeof body?.round === "number" ? body.round : null,
+          comment: typeof body?.comment === "string" ? body.comment : "",
+          mode: mode === "MARKED" || mode === "ALL" ? mode : null,
+          flags: toCorrectionList(body?.flags),
+          documentIssues: toCorrectionList(body?.document_issues),
+        };
+      } catch (error) {
+        // No such case for this filer is a real answer, not a failure to retry.
+        if (isApiError(error) && error.kind === "http" && error.status === 404) return null;
+        throw error;
+      }
+    },
+
+    /** Keep a flag as filed, with a note why (the court sees it as contested). */
+    async explainFlag(caseId: string, flagId: string, note: string): Promise<void> {
+      await client.post(
+        `cases/${encodeURIComponent(caseId)}/corrections/flags/${encodeURIComponent(flagId)}/explain/`,
+        { note },
+      );
+    },
+
+    /** Replace a flagged document's file; the backend records the re-upload against its flag. */
+    async replaceDocument(
+      caseId: string,
+      caseDocumentId: string,
+      file: Blob,
+      fileName: string,
+    ): Promise<UploadedCaseDocument> {
+      const form = new FormData();
+      form.append("file", file, fileName);
+      const body = await client.post<CaseDocumentBody>(
+        `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}/replace`,
+        form,
+        { timeoutMs: UPLOAD_TIMEOUT_MS },
+      );
+      if (typeof body?.case_document_id !== "string") throw unexpected("document");
+      return {
+        caseId,
+        caseDocumentId: body.case_document_id,
+        documentType: typeof body.document_type === "string" ? body.document_type : "",
+      };
+    },
+
+    /** Submit the answered corrections; the case goes on to be signed again. */
+    async submitCorrections(caseId: string): Promise<CorrectionsSubmitResult> {
+      const body = await client.post<{ case_status?: unknown }>(
+        `cases/${encodeURIComponent(caseId)}/corrections/submit/`,
+      );
+      return { caseStatus: typeof body?.case_status === "string" ? body.case_status : "" };
+    },
+
     /** Attach a file to the case (creating the case, if this is its first save). */
     async uploadDocument(
       caseId: string,
@@ -178,6 +366,42 @@ export function createCaseFilingApi(client: ApiClient = api) {
       };
     },
 
+    /** The case's active documents, every page of them (the backend lists twenty at a time). */
+    async listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]> {
+      const documents: CaseDocumentRead[] = [];
+      for (let page = 1; page <= DOCUMENT_LIST_MAX_PAGES; page += 1) {
+        const body = await client.get<Page<CaseDocumentListBody>>(
+          `cases/${encodeURIComponent(caseId)}/case-documents`,
+          { query: { page }, signal },
+        );
+        if (!Array.isArray(body?.results)) throw unexpected("document list");
+        for (const row of body.results) {
+          if (typeof row?.case_document_id !== "string") continue;
+          documents.push({
+            caseDocumentId: row.case_document_id,
+            documentType: typeof row.document_type === "string" ? row.document_type : "",
+            caseParticipantId:
+              typeof row.case_participant_id === "string" ? row.case_participant_id : null,
+            caseEvidenceId: typeof row.case_evidence_id === "string" ? row.case_evidence_id : null,
+            fileName: typeof row.file_name === "string" ? row.file_name : "",
+            fileSize: typeof row.file_size === "number" ? row.file_size : 0,
+          });
+        }
+        if (!body.next) break;
+      }
+      return documents;
+    },
+
+    /** The file behind a saved document, streamed from the case for the source-document panel. */
+    async openDocument(caseId: string, caseDocumentId: string): Promise<Blob> {
+      const file = await client.get<Blob>(
+        `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}/stream`,
+        { responseType: "blob" },
+      );
+      if (!(file instanceof Blob)) throw unexpected("document");
+      return file;
+    },
+
     /**
      * Change a saved document's link or details. The file and its type cannot change, so
      * this is how a document uploaded before its complainant was saved is linked to them.
@@ -198,25 +422,6 @@ export function createCaseFilingApi(client: ApiClient = api) {
       await client.delete(
         `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}`,
       );
-    },
-
-    /** Every document on the case, every page. */
-    async listDocuments(caseId: string, signal?: AbortSignal): Promise<CaseDocumentRead[]> {
-      const documents: CaseDocumentRead[] = [];
-      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
-        const body = await client.get<Page<CaseDocumentRead>>(
-          `cases/${encodeURIComponent(caseId)}/case-documents?page=${page}`,
-          { signal },
-        );
-        if (!Array.isArray(body?.results)) throw unexpected("case documents");
-        documents.push(
-          ...body.results.filter(
-            (d) => typeof d?.case_document_id === "string" && typeof d.document_type === "string",
-          ),
-        );
-        if (!body.next) break;
-      }
-      return documents;
     },
 
     /** Add a complainant, an accused or a witness (creating the case on its first save). */

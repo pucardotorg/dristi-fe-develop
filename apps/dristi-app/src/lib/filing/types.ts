@@ -116,6 +116,13 @@ export type SyncedFile = {
   linkedParticipantId?: string;
   /** The demand notice's evidence row a saved notice paper is linked to, once it is. */
   linkedEvidenceId?: string;
+  /**
+   * A correction round only: this file replaced the document scrutiny flagged. Names the
+   * flagged document (the flag points at it, however many times it is replaced since) and the
+   * local file already sent for it, so reopening the screen neither loses the flag nor sends
+   * the same file again.
+   */
+  correctionReplacement?: { flaggedDocumentId: string; fileId: string };
 };
 
 export type IntakeSlot = SyncedFile & {
@@ -693,6 +700,19 @@ export type FilingDraft = {
    * carried over from an earlier round (`OTH-5`, `SCR-14`).
    */
   scrutinyReturn?: { resubmittedAt: string | null; signingFrom?: string };
+  /**
+   * A correction's working copy only: which version of `hydrateCorrectionDraft` built it. A
+   * draft built by an older one lacks something the screen now reads (the parties on their own,
+   * the case's documents on their slots, the witnesses), so it is rebuilt from the case.
+   */
+  correctionHydration?: number;
+  /**
+   * A correction's working copy only: the value each flagged field had when the screen first
+   * saw its flag, by flag id (flags are per round, so a later round starts from its own
+   * values). A field counts as corrected once it differs from this, and the draft holds the
+   * corrected value from then on — so it cannot be read back from the draft after a reload.
+   */
+  correctionBaseline?: Record<string, string>;
 };
 
 /* ──────────────────────────── Signing package (backend) ─────────────────────────── */
@@ -771,6 +791,8 @@ export type CaseSummary = {
   createdAt: string;
   updatedAt: string;
   filedAt: string | null;
+  /** Assigned when the case is filed; `null` until then. */
+  filingNumber?: string | null;
 };
 
 /* ─────────────────────────────────── Profile────────────────────────────────────── */

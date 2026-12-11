@@ -110,14 +110,14 @@ export function RegistrationDialog({
    */
   next: RegistrationRequest | null;
   onOpenChange: (request: RegistrationRequest | null) => void;
-  /** Commit the demo act. Must **not** close the overlay: the end state renders after it. */
-  onApprove: (request: RegistrationRequest) => void;
+  /** Commit the act. Must **not** close the overlay: the end state renders after it. */
+  onApprove: (request: RegistrationRequest) => Promise<void>;
   /**
    * The reason comes back so the Rejected tab can show it (owner, 2026-10-07). It still
    * goes nowhere else: no notification channel is decided (`approve-registrations.md`
    * §12.1). **ENGINEERING SEAM:** when the registration service exists, it travels from here.
    */
-  onReject: (request: RegistrationRequest, reason: string) => void;
+  onReject: (request: RegistrationRequest, reason: string) => Promise<void>;
   /** Open `next` in this same overlay. */
   onNext: (request: RegistrationRequest) => void;
   onReturnFocus: () => void;
@@ -252,8 +252,8 @@ function RequestBody({
 }: {
   request: RegistrationRequest;
   next: RegistrationRequest | null;
-  onApprove: (request: RegistrationRequest) => void;
-  onReject: (request: RegistrationRequest, reason: string) => void;
+  onApprove: (request: RegistrationRequest) => Promise<void>;
+  onReject: (request: RegistrationRequest, reason: string) => Promise<void>;
   onNext: (request: RegistrationRequest) => void;
   onReturnFocus: () => void;
   onClose: () => void;
@@ -261,6 +261,8 @@ function RequestBody({
   const t = useTranslations();
   const [reason, setReason] = React.useState("");
   const [touched, setTouched] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const reasonRef = React.useRef<HTMLTextAreaElement>(null);
   /* Where the overlay lands on open, and where a newly arrived request lands too — see
      `onOpenAutoFocus` below, and `landing` on the flow. */
@@ -291,6 +293,7 @@ function RequestBody({
     onRecordChange: () => {
       setReason("");
       setTouched(false);
+      setSubmitError(null);
     },
   });
   const { stage, go } = flow;
@@ -365,6 +368,14 @@ function RequestBody({
           </>
         ) : stage === "reject" ? (
           <>
+            {submitError ? (
+              <p
+                role="alert"
+                className="text-body-compact text-destructive sm:mr-auto sm:self-center"
+              >
+                {submitError}
+              </p>
+            ) : null}
             <Button type="button" variant="ghost" onClick={() => go("review")}>
               {t("common_back")}
             </Button>
@@ -374,10 +385,18 @@ function RequestBody({
             <Button
               type="button"
               variant="destructive"
-              disabled={empty}
-              onClick={() => {
-                onReject(request, reason.trim());
-                go("rejected");
+              disabled={empty || submitting}
+              onClick={async () => {
+                setSubmitting(true);
+                setSubmitError(null);
+                try {
+                  await onReject(request, reason.trim());
+                  go("rejected");
+                } catch {
+                  setSubmitError(t("approveRegistrationsDialog_actionFailed"));
+                } finally {
+                  setSubmitting(false);
+                }
               }}
             >
               {t("approveRegistrationsDialog_confirmRejection")}
@@ -385,14 +404,31 @@ function RequestBody({
           </>
         ) : stage === "approve" ? (
           <>
+            {submitError ? (
+              <p
+                role="alert"
+                className="text-body-compact text-destructive sm:mr-auto sm:self-center"
+              >
+                {submitError}
+              </p>
+            ) : null}
             <Button type="button" variant="ghost" onClick={() => go("review")}>
               {t("common_back")}
             </Button>
             <Button
               type="button"
-              onClick={() => {
-                onApprove(request);
-                go("approved");
+              disabled={submitting}
+              onClick={async () => {
+                setSubmitting(true);
+                setSubmitError(null);
+                try {
+                  await onApprove(request);
+                  go("approved");
+                } catch {
+                  setSubmitError(t("approveRegistrationsDialog_actionFailed"));
+                } finally {
+                  setSubmitting(false);
+                }
               }}
             >
               {t("approveRegistrationsDialog_confirmApproval")}

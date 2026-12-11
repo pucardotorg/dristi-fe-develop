@@ -15,6 +15,17 @@ import { DescriptionList } from "@/components/ui/description-list";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { useTranslations } from "next-intl";
 
+const SECTION_I18N: Record<string, string> = {
+  party: "fieldsPanel_sectionParty",
+  case: "fieldsPanel_sectionCase",
+  evid: "fieldsPanel_sectionEvid",
+  aff: "fieldsPanel_sectionAff",
+};
+
+const GROUP_I18N: Record<string, string> = {
+  docs: "fieldsPanel_groupDocuments",
+};
+
 export interface FieldsPanelHandle {
   scrollToRow: (fieldId: string) => void;
 }
@@ -43,6 +54,7 @@ const errorsMarked = (n: number) => `${n} ${n === 1 ? "error" : "errors"} marked
 export function FieldsPanel({
   controller,
   aiOn,
+  readOnly = false,
   onGoToItem,
   view,
   onViewChange,
@@ -51,6 +63,7 @@ export function FieldsPanel({
 }: {
   controller: ScrutinyController;
   aiOn: boolean;
+  readOnly?: boolean;
   /** Selects a row and scrolls to it — how a linked pair reads in both directions. */
   onGoToItem: (fieldId: string) => void;
   view: FieldsView;
@@ -227,7 +240,10 @@ export function FieldsPanel({
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {section.num}. {section.title}
+                  {section.num}.{" "}
+                  {SECTION_I18N[section.id]
+                    ? t(SECTION_I18N[section.id] as Parameters<typeof t>[0])
+                    : section.title}
                 </button>
               );
             })}
@@ -237,7 +253,12 @@ export function FieldsPanel({
 
       <div className="relative flex-1 overflow-y-auto p-4" ref={scrollRef}>
         {changes ? (
-          <ChangesList controller={controller} onShowItem={onShowItem} onGoToItem={onGoToItem} />
+          <ChangesList
+            controller={controller}
+            readOnly={readOnly}
+            onShowItem={onShowItem}
+            onGoToItem={onGoToItem}
+          />
         ) : (
           sections.map((section, index) => (
             <section
@@ -252,7 +273,11 @@ export function FieldsPanel({
                 `px-4` sets the label on the card's own content edge, so "Party Details"
                 and "Complainant Details" share one left margin (owner, 2026-09-15). */}
               <h2 className="flex items-center gap-3 px-4 py-2 text-caption font-medium text-muted-foreground after:h-px after:flex-1 after:bg-hairline after:content-['']">
-                <span>{section.title}</span>
+                <span>
+                  {SECTION_I18N[section.id]
+                    ? t(SECTION_I18N[section.id] as Parameters<typeof t>[0])
+                    : section.title}
+                </span>
               </h2>
               <div className="flex flex-col gap-4">
                 {section.groups.map((group) => {
@@ -274,7 +299,9 @@ export function FieldsPanel({
                         hairline. */}
                       <div className="flex items-center justify-between gap-4 bg-surface-sunken px-4 py-3">
                         <h3 className="min-w-0 truncate text-body-compact font-semibold">
-                          {group.title}
+                          {GROUP_I18N[group.id]
+                            ? t(GROUP_I18N[group.id] as Parameters<typeof t>[0])
+                            : group.title}
                         </h3>
                         {returnedIn.group[`${section.id}/${group.title}`] ? (
                           <Badge variant="info" className="ms-auto border-info tabular-nums">
@@ -287,7 +314,11 @@ export function FieldsPanel({
                       </div>
                       <DescriptionList
                         role="listbox"
-                        aria-label={group.title}
+                        aria-label={
+                          GROUP_I18N[group.id]
+                            ? t(GROUP_I18N[group.id] as Parameters<typeof t>[0])
+                            : group.title
+                        }
                         className="border-t border-hairline px-4 py-1"
                       >
                         {/*
@@ -300,6 +331,7 @@ export function FieldsPanel({
                             field={fieldById[field.id]}
                             controller={controller}
                             aiOn={aiOn}
+                            readOnly={readOnly}
                             onGoToItem={onGoToItem}
                           />
                         ))}

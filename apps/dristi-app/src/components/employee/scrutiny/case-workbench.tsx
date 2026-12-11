@@ -5,9 +5,10 @@ import { ClockIcon, FilesIcon, PencilIcon } from "lucide-react";
 
 import { useRoomInRem } from "@/hooks/use-min-width";
 import { nextFilingAfter } from "@/lib/employee/scrutiny/queue";
+import { useScrutinyQueue } from "@/lib/employee/scrutiny/use-scrutiny-queue";
 import { returnedDocIds } from "@/lib/employee/scrutiny/returns";
 import type { AiMode } from "@/lib/court/profiles";
-import type { Rect, ScrutinyCase } from "@/lib/employee/scrutiny/types";
+import type { Ball, Rect, ScrutinyCase } from "@/lib/employee/scrutiny/types";
 import { useScrutinyState } from "@/lib/employee/scrutiny/use-scrutiny-state";
 import { ScrutinyCaseProvider } from "@/components/employee/scrutiny/scrutiny-case-context";
 import { Identifier } from "@/components/chrome/identifier";
@@ -32,7 +33,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useCourt, useCourtText } from "@/components/court/court-provider";
 import { scrutinyRegistersIn } from "@/lib/employee/court-role";
-import { StatusLine } from "@/components/feedback";
+import { notify, StatusLine } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -59,13 +60,17 @@ import { translateText } from "@/i18n/translate-text";
 export function CaseWorkbench({
   caseData,
   ai = "on",
+  ball,
 }: {
   caseData: ScrutinyCase;
   /** Without AI the workbench still works; it just stops asserting readings (`AiMode`). */
   ai?: AiMode;
+  /** The queue tab this case was opened from. "advocate" and "closed" open a read-only view. */
+  ball?: Ball;
 }) {
   const tr = useTranslations();
   const aiOn = ai === "on";
+  const readOnly = ball === "advocate" || ball === "closed";
   const arrival = useArrival();
 
   /*
@@ -95,6 +100,9 @@ export function CaseWorkbench({
   const { party, allFields, fieldById, historyRound, returned } = caseData;
   const filingNo = caseData.filing.no;
   const controller = useScrutinyState(caseData);
+  // The live registry queue — needed to find the real next case after a decision.
+  // `filterQueue` over live rows replaces the fixture QUEUE inside `nextFilingAfter`.
+  const { rows: queueRows } = useScrutinyQueue("registry", "anyone", "");
   const bundle = React.useRef<BundleHandle>(null);
   const fields = React.useRef<FieldsPanelHandle>(null);
   const [historyOpen, setHistoryOpen] = React.useState(false);
@@ -207,6 +215,19 @@ export function CaseWorkbench({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [controller]);
+
+  /* A background write failed (a withdrawal that could not reach the backend, so the flag
+     was put back). Say it once as a toast, then clear it. */
+  const { actionError, clearActionError } = controller;
+  React.useEffect(() => {
+    if (!actionError) return;
+    notify.error(
+      actionError === "not-connected"
+        ? tr("caseWorkbench_notConnectedToTheBackendYet")
+        : tr("caseWorkbench_couldNotRemoveTheFlagTryAgain"),
+    );
+    clearActionError();
+  }, [actionError, clearActionError, tr]);
 
   const raised = allFields.filter((f) => controller.flags[f.id]).length;
 
@@ -362,6 +383,7 @@ export function CaseWorkbench({
                   ref={fields}
                   controller={controller}
                   aiOn={aiOn}
+                  readOnly={readOnly}
                   onGoToItem={goToItem}
                   view={view}
                   onViewChange={setView}
@@ -394,6 +416,7 @@ export function CaseWorkbench({
                   ref={fields}
                   controller={controller}
                   aiOn={aiOn}
+                  readOnly={readOnly}
                   onGoToItem={goToItem}
                   view={view}
                   onViewChange={setView}
@@ -405,58 +428,61 @@ export function CaseWorkbench({
             </div>
           )}
 
-          {/* The house sticky band: hairline top rule, card fill, no shadow of its own. */}
-          <div className="flex shrink-0 items-center gap-4 border-t border-hairline bg-card px-6 py-3 md:px-8 md:py-4">
-            {/*
-             * The one place the raised count lives (the section tabs no longer carry
-             * numbers). Red because it is the officer's own error tally, and it has to
-             * be findable from anywhere on the screen.
-             */}
-            <span id="decision-tally" className="text-body-compact text-muted-foreground">
-              {returned ? (
-                <>
-                  <b className="font-semibold text-foreground tabular-nums">
-                    {`${returnedTotal} ${returnedTotal === 1 ? "error" : "errors"} marked`}
-                  </b>
-                  {tally.length > 0 ? " · " : null}
-                </>
+          {/* The house sticky band: hairline top rule, card fill, no shadow of its own.
+              Hidden for read-only views (advocate/closed tabs) — no actions are available. */}
+          {!readOnly ? (
+            <div className="flex shrink-0 items-center gap-4 border-t border-hairline bg-card px-6 py-3 md:px-8 md:py-4">
+              {/*
+               * The one place the raised count lives (the section tabs no longer carry
+               * numbers). Red because it is the officer's own error tally, and it has to
+               * be findable from anywhere on the screen.
+               */}
+              <span id="decision-tally" className="text-body-compact text-muted-foreground">
+                {returned ? (
+                  <>
+                    <b className="font-semibold text-foreground tabular-nums">
+                      {`${returnedTotal} ${returnedTotal === 1 ? "error" : "errors"} marked`}
+                    </b>
+                    {tally.length > 0 ? " · " : null}
+                  </>
+                ) : null}
+                {tally.length > 0 ? (
+                  <>
+                    {tally.map((t, i) => (
+                      <React.Fragment key={t}>
+                        {i > 0 ? " · " : null}
+                        <b className="font-semibold text-destructive-ink">{t}</b>
+                      </React.Fragment>
+                    ))}
+                    {tr("caseWorkbench_forAdvocate", { advocate: party.advocate })}
+                  </>
+                ) : null}
+              </span>
+              <span className="flex-1" />
+              {raised > 0 ? (
+                <Button variant="outline" onClick={() => setDecision("send-back")}>
+                  {tr("caseWorkbench_sendBackToAdvocate")}
+                </Button>
               ) : null}
-              {tally.length > 0 ? (
-                <>
-                  {tally.map((t, i) => (
-                    <React.Fragment key={t}>
-                      {i > 0 ? " · " : null}
-                      <b className="font-semibold text-destructive-ink">{t}</b>
-                    </React.Fragment>
-                  ))}
-                  {tr("caseWorkbench_forAdvocate", { advocate: party.advocate })}
-                </>
-              ) : null}
-            </span>
-            <span className="flex-1" />
-            {raised > 0 ? (
-              <Button variant="outline" onClick={() => setDecision("send-back")}>
-                {tr("caseWorkbench_sendBackToAdvocate")}
-              </Button>
-            ) : null}
-            {/* Register where this court registers at scrutiny. Forward only where a
+              {/* Register where this court registers at scrutiny. Forward only where a
             separate Case registerer takes the file (`SCR-06`, `SCR-11`). */}
-            {canRegister ? (
-              <Button
-                aria-describedby={returned ? "decision-tally" : undefined}
-                onClick={() => setDecision("register")}
-              >
-                {tr("caseWorkbench_registerCase")}
-              </Button>
-            ) : (
-              <Button
-                aria-describedby={returned ? "decision-tally" : undefined}
-                onClick={() => setDecision("forward")}
-              >
-                {tr("caseWorkbench_forwardForRegistration")}
-              </Button>
-            )}
-          </div>
+              {canRegister ? (
+                <Button
+                  aria-describedby={returned ? "decision-tally" : undefined}
+                  onClick={() => setDecision("register")}
+                >
+                  {tr("caseWorkbench_registerCase")}
+                </Button>
+              ) : (
+                <Button
+                  aria-describedby={returned ? "decision-tally" : undefined}
+                  onClick={() => setDecision("forward")}
+                >
+                  {tr("caseWorkbench_forwardForRegistration")}
+                </Button>
+              )}
+            </div>
+          ) : null}
 
           <HistorySheet
             open={historyOpen}
@@ -482,10 +508,13 @@ export function CaseWorkbench({
             decision={decision}
             flags={controller.flags}
             onGoToItem={goToItem}
+            onSendBack={controller.sendBack}
+            onForward={controller.forward}
+            onRegister={controller.register}
             onOpenChange={(open) => !open && setDecision(null)}
             /* The settled stage offers the next file rather than the queue, and navigates
            with a `Link` of its own — so nothing is pushed from here. */
-            nextFiling={nextFilingAfter(filingNo) ?? null}
+            nextFiling={nextFilingAfter(filingNo, queueRows) ?? null}
           />
         </div>
       </TooltipProvider>

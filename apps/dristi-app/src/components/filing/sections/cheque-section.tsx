@@ -444,6 +444,11 @@ export function ChequeSection() {
           onClick: () => setSourceDoc(d.key),
         }))}
         file={sourceSlot?.file ?? null}
+        backendDoc={
+          sourceSlot?.caseDocumentId && draft.caseId
+            ? { caseId: draft.caseId, caseDocumentId: sourceSlot.caseDocumentId }
+            : undefined
+        }
         uploadHref={hrefFor("upload")}
         imageAlt={sourceDoc === "front" ? "Uploaded cheque" : "Uploaded cheque return memo"}
         note={t("chequeSection_shownFromYourUploadedDocument")}

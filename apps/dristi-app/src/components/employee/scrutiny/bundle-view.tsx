@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { VideoIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { ImageOffIcon, VideoIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 
+import { getScrutinyRepository } from "@/lib/employee/scrutiny/data";
 import { rectStyle } from "@/lib/employee/scrutiny/field";
 import { replacedDocs } from "@/lib/employee/scrutiny/returns";
 import type { BundleDoc, Rect } from "@/lib/employee/scrutiny/types";
-import { formatDuration, getFileUrl } from "@/lib/filing/files";
+import { formatDuration, getFileUrl, renderPdfFirstPage } from "@/lib/filing/files";
 import { useLocalStorageValue, writeLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { cn } from "@/lib/utils";
 import { GENERATED_PAGES } from "@/components/employee/scrutiny/generated-pages";
@@ -14,6 +15,7 @@ import { PageSheet, SHEET_BOX } from "@/components/employee/page-facsimile";
 import { useScrutinyCase } from "@/components/employee/scrutiny/scrutiny-case-context";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
+import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useTranslations } from "next-intl";
 
@@ -87,7 +89,8 @@ export function BundleView({
   ref?: React.Ref<BundleHandle>;
 }) {
   const t = useTranslations();
-  const { bundle, returned, fieldById } = useScrutinyCase();
+  const { bundle, returned, fieldById, filing } = useScrutinyCase();
+  const caseId = filing.caseId;
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const [zoomBase, setZoomBase] = React.useState(880);
   /* A document re-uploaded this round is the one page the officer must check properly,
@@ -375,11 +378,11 @@ export function BundleView({
                         so it is drawn from the same page, softened to stand in for the
                         scan the officer could not read — never a legible fake of it. */}
                     <div aria-hidden="true" className="opacity-80 blur-xs">
-                      {renderPage(doc, null)}
+                      <DocPage caseId={caseId} doc={doc} spot={null} />
                     </div>
                   </>
                 ) : (
-                  renderPage(doc, aiOn ? spot : null)
+                  <DocPage caseId={caseId} doc={doc} spot={aiOn ? spot : null} />
                 )}
               </div>
             );
@@ -398,6 +401,143 @@ export function BundleView({
  * explicit aspect ratio from the kind's own `SHEET_BOX`, the same frame the read-only
  * scroller uses.
  */
+/** A bundle document whose content the backend cannot serve yet — named, not shown. */
+function UnavailablePage() {
+  const t = useTranslations();
+  return (
+    <div className="flex min-h-48 flex-col items-center justify-center gap-2 p-8 text-center">
+      <ImageOffIcon className="size-6 text-muted-foreground" aria-hidden />
+      <p className="text-body-compact text-muted-foreground">
+        {t("bundleView_documentPreviewNotAvailableYet")}
+      </p>
+    </div>
+  );
+}
+
+/** While a backend document's file is being fetched and rendered. */
+function LoadingPage() {
+  const t = useTranslations();
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-48 flex-col items-center justify-center gap-2 p-8 text-center"
+    >
+      <Spinner />
+      <p className="text-body-compact text-muted-foreground">
+        {t("bundleView_loadingTheDocument")}
+      </p>
+    </div>
+  );
+}
+
+/* The complaint PDF holds every generated page (Complaint, Affidavit …); fetch it once per
+   case and let each generated entry render its own page from it. */
+const complaintPdfByCase = new Map<string, Promise<Blob>>();
+function complaintPdf(caseId: string): Promise<Blob> {
+  let p = complaintPdfByCase.get(caseId);
+  if (!p) {
+    p = getScrutinyRepository()
+      .getComplaintPdf(caseId)
+      .catch((error) => {
+        complaintPdfByCase.delete(caseId); // let a later page retry
+        throw error;
+      });
+    complaintPdfByCase.set(caseId, p);
+  }
+  return p;
+}
+
+/**
+ * A bundle document served by the backend: a `scan` uploaded file (streamed by id) or a
+ * `generated` page of the complaint PDF. Fetched through the repository, so it works the same
+ * against the backend and, were the sandbox ever to need it, the sandbox. An image is shown
+ * as-is; a PDF (a PDF scan, or the complaint page) is rendered to an image. A failure falls
+ * back to the "preview not available" state.
+ */
+function StreamedPage({
+  caseId,
+  doc,
+  spot,
+}: {
+  caseId: string;
+  doc: BundleDoc;
+  spot: { doc: string; rect: Rect } | null;
+}) {
+  const [src, setSrc] = React.useState<string | null>(null);
+  const [failed, setFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    // Each bundle row has its own instance (keyed by doc id), so these deps never change
+    // after mount: the effect fetches once, and the initial loading state needs no reset.
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    (async () => {
+      try {
+        let url: string | null;
+        if (doc.kind === "generated" && doc.page) {
+          const pdf = await complaintPdf(caseId);
+          const rendered = await renderPdfFirstPage(pdf, {
+            page: doc.page,
+            cacheId: `scrutiny-complaint:${caseId}`,
+          });
+          url = rendered?.dataUrl ?? null;
+        } else {
+          const blob = await getScrutinyRepository().openDocument(caseId, doc.id);
+          if (blob.type === "application/pdf") {
+            const rendered = await renderPdfFirstPage(blob, {
+              cacheId: `scrutiny-doc:${caseId}:${doc.id}`,
+            });
+            url = rendered?.dataUrl ?? null;
+          } else {
+            objectUrl = URL.createObjectURL(blob);
+            url = objectUrl;
+          }
+        }
+        if (cancelled) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          return;
+        }
+        if (url) setSrc(url);
+        else setFailed(true);
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [caseId, doc.id, doc.kind, doc.page]);
+
+  if (failed) return <UnavailablePage />;
+  if (src === null) return <LoadingPage />;
+  // Reuse the page frame by presenting the fetched file as an image page.
+  return renderPage({ ...doc, kind: "image", src }, spot);
+}
+
+/**
+ * One bundle page: rendered straight from the showcase (facsimile, hero scan, generated
+ * component, oath recording) when it carries its own content, or fetched from the backend
+ * (a `scan` by id, a `generated` page of the complaint PDF) when it does not.
+ */
+function DocPage({
+  caseId,
+  doc,
+  spot,
+}: {
+  caseId: string | undefined;
+  doc: BundleDoc;
+  spot: { doc: string; rect: Rect } | null;
+}) {
+  const needsFetch =
+    !!caseId &&
+    ((doc.kind === "scan" && !!doc.id && !doc.src) ||
+      (doc.kind === "generated" && !!doc.page && !GENERATED_PAGES[doc.id]));
+  if (needsFetch) return <StreamedPage caseId={caseId} doc={doc} spot={spot} />;
+  return renderPage(doc, spot);
+}
+
 function renderPage(doc: BundleDoc, spot: { doc: string; rect: Rect } | null) {
   const sheet = doc.kind === "facsimile" ? doc.sheet : undefined;
   const box = sheet ? SHEET_BOX[sheet] : null;
@@ -424,7 +564,11 @@ function renderPage(doc: BundleDoc, spot: { doc: string; rect: Rect } | null) {
         <PageSheet kind={sheet} />
       ) : Generated ? (
         <Generated />
-      ) : null}
+      ) : (
+        // No scan, facsimile or generated page to draw: a backend filing names its
+        // documents but the backend cannot serve their content yet (see open-questions).
+        <UnavailablePage />
+      )}
 
       {/* Where AI read the selected field from — a halo, never a mark. */}
       {spot?.doc === doc.id ? (

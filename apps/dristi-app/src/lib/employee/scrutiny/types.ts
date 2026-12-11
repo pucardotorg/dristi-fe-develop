@@ -43,6 +43,11 @@ export interface BundleDoc {
   durationSeconds?: number | null;
   /** 1-based position in the complaint-PDF reading order. */
   no: number;
+  /**
+   * Only for `kind: "generated"` from the backend — the 1-based page of the complaint PDF
+   * this entry is (Complaint, Affidavit …), so the viewer renders that page.
+   */
+  page?: number;
   /** Uploaded scans that are illegible enough to worry about. */
   poorScan?: boolean;
 }
@@ -164,6 +169,50 @@ export interface Draft {
 
 export type FlagMap = Record<string, Flag>;
 
+/* ── persisting a flag (the write path) ───────────────────────────────────── */
+
+/**
+ * A document issue raised alongside a field flag — the composer's "Save both". The
+ * backend drafts a linked document flag with the field flag in one call (the request's
+ * document-issue field on the flags endpoint).
+ */
+export interface FlagDocumentIssue {
+  /** The bundle document's id. */
+  documentId: string;
+  /** A structured reason (`DOC_REASONS`), or `null` when only a note was given. */
+  reason: string | null;
+  note: string;
+}
+
+/** What one flag draft says, as the screen knows it — the repository maps it to the API. */
+export interface FlagDraft {
+  /** A filed value (`field`) or a bundle document (`document`). */
+  target: "field" | "document";
+  /** The field's id (= its backend `ref`) for a field, or the document's id for a document. */
+  ref: string;
+  /** The note for the advocate. Required for a field; a document may carry a reason instead. */
+  note: string;
+  /** A structured reason — only for a `document` target. */
+  reason: string | null;
+  /** A document issue saved together with a field flag; `null` otherwise. */
+  documentIssue: FlagDocumentIssue | null;
+}
+
+/** A change to a draft flag's note or reason (`PATCH /scrutiny/{id}/flags/{flagId}`). */
+export interface FlagEdit {
+  note?: string;
+  reason?: string | null;
+}
+
+/** A flag already drafted on the server, keyed by the screen id (field or Documents row). */
+export interface SavedFlag {
+  /** The backend flag id, so an edit or a withdrawal names the right flag. */
+  flagId: string;
+  flag: Flag;
+}
+
+export type SavedFlagMap = Record<string, SavedFlag>;
+
 /* ── the queue ───────────────────────────────────────────────────────────── */
 
 /** Who currently holds the ball. This is what the queue tabs segment by. */
@@ -171,6 +220,12 @@ export type Ball = "registry" | "advocate" | "closed";
 
 export interface Filing {
   no: string;
+  /**
+   * The case's backend id (a UUID), the key the detail endpoint is looked up by — the
+   * row's link uses it, since `no` may be a filing number. Empty in the sandbox, where a
+   * filing is found by `no`.
+   */
+  caseId?: string;
   parties: string;
   type: string;
   stage: string;
@@ -228,6 +283,9 @@ export type ReturnAnswer = "edited" | "kept" | "replaced";
 export interface ReturnedItem {
   /** The row it was raised on — a value row, or a document row in Evidence › Documents. */
   fieldId: string;
+  /** The backend flag id from the previous round — needed to call `raise-again`. Absent in
+   *  the sandbox, which has no flag ids for carried items. */
+  flagId?: string;
   /** The officer's note, as sent. The whole instruction. */
   note: string;
   /** The value (or file) as scrutiny saw it when it went back. Now is the row's own value. */
@@ -277,6 +335,9 @@ export interface CaseParty {
  * same regardless of which it got. Threaded through the tree by `ScrutinyCaseProvider`
  * rather than prop-drilled, since nine components below read from it.
  */
+/** A courtroom the officer may assign when forwarding or registering (`NamedSerializer`). */
+export type Courtroom = { id: string; name: string };
+
 export interface ScrutinyCase {
   filing: Filing;
   party: CaseParty;
@@ -294,6 +355,26 @@ export interface ScrutinyCase {
   historyRound: number;
   /** The send-back this filing came back from, or `null` on a first scrutiny. */
   returned: ReturnRound | null;
+  /**
+   * The case's optimistic-lock version, sent back as `If-Match` when the officer sends the
+   * case back (the backend refuses a stale one). `null` in the sandbox, which does not
+   * version — the send-back then carries no `If-Match`, and the sandbox does not check one.
+   */
+  workflowVersion?: number | null;
+  /**
+   * Flags already drafted on this round (the backend's `flags.draft`), so reopening the
+   * workbench shows what the officer has not yet sent. Empty or absent on a case with no
+   * draft flags; the sandbox seeds it from its in-browser draft store.
+   */
+  savedFlags?: SavedFlagMap;
+  /**
+   * Courtrooms available for forward/register decisions (`courtrooms` in the detail).
+   * Empty for sandbox cases. Where the establishment has exactly one courtroom the officer
+   * does not need to choose — it is passed automatically.
+   */
+  courtrooms?: Courtroom[];
+  /** The courtroom last chosen for this case, pre-filled by the backend (`courtroom`). */
+  prefillCourtroom?: Courtroom | null;
 }
 
 /**

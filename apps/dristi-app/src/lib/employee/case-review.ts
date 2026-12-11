@@ -184,7 +184,6 @@ export const SYNOPSIS_FIELDS = {
   chequeNumber: "Cheque number",
   drawnOn: "Drawn on",
   returnReason: "Return reason",
-  presentedAt: "Presented at",
   mode: "Mode of service",
   tracking: "Tracking number",
   replied: "Reply from the accused",

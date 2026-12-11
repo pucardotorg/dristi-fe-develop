@@ -112,6 +112,22 @@ export type UploadedCaseDocument = {
   documentType: string;
 };
 
+/**
+ * A saved document as the case lists it (`GET /cases/{id}/case-documents/`): what it is, what
+ * it is linked to, and the file's name and size — enough to show it and to find its place on
+ * the form, without fetching the file.
+ */
+export type CaseDocumentRead = {
+  caseDocumentId: string;
+  documentType: string;
+  /** The party it belongs to (an identity proof, a vakalatnama), or `null`. */
+  caseParticipantId: string | null;
+  /** The demand notice's evidence row it belongs to (its dispatch, delivery, reply), or `null`. */
+  caseEvidenceId: string | null;
+  fileName: string;
+  fileSize: number;
+};
+
 /* Party bodies, as the backend reads them (dristi-be `cases/serializers.py`). */
 
 export type AddressInput = {
@@ -387,20 +403,6 @@ export type CaseRead = {
   status?: CaseStatus;
 };
 
-/** A document on the case, as `GET /cases/{id}/documents` lists it (`CaseDocumentSerializer`). */
-export type CaseDocumentRead = {
-  case_document_id: string;
-  document_type: string;
-  /** The participant it belongs to: a complainant's, or their PoA holder's, own document. */
-  case_participant_id: string | null;
-  /** The demand notice it belongs to: its proof of dispatch, proof of delivery or reply. */
-  case_evidence_id: string | null;
-  file_name: string;
-  file_size: number;
-  is_digital: boolean | null;
-  display_name: string | null;
-};
-
 /** One row of `GET /cases` (`CaseListItemSerializer`). */
 export type CaseListItem = {
   case_id: string;
@@ -411,6 +413,7 @@ export type CaseListItem = {
   created_at: string;
   updated_at: string;
   filed_at: string | null;
+  filing_number?: string | null;
 };
 
 const CASE_STATUSES: readonly CaseStatus[] = [
@@ -446,6 +449,7 @@ export function toCaseSummary(row: CaseListItem): CaseSummary | null {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     filedAt: row.filed_at,
+    filingNumber: row.filing_number ?? null,
   };
 }
 

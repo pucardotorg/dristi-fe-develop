@@ -209,10 +209,11 @@ describe("terms are attributes the file names", () => {
     }
     assert.equal(
       rendered,
-      3,
+      4,
       "the file's fact row and the summary's fact and span rows — the documents' own " +
         "read-from row moved to the shared DocumentScroller when the panel became a " +
-        "scroll (2026-09-14), and its terms are model-sourced there too",
+        "scroll (2026-09-14), and its terms are model-sourced there too; the " +
+        "registration file view's field row is the fourth, also model-sourced",
     );
   });
 

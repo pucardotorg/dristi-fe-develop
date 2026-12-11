@@ -7,7 +7,7 @@
  * them once.
  */
 
-import type { TargetableStep } from "@/lib/filing/targets";
+import type { ExplainOnlyStep, TargetableStep } from "@/lib/filing/targets";
 import type { StepId as FilingStepId } from "@/lib/filing/types";
 
 export type PersonId = string;
@@ -135,12 +135,19 @@ export type StoredFileRef = {
  */
 export type FieldTarget = {
   kind: "field";
-  step: TargetableStep;
+  step: TargetableStep | ExplainOnlyStep;
   instance?: number;
   field: string;
   label: string;
   sectionLabel: string;
   instanceLabel?: string;
+  /**
+   * A flag the form has no control to correct (the advocate's own details, the prayer's texts,
+   * a mobile number that was verified by OTP …). Its card shows the officer's note and can only
+   * keep the filed value, with a reason — scrutiny then reads that as contested. It has no
+   * value of its own to read or write.
+   */
+  explainOnly?: true;
 };
 
 /** A whole document, by the intake slot it fills ("n1ad" — the AD card for demand notice 1). */

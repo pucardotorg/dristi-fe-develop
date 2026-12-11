@@ -8,14 +8,14 @@ import {
   CircleArrowLeftIcon,
   CircleCheckIcon,
   FileQuestionIcon,
+  PlugZapIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
-import { CaseFileView } from "@/components/employee/register-case-file";
 import { ARRIVAL, OVERLAY_RISE } from "@/components/chrome/motion";
 import { markArrival, useArrival } from "@/components/employee/use-arrival";
-import { useCourtToday } from "@/components/employee/use-court-today";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -42,25 +42,29 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
-import {
-  CASE_REVIEW_STATUS,
-  caseReviewFor,
-  caseSummaryFor,
-  SCRUTINY_MODES,
-  SUMMARY_TERMS,
-  SYNOPSIS_FIELDS,
-  type CaseReview,
-  type CaseScrutiny,
-  type CaseSummary,
-  type CaseSummaryWindow,
-} from "@/lib/employee/case-review";
-import { causeTitle } from "@/lib/employee/hearings";
-import { REGISTER_QUEUE, registerCaseById, type RegisterCase } from "@/lib/employee/register-cases";
+import { CASE_REVIEW_STATUS, SUMMARY_TERMS, SYNOPSIS_FIELDS } from "@/lib/employee/case-review";
+import { causeTitle, formatListingDate } from "@/lib/employee/hearings";
+import { REGISTER_QUEUE, type RegisterCase } from "@/lib/employee/register-cases";
+import { getRegistrationRepository } from "@/lib/employee/register-cases/data";
+import { useRegistrationCase } from "@/lib/employee/register-cases/use-registration-case";
+import { useRegistrationCaseFile } from "@/lib/employee/register-cases/use-registration-case-file";
+import type {
+  RegistrationCaseFile,
+  RegistrationCourtroom,
+  RegistrationDetail,
+  RegistrationFileDoc,
+  RegistrationFileGroup,
+  RegistrationFileSection,
+  RegistrationScrutiny,
+  RegistrationTimelineStep,
+} from "@/lib/employee/register-cases/types";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { Spinner } from "@/components/ui/spinner";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -91,16 +95,15 @@ import { translateText } from "@/i18n/translate-text";
  * Nothing is performed, and the settled state says so once.
  */
 export function RegisterCaseScreen({ caseId }: { caseId: string }) {
-  const today = useCourtToday();
-  const complaint = registerCaseById(caseId);
-  const summary = caseSummaryFor(caseId, today);
-  const review = caseReviewFor(caseId, today);
+  const { detail, status, reload } = useRegistrationCase(caseId);
 
-  if (!complaint || !summary || !review) return <ComplaintMissing />;
+  if (status === "loading") return <CaseStatusMessage status="loading" />;
+  if (status === "not-connected") return <CaseStatusMessage status="not-connected" />;
+  if (status === "error") return <CaseStatusMessage status="error" onRetry={reload} />;
+  if (status === "not-found" || !detail) return <ComplaintMissing />;
 
-  /* Keyed on the complaint, so "Next complaint" opens a fresh page rather than the
-     previous complaint's settled act. */
-  return <ComplaintPage key={caseId} complaint={complaint} summary={summary} review={review} />;
+  /* Keyed on the caseId so "Next complaint" opens a fresh page. */
+  return <ComplaintPage key={caseId} detail={detail} />;
 }
 
 /** Where this queue lives — its rows open beneath it. */
@@ -128,15 +131,7 @@ type Stage = { act: Act; settled: boolean };
  *
  * Both tabs are pages that scroll; the tab row sticks under the chrome bar on either.
  */
-function ComplaintPage({
-  complaint,
-  summary,
-  review,
-}: {
-  complaint: RegisterCase;
-  summary: CaseSummary;
-  review: CaseReview;
-}) {
+function ComplaintPage({ detail }: { detail: RegistrationDetail }) {
   const [tab, setTab] = useComplaintTab();
   /* The act in progress, in the overlay over this page — `null` while there is none. */
   const [stage, setStage] = React.useState<Stage | null>(null);
@@ -164,7 +159,7 @@ function ComplaintPage({
         )}
       >
         <ComplaintHeader
-          complaint={complaint}
+          detail={detail}
           actsRef={actsRef}
           offScreen={actsOffScreen}
           returnFocus={returnFocus}
@@ -175,8 +170,7 @@ function ComplaintPage({
           <ComplaintTabs
             tab={tab}
             setTab={setTab}
-            summary={summary}
-            review={review}
+            detail={detail}
             acts={actsOffScreen ? <HeaderActs returnFocus={null} onAct={act} /> : null}
           />
         </div>
@@ -188,22 +182,32 @@ function ComplaintPage({
           registrations queue's grammar, on a page. */}
       <ActDialog
         stage={stage}
-        complaint={complaint}
-        next={nextInQueue(complaint.id)}
+        detail={detail}
+        next={nextInQueue(detail.caseId)}
         onClose={() => {
           setReturnFocus(stage?.act ?? null);
           setStage(null);
         }}
-        onConfirm={() => setStage((current) => (current ? { ...current, settled: true } : null))}
+        onSettle={() => setStage((current) => (current ? { ...current, settled: true } : null))}
       />
     </div>
   );
 }
 
-/** The complaint after this one, in the queue's own order — or none at the end. */
-function nextInQueue(id: string): RegisterCase | null {
-  const index = REGISTER_QUEUE.findIndex((complaint) => complaint.id === id);
+/**
+ * The complaint after this one in the sandbox fixture queue — or none at the end, or none
+ * in API mode where `REGISTER_QUEUE` does not reflect the backend.
+ */
+function nextInQueue(caseId: string): RegisterCase | null {
+  const index = REGISTER_QUEUE.findIndex((complaint) => complaint.id === caseId);
   return index >= 0 ? (REGISTER_QUEUE[index + 1] ?? null) : null;
+}
+
+/** "A v. B" → `{ complainant, accused }` for `causeTitle`. */
+function splitParties(parties: string): { complainant: string; accused: string } {
+  const at = parties.indexOf(" v. ");
+  if (at === -1) return { complainant: parties, accused: "" };
+  return { complainant: parties.slice(0, at), accused: parties.slice(at + 4) };
 }
 
 /**
@@ -213,13 +217,13 @@ function nextInQueue(id: string): RegisterCase | null {
  * covers is the one the magistrate was reading.
  */
 function ComplaintHeader({
-  complaint,
+  detail,
   actsRef,
   offScreen,
   returnFocus,
   onAct,
 }: {
-  complaint: RegisterCase;
+  detail: RegistrationDetail;
   actsRef: React.RefObject<HTMLDivElement | null>;
   /** The header's acts have scrolled under the sticky bar, which now carries them. */
   offScreen: boolean;
@@ -240,12 +244,12 @@ function ComplaintHeader({
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Identifier
-          value={complaint.filingNumber}
+          value={detail.filingNumber}
           label={t("registerCaseScreen_filingNumber")}
           className="self-start text-body-compact text-muted-foreground"
         />
         <h1 id="complaint-title" className="text-balance font-semibold text-title">
-          {causeTitle(complaint)}
+          {causeTitle({ parties: splitParties(detail.parties) })}
         </h1>
       </div>
       <HeaderActs
@@ -374,14 +378,12 @@ const TRIGGER = "h-full flex-none group-data-[variant=line]/tabs-list:px-0 text-
 function ComplaintTabs({
   tab,
   setTab,
-  summary,
-  review,
+  detail,
   acts,
 }: {
   tab: ComplaintTab;
   setTab: (next: ComplaintTab) => void;
-  summary: CaseSummary;
-  review: CaseReview;
+  detail: RegistrationDetail;
   /** The acts, once the header's own pair has scrolled away — else nothing. */
   acts: React.ReactNode;
 }) {
@@ -453,11 +455,11 @@ function ComplaintTabs({
       </div>
 
       <TabsContent value="summary" className="text-body-compact">
-        <ComplaintSummary summary={summary} />
+        <ComplaintSummary detail={detail} />
       </TabsContent>
 
       <TabsContent value="file" className="text-body-compact">
-        <CaseFileView review={review} />
+        <CaseFileTab caseId={detail.caseId} />
       </TabsContent>
     </Tabs>
   );
@@ -476,12 +478,12 @@ function ComplaintTabs({
  * Every surface is the approved grammar — an eyebrow over a lifted white panel on the
  * warm canvas — and every fact inside is a label over its value, at 14px.
  */
-function ComplaintSummary({ summary }: { summary: CaseSummary }) {
+function ComplaintSummary({ detail }: { detail: RegistrationDetail }) {
   return (
     <div className="grid items-start gap-x-8 gap-y-12 xl:grid-cols-3">
-      <SynopsisPanel summary={summary} />
-      <ScrutinyPanel scrutiny={summary.scrutiny} />
-      <TimelinePanel summary={summary} />
+      <SynopsisPanel detail={detail} />
+      <ScrutinyPanel scrutiny={detail.scrutiny} />
+      <TimelinePanel timeline={detail.timeline} />
     </div>
   );
 }
@@ -524,92 +526,95 @@ function Panel({
  * format lists them under each head; moving them is the one deviation from it, and it is
  * logged (brief §0, D2).
  */
-function SynopsisPanel({ summary }: { summary: CaseSummary }) {
+function SynopsisPanel({ detail }: { detail: RegistrationDetail }) {
   const t = useTranslations();
-  const { synopsis, cheque } = summary;
+  const { summary } = detail;
+  const parties = splitParties(detail.parties);
+  /* The synopsis states one cheque — the first; the timeline carries every cheque's
+     dates. Most §138 complaints have a single cheque. */
+  const cheque = summary.cheques[0];
+  const advocate = detail.advocates[0]?.name ?? null;
+  const jurisdiction =
+    summary.causeOfAction.jurisdiction.bankBranch ??
+    summary.causeOfAction.jurisdiction.policeStation;
+  const otherPending = Boolean(summary.causeOfAction.otherComplaintsPending);
+  const replied = Boolean(cheque?.demandNotice.replied);
+  const none = <Absent>{t("registerCaseScreen_none")}</Absent>;
 
   return (
     <Panel id="synopsis-heading" label={SUMMARY_TERMS.synopsis} className="xl:col-span-3">
       <Card variant="raised" className={cn(SHEET, "@container")}>
         <div className="grid gap-px bg-hairline @xl:grid-cols-2 @4xl:grid-cols-3">
           <SynopsisSection label={SUMMARY_TERMS.parties}>
-            <Fact term={SYNOPSIS_FIELDS.complainant} note={summary.complainant.type}>
-              {summary.complainant.name}
-            </Fact>
-            {/* No type under the accused: every accused in the queue is a company, and a
-                value identical on every file is not a fact. */}
-            <Fact term={SYNOPSIS_FIELDS.accused}>{summary.accused.name}</Fact>
+            <Fact term={SYNOPSIS_FIELDS.complainant}>{parties.complainant || none}</Fact>
+            <Fact term={SYNOPSIS_FIELDS.accused}>{parties.accused || none}</Fact>
             <Fact term={SYNOPSIS_FIELDS.advocate}>
-              {summary.advocate ?? <Absent>{t("registerCaseScreen_noneOnRecord")}</Absent>}
+              {advocate ?? <Absent>{t("registerCaseScreen_noneOnRecord")}</Absent>}
             </Fact>
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.cheque}>
-            <Fact
-              term={SYNOPSIS_FIELDS.amount}
-              format="figure"
-              note={
-                cheque.partPaid
-                  ? t("registerCaseScreen_partPaidPaidBeforeFiling", { partPaid: cheque.partPaid })
-                  : undefined
-              }
-            >
-              {cheque.amount}
+            <Fact term={SYNOPSIS_FIELDS.amount} format="figure">
+              {cheque?.amount ?? none}
             </Fact>
             <Fact term={SYNOPSIS_FIELDS.chequeNumber}>
-              <Identifier value={cheque.number} label={t("registerCaseScreen_chequeNumber")} />
+              {cheque?.number ? (
+                <Identifier value={cheque.number} label={t("registerCaseScreen_chequeNumber")} />
+              ) : (
+                none
+              )}
             </Fact>
-            <Fact term={SYNOPSIS_FIELDS.drawnOn} note={synopsis.cheque.drawerBranch}>
-              {synopsis.cheque.drawerBank}
+            <Fact term={SYNOPSIS_FIELDS.drawnOn} note={cheque?.drawnOn.branch ?? undefined}>
+              {cheque?.drawnOn.bank ?? none}
             </Fact>
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.dishonour}>
-            <Fact term={SYNOPSIS_FIELDS.presentedAt} note={synopsis.dishonour.payeeBranch}>
-              {synopsis.dishonour.payeeBank}
+            <Fact term={SYNOPSIS_FIELDS.returnReason}>
+              {cheque?.dishonour.returnReason ?? none}
             </Fact>
-            <Fact term={SYNOPSIS_FIELDS.returnReason}>{cheque.returnReason}</Fact>
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.notice}>
-            <Fact term={SYNOPSIS_FIELDS.mode}>{synopsis.notice.mode}</Fact>
+            <Fact term={SYNOPSIS_FIELDS.mode}>{cheque?.demandNotice.mode ?? none}</Fact>
             <Fact term={SYNOPSIS_FIELDS.tracking}>
-              <Identifier
-                value={synopsis.notice.tracking}
-                label={t("registerCaseScreen_trackingNumber")}
-              />
+              {cheque?.demandNotice.trackingNumber ? (
+                <Identifier
+                  value={cheque.demandNotice.trackingNumber}
+                  label={t("registerCaseScreen_trackingNumber")}
+                />
+              ) : (
+                none
+              )}
             </Fact>
             <Fact term={SYNOPSIS_FIELDS.replied}>
-              {synopsis.notice.replied ? (
-                t("registerCaseScreen_received")
-              ) : (
-                <Absent>{t("registerCaseScreen_none")}</Absent>
-              )}
+              {replied ? t("registerCaseScreen_received") : none}
             </Fact>
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.causeOfAction}>
-            {/* The branch alone: the basis beside it read "Complainant's bank branch" on
-                every complaint in the queue, which is a caption, not a fact. */}
-            <Fact term={SYNOPSIS_FIELDS.jurisdiction}>{synopsis.causeOfAction.jurisdiction}</Fact>
-            <Fact
-              term={SYNOPSIS_FIELDS.otherPending}
-              tone={synopsis.causeOfAction.otherPending ? "warning" : undefined}
-            >
-              {synopsis.causeOfAction.otherPending ? (
-                t("registerCaseScreen_onePending")
-              ) : (
-                <Absent>{t("registerCaseScreen_none")}</Absent>
-              )}
+            <Fact term={SYNOPSIS_FIELDS.jurisdiction}>{jurisdiction ?? none}</Fact>
+            <Fact term={SYNOPSIS_FIELDS.otherPending} tone={otherPending ? "warning" : undefined}>
+              {otherPending ? t("registerCaseScreen_onePending") : none}
             </Fact>
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.prayer}>
-            <Fact term={SYNOPSIS_FIELDS.compensation} format="figure">
-              {synopsis.prayer.compensation}
+            {/* The prayer is prose, not a figure — the backend keeps it as rich text, so
+                the value preserves its clause breaks. */}
+            <Fact term={SYNOPSIS_FIELDS.compensation}>
+              {summary.prayer.finalRelief ? (
+                <span className="whitespace-pre-line">{summary.prayer.finalRelief}</span>
+              ) : (
+                none
+              )}
             </Fact>
-            <Fact term={SYNOPSIS_FIELDS.interim} format="figure">
-              {synopsis.prayer.interim}
+            <Fact term={SYNOPSIS_FIELDS.interim}>
+              {summary.prayer.interimRelief ? (
+                <span className="whitespace-pre-line">{summary.prayer.interimRelief}</span>
+              ) : (
+                none
+              )}
             </Fact>
           </SynopsisSection>
         </div>
@@ -711,82 +716,62 @@ function Absent({ children }: { children: React.ReactNode }) {
  * month"); the officer and the defects take the full width because they are words. A
  * complaint cleared first time has nothing to list, and the round count already says so.
  */
-function ScrutinyPanel({ scrutiny }: { scrutiny: CaseScrutiny | undefined }) {
+function ScrutinyPanel({ scrutiny }: { scrutiny: RegistrationScrutiny }) {
   const t = useTranslations();
   const [open, setOpen] = React.useState(false);
-
-  if (!scrutiny) {
-    return (
-      <Panel id="scrutiny-heading" label={SUMMARY_TERMS.scrutiny}>
-        <Card variant="raised" className={cn(SHEET, "@container")}>
-          <div className="p-6 md:p-8">
-            <p className="text-body-compact text-muted-foreground">
-              {t("registerCaseScreen_notRecorded")}
-            </p>
-          </div>
-        </Card>
-      </Panel>
-    );
-  }
+  const rounds = scrutiny.rounds;
 
   return (
     <Panel id="scrutiny-heading" label={SUMMARY_TERMS.scrutiny}>
       <Card variant="raised" className={cn(SHEET, "@container")}>
         <Collapsible open={open} onOpenChange={setOpen}>
-          {/* Three facts, not four: what each round was sent back for is now the
-              disclosure below, so the row at rest holds only figures and reads across in
-              one glance. Two columns in a third of the page, three once the panel has
-              the width. */}
           {/* Two bands with the card's own hairline between them, as the case file's
-              cards are ruled and as the rounds below already were — three facts loose in
-              one box read as floating (owner, 2026-09-12). */}
+              cards are ruled and as the rounds below already were — facts loose in one box
+              read as floating (owner, 2026-09-12). */}
           <DescriptionList className="px-6 py-6 md:px-8">
-            <Fact term={SYNOPSIS_FIELDS.clearedBy}>{SCRUTINY_MODES[scrutiny.mode]}</Fact>
+            <Fact term={SYNOPSIS_FIELDS.clearedBy}>
+              {scrutiny.clearedBy?.name ?? <Absent>{t("registerCaseScreen_notRecorded")}</Absent>}
+            </Fact>
           </DescriptionList>
           <DescriptionList className="grid grid-cols-2 gap-x-8 border-t border-hairline px-6 py-6 md:px-8">
             <Fact term={SYNOPSIS_FIELDS.rounds} format="figure">
-              {scrutiny.rounds}
+              {scrutiny.roundCount}
             </Fact>
             <Fact term={SYNOPSIS_FIELDS.took} format="figure">
-              {days(scrutiny.days)}
+              {days(scrutiny.daysTaken)}
             </Fact>
           </DescriptionList>
 
-          {scrutiny.returns.length > 0 ? (
+          {rounds.length > 0 ? (
             <>
               <CollapsibleContent className="border-t border-hairline animate-in fade-in-0 slide-in-from-top-1 duration-200 motion-reduce:animate-none">
                 <div className="p-6 md:p-8">
-                  {/* The loop itself: taken up, each round with the day it went back and
-                      what for, and the pass that cleared it. A file that went round four
-                      times adds rows here and nothing to the card at rest, which is what
-                      the owner asked the disclosure to buy (2026-09-12). */}
+                  {/* Each round the case went through, with the day it was decided and how
+                      many items were raised. A file that went round several times adds rows
+                      here and nothing to the card at rest (owner, 2026-09-12). */}
                   <Timeline className="text-body-compact">
-                    <Step
-                      label={t("registerCaseScreen_takenUp")}
-                      date={
-                        <time dateTime={scrutiny.takenUpOn}>{scrutiny.takenUpOnShortLabel}</time>
-                      }
-                    />
-                    {scrutiny.returns.map((sendBack) => (
+                    {rounds.map((round) => (
                       <Step
-                        key={sendBack.round}
-                        label={t("registerCaseScreen_roundRound", {
-                          round: String(sendBack.round),
-                        })}
-                        note={sendBack.label}
+                        key={round.id}
+                        label={t("registerCaseScreen_roundRound", { round: String(round.number) })}
+                        note={
+                          round.itemCount > 0
+                            ? t("registerCaseScreen_itemCountItems", {
+                                itemCount: String(round.itemCount),
+                              })
+                            : undefined
+                        }
                         date={
-                          <time dateTime={sendBack.sentBackOn}>
-                            {sendBack.sentBackOnShortLabel}
-                          </time>
+                          round.decidedAt ? (
+                            <time dateTime={round.decidedAt}>
+                              {formatListingDate(round.decidedAt.slice(0, 10))}
+                            </time>
+                          ) : (
+                            "—"
+                          )
                         }
                       />
                     ))}
-                    <Step
-                      label={t("registerCaseScreen_cleared")}
-                      date={
-                        <time dateTime={scrutiny.clearedOn}>{scrutiny.clearedOnShortLabel}</time>
-                      }
-                    />
                   </Timeline>
                 </div>
               </CollapsibleContent>
@@ -832,13 +817,10 @@ function ScrutinyPanel({ scrutiny }: { scrutiny: CaseScrutiny | undefined }) {
  * where the file is outside a window, so the norm stays quiet and nothing is hidden behind
  * a disclosure any more.
  */
-function TimelinePanel({ summary }: { summary: CaseSummary }) {
+function TimelinePanel({ timeline }: { timeline: RegistrationTimelineStep[] }) {
   const t = useTranslations();
-  const { scrutiny } = summary;
-  const beforeFiling = summary.steps.filter((step) => step.id !== "filed");
-  const filed = summary.steps.find((step) => step.id === "filed");
-  /* Each window is read off the step that closes it, so a step carries its own limit. */
-  const limits = new Map(summary.windows.map((window) => [window.to, windowNote(window)]));
+  const inCourt = timeline.filter((step) => IN_COURT_STEPS.has(step.key));
+  const beforeFiling = timeline.filter((step) => !IN_COURT_STEPS.has(step.key));
 
   return (
     <Panel id="timeline-heading" label={SUMMARY_TERMS.timeline} className="xl:col-span-2">
@@ -849,89 +831,48 @@ function TimelinePanel({ summary }: { summary: CaseSummary }) {
             phases read in the order they happened, one rail under another, and every row
             has the panel's full width for a label, its note and a date that lines up. */}
         <div className="flex flex-col gap-8 p-6 md:p-8">
-          <StepGroup heading={t("registerCaseScreen_beforeFiling")}>
-            {beforeFiling.map((step) => (
-              <Step
-                key={step.id}
-                label={step.label}
-                date={<time dateTime={step.on}>{step.onShortLabel}</time>}
-                {...limits.get(step.id)}
-              />
-            ))}
-          </StepGroup>
-          <StepGroup heading={t("registerCaseScreen_inCourt")}>
-            {filed ? (
-              <Step
-                label={filed.label}
-                date={<time dateTime={filed.on}>{filed.onShortLabel}</time>}
-                {...limits.get(filed.id)}
-              />
-            ) : null}
-            {scrutiny ? (
-              /* The date column holds the day a step closed, one date to a row, so the
-                 column has one edge. Scrutiny's other end is its note. */
-              <Step
-                label={SUMMARY_TERMS.scrutiny}
-                date={<time dateTime={scrutiny.clearedOn}>{scrutiny.clearedOnShortLabel}</time>}
-                note={t("registerCaseScreen_takenUpTakenUpOnShort", {
-                  takenUpOnShortLabel: scrutiny.takenUpOnShortLabel,
-                })}
-              />
-            ) : null}
-            {/* The one step with no date of its own: it is still happening. How long it
-                has been happening is the note, because that is the wait the magistrate is
-                deciding whether to end. */}
-            <Step
-              status="current"
-              label={CASE_REVIEW_STATUS}
-              date="Today"
-              note={
-                scrutiny === undefined
-                  ? undefined
-                  : scrutiny.daysWaiting === 0
-                    ? t("registerCaseScreen_clearedByScrutinyToday")
-                    : t("registerCaseScreen_daysSinceScrutinyClearedIt", {
-                        days: days(scrutiny.daysWaiting),
-                      })
-              }
-            />
-          </StepGroup>
+          {beforeFiling.length > 0 ? (
+            <StepGroup heading={t("registerCaseScreen_beforeFiling")}>
+              {beforeFiling.map((step, index) => (
+                <TimelineStep key={`${step.key}-${index}`} step={step} />
+              ))}
+            </StepGroup>
+          ) : null}
+          {inCourt.length > 0 ? (
+            <StepGroup heading={t("registerCaseScreen_inCourt")}>
+              {inCourt.map((step, index) => (
+                <TimelineStep key={`${step.key}-${index}`} step={step} />
+              ))}
+            </StepGroup>
+          ) : null}
         </div>
       </Card>
     </Panel>
   );
 }
 
-/**
- * Where the window that closes on a step sits against the limit the law sets, in the
- * statute's own terms and anchored to the day it is counted from — never a bare figure.
- */
-function windowNote(window: CaseSummaryWindow): {
-  note: string;
-  aside?: string;
-  tone?: "warning";
-} {
-  const limit = `${window.limitLabel} of ${WINDOW_COUNTED_FROM[window.id]}`;
-  switch (window.status) {
-    case "within":
-      return { note: `within ${limit}` };
-    case "outside":
-      return { note: `beyond ${limit}`, tone: "warning" };
-    case "condonation-sought":
-      /* Two facts, so two lines rather than one that wraps: the file is late, and there
-         is an application on record asking the court to excuse it. */
-      return { note: `beyond ${limit}`, aside: "condonation sought", tone: "warning" };
-    case "early":
-      return { note: "before the cause of action arose", tone: "warning" };
-  }
-}
+/** The steps that belong under "In court" rather than the §138 chain before filing. */
+const IN_COURT_STEPS = new Set(["COMPLAINT_FILED", "SCRUTINY", "WAITING"]);
 
-/** The day each statutory window is counted from — the `from` step, in words. */
-const WINDOW_COUNTED_FROM: Record<CaseSummaryWindow["id"], string> = {
-  presentation: "the cheque date",
-  notice: "the return",
-  filing: "the cause of action",
-};
+/**
+ * One backend timeline line: its label, the day it closed, and the statutory qualifier
+ * the backend computed under it (warning ink only where it is outside a window). The
+ * last step, WAITING, is where the file is now.
+ */
+function TimelineStep({ step }: { step: RegistrationTimelineStep }) {
+  const t = useTranslations();
+  const i18nKey = `registerCaseScreen_timeline${step.key}` as Parameters<typeof t>[0];
+  const label = t.has(i18nKey) ? t(i18nKey) : step.label;
+  return (
+    <Step
+      status={step.key === "WAITING" ? "current" : "past"}
+      label={label}
+      date={step.date ? <time dateTime={step.date}>{formatListingDate(step.date)}</time> : "—"}
+      note={step.qualifier || undefined}
+      tone={step.warning ? "warning" : undefined}
+    />
+  );
+}
 
 /** One column of dated steps, under the phase it belongs to. */
 function StepGroup({ heading, children }: { heading: string; children: React.ReactNode }) {
@@ -1029,18 +970,18 @@ function days(count: number): string {
  */
 function ActDialog({
   stage,
-  complaint,
+  detail,
   next,
   onClose,
-  onConfirm,
+  onSettle,
 }: {
   stage: Stage | null;
-  complaint: RegisterCase;
+  detail: RegistrationDetail;
   /** The complaint after this one, offered when the act has settled. */
   next: RegisterCase | null;
   onClose: () => void;
   /** Settle the act in place. Must **not** close the overlay — the outcome renders here. */
-  onConfirm: () => void;
+  onSettle: () => void;
 }) {
   return (
     <Dialog
@@ -1050,13 +991,7 @@ function ActDialog({
       }}
     >
       {stage ? (
-        <ActBody
-          stage={stage}
-          complaint={complaint}
-          next={next}
-          onClose={onClose}
-          onConfirm={onConfirm}
-        />
+        <ActBody stage={stage} detail={detail} next={next} onClose={onClose} onSettle={onSettle} />
       ) : null}
     </Dialog>
   );
@@ -1084,29 +1019,46 @@ const ACT_BADGE: Record<
   { variant: "secondary" | "success" | "warning"; label: string }
 > = {
   waiting: { variant: "secondary", label: CASE_REVIEW_STATUS },
-  "sent-back": { variant: "warning", label: "Sent back to scrutiny" },
+  "sent-back": { variant: "warning", label: "Sent back to complainant party for correction" },
   registered: { variant: "success", label: "Registered" },
 };
 
 function ActBody({
   stage,
-  complaint,
+  detail,
   next,
   onClose,
-  onConfirm,
+  onSettle,
 }: {
   stage: Stage;
-  complaint: RegisterCase;
+  detail: RegistrationDetail;
   next: RegisterCase | null;
   onClose: () => void;
-  onConfirm: () => void;
+  onSettle: () => void;
 }) {
   const t = useTranslations();
   const { act, settled } = stage;
   const sending = act === "send-back";
   const [reason, setReason] = React.useState("");
   const [touched, setTouched] = React.useState(false);
+  const [pending, setPending] = React.useState(false);
+  const [actionError, setActionError] = React.useState<string | null>(null);
   const empty = reason.trim() === "";
+  /* Courtroom picker — only shown when registering and the establishment has >1 courtroom.
+     Pre-select the courtroom that was set at Forward, if it is in the list. */
+  const showCourtroomPicker = !sending && detail.courtrooms.length > 1;
+  const prefillIndex = React.useMemo(() => {
+    if (!detail.courtroom) return "";
+    const idx = detail.courtrooms.findIndex((cr) => cr.id === detail.courtroom!.id);
+    return idx >= 0 ? String(idx) : "";
+  }, [detail.courtroom, detail.courtrooms]);
+  const [courtroomIndex, setCourtroomIndex] = React.useState(prefillIndex);
+  const chosenCourtroom: RegistrationCourtroom | null =
+    detail.courtrooms.length === 1
+      ? (detail.courtrooms[0] ?? null)
+      : courtroomIndex !== ""
+        ? (detail.courtrooms[Number(courtroomIndex)] ?? null)
+        : null;
   const titleRef = React.useRef<HTMLHeadingElement>(null);
   const reasonRef = React.useRef<HTMLTextAreaElement>(null);
   const settledBefore = React.useRef(settled);
@@ -1124,13 +1076,30 @@ function ActBody({
 
   const badge = ACT_BADGE[settled ? (sending ? "sent-back" : "registered") : "waiting"];
 
-  function confirm() {
+  async function confirm() {
     if (sending && empty) {
       setTouched(true);
       reasonRef.current?.focus();
       return;
     }
-    onConfirm();
+    setPending(true);
+    setActionError(null);
+    try {
+      const repo = getRegistrationRepository();
+      await repo.startRegistration(detail.caseId);
+      if (sending) {
+        await repo.sendBack(detail.caseId, reason);
+      } else {
+        await repo.register(detail.caseId, {
+          courtroomId: chosenCourtroom?.id ?? null,
+          registrationType: detail.registrationType ?? "",
+        });
+      }
+      onSettle();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : t("registerCaseScreen_actionFailed"));
+      setPending(false);
+    }
   }
 
   return (
@@ -1204,12 +1173,12 @@ function ActBody({
         <DialogDescription className="text-body-compact text-muted-foreground">
           {/* No copy control inside the dialog's accessible description. */}
           <Identifier
-            value={complaint.filingNumber}
+            value={detail.filingNumber}
             label={t("registerCaseScreen_filingNumber")}
             copyable={false}
           />
           {" · "}
-          {causeTitle(complaint)}
+          {causeTitle({ parties: splitParties(detail.parties) })}
         </DialogDescription>
       </DialogHeader>
 
@@ -1243,12 +1212,30 @@ function ActBody({
             </Field>
           )
         ) : (
-          <p className="text-body-compact text-pretty">
-            {settled
-              ? t("registerCaseScreen_theComplaintIsOnTheRegister")
-              : t("registerCaseScreen_registeringPutsTheComplaintOnThe")}
-          </p>
+          <>
+            <p className="text-body-compact text-pretty">
+              {settled
+                ? t("registerCaseScreen_theComplaintIsOnTheRegister")
+                : t("registerCaseScreen_registeringPutsTheComplaintOnThe")}
+            </p>
+            {showCourtroomPicker && !settled ? (
+              <CourtroomPicker
+                courtrooms={detail.courtrooms}
+                value={courtroomIndex}
+                onChange={setCourtroomIndex}
+              />
+            ) : null}
+          </>
         )}
+        {actionError ? (
+          <p
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-lg bg-surface-sunken p-3 text-body-compact"
+          >
+            <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning-ink" />
+            {actionError}
+          </p>
+        ) : null}
       </div>
 
       <DialogFooter className="mx-0 mb-0 shrink-0 border-hairline bg-card">
@@ -1269,10 +1256,15 @@ function ActBody({
           </>
         ) : (
           <>
-            <Button type="button" variant="ghost" onClick={guard.close}>
+            <Button type="button" variant="ghost" onClick={guard.close} disabled={pending}>
               {t("common_cancel")}
             </Button>
-            <Button type="button" onClick={confirm}>
+            <Button
+              type="button"
+              onClick={confirm}
+              disabled={pending || (showCourtroomPicker && !chosenCourtroom)}
+            >
+              {pending ? <Spinner className="mr-1 size-4" /> : null}
               {sending
                 ? t("registerCaseScreen_sendBack")
                 : t("registerCaseScreen_confirmRegistration")}
@@ -1282,6 +1274,41 @@ function ActBody({
       </DialogFooter>
       <DiscardQuestion guard={guard} />
     </ChromeDialogContent>
+  );
+}
+
+function CourtroomPicker({
+  courtrooms,
+  value,
+  onChange,
+}: {
+  courtrooms: RegistrationCourtroom[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <section aria-labelledby="reg-courtroom" className="mt-4 flex flex-col gap-2">
+      <h3 id="reg-courtroom" className="text-body-compact font-medium">
+        Courtroom
+      </h3>
+      <Card variant="raised" size="sm" className="gap-0 py-0">
+        <RadioGroup
+          value={value}
+          onValueChange={onChange}
+          aria-labelledby="reg-courtroom"
+          className="gap-0 divide-y divide-hairline"
+        >
+          {courtrooms.map((cr, index) => (
+            <Field key={cr.id} orientation="horizontal" className="px-4 py-3">
+              <RadioGroupItem id={`reg-courtroom-${index}`} value={String(index)} />
+              <FieldLabel htmlFor={`reg-courtroom-${index}`} className="font-normal">
+                {cr.name}
+              </FieldLabel>
+            </Field>
+          ))}
+        </RadioGroup>
+      </Card>
+    </section>
   );
 }
 
@@ -1310,6 +1337,180 @@ function ComplaintMissing() {
           </Button>
         </EmptyContent>
       </Empty>
+    </div>
+  );
+}
+
+/* ─────────────────────────────── load states ────────────────────────────── */
+
+function CaseStatusMessage({
+  status,
+  onRetry,
+}: {
+  status: "loading" | "error" | "not-connected";
+  onRetry?: () => void;
+}) {
+  const t = useTranslations();
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col p-6 md:p-8">
+      {status === "loading" ? (
+        <div className="flex flex-1 items-center justify-center">
+          <Spinner className="size-6 text-muted-foreground" />
+        </div>
+      ) : (
+        <Empty className="border-0 p-0">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              {status === "not-connected" ? (
+                <PlugZapIcon aria-hidden />
+              ) : (
+                <TriangleAlertIcon aria-hidden />
+              )}
+            </EmptyMedia>
+            <EmptyTitle className="font-semibold text-title-s">
+              {status === "not-connected"
+                ? t("registerCaseScreen_notConnectedYet")
+                : t("registerCaseScreen_somethingWentWrong")}
+            </EmptyTitle>
+            <EmptyDescription className="text-body">
+              {status === "not-connected"
+                ? t("registerCaseScreen_theRegistrationDetailIsNot")
+                : t("registerCaseScreen_couldNotLoadThisComplaint")}
+            </EmptyDescription>
+          </EmptyHeader>
+          {status === "error" && onRetry ? (
+            <EmptyContent>
+              <Button type="button" onClick={onRetry}>
+                {t("registerCaseScreen_tryAgain")}
+              </Button>
+            </EmptyContent>
+          ) : null}
+        </Empty>
+      )}
+    </div>
+  );
+}
+
+/** The Case file tab — loads the case file from the repository and renders it. */
+function CaseFileTab({ caseId }: { caseId: string }) {
+  const { caseFile, status, reload } = useRegistrationCaseFile(caseId);
+  const t = useTranslations();
+
+  if (status === "loading") {
+    return (
+      <div className="flex min-w-0 items-center justify-center py-16">
+        <Spinner className="size-6 text-muted-foreground" />
+      </div>
+    );
+  }
+  if (status === "not-connected") return <TabNotConnected />;
+  if (status === "error") {
+    return (
+      <div className="flex min-w-0 flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+        <TriangleAlertIcon aria-hidden className="size-8" />
+        <p className="text-body-compact">{t("registerCaseScreen_couldNotLoadTheCaseFile")}</p>
+        <Button type="button" variant="outline" size="sm" onClick={reload}>
+          {t("registerCaseScreen_tryAgain")}
+        </Button>
+      </div>
+    );
+  }
+  if (!caseFile) return <TabNotConnected />;
+  return <RegistrationFileView caseFile={caseFile} />;
+}
+
+/** Read-only rendering of a case file for the registration screen. */
+function RegistrationFileView({ caseFile }: { caseFile: RegistrationCaseFile }) {
+  const t = useTranslations();
+  return (
+    <div className="flex min-w-0 flex-col gap-8">
+      {caseFile.sections.map((section) => (
+        <RegistrationFileSection key={section.id} section={section} />
+      ))}
+      {caseFile.bundle.length > 0 ? (
+        <div className="flex min-w-0 flex-col gap-4">
+          <h2 className={EYEBROW}>{t("registerCaseFile_documents")}</h2>
+          <RegistrationFileDocList docs={caseFile.bundle} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function RegistrationFileSection({ section }: { section: RegistrationFileSection }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      {section.title ? <h2 className={EYEBROW}>{section.title}</h2> : null}
+      {section.groups.map((group) => (
+        <RegistrationFileGroupCard key={group.id} group={group} />
+      ))}
+    </div>
+  );
+}
+
+function RegistrationFileGroupCard({ group }: { group: RegistrationFileGroup }) {
+  const t = useTranslations();
+  return (
+    <Card variant="raised" className="@container gap-0 overflow-hidden py-0">
+      <div className="bg-surface-sunken px-6 py-4 md:px-8">
+        <h3 className="min-w-0 text-body font-semibold">{group.title}</h3>
+      </div>
+      <DescriptionList className="[&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 [&>*:not(:last-child)]:border-b [&>*:not(:last-child)]:border-hairline px-6 py-4 md:px-8">
+        {group.fields.map((field) => (
+          <DescriptionRow
+            key={field.id}
+            className="border-0 flex flex-col gap-1 @md:grid @md:grid-cols-[12rem_minmax(0,1fr)] @md:gap-6"
+          >
+            <DescriptionTerm className="text-body-compact text-muted-foreground">
+              {field.label}
+            </DescriptionTerm>
+            <DescriptionDetails className="min-w-0 text-body-compact">
+              {field.value ? (
+                <span className="block min-w-0 break-words font-medium whitespace-pre-line">
+                  {field.value}
+                </span>
+              ) : (
+                <span className="text-muted-foreground">{t("registerCaseFile_notProvided")}</span>
+              )}
+            </DescriptionDetails>
+          </DescriptionRow>
+        ))}
+      </DescriptionList>
+    </Card>
+  );
+}
+
+function RegistrationFileDocList({ docs }: { docs: RegistrationFileDoc[] }) {
+  const t = useTranslations();
+  return (
+    <Card variant="raised" className="gap-0 overflow-hidden py-0">
+      <div className="flex items-baseline justify-between gap-3 border-b border-hairline px-6 py-4 md:px-8">
+        <span className="text-body font-semibold">{t("registerCaseFile_documents")}</span>
+        <span className="text-body-compact tabular-nums text-muted-foreground">
+          {t("registerCaseFile_lengthFiled", { length: String(docs.length) })}
+        </span>
+      </div>
+      <ul className="[&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 [&>*:not(:last-child)]:border-b [&>*:not(:last-child)]:border-hairline px-6 py-4 md:px-8">
+        {docs.map((doc) => (
+          <li key={doc.id} className="flex items-baseline gap-4 text-body-compact">
+            <span className="shrink-0 font-medium tabular-nums text-muted-foreground">
+              {doc.no}
+            </span>
+            <span>{doc.name}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** Shown in a tab when the data it needs is not connected to the backend. */
+function TabNotConnected() {
+  const t = useTranslations();
+  return (
+    <div className="flex min-w-0 flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+      <PlugZapIcon aria-hidden className="size-8" />
+      <p className="text-body-compact">{t("registerCaseScreen_notConnectedYet")}</p>
     </div>
   );
 }

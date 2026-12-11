@@ -21,6 +21,7 @@ import { formatBytes } from "@/lib/filing/files";
 import { defectState } from "@/lib/tasks/defects";
 import { cn } from "@/lib/utils";
 import type { IntakeSlot } from "@/lib/filing/types";
+import { useFiling } from "@/lib/filing/store";
 import { Button } from "@/components/ui/button";
 import { DocumentSlot } from "@/components/ui/document-slot";
 import { useCorrection } from "@/components/filing/posture";
@@ -76,6 +77,7 @@ export function IntakeSlotRow({
    * the honest lock: the subtree stops taking pointer and keyboard both, rather than
    * looking live and refusing.
    */
+  const { draft } = useFiling();
   const correction = useCorrection();
   const defect = correction ? correction.defectForSlot(correction.step, slot.key) : null;
   const locked = !!correction && !defect;
@@ -137,7 +139,12 @@ export function IntakeSlotRow({
           meta={slot.file ? formatBytes(slot.file.size) : undefined}
           thumbnail={
             slot.file ? (
-              <SlotThumbnail file={slot.file} label={slot.label} onPreview={onPreview} />
+              <SlotThumbnail
+                file={slot.file}
+                label={slot.label}
+                caseId={draft.caseId}
+                onPreview={onPreview}
+              />
             ) : undefined
           }
           onChooseFile={onChoose}

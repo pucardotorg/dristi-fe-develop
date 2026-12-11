@@ -725,10 +725,11 @@ function SignFlowBody({
   const title = outcome && settledStage ? outcome.title : baseTitle;
   const settledOrUploaded =
     flow.stage === "done" || flow.stage === "uploaded" || flow.stage === "sworn";
-  /* How many have signed, on the roster's label row now that the header steps aside. */
+  /* How many have signed, on the roster's label row now that the header steps aside.
+     Green with a tick only once everyone is in: before that it is a count, not an outcome. */
   const signedCount = (
-    <Badge variant="success">
-      <CheckIcon aria-hidden />
+    <Badge variant={pending === 0 ? "success" : "secondary"}>
+      {pending === 0 ? <CheckIcon aria-hidden /> : null}
       {t("signFlowDialog_valueOfLengthSigned", {
         value: String(everyone.length - pending),
         length: String(everyone.length),

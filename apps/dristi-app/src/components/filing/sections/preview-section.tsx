@@ -23,6 +23,7 @@ import { readyForSigning } from "@/lib/filing/case-esign";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { getStep, neighbours, WALK_ORDER, type StepId } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
+import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import type { FilingDraft, StoredFileRef } from "@/lib/filing/types";
 import { FilePreviewDialog } from "@/components/filing/upload/file-preview-dialog";
 import { SlotThumbnail, ThumbnailWell } from "@/components/filing/upload/thumbnail";
@@ -474,6 +475,7 @@ function affidavitParagraphs(draft: FilingDraft): string[] {
 export function PreviewSection() {
   const t = useTranslations();
   const courtText = useCourtText();
+  const { nativelyDigital } = useFilingSettings();
   const { draft, hrefFor, steps } = useFiling();
   const { prev, next } = neighbours("preview");
   const router = useRouter();
@@ -1059,7 +1061,7 @@ export function PreviewSection() {
             {signAhead && draft.caseId ? (
               <ComplaintPdf caseId={draft.caseId} />
             ) : (
-              <CourtDocument draft={draft} />
+              <CourtDocument draft={draft} nativelyDigital={nativelyDigital} />
             )}
           </TabsContent>
         </Tabs>

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { JoinCaseDialog, type JoinMode, type JoinResult } from "@/components/join/join-case-dialog";
+import { useFlag } from "@/components/flags/flags-provider";
 import { useLocale } from "@/components/shell/locale";
 import { useProfile } from "@/components/shell/profile";
 import { pick, type Locale } from "@/lib/onboarding/content";
@@ -64,6 +65,10 @@ export function HomeScreen({
   const t = useTranslations();
   const { locale } = useLocale();
   const { displayName } = useProfile();
+  // Hidden from the release build (`lib/flags/flags.ts`): only the welcome and the File a
+  // case card are left.
+  const showCases = useFlag("FF_HOME_CASES");
+  const showJoin = useFlag("FF_JOIN_CASE");
   const [dialogOpen, setDialogOpen] = React.useState(openManualJoin || Boolean(joinHandoff));
   const [dialogMode, setDialogMode] = React.useState<JoinMode>(joinHandoff ? "handoff" : "manual");
   const [autoOpened, setAutoOpened] = React.useState(openManualJoin || Boolean(joinHandoff));
@@ -113,92 +118,101 @@ export function HomeScreen({
           {fill(home.welcome, locale, { name: displayName })}
         </h1>
 
-        <section className="flex flex-col gap-5" aria-label={pick(home.casesHeading, locale)}>
-          <h2 className="text-title-s font-semibold">{pick(home.casesHeading, locale)}</h2>
-          {visibleCases.length || linkedComplaints.length ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {/* Complaints this person was asked to sign come first: one may need them. */}
-              {linkedComplaints.map((item) => (
-                <LinkedComplaintCard
-                  key={`${item.link.draftId}:${item.link.signatoryId}`}
-                  item={item}
-                />
-              ))}
-              {visibleCases.map((entry) => (
-                <Card key={entry.joinCase.cnr} size="sm" className="h-full max-w-sm">
-                  <CardContent className="flex h-full flex-col gap-5">
-                    <div className="flex flex-col items-start gap-3">
-                      <Badge variant={entry.status === "joined" ? "success" : "warning"}>
+        {showCases ? (
+          <section className="flex flex-col gap-5" aria-label={pick(home.casesHeading, locale)}>
+            <h2 className="text-title-s font-semibold">{pick(home.casesHeading, locale)}</h2>
+            {visibleCases.length || linkedComplaints.length ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {/* Complaints this person was asked to sign come first: one may need them. */}
+                {linkedComplaints.map((item) => (
+                  <LinkedComplaintCard
+                    key={`${item.link.draftId}:${item.link.signatoryId}`}
+                    item={item}
+                  />
+                ))}
+                {visibleCases.map((entry) => (
+                  <Card key={entry.joinCase.cnr} size="sm" className="h-full max-w-sm">
+                    <CardContent className="flex h-full flex-col gap-5">
+                      <div className="flex flex-col items-start gap-3">
+                        <Badge variant={entry.status === "joined" ? "success" : "warning"}>
+                          {pick(
+                            entry.status === "summons" ? home.statusSummons : home.statusJoined,
+                            locale,
+                          )}
+                        </Badge>
+                        <p className="text-body font-semibold text-pretty">
+                          {entry.joinCase.title}
+                        </p>
+                      </div>
+                      <div className="flex flex-col gap-2 text-caption text-muted-foreground">
+                        <p>
+                          <span className="font-medium text-foreground">
+                            {pick(home.caseNumberLabel, locale)}
+                          </span>
+                          <br />
+                          <Identifier
+                            value={entry.joinCase.caseNumber}
+                            label={t("homeScreen_caseNumber")}
+                          />
+                        </p>
+                        <p>
+                          <span className="font-medium text-foreground">
+                            {pick(home.hearingLabel, locale)}
+                          </span>
+                          <br />
+                          {entry.joinCase.hearingDate}
+                        </p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        className="mt-auto w-full"
+                        onClick={() =>
+                          entry.status === "summons" ? openJoin("summons") : setNotice("case")
+                        }
+                      >
                         {pick(
-                          entry.status === "summons" ? home.statusSummons : home.statusJoined,
+                          entry.status === "summons" ? home.reviewSummons : home.viewCase,
                           locale,
                         )}
-                      </Badge>
-                      <p className="text-body font-semibold text-pretty">{entry.joinCase.title}</p>
-                    </div>
-                    <div className="flex flex-col gap-2 text-caption text-muted-foreground">
-                      <p>
-                        <span className="font-medium text-foreground">
-                          {pick(home.caseNumberLabel, locale)}
-                        </span>
-                        <br />
-                        <Identifier
-                          value={entry.joinCase.caseNumber}
-                          label={t("homeScreen_caseNumber")}
-                        />
-                      </p>
-                      <p>
-                        <span className="font-medium text-foreground">
-                          {pick(home.hearingLabel, locale)}
-                        </span>
-                        <br />
-                        {entry.joinCase.hearingDate}
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      className="mt-auto w-full"
-                      onClick={() =>
-                        entry.status === "summons" ? openJoin("summons") : setNotice("case")
-                      }
-                    >
-                      {pick(
-                        entry.status === "summons" ? home.reviewSummons : home.viewCase,
-                        locale,
-                      )}
-                      <ArrowRightIcon data-icon="inline-end" aria-hidden />
-                    </Button>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          ) : (
-            <p className="text-body-compact text-muted-foreground">
-              {t("homeScreen_casesYouJoinOrFileWill")}
-            </p>
-          )}
-        </section>
+                        <ArrowRightIcon data-icon="inline-end" aria-hidden />
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <p className="text-body-compact text-muted-foreground">
+                {t("homeScreen_casesYouJoinOrFileWill")}
+              </p>
+            )}
+          </section>
+        ) : null}
 
         <div className="flex flex-col gap-8">
-          <Separator />
+          {/* It rules the cards off from Your cases; with that hidden there is nothing to rule off. */}
+          {showCases ? <Separator /> : null}
           <div className="grid grid-cols-1 gap-4 pb-4 md:grid-cols-2">
-            <Card size="sm">
-              <CardContent className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-muted text-brand-muted-foreground">
-                  <ScaleIcon className="size-5" aria-hidden />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <p className="text-body-compact font-semibold">{pick(home.joinTitle, locale)}</p>
-                  <p className="text-caption text-muted-foreground">
-                    {pick(home.joinBody, locale)}
-                  </p>
-                </div>
-                <Button className="shrink-0" onClick={() => openJoin("manual")}>
-                  {pick(home.joinAction, locale)}
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden />
-                </Button>
-              </CardContent>
-            </Card>
+            {showJoin ? (
+              <Card size="sm">
+                <CardContent className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-muted text-brand-muted-foreground">
+                    <ScaleIcon className="size-5" aria-hidden />
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <p className="text-body-compact font-semibold">
+                      {pick(home.joinTitle, locale)}
+                    </p>
+                    <p className="text-caption text-muted-foreground">
+                      {pick(home.joinBody, locale)}
+                    </p>
+                  </div>
+                  <Button className="shrink-0" onClick={() => openJoin("manual")}>
+                    {pick(home.joinAction, locale)}
+                    <ArrowRightIcon data-icon="inline-end" aria-hidden />
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
             <Card size="sm">
               <CardContent className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
@@ -243,53 +257,59 @@ export function HomeScreen({
         ) : null}
       </main>
 
-      {/* JOIN-64: the number's owner confirms the link. Yes links the case; No leaves it
+      {/* Both dialogs are part of joining a case: off with `FF_JOIN_CASE`, so a summons or
+          link in the address opens nothing. */}
+      {showJoin ? (
+        <>
+          {/* JOIN-64: the number's owner confirms the link. Yes links the case; No leaves it
           unlinked and nothing else happens here (that party's side is notified). */}
-      <AlertDialog open={linkOpen} onOpenChange={setLinkOpen}>
-        <ChromeAlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{pick(home.linkTitle, locale)}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {fill(home.linkBody, locale, {
-                caseNumber: DEMO_JOIN_CASE.caseNumber,
-                name: linkParty?.name ?? "",
-              })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setLinkDeclined(true)}>
-              {pick(home.linkNo, locale)}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() =>
-                setCases((current) => [
-                  ...current.filter((entry) => entry.joinCase.cnr !== DEMO_JOIN_CASE.cnr),
-                  { joinCase: DEMO_JOIN_CASE, status: "joined" },
-                ])
-              }
-            >
-              {pick(home.linkYes, locale)}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </ChromeAlertDialogContent>
-      </AlertDialog>
+          <AlertDialog open={linkOpen} onOpenChange={setLinkOpen}>
+            <ChromeAlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{pick(home.linkTitle, locale)}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {fill(home.linkBody, locale, {
+                    caseNumber: DEMO_JOIN_CASE.caseNumber,
+                    name: linkParty?.name ?? "",
+                  })}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setLinkDeclined(true)}>
+                  {pick(home.linkNo, locale)}
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() =>
+                    setCases((current) => [
+                      ...current.filter((entry) => entry.joinCase.cnr !== DEMO_JOIN_CASE.cnr),
+                      { joinCase: DEMO_JOIN_CASE, status: "joined" },
+                    ])
+                  }
+                >
+                  {pick(home.linkYes, locale)}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </ChromeAlertDialogContent>
+          </AlertDialog>
 
-      <JoinCaseDialog
-        key={dialogMode}
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        mode={dialogMode}
-        summonsCase={
-          dialogMode === "summons"
-            ? summonsCase
-            : dialogMode === "handoff"
-              ? DEMO_JOIN_CASE
-              : undefined
-        }
-        initialKind={dialogMode === "handoff" ? joinHandoff : undefined}
-        locale={locale}
-        onJoined={handleJoined}
-      />
+          <JoinCaseDialog
+            key={dialogMode}
+            open={dialogOpen}
+            onOpenChange={setDialogOpen}
+            mode={dialogMode}
+            summonsCase={
+              dialogMode === "summons"
+                ? summonsCase
+                : dialogMode === "handoff"
+                  ? DEMO_JOIN_CASE
+                  : undefined
+            }
+            initialKind={dialogMode === "handoff" ? joinHandoff : undefined}
+            locale={locale}
+            onJoined={handleJoined}
+          />
+        </>
+      ) : null}
     </>
   );
 }

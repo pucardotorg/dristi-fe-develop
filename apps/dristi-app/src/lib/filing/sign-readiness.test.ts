@@ -4,30 +4,52 @@ import { describe, it } from "node:test";
 import { createBlankDraft } from "./blank";
 import { filerUnrelated, incompleteSections, nextToFix } from "./selectors";
 import { documentsLocked, signStepLocked } from "./sign-readiness";
+import { whatsLeft } from "./whats-left";
 
 describe("signStepLocked", () => {
   it("locks Sign while the filing is not complete", () => {
-    assert.equal(signStepLocked(createBlankDraft("d1")), true);
+    assert.equal(signStepLocked(createBlankDraft("d1"), null), true);
   });
 
   it("never hides signatures already in progress", () => {
     const requested = createBlankDraft("d2");
     requested.sign.requestedAt = "2026-11-30T10:00:00.000Z";
-    assert.equal(signStepLocked(requested), false);
+    assert.equal(signStepLocked(requested, null), false);
 
     const signed = createBlankDraft("d3");
     signed.sign.signed = { you: { at: "2026-11-30T10:00:00.000Z", with: "aadhaar" } };
-    assert.equal(signStepLocked(signed), false);
+    assert.equal(signStepLocked(signed, null), false);
+  });
+
+  it("leaves a backend case to the backend's check, however incomplete it looks here", () => {
+    const draft = createBlankDraft("d-case");
+    draft.caseId = "case-1";
+    assert.equal(signStepLocked(draft, null), false);
+  });
+
+  it("locks Sign on the same list Preview shows, FIL-06 included", () => {
+    const advocate = {
+      role: "ADVOCATE" as const,
+      name: "A",
+      mobile: "9876543210",
+      email: "",
+      barNumber: "KL/1/2020",
+    };
+    const draft = createBlankDraft("d-fil06-lock");
+    draft.advocates[0].barNumber = "KL/9/2019";
+    const left = whatsLeft(draft, advocate);
+    assert.ok(left.some((s) => s.items.some((x) => x.kind === "filer")));
+    assert.equal(signStepLocked(draft, advocate), left.length > 0);
   });
 
   it("keeps Sign open for a filed complaint and a scrutiny correction", () => {
     const filed = createBlankDraft("d4");
     filed.status = "filed";
-    assert.equal(signStepLocked(filed), false);
+    assert.equal(signStepLocked(filed, null), false);
 
     const returned = createBlankDraft("d5");
     returned.scrutinyReturn = { resubmittedAt: null };
-    assert.equal(signStepLocked(returned), false);
+    assert.equal(signStepLocked(returned, null), false);
   });
 });
 

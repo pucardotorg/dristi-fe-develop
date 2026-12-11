@@ -440,12 +440,11 @@ export function SignSection() {
   } = useSigningPackage(caseEsign ? draft.caseId : undefined);
   /*
    * Locked in the steps menu until the filing is complete; reached anyway (a bookmark, a
-   * reload), it goes back to Preview, which lists what is left. A case already locked on
-   * the backend stays: its way to sign was chosen once it was complete.
+   * reload), a draft not on the backend goes back to Preview, which lists what is left. A
+   * backend case is never sent back on this device's check: the backend decides, when Sign
+   * is asked for and again when a way to sign is chosen (`lockForSigning`).
    */
-  const lockedHere =
-    signStepLocked(draft) &&
-    (!caseEsign || (packageState.status === "ready" && packageState.pkg === null));
+  const lockedHere = signStepLocked(draft, profile);
   React.useEffect(() => {
     if (lockedHere) router.replace(hrefFor("preview"));
   }, [lockedHere, router, hrefFor]);

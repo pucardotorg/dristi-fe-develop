@@ -12,6 +12,7 @@ import {
   PROFILE_ROLE_KEY,
 } from "@/components/shell/profile";
 import { SignInBlock } from "@/components/sign-in-block";
+import { RETURN_PATH_PARAM, safeReturnPath } from "@/lib/auth";
 import type { CaseSummary } from "@/lib/onboarding/content";
 
 /**
@@ -86,6 +87,13 @@ function JoinFlow() {
       setSignedInMobile(advocate ? null : (options?.mobile ?? null));
 
       if (!token) {
+        // Signing in again after the session ended mid-use: back to the page it ended on
+        // (`SessionEndedDialog`). Replaced, so Back does not return to the sign-in.
+        const returnTo = safeReturnPath(searchParams.get(RETURN_PATH_PARAM));
+        if (returnTo) {
+          router.replace(returnTo);
+          return;
+        }
         // Land on the role home, not the task list. Pending Tasks stays a nav
         // destination; a fresh sign-in belongs on a home.
         router.push(advocate ? "/advocate" : "/home");

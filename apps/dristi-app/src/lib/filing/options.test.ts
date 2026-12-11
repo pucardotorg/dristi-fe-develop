@@ -17,3 +17,31 @@ describe("NON_DELIVERY_REASON_CODES", () => {
     assert.equal(NON_DELIVERY_REASON_CODES.lost, "LOST_IN_TRANSIT");
   });
 });
+
+describe("NON_DELIVERY_REASONS", () => {
+  it("leads with LDN-8's values, in its order and wording, and ends with Others", () => {
+    const labels = NON_DELIVERY_REASONS.map((o) => o.label);
+    assert.deepEqual(labels.slice(0, 4), [
+      "Unclaimed and returned to sender",
+      "Addressee left station without intimation and returned to sender",
+      "Address not found",
+      "Door locked",
+    ]);
+    assert.equal(labels.at(-1), "Others");
+  });
+
+  it("keeps the values a saved draft may hold", () => {
+    const values = NON_DELIVERY_REASONS.map((o) => o.value);
+    for (const v of [
+      "not-available",
+      "refused",
+      "incomplete",
+      "left",
+      "unclaimed",
+      "lost",
+      "other",
+    ]) {
+      assert.ok(values.includes(v), v);
+    }
+  });
+});

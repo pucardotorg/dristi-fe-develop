@@ -275,19 +275,30 @@ export const MODE_OF_SERVICE: Option[] = [
   { value: "fax", label: "Fax" },
 ];
 
+/**
+ * Reason for non-delivery (`LDN-8`, e-filing and PSS alike): the PRD's values in its
+ * order, worded as it words them, then three real postal outcomes the PRD doesn't list
+ * yet (raised by Mohit, kept by design on 11 Dec; the PRD is to add them). Values stay as
+ * they were, so a saved draft keeps its answer.
+ */
 export const NON_DELIVERY_REASONS: Option[] = [
+  { value: "unclaimed", label: "Unclaimed and returned to sender" },
+  {
+    value: "left",
+    label: "Addressee left station without intimation and returned to sender",
+  },
+  { value: "incomplete", label: "Address not found" },
+  { value: "door-locked", label: "Door locked" },
   { value: "not-available", label: "Addressee not available" },
   { value: "refused", label: "Refused to accept" },
-  { value: "incomplete", label: "Address incomplete / incorrect" },
-  { value: "left", label: "Left without instructions" },
-  { value: "unclaimed", label: "Unclaimed" },
   { value: "lost", label: "Item lost in transit" },
-  { value: "other", label: "Other" },
+  { value: "other", label: "Others" },
 ];
 
 /**
  * The backend's code for each reason in `NON_DELIVERY_REASONS` (`non_delivery_reason`).
- * A new option needs a code here too.
+ * A new option needs a code here too. `DOOR_LOCKED` is proposed: the backend's enum does
+ * not have it yet, so it refuses it until engineering adds it.
  */
 export const NON_DELIVERY_REASON_CODES: Record<string, string> = {
   "not-available": "ADDRESSEE_NOT_AVAILABLE",
@@ -295,6 +306,7 @@ export const NON_DELIVERY_REASON_CODES: Record<string, string> = {
   incomplete: "ADDRESS_INCOMPLETE_OR_INCORRECT",
   left: "LEFT_WITHOUT_INSTRUCTIONS",
   unclaimed: "UNCLAIMED",
+  "door-locked": "DOOR_LOCKED",
   lost: "LOST_IN_TRANSIT",
   other: "OTHER",
 };

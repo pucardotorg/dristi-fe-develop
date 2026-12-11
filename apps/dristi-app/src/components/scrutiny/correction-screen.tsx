@@ -1086,16 +1086,20 @@ export function CorrectionScreen({
           </p>
         ) : null}
         {/* The record shows only what was flagged; this brings the rest back for context.
-          A switch rather than a button: it is a reading mode, not an action. */}
-        <div className="flex items-center gap-2">
-          <Switch id="show-full-filing" checked={showAll} onCheckedChange={setShowAll} />
-          <Label
-            htmlFor="show-full-filing"
-            className="text-caption font-medium text-muted-foreground"
-          >
-            {tr("correctionScreen_showFullFiling")}
-          </Label>
-        </div>
+          A switch rather than a button: it is a reading mode, not an action.
+          In openAll mode (registration send-back) the full filing is already shown — the
+          toggle has nothing to switch between, so it hides. */}
+        {openAll ? null : (
+          <div className="flex items-center gap-2">
+            <Switch id="show-full-filing" checked={showAll} onCheckedChange={setShowAll} />
+            <Label
+              htmlFor="show-full-filing"
+              className="text-caption font-medium text-muted-foreground"
+            >
+              {tr("correctionScreen_showFullFiling")}
+            </Label>
+          </div>
+        )}
         {railColumn ? null : (
           <Button
             type="button"
@@ -1180,8 +1184,8 @@ export function CorrectionScreen({
              */}
             <ResizablePanelGroup
               orientation="horizontal"
-              defaultLayout={savedLayout}
-              onLayoutChanged={rememberLayout}
+              defaultLayout={openAll ? undefined : savedLayout}
+              onLayoutChanged={openAll ? undefined : rememberLayout}
               className="min-h-0 min-w-0 flex-1"
             >
               {/* Centre — the section, as the record.
@@ -1200,7 +1204,7 @@ export function CorrectionScreen({
                 the page itself scrolled — the "random scrolls" bug's root. */}
               <ResizablePanel
                 id="record"
-                defaultSize="53"
+                defaultSize={openAll ? "100" : "53"}
                 minSize="30"
                 className="flex h-full min-w-0 flex-col overflow-hidden"
               >
@@ -1268,13 +1272,16 @@ export function CorrectionScreen({
                     <div className="[&_div.grid:empty]:hidden [&_div.w-full:empty]:hidden">
                       <SectionBody step={step} />
                     </div>
+                    {openAll ? <div className="mt-6 max-w-md">{submitBlock}</div> : null}
                   </div>
                 </main>
               </ResizablePanel>
 
               {/* Right — the workbench. A column where it fits; a drawer and a sticky bar
-                below. */}
-              {queueColumn ? (
+                below. In openAll mode (registration send-back) there are no individual
+                flags, so the corrections panel has nothing to show; the submit button
+                moves into the form content instead. */}
+              {queueColumn && !openAll ? (
                 <>
                   <ResizableHandle
                     withHandle
@@ -1311,20 +1318,24 @@ export function CorrectionScreen({
           </div>
 
           {/* With the queue folded away it is still the critical action, so it keeps a
-            persistent bar — RESPONSIVE.md rule 7: never hide a critical action. */}
+            persistent bar — RESPONSIVE.md rule 7: never hide a critical action.
+            In openAll mode the corrections panel is gone; the bar keeps only the submit
+            button so the advocate can always reach it without scrolling. */}
           <div
             className={cn(
               "z-30 shrink-0 flex-col gap-3 border-t border-hairline bg-card p-4",
               queueColumn ? "hidden" : "sticky bottom-0 flex",
             )}
           >
-            <div className="flex items-center gap-3">
-              <QueueProgress resolved={resolved} total={total} className="min-w-0 flex-1" />
-              <Button type="button" variant="outline" onClick={() => setQueueOpen(true)}>
-                <ListChecksIcon data-icon="inline-start" aria-hidden />
-                {tr("correctionScreen_corrections")}
-              </Button>
-            </div>
+            {openAll ? null : (
+              <div className="flex items-center gap-3">
+                <QueueProgress resolved={resolved} total={total} className="min-w-0 flex-1" />
+                <Button type="button" variant="outline" onClick={() => setQueueOpen(true)}>
+                  <ListChecksIcon data-icon="inline-start" aria-hidden />
+                  {tr("correctionScreen_corrections")}
+                </Button>
+              </div>
+            )}
             <Button
               type="button"
               size="lg"
@@ -1334,7 +1345,7 @@ export function CorrectionScreen({
             >
               {submitLabel}
             </Button>
-            <p className="text-caption text-muted-foreground">{reason}</p>
+            {openAll ? null : <p className="text-caption text-muted-foreground">{reason}</p>}
           </div>
         </div>
 
@@ -1364,26 +1375,30 @@ export function CorrectionScreen({
           </SheetContent>
         </Sheet>
 
-        <Drawer open={queueOpen} onOpenChange={setQueueOpen}>
-          <DrawerContent className="max-h-[85svh]">
-            <DrawerHeader>
-              <DrawerTitle className="text-title-s font-semibold">
-                {tr("correctionScreen_corrections")}
-              </DrawerTitle>
-              {/* The progress line below is the count; §6 cut the second counter that can
-                disagree with the first, so this says what to do, not how many. */}
-              <DrawerDescription className="text-body-compact">
-                {tr("correctionScreen_openOneToSeeWhatScrutiny")}
-              </DrawerDescription>
-            </DrawerHeader>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-              <div className="flex flex-col gap-4">
-                {queueHead}
-                {queueList}
+        {/* In openAll mode (registration send-back) there are no individual flags, so
+          the corrections drawer has nothing to show. */}
+        {openAll ? null : (
+          <Drawer open={queueOpen} onOpenChange={setQueueOpen}>
+            <DrawerContent className="max-h-[85svh]">
+              <DrawerHeader>
+                <DrawerTitle className="text-title-s font-semibold">
+                  {tr("correctionScreen_corrections")}
+                </DrawerTitle>
+                {/* The progress line below is the count; §6 cut the second counter that can
+                  disagree with the first, so this says what to do, not how many. */}
+                <DrawerDescription className="text-body-compact">
+                  {tr("correctionScreen_openOneToSeeWhatScrutiny")}
+                </DrawerDescription>
+              </DrawerHeader>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+                <div className="flex flex-col gap-4">
+                  {queueHead}
+                  {queueList}
+                </div>
               </div>
-            </div>
-          </DrawerContent>
-        </Drawer>
+            </DrawerContent>
+          </Drawer>
+        )}
 
         {/* ── Sending back: confirm, sign over this screen, then send ── */}
         <ConfirmDialog

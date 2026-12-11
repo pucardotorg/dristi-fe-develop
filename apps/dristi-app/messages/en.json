@@ -3044,7 +3044,7 @@
   "demandNoticeSection_dateOnWhichTheDemandNotice": "Date on which the demand notice was returned to the delivery agency as undelivered.",
   "demandNoticeSection_cannotBeAfterToday": "Cannot be after today.",
   "demandNoticeSection_cannotBeBeforeTheDebitWas": "Cannot be before the debit was dishonoured on {date}.",
-  "demandNoticeSection_cannotBeBeforeEveryDebitWas": "Cannot be before every failed debit was dishonoured. The first was dishonoured on {date}.",
+  "demandNoticeSection_atLeastOneFailedDebitMust": "At least one failed debit must be dishonoured on or before this date. The first was dishonoured on {date}.",
   "demandNoticeSection_paymentAgainstTheTransfer": "Payment against the transfer",
   "demandNoticeSection_whetherTheAccusedHasPaidTransfer": "Whether the accused has paid any part of the amount of the transfer.",
   "demandNoticeSection_hasTheAccusedMadeFullOr": "Has the accused made full or part payment of the amount of the electronic funds transfer?",

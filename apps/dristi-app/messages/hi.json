@@ -3044,7 +3044,7 @@
   "demandNoticeSection_dateOnWhichTheDemandNotice": "वह तारीख जिस दिन मांग सूचना बिना डिलीवर हुए डिलीवरी एजेंसी को लौटा दी गई।",
   "demandNoticeSection_cannotBeAfterToday": "आज के बाद की तारीख नहीं हो सकती।",
   "demandNoticeSection_cannotBeBeforeTheDebitWas": "{date} को डेबिट के अनादरण से पहले की नहीं हो सकती।",
-  "demandNoticeSection_cannotBeBeforeEveryDebitWas": "हर विफल डेबिट के अनादरण से पहले की नहीं हो सकती। पहला अनादरण {date} को हुआ था।",
+  "demandNoticeSection_atLeastOneFailedDebitMust": "कम से कम एक विफल डेबिट का अनादरण इस तिथि को या उससे पहले होना चाहिए। पहला अनादरण {date} को हुआ था।",
   "demandNoticeSection_paymentAgainstTheTransfer": "अंतरण के विरुद्ध भुगतान",
   "demandNoticeSection_whetherTheAccusedHasPaidTransfer": "क्या अभियुक्त ने अंतरण की राशि का कोई भाग चुकाया है।",
   "demandNoticeSection_hasTheAccusedMadeFullOr": "क्या अभियुक्त ने इलेक्ट्रॉनिक निधि अंतरण की राशि का पूरा या आंशिक भुगतान किया है?",

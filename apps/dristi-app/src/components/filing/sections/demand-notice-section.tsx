@@ -140,7 +140,7 @@ export function DemandNoticeSection() {
     if (issue.kind === "future") return t("demandNoticeSection_cannotBeAfterToday");
     const date = toLongDate(issue.firstDishonour);
     return issue.severalDebits
-      ? t("demandNoticeSection_cannotBeBeforeEveryDebitWas", { date })
+      ? t("demandNoticeSection_atLeastOneFailedDebitMust", { date })
       : t("demandNoticeSection_cannotBeBeforeTheDebitWas", { date });
   })();
   const dispatchLate = pss ? pssDispatchLate(draft, index) : noticeDispatchLate(draft, index);

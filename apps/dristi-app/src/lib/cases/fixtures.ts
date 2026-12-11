@@ -23,6 +23,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1001",
     caseNumber: "CMP/1842/2026",
+    accessCode: "823354",
     parties: { complainant: "Sunil Varghese", accused: "Anand Traders" },
     court: "JMFC-I",
     filedOn: "2026-06-12",
@@ -46,6 +47,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1002",
     caseNumber: "KL-KLKM-000342-2026",
+    accessCode: "767409",
     parties: {
       complainant: "Meenakshi Nair",
       accused: "Coastal Agro Exports Pvt Ltd",
@@ -67,6 +69,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1003",
     caseNumber: "CMP/1903/2026",
+    accessCode: "889534",
     parties: { complainant: "Kiran Mathew", accused: "Harbour Line Shipping" },
     court: "JMFC-I, Ernakulam",
     filedOn: "2026-08-04",
@@ -81,6 +84,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1004",
     caseNumber: "KL-KLEK-001204-2026",
+    accessCode: "608491",
     parties: { complainant: "Rajeev Menon", accused: "Ferns Interiors" },
     court: "JMFC-I, Ernakulam",
     filedOn: "2026-04-02",
@@ -101,6 +105,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1005",
     caseNumber: "CMP/0221/2023",
+    accessCode: "692418",
     parties: { complainant: "Ayesha Rahman", accused: "Sreekumar P" },
     court: "JMFC-I",
     filedOn: "2023-02-14",
@@ -124,6 +129,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1006",
     caseNumber: "KL-KLTV-000876-2026",
+    accessCode: "269825",
     parties: {
       complainant: "Thomas Kurian",
       accused: "Highland Rubber Works",
@@ -145,6 +151,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1007",
     caseNumber: "CMP/1755/2026",
+    accessCode: "359188",
     parties: { complainant: "Deepa Suresh", accused: "Vasanth Kumar S" },
     court: "JMFC-II",
     filedOn: "2026-03-11",
@@ -163,6 +170,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1008",
     caseNumber: "HR-PKL-000455-2026",
+    accessCode: "578471",
     parties: {
       complainant: "Shubhreet Singh",
       accused: "Gill Steel Fabricators",
@@ -185,6 +193,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1009",
     caseNumber: "CMP/1611/2025",
+    accessCode: "122247",
     parties: { complainant: "Fathima Beevi", accused: "Nithin Jose" },
     court: "JMFC-I",
     filedOn: "2025-11-08",
@@ -203,6 +212,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1010",
     caseNumber: "KL-KLEK-000998-2025",
+    accessCode: "464548",
     parties: {
       complainant: "Standard Chit Funds Ltd",
       accused: "Prakash Chandran",
@@ -224,6 +234,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1011",
     caseNumber: "CMP/0114/2022",
+    accessCode: "440094",
     parties: { complainant: "Ibrahim Kutty", accused: "Salim Traders" },
     court: "JMFC-II",
     filedOn: "2022-08-30",
@@ -243,6 +254,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1012",
     caseNumber: "KL-KLTV-000701-2026",
+    accessCode: "141751",
     parties: { complainant: "Reshma Pillai", accused: "Capitol Stationery" },
     court: "JMFC-I, Thiruvananthapuram",
     filedOn: "2026-08-01",
@@ -255,6 +267,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1013",
     caseNumber: "CMP/1690/2026",
+    accessCode: "593595",
     parties: { complainant: "Lakshmi Priya R", accused: "Orchid Builders" },
     court: "JMFC-I",
     filedOn: "2026-02-17",
@@ -273,6 +286,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1014",
     caseNumber: "HR-PKL-000318-2025",
+    accessCode: "829262",
     parties: { complainant: "Vinod Sharma", accused: "Aggarwal Motors" },
     court: "JMFC-III, Panchkula",
     filedOn: "2025-06-05",
@@ -291,6 +305,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1015",
     caseNumber: "CMP/0087/2023",
+    accessCode: "111482",
     parties: {
       complainant: "Kerala Spice Traders Association",
       accused: "Manoj Pillai",
@@ -313,6 +328,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1016",
     caseNumber: "KL-KLKM-000455-2026",
+    accessCode: "116282",
     parties: { complainant: "Anil Kumar T", accused: "Seaside Marine Foods" },
     court: "JMFC-II",
     filedOn: "2026-07-08",
@@ -332,6 +348,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1017",
     caseNumber: "CMP/1512/2025",
+    accessCode: "464892",
     parties: { complainant: "Geetha Mohan", accused: "Ravi Sankar" },
     court: "JMFC-I, Thiruvananthapuram",
     filedOn: "2025-08-14",
@@ -350,6 +367,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1018",
     caseNumber: "KL-KLEK-001077-2026",
+    accessCode: "374603",
     parties: {
       complainant: "Backwater Logistics LLP",
       accused: "Jayaprakash Nambiar",
@@ -372,6 +390,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1019",
     caseNumber: "CMP/0298/2023",
+    accessCode: "197576",
     parties: { complainant: "Noushad M", accused: "Crescent Hardware" },
     court: "JMFC-I",
     filedOn: "2023-05-24",
@@ -390,6 +409,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1020",
     caseNumber: "HR-PKL-000512-2026",
+    accessCode: "542947",
     parties: { complainant: "Amit Khurana", accused: "Shivalik Agro Mart" },
     court: "JMFC-III, Panchkula",
     filedOn: "2026-07-28",
@@ -403,6 +423,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1021",
     caseNumber: "KL-KLTV-000644-2025",
+    accessCode: "456300",
     parties: { complainant: "Susan Jacob", accused: "Elite Tyres" },
     court: "JMFC-I, Thiruvananthapuram",
     filedOn: "2025-10-30",
@@ -422,6 +443,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1022",
     caseNumber: "CMP/1408/2025",
+    accessCode: "293496",
     parties: { complainant: "Hari Govind", accused: "Balan Nair" },
     court: "JMFC-II",
     filedOn: "2025-07-11",
@@ -440,6 +462,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1023",
     caseNumber: "KL-KLKM-000201-2026",
+    accessCode: "874673",
     parties: {
       complainant: "Devi Enterprises",
       accused: "Muhammed Ashraf",
@@ -461,6 +484,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1024",
     caseNumber: "CMP/0166/2022",
+    accessCode: "264005",
     parties: { complainant: "Sajeev Kumar", accused: "Western Ghats Timber" },
     court: "JMFC-I, Ernakulam",
     filedOn: "2022-11-04",
@@ -480,6 +504,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1025",
     caseNumber: "KL-KLEK-001188-2026",
+    accessCode: "462054",
     parties: { complainant: "Bindu Rajan", accused: "Sunrise Tours" },
     court: "JMFC-I, Ernakulam",
     filedOn: "2026-06-25",
@@ -498,6 +523,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1026",
     caseNumber: "CMP/1799/2026",
+    accessCode: "435744",
     parties: { complainant: "Mathew Philip", accused: "Rithika Textiles" },
     court: "JMFC-I, Thiruvananthapuram",
     filedOn: "2026-04-17",
@@ -516,6 +542,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1027",
     caseNumber: "HR-PKL-000276-2025",
+    accessCode: "667486",
     parties: { complainant: "Karun Malhotra", accused: "Sethi Cold Storage" },
     court: "JMFC-III, Panchkula",
     filedOn: "2025-04-09",
@@ -534,6 +561,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1028",
     caseNumber: "KL-KLKM-000512-2026",
+    accessCode: "975315",
     parties: { complainant: "Shanmugam V", accused: "Pearl Aqua Farms" },
     court: "JMFC-II",
     filedOn: "2026-07-31",
@@ -547,6 +575,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1029",
     caseNumber: "CMP/0342/2023",
+    accessCode: "785408",
     parties: { complainant: "Radhika Menon", accused: "Zenith Publishers" },
     court: "JMFC-I",
     filedOn: "2023-07-27",
@@ -565,6 +594,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1030",
     caseNumber: "KL-KLTV-000733-2026",
+    accessCode: "592998",
     parties: { complainant: "Joseph Antony", accused: "Greenfield Nurseries" },
     court: "JMFC-I, Thiruvananthapuram",
     filedOn: "2026-03-30",
@@ -583,6 +613,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1031",
     caseNumber: "CMP/1633/2025",
+    accessCode: "830355",
     parties: { complainant: "Nazeer Hussain", accused: "Kiran Auto Works" },
     court: "JMFC-II",
     filedOn: "2025-12-02",
@@ -601,6 +632,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1032",
     caseNumber: "KL-KLEK-001255-2026",
+    accessCode: "868853",
     parties: { complainant: "Latha Krishnan", accused: "Aster Pharma Retail" },
     court: "JMFC-I, Ernakulam",
     filedOn: "2026-07-24",
@@ -619,6 +651,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1033",
     caseNumber: "HR-PKL-000398-2026",
+    accessCode: "712141",
     parties: { complainant: "Mandeep Kaur", accused: "Tricity Constructions" },
     court: "JMFC-III, Panchkula",
     filedOn: "2026-02-05",
@@ -637,6 +670,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-1034",
     caseNumber: "CMP/1866/2026",
+    accessCode: "596343",
     parties: { complainant: "Vijayan Pillai", accused: "Sunlit Solar Systems" },
     court: "JMFC-I",
     filedOn: "2026-06-18",
@@ -656,6 +690,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2001",
     caseNumber: "CMP/1120/2024",
+    accessCode: "488380",
     parties: { complainant: "Prasad Kumar", accused: "Nova Print House" },
     court: "JMFC-I",
     filedOn: "2024-03-15",
@@ -671,6 +706,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2002",
     caseNumber: "KL-KLEK-000765-2024",
+    accessCode: "205338",
     parties: { complainant: "Elsa Thomas", accused: "Cardamom Hills Estate" },
     court: "JMFC-I, Ernakulam",
     filedOn: "2024-05-02",
@@ -686,6 +722,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2003",
     caseNumber: "CMP/0954/2024",
+    accessCode: "585866",
     parties: { complainant: "Ganesh Iyer", accused: "Rapid Freight Movers" },
     court: "JMFC-II",
     filedOn: "2024-01-26",
@@ -701,6 +738,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2004",
     caseNumber: "HR-PKL-000141-2024",
+    accessCode: "522783",
     parties: { complainant: "Jaspreet Bedi", accused: "Kohli Electricals" },
     court: "JMFC-III, Panchkula",
     filedOn: "2024-07-18",
@@ -716,6 +754,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2005",
     caseNumber: "KL-KLTV-000410-2023",
+    accessCode: "371796",
     parties: { complainant: "Remya S", accused: "Trivandrum Tile Works" },
     court: "JMFC-I, Thiruvananthapuram",
     filedOn: "2023-09-12",
@@ -731,6 +770,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2006",
     caseNumber: "CMP/1044/2024",
+    accessCode: "460880",
     parties: { complainant: "Abdul Salam", accused: "Metro Glass Works" },
     court: "JMFC-I",
     filedOn: "2024-02-20",
@@ -746,6 +786,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2007",
     caseNumber: "KL-KLEK-000822-2024",
+    accessCode: "206870",
     parties: { complainant: "Sheeba Varghese", accused: "Copper Leaf Cafe" },
     court: "JMFC-I, Ernakulam",
     filedOn: "2024-06-07",
@@ -761,6 +802,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2008",
     caseNumber: "CMP/0888/2023",
+    accessCode: "582301",
     parties: { complainant: "Unnikrishnan K", accused: "Sagar Fisheries" },
     court: "JMFC-II",
     filedOn: "2023-11-21",
@@ -776,6 +818,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2009",
     caseNumber: "HR-PKL-000098-2023",
+    accessCode: "559067",
     parties: { complainant: "Ritu Bansal", accused: "Panchkula Print Hub" },
     court: "JMFC-III, Panchkula",
     filedOn: "2023-08-16",
@@ -791,6 +834,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2010",
     caseNumber: "KL-KLTV-000377-2023",
+    accessCode: "661886",
     parties: { complainant: "Bhaskaran Nair", accused: "Silverline Motors" },
     court: "JMFC-I, Thiruvananthapuram",
     filedOn: "2023-06-29",
@@ -806,6 +850,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2011",
     caseNumber: "CMP/0790/2023",
+    accessCode: "571937",
     parties: { complainant: "Jomon Sebastian", accused: "Palm Grove Resorts" },
     court: "JMFC-I, Ernakulam",
     filedOn: "2023-04-11",
@@ -821,6 +866,7 @@ const FIXTURE_ROWS: FixtureRow[] = [
   {
     id: "c-2012",
     caseNumber: "HR-PKL-000203-2024",
+    accessCode: "941884",
     parties: { complainant: "Gurpreet Ahuja", accused: "Ambala Paper Mills" },
     court: "JMFC-III, Panchkula",
     filedOn: "2023-12-06",
@@ -945,6 +991,13 @@ const TW_ACCUSED_COUNSEL = [
   "Adv. Farooq Ali",
 ];
 
+/** A steady six-digit demo access code for a seeded case, from its id. */
+function demoAccessCode(id: string): string {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) % 1_000_000;
+  return String(hash).padStart(6, "0");
+}
+
 function tw(seed: TwSeed, index: number): CaseRecord {
   const [complainant, accused] = seed.parties.split(" v. ");
   return {
@@ -967,6 +1020,7 @@ function tw(seed: TwSeed, index: number): CaseRecord {
     previousHearingOn: "2026-08-11",
     longPending: false,
     bookmarked: false,
+    accessCode: demoAccessCode(seed.id),
   };
 }
 

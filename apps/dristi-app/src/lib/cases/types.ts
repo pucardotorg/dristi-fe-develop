@@ -65,6 +65,12 @@ export type CaseRecord = {
     outcome: DisposedOutcome;
     on: string;
   };
+  /**
+   * The case's six-digit access code: printed on the summons, and asked of anyone
+   * joining the case (JOIN-13). Absent where it is not known. Who may see it on the
+   * case page is `canSeeAccessCode` (`lib/cases/access-code.ts`).
+   */
+  accessCode?: string;
 };
 
 export const ACTIVE_STAGES: { value: ActiveStage; label: string }[] = [

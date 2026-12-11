@@ -8,6 +8,7 @@ import { CaseBreadcrumbs } from "@/components/cases/case-breadcrumbs";
 import { CaseFile } from "@/components/cases/case-file";
 import { CaseHeader } from "@/components/cases/case-header";
 import { CaseLinkedHearing } from "@/components/cases/case-linked-hearing";
+import { CaseLinkedOrder } from "@/components/cases/case-linked-order";
 import { CaseHearingsSection } from "@/components/cases/hearings-register";
 import { CaseOrders, OrdersLoading } from "@/components/cases/case-orders";
 import { CaseOverview } from "@/components/cases/case-overview";
@@ -95,7 +96,12 @@ export function CaseDetail({
           {/* No "Back to cases" row: the trail above already carries that link. */}
           {/* The Pending tasks page's ground, so the white cards stand off it
           (owner, Sept 18). Dark keeps its own background. */}
-          <div className="flex min-w-0 flex-1 flex-col gap-6 bg-muted p-6 md:p-8 dark:bg-background">
+          {/* `data-case-page` is where the pinned header and tab row publish their
+              heights (`usePublishedHeight`), for whatever sticks below them. */}
+          <div
+            data-case-page=""
+            className="flex min-w-0 flex-1 flex-col gap-6 bg-muted p-6 md:p-8 dark:bg-background"
+          >
             <CaseHeader
               record={record}
               hideLongPendingFlag={origin === "long-pending"}
@@ -138,6 +144,7 @@ export function CaseDetail({
               )}
             </CaseSectionTabs>
             <CaseLinkedHearing record={record} />
+            <CaseLinkedOrder record={record} skip={section === "orders-and-notifications"} />
           </div>
         </CaseBailProvider>
       </CaseOfficeAccessProvider>

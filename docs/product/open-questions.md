@@ -25,6 +25,12 @@ in orientation docs until PUCAR confirms them.
   backend case. A draft does not follow the filer to another device, and clearing the
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
+- Case access code on the case page: the lead designer asked that a case's parties and the
+  advocates on its vakalatnama see the code, hidden until shown and copyable, and that
+  office staff and the court do not (2026-12-07). Not yet known: whether the backend gives
+  the code to them, whether one code serves the whole case or each side has its own, and
+  when a case first gets one. The design assumes one code per case, as the join flow does
+  (JOIN-13), and shows the card only when the case has a code.
 - Filing drafts, where the filer is: the step they were last on, the steps they have
   opened and the notices they have dismissed are kept in this browser's localStorage, one
   key per draft (issue #79). Discarding a draft in this browser removes its key; nothing

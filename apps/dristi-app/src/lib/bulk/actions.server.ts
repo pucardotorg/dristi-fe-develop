@@ -414,7 +414,10 @@ export function roundsFor(method: BulkSignMethod, n: number): number {
 export function signCases(cases: BatchCase[], method: BulkSignMethod, at: string): void {
   for (const bc of cases) {
     const d = bc.draft;
-    const { complainants, advocates } = signatories(d, null, false, true);
+    // Every slot, advocates included, whether or not advocates sign in this build
+    // (`FF_ADVOCATE_SIGNING`): a slot that isn't shown is never waited on, and a missing
+    // one would hold the case back once advocate signing is on.
+    const { complainants, advocates } = signatories(d, null, false, true, true);
     d.sign.mode = method === "upload" ? "upload" : "digital";
     d.sign.requestedAt = d.sign.requestedAt ?? at;
     for (const s of [...complainants, ...advocates]) {

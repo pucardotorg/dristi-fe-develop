@@ -18,6 +18,7 @@
  */
 
 import { isApiError } from "@/lib/api";
+import { IS_SANDBOX } from "@/lib/data/source";
 import { getRepository as getEsignRepository, type EsignRepository } from "@/lib/esign/data";
 import {
   isSettled,
@@ -131,7 +132,7 @@ export type DscAttempt = {
 };
 
 export type EsignStart =
-  | { kind: "redirect"; form: ProviderForm; transactionId: string }
+  | { kind: "redirect"; form: ProviderForm; transactionId: string; expiresAt: string }
   /** The signature is made on this computer, by the DSC utility (`signCaseWithDsc`). */
   | { kind: "client-signature"; attempt: DscAttempt }
   /** The case has no open signing package: it was returned to draft, or never prepared. */
@@ -192,7 +193,7 @@ export async function beginCaseEsign(
   }
   const form = providerForm(request);
   return form
-    ? { kind: "redirect", form, transactionId: request.transactionId }
+    ? { kind: "redirect", form, transactionId: request.transactionId, expiresAt: request.expiresAt }
     : { kind: "bad-provider" };
 }
 
@@ -212,7 +213,7 @@ export async function retryCaseEsign(transactionId: string): Promise<ProviderFor
  */
 export async function beginSandboxEsign(
   draftId: string,
-): Promise<{ form: ProviderForm; transactionId: string } | null> {
+): Promise<{ form: ProviderForm; transactionId: string; expiresAt: string } | null> {
   const request = await getEsignRepository().startSigning({
     module: ESIGN_MODULE,
     entityType: "CASE_FILING",
@@ -222,7 +223,7 @@ export async function beginSandboxEsign(
     organizationId: null,
   });
   const form = providerForm(request);
-  return form ? { form, transactionId: request.transactionId } : null;
+  return form ? { form, transactionId: request.transactionId, expiresAt: request.expiresAt } : null;
 }
 
 /** Where an attempt remembered on the draft stands now, for Sign to say on arrival. */
@@ -273,14 +274,17 @@ export type EsignFinish =
   | { kind: "pending"; draftId: string | null };
 
 /** The local draft for a case, if this browser holds one. */
-async function draftForCase(caseId: string): Promise<FilingDraft | null> {
+export async function draftForCase(caseId: string): Promise<FilingDraft | null> {
   if (!caseId) return null;
   const drafts = await getRepository().listDrafts();
-  // A draft with no backend case is named by its own id (the sandbox's sample attempts).
-  return drafts.find((d) => d.caseId === caseId || (!d.caseId && d.id === caseId)) ?? null;
+  // A draft with no backend case is named by its own id: only the sandbox's sample
+  // attempts do that, so against the backend only a draft on that case matches.
+  return (
+    drafts.find((d) => d.caseId === caseId || (IS_SANDBOX && !d.caseId && d.id === caseId)) ?? null
+  );
 }
 
-function wait(ms: number, signal: AbortSignal): Promise<void> {
+export function wait(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, ms);
     signal.addEventListener(
@@ -329,8 +333,9 @@ export async function finishCaseEsign(
   }
 
   // No backend case to record on: only the sandbox opens such attempts, and the Sign step
-  // marks the signature on the draft itself.
-  if (draft && !draft.caseId) return { kind: "signed", draftId };
+  // marks the signature on the draft itself. Against the backend a signature counts only
+  // once it is recorded on the case, below.
+  if (IS_SANDBOX && draft && !draft.caseId) return { kind: "signed", draftId };
 
   const cases = getCaseFilingRepository();
   const pkg = await cases.getSigningPackage(caseId, signal);

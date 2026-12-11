@@ -201,6 +201,12 @@ export class IndexedDbEsignRepository implements EsignRepository {
     if (stored.status === "SUCCESS") {
       throw refused(409, "This signing transaction is already complete.", "E03016");
     }
+    // An attempt left by the browser's Back gets no callback from C-DAC, so it stays open,
+    // and the backend can't retry it (backend, 2026-12-11).
+    const t = current(stored);
+    if (t.status === "PENDING" || t.status === "SIGNING") {
+      throw refused(409, "This signing transaction is still open.", "SANDBOX_STILL_OPEN");
+    }
     // The same transaction, open again, with a fresh time limit.
     const reopened: StoredTransaction = {
       ...stored,
@@ -270,12 +276,8 @@ export class IndexedDbEsignRepository implements EsignRepository {
       outcome === "success"
         ? { ...t, status: "SUCCESS", signedFileId: crypto.randomUUID() }
         : outcome === "cancel"
-          ? {
-              ...t,
-              status: "FAILURE",
-              failureCode: "SANDBOX_CANCELLED",
-              failureMessage: "Signing was cancelled on the sandbox provider page.",
-            }
+          ? // C-DAC sends no cancel code of its own, only "NA" (backend, 2026-12-11).
+            { ...t, status: "FAILURE", failureCode: "SANDBOX_DECLINED", failureMessage: "NA" }
           : {
               ...t,
               status: "FAILURE",

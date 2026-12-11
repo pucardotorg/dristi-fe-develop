@@ -71,7 +71,7 @@ import {
   retryCaseEsign,
   signCaseWithDsc,
 } from "@/lib/filing/case-esign";
-import type { EsignOutcome } from "@/lib/filing/esign-outcome";
+import { retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { signingRules } from "@/lib/filing/config";
 import { storeUpload } from "@/lib/filing/data";
@@ -703,11 +703,12 @@ function SignFlowBody({
   };
 
   /*
-   * "Try again" on an attempt that came back without a signature: the same transaction,
-   * sent to C-DAC again through the backend's retry, so the backend keeps one attempt per
+   * "Try again" on an attempt C-DAC closed without a signature: the same transaction, sent
+   * to C-DAC again through the backend's retry, so the backend keeps one attempt per
    * signature rather than a new one each time (backend team, 2026-12-02). Signed at C-DAC
-   * but not added to the case: only the recording is tried again. A lapsed attempt, or a
-   * backend without the retry connected yet, starts a new one, as before.
+   * but not added to the case: only the recording is tried again. An attempt left by the
+   * browser's Back (still PENDING, which the retry refuses), a lapsed one, or a backend
+   * without the retry connected yet starts a new attempt (`retriesSameAttempt`).
    */
   const tryAgain = async () => {
     const id = sign.esignAttempt?.transactionId;
@@ -718,7 +719,7 @@ function SignFlowBody({
     }
     setEsign({ status: "opening" });
     try {
-      if (!id || attemptOutcome === "expired") {
+      if (!id || !attemptOutcome || !retriesSameAttempt(attemptOutcome)) {
         await openAttempt();
         return;
       }
@@ -762,7 +763,7 @@ function SignFlowBody({
         router.replace(`${ESIGN_RETURN_PATH}?transaction_id=${encodeURIComponent(id)}`);
         return;
       }
-      // Still kept on the draft: "Try again" sends this same attempt.
+      // Still open: C-DAC has not reported, so the window keeps saying so.
       if (now !== "unfinished") setAttemptOutcome(now);
     } catch (error) {
       setEsign({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });

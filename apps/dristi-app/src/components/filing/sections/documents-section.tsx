@@ -28,6 +28,7 @@ import { formatBytes } from "@/lib/filing/files";
 import { documentsProgress, findDocumentRow } from "@/lib/filing/selectors";
 import { useFiling } from "@/lib/filing/store";
 import { useCaseDocuments } from "@/lib/filing/use-case-documents";
+import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import { notify } from "@/components/feedback";
 import { useFieldPolicy } from "@/components/filing/field-policy";
 import type { CaseDocument, DocumentGroup } from "@/lib/filing/types";
@@ -65,6 +66,8 @@ export function DocumentsSection() {
   const { remaining } = documentsProgress(groups);
   const { pick, input } = useFilePicker();
   const { attachFile, clearFile, discard, updateDetails, retry } = useCaseDocuments();
+  // Asked only where the state switches it on (public configuration).
+  const { nativelyDigital } = useFilingSettings();
   // On a device without this draft's checklist, put the case's documents back in it.
   const unsaved = unsavedRows(draft, groups);
   /** A custom row's name as it was when its field took focus, to save only a change. */
@@ -342,11 +345,13 @@ export function DocumentsSection() {
           description={t("documentsSection_checkEachOneIsTheRight")}
         />
 
-        <SectionNotice variant="neutral">
-          {t.rich("documentsSection_tickNativelyDigitalForAnOriginal", {
-            strong: (chunks) => <strong className="font-semibold">{chunks}</strong>,
-          })}
-        </SectionNotice>
+        {nativelyDigital ? (
+          <SectionNotice variant="neutral">
+            {t.rich("documentsSection_tickNativelyDigitalForAnOriginal", {
+              strong: (chunks) => <strong className="font-semibold">{chunks}</strong>,
+            })}
+          </SectionNotice>
+        ) : null}
 
         {unsaved.length > 0 ? (
           <UnsavedNotice
@@ -408,10 +413,12 @@ export function DocumentsSection() {
                         </Button>
                       )}
 
-                      <label className="flex shrink-0 items-center gap-2 text-body-compact text-muted-foreground">
-                        {cells.digital}
-                        {t("documentsSection_nativelyDigital")}
-                      </label>
+                      {nativelyDigital ? (
+                        <label className="flex shrink-0 items-center gap-2 text-body-compact text-muted-foreground">
+                          {cells.digital}
+                          {t("documentsSection_nativelyDigital")}
+                        </label>
+                      ) : null}
                     </li>
                   );
                 })}
@@ -424,7 +431,7 @@ export function DocumentsSection() {
                     <col className="w-16" />
                     <col />
                     <col className="w-72" />
-                    <col className="w-40" />
+                    {nativelyDigital ? <col className="w-40" /> : null}
                     <col className="w-28" />
                   </colgroup>
                   <TableHeader>
@@ -432,13 +439,15 @@ export function DocumentsSection() {
                       <TableHead className="px-4">{t("documentsSection_slNo")}</TableHead>
                       <TableHead>{t("documentsSection_documentName")}</TableHead>
                       <TableHead>{t("documentsSection_file")}</TableHead>
-                      <TableHead className="text-center">
-                        <span className="inline-flex items-center gap-1">
-                          {t.rich("documentsSection_nativelyDigitalTickOnlyForOriginal", {
-                            labeltip: (chunks) => <LabelTip>{chunks}</LabelTip>,
-                          })}
-                        </span>
-                      </TableHead>
+                      {nativelyDigital ? (
+                        <TableHead className="text-center">
+                          <span className="inline-flex items-center gap-1">
+                            {t.rich("documentsSection_nativelyDigitalTickOnlyForOriginal", {
+                              labeltip: (chunks) => <LabelTip>{chunks}</LabelTip>,
+                            })}
+                          </span>
+                        </TableHead>
+                      ) : null}
                       <TableHead className="px-4 text-right">
                         {t("documentsSection_actions")}
                       </TableHead>
@@ -462,9 +471,11 @@ export function DocumentsSection() {
                             {cells.file}
                           </TableCell>
 
-                          <TableCell className="py-2 text-center align-middle">
-                            {cells.digital}
-                          </TableCell>
+                          {nativelyDigital ? (
+                            <TableCell className="py-2 text-center align-middle">
+                              {cells.digital}
+                            </TableCell>
+                          ) : null}
 
                           <TableCell className="px-4 py-2 align-middle">{cells.actions}</TableCell>
                         </TableRow>

@@ -9,8 +9,9 @@
  * the backend redirects to. The signed file is a made-up id: no PDF is signed here.
  *
  * Checks what the backend checks before it calls C-DAC (spec 0015 §6.1): a file id and a
- * placement on a real page with a real size. It does not refuse a second attempt while one
- * is open, which the backend does for a case filing (one signer at a time).
+ * placement on a real page with a real size. Like the backend, it refuses a new attempt on
+ * a case while an Aadhaar one is still open at C-DAC (left by the browser's Back, say),
+ * until that one expires (backend, 2026-12-11).
  *
  * A DSC attempt (`signingMethod` `dsc`) stays on the page instead: the sandbox stands in
  * for the signing utility too (`signWithDscAgent` waits a moment and returns a made-up
@@ -156,6 +157,16 @@ export class IndexedDbEsignRepository implements EsignRepository {
     if (input.signingMethod && !SANDBOX_METHODS.some((m) => m.method === input.signingMethod)) {
       throw refused(400, "This signing method is not enabled.", "E03028");
     }
+    const database = await db();
+    const open = (await database.getAll("transactions")).some(
+      (t) =>
+        t.entityType === input.entityType &&
+        t.entityId === input.entityId &&
+        current(t).status === "SIGNING",
+    );
+    if (open) {
+      throw refused(409, "A signing transaction is already open.", "SANDBOX_STILL_OPEN");
+    }
     const transaction: StoredTransaction = {
       transactionId: crypto.randomUUID(),
       // A DSC attempt waits for its signature; C-DAC's page is already signing.
@@ -168,7 +179,7 @@ export class IndexedDbEsignRepository implements EsignRepository {
       failureMessage: null,
       expiresAt: new Date(Date.now() + TTL_MS).toISOString(),
     };
-    await (await db()).put("transactions", transaction);
+    await database.put("transactions", transaction);
     if (dsc) {
       return {
         transactionId: transaction.transactionId,
@@ -190,6 +201,38 @@ export class IndexedDbEsignRepository implements EsignRepository {
       url: SANDBOX_PROVIDER_PATH,
       method: "GET",
       fields: { transaction_id: transaction.transactionId },
+      completion: CALLBACK_COMPLETION,
+    };
+  }
+
+  async retrySigning(transactionId: string): Promise<SigningRequest> {
+    const database = await db();
+    const stored = await database.get("transactions", transactionId);
+    if (!stored) throw refused(404, "No signing transaction with that id.", "E00404");
+    if (stored.status === "SUCCESS") {
+      throw refused(409, "This signing transaction is already complete.", "E03016");
+    }
+    // An attempt left by the browser's Back gets no callback from C-DAC, so it stays open,
+    // and the backend can't retry it (backend, 2026-12-11).
+    const t = current(stored);
+    if (t.status === "PENDING" || t.status === "SIGNING") {
+      throw refused(409, "This signing transaction is still open.", "SANDBOX_STILL_OPEN");
+    }
+    // The same transaction, open again, with a fresh time limit.
+    const reopened: StoredTransaction = {
+      ...stored,
+      status: "SIGNING",
+      failureCode: null,
+      failureMessage: null,
+      expiresAt: new Date(Date.now() + TTL_MS).toISOString(),
+    };
+    await database.put("transactions", reopened);
+    return {
+      transactionId,
+      expiresAt: reopened.expiresAt,
+      url: SANDBOX_PROVIDER_PATH,
+      method: "GET",
+      fields: { transaction_id: transactionId },
       completion: CALLBACK_COMPLETION,
     };
   }
@@ -243,12 +286,15 @@ export class IndexedDbEsignRepository implements EsignRepository {
       "transactions",
       outcome === "success"
         ? { ...t, status: "SUCCESS", signedFileId: crypto.randomUUID() }
-        : {
-            ...t,
-            status: "FAILURE",
-            failureCode: "SANDBOX_DECLINED",
-            failureMessage: "Signing was cancelled on the sandbox provider page.",
-          },
+        : outcome === "cancel"
+          ? // C-DAC sends no cancel code of its own, only "NA" (backend, 2026-12-11).
+            { ...t, status: "FAILURE", failureCode: "SANDBOX_DECLINED", failureMessage: "NA" }
+          : {
+              ...t,
+              status: "FAILURE",
+              failureCode: "SANDBOX_DECLINED",
+              failureMessage: "Signing failed on the sandbox provider page.",
+            },
     );
   }
 

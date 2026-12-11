@@ -24,6 +24,7 @@ import {
   intakeOtherPartyDoc,
   intakePartyGroup,
   intakeSlotShown,
+  partyUploadSlots,
   uniqueSlotKeys,
   type CaseRecordKind,
 } from "@/lib/filing/blank";
@@ -430,7 +431,7 @@ export function UploadSection() {
                   key={party.slots[0]?.key ?? `party-${index}`}
                   icon={UserIcon}
                   title={t("uploadSection_partyNDetails", { n: String(party.n) })}
-                  slots={party.slots}
+                  slots={partyUploadSlots(draft, index)}
                   onRemove={
                     intake.parties.length > 1 && !inCorrection
                       ? () => setPending({ kind: "party", index })

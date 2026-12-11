@@ -537,6 +537,26 @@ function representativeAuthoritySlot(n: number): IntakeSlot {
  * Give an older draft's party groups the PoA holder's identity proof slot, after the PoA
  * document. Groups that already have it are left alone. True when any slot was added.
  */
+/**
+ * Whether a complainant files a Vakalatnama: only one who has an advocate (`DCM-12`). A
+ * party-in-person appoints nobody, so none is asked for.
+ */
+export function vakalatnamaApplies(complainant: Complainant | undefined): boolean {
+  return complainant?.pip !== "yes";
+}
+
+/**
+ * The slots the upload step shows for party `index` (case-level slots use `intakeSlotShown`):
+ * all of them, except a party-in-person's
+ * empty Vakalatnama slot (`DCM-12`). Until the complainant step is answered every slot shows,
+ * since the upload step can come first; a slot that already holds a file always shows.
+ */
+export function partyUploadSlots(draft: FilingDraft, index: number): IntakeSlot[] {
+  const slots = draft.intake.parties[index]?.slots ?? [];
+  if (vakalatnamaApplies(draft.complainants[index])) return slots;
+  return slots.filter((s) => s.docType !== "vakalatnama" || !!s.file);
+}
+
 export function addPoaHolderIdSlots(intake: Intake): boolean {
   const taken = new Set(intakeSlots(intake).map((s) => s.key));
   let added = false;
@@ -918,7 +938,17 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
         : []),
       ...(poaHolderIdListed(c, party) ? [poaHolderIdSpec(c, party)] : []),
       ...(authorityListed(c, party) ? [authoritySpec(c, party)] : []),
-      { name: "Vakalatnama", required: c.pip !== "yes", intakeKey: keyIn(party, "vakalatnama") },
+      // One per complainant with an advocate; none for a party-in-person (DCM-12). A file
+      // already uploaded keeps its row, so it is never hidden.
+      ...(vakalatnamaApplies(c) || hasFile(keyIn(party, "vakalatnama"))
+        ? [
+            {
+              name: "Vakalatnama",
+              required: vakalatnamaApplies(c),
+              intakeKey: keyIn(party, "vakalatnama"),
+            },
+          ]
+        : []),
     ];
     groups.push({
       id,

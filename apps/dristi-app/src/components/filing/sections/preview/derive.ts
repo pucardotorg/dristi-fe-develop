@@ -428,7 +428,10 @@ export function jurisdictionSummary(draft: FilingDraft) {
   const bank = commaJoin(j.payeeBankName, j.payeeBankBranch);
   const lim = limitationView(draft);
   const delay = lim.elapsed;
-  const beyond = delay === null ? 0 : delay - 30;
+  // Late means more than one calendar month after the cause of action (JUR-11), as the
+  // form and the backend count it: never a fixed 30 days, which is a day short after
+  // a 31-day month.
+  const late = delay !== null && !lim.withinLimit;
   // A PSS Act draft is never asked about deposit: its complainant's branch always decides.
   const byPayee = jurisdictionByPayee(draft);
   return {
@@ -449,13 +452,13 @@ export function jurisdictionSummary(draft: FilingDraft) {
     filingDateIso: lim.filingDate,
     otherPending: j.otherPending === "yes" ? "Yes" : "No",
     otherCases: j.otherCases.filter((c) => c.court.trim() || c.caseNumber.trim()),
-    inTime: delay === null || delay <= 30,
+    inTime: !late,
     delayText:
       delay === null
         ? NOT_PROVIDED
-        : delay <= 30
-          ? "previewDerive_noneWithinLimitation"
-          : `${plural(beyond, "day")} beyond the one-month limit`,
+        : late
+          ? `${plural(lim.overBy, "day")} beyond the one-month limit`
+          : "previewDerive_noneWithinLimitation",
     condonationReason: j.condonationReason.trim(),
   };
 }

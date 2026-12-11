@@ -3477,6 +3477,7 @@
   "filingsDashboard_startANewFilingImportMany": "Start a new filing, import many cases at once, or track what you have filed.",
   "filingsDashboard_thisCannotBeUndone": "This cannot be undone.",
   "filingsDashboard_tryAgain": "Try again",
+  "filingsDashboard_weCouldntReadSigningAndPayment": "We couldn't read the filings waiting for signature or payment. Check your connection and try again.",
   "filingsDashboard_weCouldntReadYourDrafts": "We couldn't read your drafts. Check your connection and try again.",
   "filingsQueue_allCourts": "All courts",
   "filingsQueue_allYourFilingsFinishedAndIn": "All your filings, finished and in progress. Each tab is a stage.",

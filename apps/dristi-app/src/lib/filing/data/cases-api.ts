@@ -15,7 +15,7 @@
 import { isApiError } from "@/lib/api";
 
 import { caseFilingCopy as copy } from "../content";
-import type { CaseStatus, CaseSummary, IntakeDocType } from "../types";
+import type { CaseRole, CaseStatus, CaseSummary, IntakeDocType } from "../types";
 import { partyFieldMessage } from "./party-field-errors";
 
 /** Registered case-filing error codes this file branches on (spec §7). */
@@ -411,7 +411,31 @@ export type CaseListItem = {
   created_at: string;
   updated_at: string;
   filed_at: string | null;
+  /** The caller's view of the case; absent from backends older than the involved list. */
+  my_role?: string | null;
+  filing_side?: boolean;
+  signatures_done?: number | null;
+  signatures_total?: number | null;
+  my_signature_owed?: boolean;
+  /** A decimal string, "1250.00"; `null` unless pending payment with a bill raised. */
+  amount_due?: string | null;
 };
+
+const CASE_ROLES: readonly CaseRole[] = ["FILER", "ADVOCATE", "POA_HOLDER", "COMPLAINANT"];
+
+function caseRoleOf(value: unknown): CaseRole | null {
+  return CASE_ROLES.find((r) => r === value) ?? null;
+}
+
+const countOf = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+
+/** A decimal amount as rupees, or `null` when there is none or it can't be read. */
+export function amountOf(value: unknown): number | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 
 const CASE_STATUSES: readonly CaseStatus[] = [
   "DRAFT_IN_PROGRESS",
@@ -446,6 +470,14 @@ export function toCaseSummary(row: CaseListItem): CaseSummary | null {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     filedAt: row.filed_at,
+    myRole: caseRoleOf(row.my_role),
+    // A backend older than the involved list sends none of these and lists only the
+    // caller's own filings, so a missing `filing_side` is theirs.
+    filingSide: row.filing_side ?? true,
+    signaturesDone: countOf(row.signatures_done),
+    signaturesTotal: countOf(row.signatures_total),
+    mySignatureOwed: row.my_signature_owed === true,
+    amountDue: amountOf(row.amount_due),
   };
 }
 

@@ -38,6 +38,8 @@ import { JURISDICTION_SECTION } from "../case-details-read";
 import { sameMobile } from "../selectors";
 import type {
   CaseStatus,
+  CaseListScope,
+  CaseRole,
   CaseSummary,
   FilingDraft,
   PackagePlaceholder,
@@ -565,6 +567,60 @@ function sandboxSummary(c: SandboxCase): CaseSummary {
   };
 }
 
+/**
+ * The signed-in person's view of a case, as the backend's involved list reports it. The
+ * sandbox knows two parts: who started it (`createdBy`, the filing side), and a
+ * complainant or PoA holder whose first mobile number is theirs, once the case is out of
+ * draft (the filer is still writing it before then), who signs their own part. Its
+ * advocates are demo records with no account, so none is matched. Its cases never reach
+ * payment, so nothing is due.
+ */
+function sandboxView(
+  c: SandboxCase,
+  mobile: string,
+): {
+  filed: boolean;
+  myRole: CaseRole | null;
+  summary: Partial<CaseSummary>;
+} {
+  // Cases stored before the list have no owner and show for every account.
+  const filed = !c.createdBy || !mobile || sameMobile(c.createdBy, mobile);
+  const drafting = (c.status ?? "DRAFT_IN_PROGRESS") === "DRAFT_IN_PROGRESS";
+  const mine = new Set(
+    drafting || !mobile
+      ? []
+      : c.participants
+          .filter(
+            (p) =>
+              (p.role === "COMPLAINANT" || p.role === "POA_HOLDER") &&
+              sameMobile(p.mobile_numbers[0] ?? "", mobile),
+          )
+          .map((p) => p.case_participant_id),
+  );
+  const signs = c.participants.filter((p) => mine.has(p.case_participant_id));
+  const myRole: CaseRole | null = filed
+    ? "FILER"
+    : signs.some((p) => p.role === "POA_HOLDER")
+      ? "POA_HOLDER"
+      : signs.length
+        ? "COMPLAINANT"
+        : null;
+  const pkg = c.status === "PENDING_SIGN" ? (c.signing ?? null) : null;
+  return {
+    filed,
+    myRole,
+    summary: {
+      myRole,
+      filingSide: filed,
+      signaturesDone: pkg ? pkg.signatories.filter((s) => s.hasSigned).length : null,
+      signaturesTotal: pkg ? pkg.signatories.length : null,
+      mySignatureOwed:
+        !!pkg && pkg.signatories.some((s) => !s.hasSigned && mine.has(s.caseParticipantId)),
+      amountDue: null,
+    },
+  };
+}
+
 /* ─────────────────────────────────── The sandbox ────────────────────────────────── */
 
 export class SandboxCaseFiling implements CaseFilingRepository {
@@ -652,16 +708,21 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async listCases(statuses: readonly CaseStatus[]): Promise<CaseSummary[]> {
+  async listCases(
+    statuses: readonly CaseStatus[],
+    _signal?: AbortSignal,
+    scope: CaseListScope = "mine",
+  ): Promise<CaseSummary[]> {
     const account = await this.account().catch(() => null);
+    const mobile = account?.mobile ?? "";
     const wanted = new Set(statuses);
     return (await this.store.list())
-      .filter(
-        (c) =>
-          c.created &&
-          (!c.createdBy || !account?.mobile || sameMobile(c.createdBy, account.mobile)),
-      )
-      .map(sandboxSummary)
+      .flatMap((c) => {
+        if (!c.created) return [];
+        const view = sandboxView(c, mobile);
+        return view.filed || (scope === "involved" && view.myRole) ? [{ c, view }] : [];
+      })
+      .map(({ c, view }) => ({ ...sandboxSummary(c), ...view.summary }))
       .filter((s) => !wanted.size || wanted.has(s.status))
       .sort(newestFirst);
   }

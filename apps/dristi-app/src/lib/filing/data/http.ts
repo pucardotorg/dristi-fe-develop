@@ -32,6 +32,8 @@
  *   saveAffidavit       PUT    /cases/{id}/affidavit
  *   validateCase        POST   /cases/{id}/validate
  *   listCases           GET    /cases?created_by=me&status= → the caller's cases, paged
+ *                       GET    /cases?status=               → every case they are involved in,
+ *                                                            with their part, signatures, amount
  *   getCase             GET    /cases/{id}                  → participants, representations,
  *                                                            poa_mandates, evidence, details,
  *                                                            affidavit
@@ -55,7 +57,7 @@ import {
   toSigningPackage,
   type SigningPackageResponse,
 } from "../signing-package";
-import type { CaseStatus, CaseSummary, SigningPackage } from "../types";
+import type { CaseListScope, CaseStatus, CaseSummary, SigningPackage } from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
 import type {
   AddedParty,
@@ -524,8 +526,13 @@ export function createCaseFilingApi(client: ApiClient = api) {
      * The caller's own cases in these statuses, every page. `created_by=me` is the only
      * filter the backend takes, so a party who did not start the case is not listed yet.
      */
-    async listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]> {
-      const query = new URLSearchParams({ created_by: "me" });
+    /** Without `created_by`, the backend lists every case the caller is involved in. */
+    async listCases(
+      statuses: readonly CaseStatus[],
+      signal?: AbortSignal,
+      scope: CaseListScope = "mine",
+    ): Promise<CaseSummary[]> {
+      const query = new URLSearchParams(scope === "mine" ? { created_by: "me" } : {});
       if (statuses.length) query.set("status", statuses.join(","));
       const cases: CaseSummary[] = [];
       for (let page = 1; page <= MAX_LIST_PAGES; page++) {

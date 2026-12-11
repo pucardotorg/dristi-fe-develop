@@ -3477,6 +3477,7 @@
   "filingsDashboard_startANewFilingImportMany": "नई फाइलिंग शुरू करें, एक साथ कई मामले आयात करें, या अपने दायर किए गए मामलों पर नज़र रखें।",
   "filingsDashboard_thisCannotBeUndone": "इसे पूर्ववत नहीं किया जा सकता।",
   "filingsDashboard_tryAgain": "फिर से कोशिश करें",
+  "filingsDashboard_weCouldntReadSigningAndPayment": "हम हस्ताक्षर या भुगतान की प्रतीक्षा कर रही फ़ाइलिंग नहीं पढ़ सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
   "filingsDashboard_weCouldntReadYourDrafts": "हम आपके ड्राफ़्ट नहीं पढ़ सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
   "filingsQueue_allCourts": "सभी न्यायालय",
   "filingsQueue_allYourFilingsFinishedAndIn": "आपकी सभी फाइलिंग, पूरी और प्रगति में। प्रत्येक टैब एक चरण है।",

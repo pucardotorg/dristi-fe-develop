@@ -16,7 +16,14 @@
  */
 
 import type { EvidenceType } from "../evidence";
-import type { CaseStatus, CaseSummary, FilingDraft, SigningPackage, StoredFileRef } from "../types";
+import type {
+  CaseListScope,
+  CaseStatus,
+  CaseSummary,
+  FilingDraft,
+  SigningPackage,
+  StoredFileRef,
+} from "../types";
 import type { ValidationResult } from "../validation";
 import type {
   AddedParty,
@@ -140,10 +147,17 @@ export interface CaseFilingRepository {
   /** The parties, advocates, mandates, evidence, details and affidavit on the case. */
   getCase(caseId: string): Promise<CaseRead>;
   /**
-   * The cases the signed-in person started that are in one of `statuses`, most recently
-   * changed first. Every page: a filer's list is short enough to read whole.
+   * The signed-in person's cases in one of `statuses`, most recently changed first. Every
+   * page: a filer's list is short enough to read whole. `scope` "mine" (the default) is
+   * the cases they started; "involved" adds every case they are on the complainant's side
+   * of: as a complainant or PoA holder (by account, or by the mobile number the filer
+   * entered for them once the case is out of draft), or as a complainant's advocate.
    */
-  listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]>;
+  listCases(
+    statuses: readonly CaseStatus[],
+    signal?: AbortSignal,
+    scope?: CaseListScope,
+  ): Promise<CaseSummary[]>;
 
   /* Signing (dristi-be PR 355). */
 

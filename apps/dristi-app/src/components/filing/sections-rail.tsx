@@ -8,12 +8,16 @@ import {
   ChevronRightIcon,
   CircleDashedIcon,
   FilesIcon,
+  LockIcon,
   PanelLeftOpenIcon,
 } from "lucide-react";
 
 import { readyForSigning } from "@/lib/filing/case-esign";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { draftProgress, sectionState, type SectionState } from "@/lib/filing/selectors";
+import { useProfile } from "@/lib/filing/profile";
+import { signStepLocked } from "@/lib/filing/sign-readiness";
+import { SignGateDialog, useSignGateSections } from "@/components/filing/sign-gate";
 import { signsOnBackend } from "@/lib/filing/signing-package";
 import { FILING_STEPS, stepFromPathname, stepGroups, type FilingStep } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
@@ -33,7 +37,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { TOP_BAR_HEIGHT, useFilingChrome } from "@/components/filing/chrome";
 import { useFieldPolicy, type HostStep } from "@/components/filing/field-policy";
 import { useLeaveBlocked } from "@/components/filing/leave-guard";
@@ -61,10 +64,6 @@ const ROW_ACTIVE = RAIL_ROW_ACTIVE;
 const ROW_PLACEHOLDER = "text-muted-foreground";
 
 /** Where each listed-but-screenless step is really carried out. */
-const PLACEHOLDER_NOTE: Record<string, string> = {
-  "pay-fees": "paid on the sign screen, after signing",
-};
-
 function useActiveStep(): FilingStep | undefined {
   const pathname = usePathname();
   const id = stepFromPathname(pathname);
@@ -177,33 +176,21 @@ function StepRow({
   const t = useTranslations();
   const courtText = useCourtText();
   const { draft, hrefFor } = useFiling();
+  const { profile } = useProfile();
   const { progress } = useDraftProgress();
   const blocked = useLeaveBlocked();
   const issues = useFieldPolicy()?.countFor(step.id) ?? 0;
   const Icon = step.icon;
 
-  if (step.placeholder) {
-    return (
-      <li>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              aria-disabled="true"
-              className={cn(ROW, ROW_PLACEHOLDER)}
-            >
-              <Icon aria-hidden />
-              <span className="min-w-0 truncate">{courtText(step.title)}</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="right">
-            {courtText(step.title)}:{" "}
-            {PLACEHOLDER_NOTE[step.id] ?? t("sectionsRail_notAScreenOfItsOwn")}
-          </TooltipContent>
-        </Tooltip>
-      </li>
-    );
+  /*
+   * Locked rows: Sign until the filing is complete (issue #82), and Pay fees, which has no
+   * screen of its own and is paid on Sign once everyone has signed. Pressed, a locked row
+   * opens what is left as a dialog; nothing opens under the row on hover, which pushed the
+   * menu about (owner, 2026-12-03).
+   */
+  const signLocked = signStepLocked(draft, profile);
+  if ((step.id === "sign" && !active && signLocked) || step.placeholder) {
+    return <LockedStepRow step={step} onNavigate={onNavigate} />;
   }
 
   const href = hrefFor(step.id);
@@ -247,6 +234,75 @@ function StepRow({
   );
 
   return <li>{row}</li>;
+}
+
+function LockedStepRow({ step, onNavigate }: { step: FilingStep; onNavigate: () => void }) {
+  const t = useTranslations();
+  const courtText = useCourtText();
+  const { draft, hrefFor } = useFiling();
+  const { profile } = useProfile();
+  const blocked = useLeaveBlocked();
+  const reasonId = React.useId();
+  const [asking, setAsking] = React.useState(false);
+  const sections = useSignGateSections();
+  const Icon = step.icon;
+  /* Pay fees is paid on Sign, so once Sign opens, its row goes there. */
+  const sign = hrefFor("sign");
+  const opensSign = !!step.placeholder && !signStepLocked(draft, profile);
+  const content = (
+    <>
+      <Icon aria-hidden />
+      <span className="min-w-0 truncate">{courtText(step.title)}</span>
+      <LockIcon aria-hidden className="ml-auto" />
+      <span className="sr-only">{t("sectionsRail_locked")}</span>
+    </>
+  );
+  return (
+    <li>
+      {opensSign ? (
+        <Button asChild variant="ghost" className={cn(ROW, ROW_PLACEHOLDER)}>
+          <Link
+            href={sign}
+            aria-describedby={reasonId}
+            onClick={(event) => {
+              if (blocked(sign)) {
+                event.preventDefault();
+                return;
+              }
+              onNavigate();
+            }}
+          >
+            {content}
+          </Link>
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-haspopup="dialog"
+          aria-describedby={step.placeholder ? reasonId : undefined}
+          onClick={() => setAsking(true)}
+          className={cn(ROW, ROW_PLACEHOLDER)}
+        >
+          {content}
+        </Button>
+      )}
+      {step.placeholder ? (
+        <span id={reasonId} className="sr-only">
+          {t("sectionsRail_feesArePaidAfterSigning")}
+        </span>
+      ) : null}
+      <SignGateDialog
+        open={asking}
+        onOpenChange={setAsking}
+        sections={sections}
+        onNavigate={(href) => {
+          if (blocked(href)) return true;
+          onNavigate();
+        }}
+      />
+    </li>
+  );
 }
 
 /** A host's own step (`FieldPolicy.hostSteps`), in the same row as a section. */

@@ -560,6 +560,16 @@ export function totalChequeAmount(cheques: Array<Pick<ChequeDetails, "amount">>)
   return cheques.reduce((sum, c) => sum + (parseInt(c.amount.replace(/[^\d]/g, ""), 10) || 0), 0);
 }
 
+/**
+ * The one amount a signer sees on the signing link, as typed, or "": the first cheque on a
+ * Section 138 draft, the first failed debit on a PSS Act one (its "amount of the transfer").
+ * The PSS reading follows the PSS PRD's §19 swap of cheque amount for transfer amount; the
+ * signing link itself is not in the PRD (Neer, 11 Dec).
+ */
+export function signingAmount(draft: Pick<FilingDraft, "caseType" | "cheques" | "debits">): string {
+  return (draft.caseType === "pss25" ? draft.debits[0]?.amount : draft.cheques[0]?.amount) ?? "";
+}
+
 /* ───────────────────────────── List of documents ───────────────────── */
 
 export function documentsProgress(groups: DocumentGroup[]) {

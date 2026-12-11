@@ -5,6 +5,7 @@ import {
   blankAccused,
   blankCheque,
   blankComplainant,
+  blankDebit,
   blankNotice,
   blankWitness,
   createBlankDraft,
@@ -23,6 +24,7 @@ import {
   noticeComplete,
   poaHolderComplete,
   sectionComplete,
+  signingAmount,
   witnessComplete,
   witnessEntered,
 } from "./selectors";
@@ -592,5 +594,32 @@ describe("the 'other' nature of debt (LDN-1a)", () => {
       "Loan / advance repayment",
     );
     assert.equal(natureOfDebtText(undefined), "");
+  });
+});
+
+describe("signingAmount", () => {
+  it("shows the first cheque on a Section 138 draft", () => {
+    const draft = createBlankDraft("s138-amount");
+    draft.cheques = [
+      { ...blankCheque(), amount: "250000" },
+      { ...blankCheque(), amount: "90000" },
+    ];
+    assert.equal(signingAmount(draft), "250000");
+  });
+
+  it("shows the first failed debit on a PSS Act draft, never a cheque", () => {
+    const draft = createBlankDraft("pss-amount", null, "pss25");
+    draft.cheques = [{ ...blankCheque(), amount: "999" }];
+    draft.debits = [
+      { ...blankDebit(), amount: "45000" },
+      { ...blankDebit(), amount: "12000" },
+    ];
+    assert.equal(signingAmount(draft), "45000");
+  });
+
+  it("is empty until an amount is typed", () => {
+    const draft = createBlankDraft("pss-empty", null, "pss25");
+    assert.equal(signingAmount(draft), "");
+    assert.equal(signingAmount({ ...draft, debits: [] }), "");
   });
 });

@@ -59,6 +59,7 @@ import {
   phoneConfirmed,
   phoneConfirmers,
   signatories,
+  signingAmount,
 } from "@/lib/filing/selectors";
 import { useLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { ensureSampleDrafts } from "@/lib/filing/sample-drafts";
@@ -383,7 +384,8 @@ function SignLinkBody({
             me={me}
             filer={filer}
             parties={parties}
-            chequeAmount={draft.cheques[0]?.amount ?? ""}
+            amount={signingAmount(draft)}
+            isPss={draft.caseType === "pss25"}
             signedIn={signedIn}
             needsSign={needsSign}
             needsConfirm={needsConfirm}
@@ -428,7 +430,8 @@ function SignLinkWizard({
   me,
   filer,
   parties,
-  chequeAmount,
+  amount,
+  isPss,
   signedIn,
   needsSign,
   needsConfirm,
@@ -450,7 +453,10 @@ function SignLinkWizard({
   me: Signatory;
   filer: string;
   parties: string;
-  chequeAmount: string;
+  /** The first cheque's amount, or a PSS Act case's first failed debit (`signingAmount`). */
+  amount: string;
+  /** A PSS Act case: named by its short title, never as a cheque case (PSS-02). */
+  isPss: boolean;
   signedIn: boolean;
   needsSign: boolean;
   /** On paper: this person's own OTP confirmation is still to come (`SIG-05`). */
@@ -685,7 +691,12 @@ function SignLinkWizard({
       {flow.stage === "why" ? (
         <StageColumn>
           <p className="text-body">
-            {tr("signLinkScreen_filerIsFilingYourChequeBounce", { filer })}
+            {tr(
+              isPss
+                ? "signLinkScreen_filerIsFilingYourPssCase"
+                : "signLinkScreen_filerIsFilingYourChequeBounce",
+              { filer },
+            )}
           </p>
 
           <ol className="flex flex-col gap-3">
@@ -735,13 +746,13 @@ function SignLinkWizard({
               </dt>
               <dd className="text-body-compact font-medium">{courtText(COURT.name)}</dd>
             </div>
-            {chequeAmount ? (
+            {amount ? (
               <div className="flex min-w-0 flex-col gap-0.5">
                 <dt className="text-body-compact text-muted-foreground">
-                  {tr("signLinkScreen_chequeAmount")}
+                  {tr(isPss ? "signLinkScreen_amountOfTheTransfer" : "signLinkScreen_chequeAmount")}
                 </dt>
                 <dd className="text-body-compact font-medium tabular-nums">
-                  {money(Number(chequeAmount.replace(/[^\d.]/g, "")) || 0)}
+                  {money(Number(amount.replace(/[^\d.]/g, "")) || 0)}
                 </dd>
               </div>
             ) : null}

@@ -30,7 +30,7 @@ function defect(over: Partial<CorrectionDefect>): CorrectionDefect {
 }
 
 function corrections(over: Partial<Corrections> = {}): Corrections {
-  return { open: true, round: 2, comment: "", flags: [], documentIssues: [], ...over };
+  return { open: true, round: 2, comment: "", mode: null, flags: [], documentIssues: [], ...over };
 }
 
 const EMPTY_CASE: CaseRead = {

@@ -23,6 +23,7 @@ import { readyForSigning } from "@/lib/filing/case-esign";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { getStep, neighbours, WALK_ORDER, type StepId } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
+import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import type { FilingDraft, StoredFileRef } from "@/lib/filing/types";
 import { FilePreviewDialog } from "@/components/filing/upload/file-preview-dialog";
 import { SlotThumbnail, ThumbnailWell } from "@/components/filing/upload/thumbnail";
@@ -474,6 +475,7 @@ function affidavitParagraphs(draft: FilingDraft): string[] {
 export function PreviewSection() {
   const t = useTranslations();
   const courtText = useCourtText();
+  const { nativelyDigital } = useFilingSettings();
   const { draft, hrefFor, steps } = useFiling();
   const { prev, next } = neighbours("preview");
   const router = useRouter();
@@ -572,10 +574,12 @@ export function PreviewSection() {
 
   const signAhead = steps.includes("sign");
   /*
-   * A draft not on the backend has no server to ask, so its own sections decide, and Sign
-   * stays locked as in the steps menu (issue #82). A backend case is asked on the press.
+   * A draft not on the backend has no server to ask, so what is left here decides, and Sign
+   * stays locked as in the steps menu (issue #82). A backend case is asked on the press,
+   * and the backend's answer decides: what this device finds left is only a hint for it.
    */
-  const signLocked = signAhead && signStepLocked(draft);
+  const onBackend = signAhead && !!draft.caseId;
+  const signLocked = signAhead && signStepLocked(draft, profile);
   /*
    * What holds signing back (owner, 2026-12-03): sections with fields still empty, the
    * documents not in place, and FIL-06. Preview is never blocked by it and carries no list
@@ -585,7 +589,7 @@ export function PreviewSection() {
   const gateSections = useSignGateSections();
   const left = signAhead ? gateSections : [];
   const openGate = () => setFinish({ sections: left, unplaced: [] });
-  const signWaits = signLocked || (signAhead && left.length > 0);
+  const signWaits = signLocked || (signAhead && !onBackend && left.length > 0);
   const toFinish = (step: StepId, details?: string[]): SectionToFinish => ({
     key: step,
     title: courtText(getStep(step).title),
@@ -616,8 +620,9 @@ export function PreviewSection() {
 
   /**
    * "Continue to sign" asks the court's server whether the filing is complete before going
-   * on to sign. If it is, the filer continues; if not, the missing items are listed and they
-   * stay here — the backend is the authority on completeness (not the hints above). The
+   * on to sign, whatever this device finds left. If it is, the filer continues; if not, the
+   * missing items are listed and they stay here — the backend is the authority on
+   * completeness (not the hints above). The
    * case stays a draft: it is locked on Sign, once a way to sign is chosen. Bulk filing (no
    * sign step here) and local-only drafts just continue.
    */
@@ -1056,7 +1061,7 @@ export function PreviewSection() {
             {signAhead && draft.caseId ? (
               <ComplaintPdf caseId={draft.caseId} />
             ) : (
-              <CourtDocument draft={draft} />
+              <CourtDocument draft={draft} nativelyDigital={nativelyDigital} />
             )}
           </TabsContent>
         </Tabs>

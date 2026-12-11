@@ -71,7 +71,7 @@ import {
   retryCaseEsign,
   signCaseWithDsc,
 } from "@/lib/filing/case-esign";
-import type { EsignOutcome } from "@/lib/filing/esign-outcome";
+import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { signingRules } from "@/lib/filing/config";
 import { storeUpload } from "@/lib/filing/data";
@@ -647,6 +647,7 @@ function SignFlowBody({
       d.sign.esignAttempt = {
         transactionId: started.transactionId,
         startedAt: new Date().toISOString(),
+        expiresAt: started.expiresAt,
       };
     });
     await flush();
@@ -665,6 +666,7 @@ function SignFlowBody({
       d.sign.esignAttempt = {
         transactionId: started.transactionId,
         startedAt: new Date().toISOString(),
+        expiresAt: started.expiresAt,
       };
     });
     await flush();
@@ -703,11 +705,12 @@ function SignFlowBody({
   };
 
   /*
-   * "Try again" on an attempt that came back without a signature: the same transaction,
-   * sent to C-DAC again through the backend's retry, so the backend keeps one attempt per
+   * "Try again" on an attempt C-DAC closed without a signature: the same transaction, sent
+   * to C-DAC again through the backend's retry, so the backend keeps one attempt per
    * signature rather than a new one each time (backend team, 2026-12-02). Signed at C-DAC
-   * but not added to the case: only the recording is tried again. A lapsed attempt, or a
-   * backend without the retry connected yet, starts a new one, as before.
+   * but not added to the case: only the recording is tried again. An attempt left by the
+   * browser's Back (still PENDING, which the retry refuses), a lapsed one, or a backend
+   * without the retry connected yet starts a new attempt (`retriesSameAttempt`).
    */
   const tryAgain = async () => {
     const id = sign.esignAttempt?.transactionId;
@@ -718,7 +721,7 @@ function SignFlowBody({
     }
     setEsign({ status: "opening" });
     try {
-      if (!id || attemptOutcome === "expired") {
+      if (!id || !attemptOutcome || !retriesSameAttempt(attemptOutcome)) {
         await openAttempt();
         return;
       }
@@ -762,7 +765,7 @@ function SignFlowBody({
         router.replace(`${ESIGN_RETURN_PATH}?transaction_id=${encodeURIComponent(id)}`);
         return;
       }
-      // Still kept on the draft: "Try again" sends this same attempt.
+      // Still open: C-DAC has not reported, so the window keeps saying so.
       if (now !== "unfinished") setAttemptOutcome(now);
     } catch (error) {
       setEsign({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
@@ -770,6 +773,34 @@ function SignFlowBody({
       setChecking(false);
     }
   };
+
+  /*
+   * Left by the browser's Back: the attempt stays open at the backend, which refuses a new
+   * one for the same signer until it expires (backend, 2026-12-11). Until then the window
+   * says when Aadhaar e-sign reopens; at that time it reads the attempt again, which by
+   * then has usually lapsed ("expired", with its own Try again).
+   */
+  const [now, setNow] = React.useState(() => new Date());
+  const reopen = attemptOutcome ? reopensAt(attemptOutcome, sign.esignAttempt, now) : null;
+  const reopenTime = reopen?.getTime() ?? null;
+  const openAttemptId = sign.esignAttempt?.transactionId ?? null;
+  React.useEffect(() => {
+    if (reopenTime === null || !openAttemptId) return;
+    const timer = window.setTimeout(
+      () => {
+        setNow(new Date());
+        readEsignAttempt(openAttemptId).then(
+          (then) => {
+            if (then !== "unfinished" && then !== "finish") setAttemptOutcome(then);
+          },
+          // Unread: the button is back either way, and the backend answers the press.
+          () => undefined,
+        );
+      },
+      Math.max(0, reopenTime - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [reopenTime, openAttemptId]);
 
   const startDsc = async () => {
     const caseId = draft.caseId;
@@ -1081,7 +1112,7 @@ function SignFlowBody({
           </Button>
           <Button
             type="button"
-            disabled={esign.status === "opening"}
+            disabled={esign.status === "opening" || reopen !== null}
             onClick={() => void tryAgain()}
           >
             {esign.status === "opening" ? <Spinner data-icon="inline-start" aria-hidden /> : null}
@@ -1131,7 +1162,13 @@ function SignFlowBody({
               titleFrom="dialog"
               focusTitle
               title={title}
-              body={attemptCopy(t, attemptOutcome).body}
+              body={
+                reopen
+                  ? t("esignOutcome_unfinishedWaitBody", {
+                      time: new Intl.DateTimeFormat("en-IN", { timeStyle: "short" }).format(reopen),
+                    })
+                  : attemptCopy(t, attemptOutcome).body
+              }
               surface="card"
             />
             {esign.status === "blocked" ? (

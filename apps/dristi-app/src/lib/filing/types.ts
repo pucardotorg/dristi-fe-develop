@@ -547,7 +547,15 @@ export type SignatureRecord = {
 };
 
 /** One Aadhaar e-sign attempt, as the backend named it when it opened. */
-export type EsignAttempt = { transactionId: string; startedAt: string };
+export type EsignAttempt = {
+  transactionId: string;
+  startedAt: string;
+  /**
+   * When the backend lets the attempt go, if it said. Until then it refuses a new attempt
+   * for the same signer (backend, 2026-12-11).
+   */
+  expiresAt?: string;
+};
 
 export type SignState = {
   /**
@@ -785,6 +793,43 @@ export type CaseSummary = {
   createdAt: string;
   updatedAt: string;
   filedAt: string | null;
+};
+
+/* ─────────────────────────────────── Drop-downs ───────────────────────────────────── */
+
+/** The filing form's drop-downs whose options the backend's configuration lists. */
+export type DropDownName =
+  | "entityType"
+  | "returnReason"
+  | "natureOfDebt"
+  | "modeOfService"
+  | "nonDeliveryReason"
+  | "paymentStatus";
+
+/** One option as the backend lists it: its code and the label to show. */
+export type DropDownEntry = { code: string; label: string };
+
+/** The drop-downs the backend lists, each in display order; one it does not list is absent. */
+export type DropDownLists = Partial<Record<DropDownName, DropDownEntry[]>>;
+
+/** Per-state switches for the filing form, from the backend's public configuration. */
+export type FilingSettings = {
+  /**
+   * Ask, per uploaded document, whether it is natively digital (born digital, not a scan),
+   * and show that column in the complaint's list of documents.
+   */
+  nativelyDigital: boolean;
+};
+
+/* ────────────────────────────────── Bank branches ──────────────────────────────────── */
+
+/** A bank branch found by its IFSC, to fill a cheque's or the payee's bank details. */
+export type BankBranch = {
+  ifsc: string;
+  bank: string;
+  branch: string;
+  /** The branch's address, when the registry has one. */
+  address: string | null;
 };
 
 /* ─────────────────────────────────── Profile────────────────────────────────────── */

@@ -70,6 +70,7 @@ import {
 import { useSigningPackage } from "@/lib/filing/use-signing-package";
 import { signStepLocked } from "@/lib/filing/sign-readiness";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
+import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import { discardStoredFile } from "@/lib/filing/files";
 import { money, toLongDate } from "@/lib/filing/format";
 import {
@@ -348,6 +349,7 @@ function SignatureSummary({
 export function SignSection() {
   const tr = useTranslations();
   const courtText = useCourtText();
+  const { nativelyDigital } = useFilingSettings();
   const { draft, update, hrefFor, flush } = useFiling();
   const { profile } = useProfile();
   const { prev } = neighbours("sign");
@@ -440,12 +442,11 @@ export function SignSection() {
   } = useSigningPackage(caseEsign ? draft.caseId : undefined);
   /*
    * Locked in the steps menu until the filing is complete; reached anyway (a bookmark, a
-   * reload), it goes back to Preview, which lists what is left. A case already locked on
-   * the backend stays: its way to sign was chosen once it was complete.
+   * reload), a draft not on the backend goes back to Preview, which lists what is left. A
+   * backend case is never sent back on this device's check: the backend decides, when Sign
+   * is asked for and again when a way to sign is chosen (`lockForSigning`).
    */
-  const lockedHere =
-    signStepLocked(draft) &&
-    (!caseEsign || (packageState.status === "ready" && packageState.pkg === null));
+  const lockedHere = signStepLocked(draft, profile);
   React.useEffect(() => {
     if (lockedHere) router.replace(hrefFor("preview"));
   }, [lockedHere, router, hrefFor]);
@@ -1375,7 +1376,7 @@ export function SignSection() {
             aria-label={tr("signSection_complaintDocument")}
             className="max-h-[calc(100vh-18rem)] overflow-y-auto rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <CourtDocument draft={draft} />
+            <CourtDocument draft={draft} nativelyDigital={nativelyDigital} />
           </div>
         )}
       </FilingMain>

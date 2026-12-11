@@ -42,12 +42,13 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
-import { NATIVELY_DIGITAL } from "@/lib/filing/config";
 import type { ChecklistItem } from "@/lib/filing/document-checklist";
 import { formatBytes, useFilePages } from "@/lib/filing/files";
+import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import { useRoomForLabelledNav, useSourceDock } from "@/hooks/use-min-width";
 import { useLocalStorageValue, writeLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { cn } from "@/lib/utils";
+import { StatusLine } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -724,6 +725,8 @@ function DocumentView({
 }: Pick<SourcePanelProps, "slots" | "accessOf"> & { item: ChecklistItem }) {
   const t = useTranslations();
   const preview = useFilePages(item.file);
+  // Asked only where the state switches it on (public configuration).
+  const { nativelyDigital } = useFilingSettings();
   const pages = preview.status === "ready" ? preview.pages : [];
   const fileUrl = preview.status === "ready" ? preview.fileUrl : null;
   const file = item.file;
@@ -732,10 +735,10 @@ function DocumentView({
   if (!file) return null;
 
   /* The same flag as the Documents step's row, and hidden on the same terms: while the
-     file is still saving or its save failed, and when the deployment does not ask. */
+     file is still saving or its save failed, and when the state does not ask. */
   const settled = !item.syncing && !item.syncError;
   let digital: React.ReactNode = null;
-  if (NATIVELY_DIGITAL && editable && item.rowId && settled) {
+  if (nativelyDigital && editable && item.rowId && settled) {
     digital = (
       <DigitalSwitch
         checked={item.digital}
@@ -743,7 +746,7 @@ function DocumentView({
         name={item.name}
       />
     );
-  } else if (NATIVELY_DIGITAL && !editable && item.digital) {
+  } else if (nativelyDigital && !editable && item.digital) {
     digital = <DigitalReadout />;
   }
 
@@ -753,6 +756,21 @@ function DocumentView({
           white surface instead of reading as more canvas. */}
       {preview.status === "loading" ? (
         <Skeleton className="mx-4 mt-2 min-h-80 flex-1 rounded-xl" />
+      ) : preview.status === "failed" ? (
+        /* A saved document is read from the case: when that read fails, say so in the
+           page's place and offer the read again, never an empty well. */
+        <div className="mx-4 mt-2 flex min-h-48 flex-1 flex-col justify-center rounded-xl border border-hairline bg-surface-sunken p-4">
+          <StatusLine
+            tone="error"
+            action={
+              <Button type="button" variant="outline" size="sm" onClick={preview.retry}>
+                {t("sourcePanel_tryAgain")}
+              </Button>
+            }
+          >
+            {t("sourcePanel_couldNotLoad")}
+          </StatusLine>
+        </div>
       ) : pages.length > 0 ? (
         <ZoomablePreview
           key={file.id}

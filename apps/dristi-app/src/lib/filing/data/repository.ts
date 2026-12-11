@@ -151,7 +151,7 @@ export interface CaseFilingRepository {
    * page: a filer's list is short enough to read whole. `scope` "mine" (the default) is
    * the cases they started; "involved" adds every case they are on the complainant's side
    * of: as a complainant or PoA holder (by account, or by the mobile number the filer
-   * entered for them once the case is out of draft), or as a complainant's advocate.
+   * entered for them, from the first draft), or as a complainant's advocate.
    */
   listCases(
     statuses: readonly CaseStatus[],

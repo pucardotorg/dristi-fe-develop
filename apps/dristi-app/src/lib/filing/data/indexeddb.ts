@@ -440,6 +440,7 @@ type AnyInput = (PartyInput | WitnessInput | PoaHolderInput) & {
   designation?: string;
   permanent_address?: Partial<AddressInput>;
   is_party_in_person?: boolean;
+  poa_given?: boolean;
   resides_within_jurisdiction?: boolean;
   contact_details_unknown_declared?: true;
   party_in_person_affidavit?: string;
@@ -482,6 +483,8 @@ function participantRead(
     ...lists,
     permanent_address: input.permanent_address ? addressRead(input.permanent_address) : null,
     is_party_in_person: input.is_party_in_person ?? false,
+    // As the backend keeps it: an individual complainant's answer, nobody else's.
+    poa_given: role === "COMPLAINANT" && !institution ? (input.poa_given ?? null) : null,
     resides_within_jurisdiction:
       role === "ACCUSED" ? (input.resides_within_jurisdiction ?? null) : null,
     contact_details_unknown_declared: !!input.contact_details_unknown_declared,
@@ -569,9 +572,8 @@ function sandboxSummary(c: SandboxCase): CaseSummary {
 
 /**
  * The signed-in person's view of a case, as the backend's involved list reports it. The
- * sandbox knows two parts: who started it (`createdBy`, the filing side), and a
- * complainant or PoA holder whose first mobile number is theirs, once the case is out of
- * draft (the filer is still writing it before then), who signs their own part. Its
+ * sandbox knows two parts, both on the filing side from the first draft: who started it
+ * (`createdBy`), and a complainant or PoA holder whose first mobile number is theirs. Its
  * advocates are demo records with no account, so none is matched. Its cases never reach
  * payment, so nothing is due.
  */
@@ -585,9 +587,8 @@ function sandboxView(
 } {
   // Cases stored before the list have no owner and show for every account.
   const filed = !c.createdBy || !mobile || sameMobile(c.createdBy, mobile);
-  const drafting = (c.status ?? "DRAFT_IN_PROGRESS") === "DRAFT_IN_PROGRESS";
   const mine = new Set(
-    drafting || !mobile
+    !mobile
       ? []
       : c.participants
           .filter(
@@ -611,7 +612,7 @@ function sandboxView(
     myRole,
     summary: {
       myRole,
-      filingSide: filed,
+      filingSide: filed || signs.length > 0,
       signaturesDone: pkg ? pkg.signatories.filter((s) => s.hasSigned).length : null,
       signaturesTotal: pkg ? pkg.signatories.length : null,
       mySignatureOwed:
@@ -908,6 +909,12 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         p.permanent_address = patch.permanent_address ? addressRead(patch.permanent_address) : null;
       }
       if (patch.is_party_in_person !== undefined) p.is_party_in_person = patch.is_party_in_person;
+      if (patch.poa_given !== undefined) {
+        if (patch.poa_given !== null && (p.role !== "COMPLAINANT" || p.institution_id)) {
+          throw refused(400, "Only for an individual complainant.");
+        }
+        p.poa_given = patch.poa_given;
+      }
       if (patch.resides_within_jurisdiction !== undefined) {
         p.resides_within_jurisdiction = patch.resides_within_jurisdiction;
       }

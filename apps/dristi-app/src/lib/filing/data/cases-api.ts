@@ -185,6 +185,11 @@ export type PartyInput = ContactLists & {
   /** An individual complainant's, only when it differs from their first address. */
   permanent_address?: Partial<AddressInput>;
   is_party_in_person: boolean;
+  /**
+   * Individual complainants only: whether a power of attorney was given (`LIT-10`). The
+   * backend's completeness check asks for the PoA holder's identity proof only when it is.
+   */
+  poa_given?: boolean;
   /** Accused only: does the accused reside within this court's jurisdiction. */
   resides_within_jurisdiction?: boolean;
   /**
@@ -262,6 +267,8 @@ export type ParticipantPatch = ContactLists & {
   permanent_address?: Partial<AddressInput> | null;
   /** Complainants and accused only. */
   is_party_in_person?: boolean;
+  /** Individual complainants only; `null` clears the answer. */
+  poa_given?: boolean | null;
   /** Accused only. */
   resides_within_jurisdiction?: boolean;
   /** Accused only. */
@@ -334,6 +341,8 @@ export type ParticipantRead = ContactListsRead & {
   /** Only when it differs from the first address. */
   permanent_address: AddressRead | null;
   is_party_in_person: boolean;
+  /** Individual complainants only: whether a power of attorney was given; `null` unanswered. */
+  poa_given?: boolean | null;
   resides_within_jurisdiction: boolean | null;
   contact_details_unknown_declared: boolean;
   party_in_person_affidavit: string | null;

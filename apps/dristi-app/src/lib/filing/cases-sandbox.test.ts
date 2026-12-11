@@ -369,7 +369,7 @@ describe("signing in the sandbox", () => {
     await rejectsWith(api.returnToDraft(caseId, "again"), 409, "E07004");
   });
 
-  it("lists a frozen case for its complainant too, with their part and signature owed", async () => {
+  it("lists a case for its complainant too, from the draft, on the filing side", async () => {
     const store = memoryCaseStore();
     const { api, caseId, participantId } = await completeCase(store);
     // The complainant's own account: the mobile number the filer entered for them.
@@ -377,7 +377,11 @@ describe("signing in the sandbox", () => {
       name: "Asha Menon",
       mobile: "9876543210",
     }));
-    assert.deepEqual(await complainantApi.listCases([], undefined, "involved"), []);
+    const [draft] = await complainantApi.listCases(["DRAFT_IN_PROGRESS"], undefined, "involved");
+    assert.equal(draft?.id, caseId, "a draft is theirs to work on too");
+    assert.equal(draft.myRole, "COMPLAINANT");
+    assert.equal(draft.filingSide, true);
+    assert.equal(draft.signaturesTotal, null);
 
     await api.submitForSigning(caseId);
     await api.prepareSigningPackage(caseId);
@@ -385,7 +389,7 @@ describe("signing in the sandbox", () => {
     const [row] = await complainantApi.listCases(["PENDING_SIGN"], undefined, "involved");
     assert.equal(row.id, caseId);
     assert.equal(row.myRole, "COMPLAINANT");
-    assert.equal(row.filingSide, false);
+    assert.equal(row.filingSide, true);
     assert.equal(row.signaturesDone, 0);
     assert.equal(row.signaturesTotal, 1);
     assert.equal(row.mySignatureOwed, true);

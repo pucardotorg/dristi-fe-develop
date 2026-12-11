@@ -775,8 +775,8 @@ export type CaseSummary = {
   myRole?: CaseRole | null;
   /**
    * Whether the signed-in person may change the filing and move it on (sign for the case,
-   * pay, send it back to draft). False for a complainant or PoA holder matched only by the
-   * mobile number entered for them, who signs their own part and reads the rest.
+   * pay, send it back to draft). A complainant or PoA holder matched by the mobile number
+   * entered for them is on the filing side too; false when the backend says they only read.
    */
   filingSide?: boolean;
   /** Signatures made so far this round; `null` while the case is a draft. */

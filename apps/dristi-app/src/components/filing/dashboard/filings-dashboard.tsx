@@ -4,6 +4,7 @@ import * as React from "react";
 import { UnplugIcon } from "lucide-react";
 
 import { StatusLine } from "@/components/feedback";
+import { IS_SANDBOX } from "@/lib/data/source";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -96,13 +97,12 @@ export function FilingsDashboard() {
   const bulkFiling = useFlag("FF_BULK_EFILING");
   const mounted = useMounted();
   const { profile } = useProfile();
-  // Drafts come from the backend case list of the person's own filings. Signing and payment
-  // come from every case they are on the complainant's side of, so a co-complainant, a PoA
-  // holder or an advocate sees the filing too. This browser's drafts fill in what the
-  // backend does not list (a draft signed on paper is still a draft to it), and everything
-  // while that list can't be read.
+  // Drafts, signing and payment come from every case the person is on the complainant's
+  // side of, so a co-complainant, a PoA holder or an advocate sees the filing too, from its
+  // first draft. This browser's drafts fill in what the backend does not list (a draft
+  // signed on paper is still a draft to it), and everything while that list can't be read.
   const { ready, error, notConnected, readAt, drafts, discard, reload } = useDrafts();
-  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING);
+  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING, "involved");
   const { state: involved, reload: reloadInvolved } = useCaseList(SIGNING_AND_PAYING, "involved");
   const { tasks, cases: taskCases } = useTasks();
   // The drafts awaiting a discard confirmation — one from a row's bin, several from
@@ -137,7 +137,8 @@ export function FilingsDashboard() {
       ),
       pendingSignature,
       pendingPayment,
-      scrutiny: scrutinyRows(today),
+      // The scrutiny rows are demo cases: shown in the sandbox only, never as real filings.
+      scrutiny: IS_SANDBOX ? scrutinyRows(today) : [],
       returned: returnedRows(tasks, taskCases),
       registered: registeredRows(today),
     };

@@ -13,7 +13,7 @@
  */
 
 import { api, isApiError, type ApiClient } from "@/lib/api";
-import { htmlToParagraphs } from "@/components/filing/sections/preview/derive";
+import { htmlToText } from "@/lib/rich-text/plain";
 
 import type {
   Ball,
@@ -250,7 +250,7 @@ function scalarValue(value: unknown): { text: string; long: boolean } {
   if (value === null || value === undefined) return { text: "", long: false };
   if (typeof value === "string") {
     return HTML_TAG.test(value)
-      ? { text: htmlToParagraphs(value).join("\n\n"), long: true }
+      ? { text: htmlToText(value), long: true }
       : { text: value, long: false };
   }
   if (typeof value === "number" || typeof value === "boolean") {

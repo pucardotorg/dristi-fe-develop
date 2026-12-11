@@ -9,9 +9,13 @@ import { isNotIntegratedError } from "@/lib/data/source";
 import { notify } from "@/components/feedback";
 import { answeredCorrections, buildCorrectionDefects } from "@/lib/filing/correction-draft";
 import { parseFieldRef } from "@/lib/filing/correction-targets";
-import { replaceFlaggedDocument, saveCorrectionField } from "@/lib/filing/correction-save";
+import {
+  caseFilingErrorMessage,
+  replaceFlaggedDocument,
+  saveCorrectionField,
+  type PartyRole,
+} from "@/lib/filing/correction-save";
 import { getCaseFilingRepository } from "@/lib/filing/data";
-import { caseFilingErrorMessage, type PartyRole } from "@/lib/filing/data/cases-api";
 import type { CorrectionDefect } from "@/lib/filing/data/repository";
 import { jurisdictionDetails } from "@/lib/filing/details";
 import { correctionDraftId } from "@/lib/filing/correction-draft";

@@ -336,7 +336,7 @@ function Hints({ field, flag, aiOn }: { field: FlatField; flag?: FlagType; aiOn:
   if (aiOn && field.scannote && !flagged) {
     lines.push(
       <HintLine key="scannote" tone="warning" icon={<TriangleAlertIcon />}>
-        {field.scannote}
+        {t("fieldsPanel_scanNote")}
       </HintLine>,
     );
   }

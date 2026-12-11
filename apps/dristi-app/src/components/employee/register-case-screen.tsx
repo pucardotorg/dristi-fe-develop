@@ -860,10 +860,13 @@ const IN_COURT_STEPS = new Set(["COMPLAINT_FILED", "SCRUTINY", "WAITING"]);
  * last step, WAITING, is where the file is now.
  */
 function TimelineStep({ step }: { step: RegistrationTimelineStep }) {
+  const t = useTranslations();
+  const i18nKey = `registerCaseScreen_timeline${step.key}` as Parameters<typeof t>[0];
+  const label = t.has(i18nKey) ? t(i18nKey) : step.label;
   return (
     <Step
       status={step.key === "WAITING" ? "current" : "past"}
-      label={step.label}
+      label={label}
       date={step.date ? <time dateTime={step.date}>{formatListingDate(step.date)}</time> : "—"}
       note={step.qualifier || undefined}
       tone={step.warning ? "warning" : undefined}

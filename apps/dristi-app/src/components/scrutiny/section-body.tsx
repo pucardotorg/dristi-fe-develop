@@ -31,10 +31,10 @@ import { AccusedSection } from "@/components/filing/sections/accused-section";
 import { AdrPrayerSection } from "@/components/filing/sections/adr-prayer-section";
 import { AdvocateSection } from "@/components/filing/sections/advocate-section";
 import { AffidavitSection } from "@/components/filing/sections/affidavit-section";
-import { ChequeSection } from "@/components/filing/sections/cheque-section";
 import { ComplainantSection } from "@/components/filing/sections/complainant-section";
 import { DemandNoticeSection } from "@/components/filing/sections/demand-notice-section";
 import { DocumentsSection } from "@/components/filing/sections/documents-section";
+import { InstrumentStep } from "@/components/filing/sections/instrument-step";
 import { JurisdictionSection } from "@/components/filing/sections/jurisdiction-section";
 import { UploadSection } from "@/components/filing/sections/upload-section";
 import { WitnessesSection } from "@/components/filing/sections/witnesses-section";
@@ -45,7 +45,8 @@ export const CORRECTABLE_SECTIONS: Partial<Record<StepId, React.ComponentType>> 
   complainant: ComplainantSection,
   advocate: AdvocateSection,
   accused: AccusedSection,
-  cheque: ChequeSection,
+  // The cheque on a Section 138 draft, the mandate and failed debits on a PSS Act one.
+  cheque: InstrumentStep,
   "demand-notice": DemandNoticeSection,
   jurisdiction: JurisdictionSection,
   "adr-prayer": AdrPrayerSection,

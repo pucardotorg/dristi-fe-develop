@@ -15,7 +15,8 @@
 
 import * as React from "react";
 
-import { FILING_STEPS, UPLOAD_STEP, type FilingStep } from "@/lib/filing/steps";
+import { FILING_STEPS, UPLOAD_STEP, stepTitle, type FilingStep } from "@/lib/filing/steps";
+import { useFiling } from "@/lib/filing/store";
 import { CORRECTABLE_SECTIONS } from "@/components/scrutiny/section-body";
 import type { StepId } from "@/lib/filing/types";
 import { cn } from "@/lib/utils";
@@ -66,6 +67,7 @@ export function SectionRail({
   className?: string;
 }) {
   const t = useTranslations();
+  const { draft } = useFiling();
   const groups: { group: string; steps: FilingStep[] }[] = [];
   for (const s of CORRECTION_STEPS) {
     if (onlyFlagged && countFor(s.id) === 0) continue;
@@ -102,7 +104,11 @@ export function SectionRail({
                     className={cn(ROW, active && ROW_ACTIVE)}
                   >
                     <Icon aria-hidden className={active ? undefined : "text-muted-foreground"} />
-                    <span className="min-w-0 flex-1 text-left break-words">{s.title}</span>
+                    <span className="min-w-0 flex-1 text-left break-words">
+                      {/* Named for this case type, as the filing's own rail does (PSS-02);
+                          the intake step keeps its correction-round name. */}
+                      {s.id === "upload" ? s.title : stepTitle(s.id, draft.caseType)}
+                    </span>
                     {/* A plain muted count, not a warning badge per row: four ambers
                         down the rail is alarm fatigue, and the one amber in this
                         screen's chrome is the deadline in the queue header (ui-craft

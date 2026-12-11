@@ -43,10 +43,21 @@ in orientation docs until PUCAR confirms them.
   page address we cannot trust): "Payment couldn't be started. No money was debited. Try
   again later, or contact support if it keeps happening.", with no reason line (the reason
   is technical) and Contact support instead of Try again, since a retry fails the same way
-  until the backend is fixed. Open: whether e-GRAS ever turns a cancelled payment into
+  until the backend is fixed. Open: the backend also saves a refusal as a `FAILED` payment
+  with e-GRAS's technical message as its reason, so a reopened attempt would read "Payment
+  didn't go through" with that message under Reason. Engineering is asking which
+  `failure_code` a refusal carries, so it can be shown as refused instead (9 Dec). Open: whether e-GRAS ever turns a cancelled payment into
   failed, and after how long; until it does, the payer sees pending and cannot pay again. Pending: the draft keeps the attempt (reference,
   amount, last checked), Pay stays closed so the fee cannot be taken twice, and the filer
-  can only check its status. Open: how long a payment may stay pending before the gateway
+  can only check its status. Paid but not filed (the gateway confirmed the payment, but
+  the backend could not send the case to scrutiny, for example its court-routing rules are
+  missing): told as "Payment received, case not filed yet", info, with the facts, Check again and a link to
+  Support. The copy promises nothing automatic, because the backend retries the filing
+  only about three times, within minutes of the payment (`notify_payment_completed`,
+  `max_retries=3`); after that only `submit-for-scrutiny` (what Check again calls) files
+  it. The filing date stays the payment's time either way (`_settled_at`). Pay stays
+  closed, and the Pending payment tab shows the row as paid, outside bulk payment. Open:
+  how long a payment may stay pending before the gateway
   calls it failed; whether the filer can edit or delete the draft while it is pending;
   whether the payment-pending notification (batch 17) also covers this case; and the
   copy, which needs PM sign-off.

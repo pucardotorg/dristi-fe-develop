@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { CourtDashboardScreen } from "@/components/employee/court-dashboard-screen";
 import { COURT_DASHBOARD } from "@/lib/employee/navigation";
+import { requireFlag } from "@/lib/flags/server";
 
 export const metadata: Metadata = { title: COURT_DASHBOARD.label };
 
@@ -17,5 +18,7 @@ export const metadata: Metadata = { title: COURT_DASHBOARD.label };
  * backend behind it — `lib/employee/court-docket.ts` says exactly what the data is.
  */
 export default function CourtDashboardPage() {
+  // Behind `FF_COURT_DASHBOARD`; with it off, the address answers "not found".
+  requireFlag("FF_COURT_DASHBOARD");
   return <CourtDashboardScreen />;
 }

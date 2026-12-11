@@ -505,7 +505,11 @@ export function scrutinySummaryRows(cases: CaseSummary[], today: string): QueueR
  * Registered cases, from the backend case list (`useCaseList`). Court and hearing details
  * are not yet in `CaseSummary`; they show once engineering adds them to the cases endpoint.
  */
-export function registeredSummaryRows(cases: CaseSummary[]): QueueRow[] {
+export function registeredSummaryRows(
+  cases: CaseSummary[],
+  /** Whether the case screen is there to open (`FF_CASES`); off, the rows are inert. */
+  openable = true,
+): QueueRow[] {
   return cases.map((c) => {
     const parties = c.partyTitle ?? "";
     const ref = c.filingNumber || undefined;
@@ -515,7 +519,7 @@ export function registeredSummaryRows(cases: CaseSummary[]): QueueRow[] {
       parties,
       court: "",
       info: { lead: "Registered", sub: undefined, tone: "default" as InfoTone },
-      action: { label: "Open case", href: `/cases/${c.id}` },
+      action: openable ? { label: "Open case", href: `/cases/${c.id}` } : undefined,
       urgencyAt: NO_URGENCY,
       recencyAt: c.updatedAt.slice(0, 10),
       caseType: CASE_TYPE.label,

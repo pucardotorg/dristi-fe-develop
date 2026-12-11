@@ -27,7 +27,8 @@ import { getCourtRolesRepository } from "@/lib/court-roles/data";
 import { postingsOf, type Posting } from "@/lib/court-roles/postings";
 import type { CourtIdentity } from "@/lib/court-roles/types";
 import { IS_SANDBOX } from "@/lib/data/source";
-import type { CourtRole } from "@/lib/employee/content";
+import { landingAfterSignIn } from "@/lib/employee/landing";
+import { useFlag } from "@/components/flags/flags-provider";
 import { setCourtSession } from "@/lib/employee/session";
 import { useTranslations } from "next-intl";
 
@@ -59,16 +60,9 @@ import { useTranslations } from "next-intl";
  * the bench's own rail is painted on, so the door is made of the same material as the
  * room behind it.
  *
- * Signing in lands on Today's hearings, which is where the court's day actually starts.
+ * Signing in lands on Today's hearings, which is where the court's day actually starts
+ * (`landingAfterSignIn`; elsewhere while hearings are switched off).
  */
-
-/** Where the court's day starts — and so where signing in lands. */
-const AFTER_SIGN_IN = "/employee/hearings";
-
-/** A seat whose rail is one row lands on that row, not on a screen it is not offered. */
-const AFTER_SIGN_IN_FOR: Partial<Record<CourtRole, string>> = {
-  "post-officer": "/employee/sign-process",
-};
 
 /** What went wrong at the server, kept as a cause rather than a frozen message. */
 type ServerError = "bad-credentials" | "no-access" | "unavailable";
@@ -76,6 +70,8 @@ type ServerError = "bad-credentials" | "no-access" | "unavailable";
 export function CourtSignInBlock() {
   const t = useTranslations();
   const router = useRouter();
+  /* Today's hearings may be switched off for this deployment; then signing in lands elsewhere. */
+  const hearingsShown = useFlag("FF_COURT_HEARINGS");
 
   const [mobile, setMobile] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -105,7 +101,7 @@ export function CourtSignInBlock() {
       district: posting.district,
       court: posting.court,
     });
-    router.push(AFTER_SIGN_IN_FOR[role] ?? AFTER_SIGN_IN);
+    router.push(landingAfterSignIn(role, hearingsShown));
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {

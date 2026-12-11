@@ -131,7 +131,7 @@ export type DscAttempt = {
 };
 
 export type EsignStart =
-  | { kind: "redirect"; form: ProviderForm; transactionId: string }
+  | { kind: "redirect"; form: ProviderForm; transactionId: string; expiresAt: string }
   /** The signature is made on this computer, by the DSC utility (`signCaseWithDsc`). */
   | { kind: "client-signature"; attempt: DscAttempt }
   /** The case has no open signing package: it was returned to draft, or never prepared. */
@@ -192,7 +192,7 @@ export async function beginCaseEsign(
   }
   const form = providerForm(request);
   return form
-    ? { kind: "redirect", form, transactionId: request.transactionId }
+    ? { kind: "redirect", form, transactionId: request.transactionId, expiresAt: request.expiresAt }
     : { kind: "bad-provider" };
 }
 
@@ -212,7 +212,7 @@ export async function retryCaseEsign(transactionId: string): Promise<ProviderFor
  */
 export async function beginSandboxEsign(
   draftId: string,
-): Promise<{ form: ProviderForm; transactionId: string } | null> {
+): Promise<{ form: ProviderForm; transactionId: string; expiresAt: string } | null> {
   const request = await getEsignRepository().startSigning({
     module: ESIGN_MODULE,
     entityType: "CASE_FILING",
@@ -222,7 +222,7 @@ export async function beginSandboxEsign(
     organizationId: null,
   });
   const form = providerForm(request);
-  return form ? { form, transactionId: request.transactionId } : null;
+  return form ? { form, transactionId: request.transactionId, expiresAt: request.expiresAt } : null;
 }
 
 /** Where an attempt remembered on the draft stands now, for Sign to say on arrival. */

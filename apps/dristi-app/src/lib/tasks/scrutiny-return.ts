@@ -166,7 +166,7 @@ export const SCRUTINY_DEFECTS: Defect[] = [
       kind: "doc",
       step: "upload",
       slotKey: "n1ad",
-      label: "Proof of delivery of demand notice (AD card)",
+      label: "Proof of delivery of demand notice (AD Card or Tracking Report)",
       sectionLabel: "Documents",
     },
     /* The scan scrutiny saw; replacing the file in that slot is what clears this. */
@@ -253,7 +253,7 @@ export const SCRUTINY_DEFECTS_RAFI: Defect[] = [
       kind: "doc",
       step: "upload",
       slotKey: "n1ad",
-      label: "Proof of delivery of demand notice (AD card)",
+      label: "Proof of delivery of demand notice (AD Card or Tracking Report)",
       sectionLabel: "Documents",
     },
     valueAtReturn: SCRUTINY_FILES.adCard.id,

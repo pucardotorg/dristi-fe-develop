@@ -296,7 +296,7 @@ export function intakeNoticeGroup(n: number): IntakeGroup {
       {
         key: `n${n}ad`,
         docType: "delivery-proof",
-        label: "Proof of delivery of demand notice (AD card)",
+        label: "Proof of delivery of demand notice (AD Card or Tracking Report)",
         desc: "Acknowledgement-due card or tracking proof of delivery.",
         // Optional: the backend's completeness check does not require it (PRD DCM-5).
         required: false,
@@ -868,7 +868,7 @@ export function buildDocumentGroups(draft: FilingDraft): DocumentGroup[] {
         },
         {
           // Required for a PSS Act case only (DCM-5); a Section 138 case may file without it.
-          name: `Proof of delivery of demand notice (AD card)${sfx}`,
+          name: `Proof of delivery of demand notice (AD Card or Tracking Report)${sfx}`,
           required: pss,
           intakeKey: keyIn(g, "delivery-proof"),
           tip: "delivery-proof",

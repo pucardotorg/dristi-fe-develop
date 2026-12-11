@@ -44,7 +44,7 @@ describe("a PSS Act draft's list of documents (brief §8)", () => {
       "Demand notice *",
       "Proof of dispatch of demand notice (postal receipt) *",
       // Required for a PSS Act case (DCM-5).
-      "Proof of delivery of demand notice (AD card) *",
+      "Proof of delivery of demand notice (AD Card or Tracking Report) *",
       "Proof of debt / liability",
       "Loan account statement",
       "Loan agreement or sanction letter",
@@ -134,7 +134,9 @@ describe("a PSS Act draft's list of documents (brief §8)", () => {
     const draft = createBlankDraft("d2");
     draft.complainants[0].type = "institution";
     assert.deepEqual(names(draft).slice(0, 2), ["Cheque *", "Cheque return memo *"]);
-    assert.ok(names(draft).includes("Proof of delivery of demand notice (AD card)"));
+    assert.ok(
+      names(draft).includes("Proof of delivery of demand notice (AD Card or Tracking Report)"),
+    );
     assert.ok(names(draft).includes("Proof of debt / liability"));
     assert.ok(!names(draft).some((n) => n.startsWith("Debit mandate") || n.startsWith("Loan")));
     assert.ok(!names(draft, "complainant-1").some((n) => n.startsWith("Authority")));

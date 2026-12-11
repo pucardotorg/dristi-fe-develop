@@ -1595,7 +1595,7 @@ export function buildTasks(): Task[] {
       why: created(-2, "Scrutiny returned the complaint for compliance with 8 defects"),
       whatToDo:
         "Correct each flagged field in the filing, replace the flagged document, and submit the corrections to scrutiny.",
-      documentsNeeded: ["Proof of delivery of demand notice (AD card)"],
+      documentsNeeded: ["Proof of delivery of demand notice (AD Card or Tracking Report)"],
       dueAt: at(3),
       dueKind: "court-set",
       deadlineNote: RETURN_WINDOW_NOTE,
@@ -1625,7 +1625,7 @@ export function buildTasks(): Task[] {
       why: created(-3, "Scrutiny returned the complaint for compliance with 2 defects"),
       whatToDo:
         "Correct the flagged field, replace the flagged document, and submit the corrections to scrutiny.",
-      documentsNeeded: ["Proof of delivery of demand notice (AD card)"],
+      documentsNeeded: ["Proof of delivery of demand notice (AD Card or Tracking Report)"],
       dueAt: at(2),
       dueKind: "court-set",
       deadlineNote: RETURN_WINDOW_NOTE,

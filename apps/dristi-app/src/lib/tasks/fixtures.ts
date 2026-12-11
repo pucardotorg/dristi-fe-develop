@@ -101,7 +101,7 @@ export function makeDocDefect(over: Partial<Defect> = {}): Defect {
       kind: "doc",
       step: "upload",
       slotKey: "n1ad",
-      label: "Proof of delivery of demand notice (AD card)",
+      label: "Proof of delivery of demand notice (AD Card or Tracking Report)",
       sectionLabel: "Documents",
     },
     ...over,

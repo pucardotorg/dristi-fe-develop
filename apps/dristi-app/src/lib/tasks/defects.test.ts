@@ -168,7 +168,7 @@ describe("saying where a defect is", () => {
     assert.deepEqual(breadcrumbOf(makeDefect().target), ["Case details", "Cheque 1", "IFSC code"]);
     assert.deepEqual(breadcrumbOf(makeDocDefect().target), [
       "Documents",
-      "Proof of delivery of demand notice (AD card)",
+      "Proof of delivery of demand notice (AD Card or Tracking Report)",
     ]);
   });
 

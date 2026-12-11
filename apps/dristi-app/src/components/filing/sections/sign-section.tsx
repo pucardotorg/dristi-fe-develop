@@ -71,6 +71,7 @@ import {
 import { useSigningPackage } from "@/lib/filing/use-signing-package";
 import { signStepLocked } from "@/lib/filing/sign-readiness";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
+import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import { discardStoredFile } from "@/lib/filing/files";
 import { money, toLongDate } from "@/lib/filing/format";
 import {
@@ -346,6 +347,7 @@ function SignatureSummary({
 export function SignSection() {
   const tr = useTranslations();
   const courtText = useCourtText();
+  const { nativelyDigital } = useFilingSettings();
   const { draft, update, hrefFor, flush } = useFiling();
   const { profile } = useProfile();
   const { prev } = neighbours("sign");
@@ -1374,7 +1376,7 @@ export function SignSection() {
             aria-label={tr("signSection_complaintDocument")}
             className="max-h-[calc(100vh-18rem)] overflow-y-auto rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <CourtDocument draft={draft} />
+            <CourtDocument draft={draft} nativelyDigital={nativelyDigital} />
           </div>
         )}
       </FilingMain>

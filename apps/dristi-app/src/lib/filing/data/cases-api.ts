@@ -516,6 +516,29 @@ export function isEvidenceGone(error: unknown): boolean {
   );
 }
 
+/** A location as the `/locations` routes return it: only the fields read here. */
+export type LocationBody = {
+  code?: unknown;
+  name?: unknown;
+  location_type?: unknown;
+};
+
+/** The district code in a pincode's ancestor chain, or `null` when it has none. */
+export function districtCodeOf(
+  ancestors: readonly LocationBody[] | null | undefined,
+): string | null {
+  const district = ancestors?.find((a) => a.location_type === "district");
+  return typeof district?.code === "string" ? district.code : null;
+}
+
+/** The stations' names, trimmed, without blanks or repeats, in alphabetical order. */
+export function stationNames(rows: readonly LocationBody[]): string[] {
+  const names = rows
+    .map((r) => (typeof r.name === "string" ? r.name.trim() : ""))
+    .filter((n) => n.length > 0);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
 /** A bank location as `GET /locations/code/{ifsc}` returns it (spec 0007 §8). */
 export type BankLocationBody = {
   code?: unknown;

@@ -37,6 +37,7 @@ import { withoutCaseDocuments } from "../draft-documents";
 import { progressKey, progressOf, type StoredDraft } from "../draft-progress";
 import type { EvidenceType } from "../evidence";
 import { JURISDICTION_SECTION } from "../case-details-read";
+import { policeStationsNear } from "../options";
 import { sameMobile } from "../selectors";
 import type {
   BankBranch,
@@ -794,6 +795,10 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       branch: field("BRANCH"),
       address: field("ADDRESS") || null,
     };
+  }
+
+  async listPoliceStations(pincode: string): Promise<string[]> {
+    return policeStationsNear(pincode);
   }
 
   async getDocumentFile(caseId: string, caseDocumentId: string): Promise<Blob> {

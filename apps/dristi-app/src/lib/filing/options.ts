@@ -498,3 +498,17 @@ export function policeStationsFor(court: CourtId): string[] {
     ? [...POLICE_STATIONS, ...PUNJAB_AND_HARYANA_STATIONS]
     : POLICE_STATIONS;
 }
+
+/** Panchkula's pincodes all start 134 (Haryana). */
+const PANCHKULA_PIN = /^134\d{3}$/;
+
+/**
+ * The sandbox's suggestions for an address with this pincode. The backend lists the
+ * stations of the pincode's district; the sandbox has one list, so it offers that for any
+ * pincode, adding Panchkula only for an address in Panchkula. No pincode, no suggestions.
+ */
+export function policeStationsNear(pincode: string): string[] {
+  const pin = pincode.replace(/\D/g, "");
+  if (pin.length !== 6) return [];
+  return PANCHKULA_PIN.test(pin) ? policeStationsFor("punjab-haryana") : POLICE_STATIONS;
+}

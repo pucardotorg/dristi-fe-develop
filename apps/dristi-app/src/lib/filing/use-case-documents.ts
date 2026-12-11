@@ -384,7 +384,10 @@ export function useCaseDocuments(): CaseDocuments {
       const savedId = held.caseDocumentId;
       const blob =
         (await getFileBlob(ref.id)) ??
-        (savedId ? await getCaseDocumentBlob({ caseId, caseDocumentId: savedId }) : null);
+        (savedId
+          ? // Unreadable for now: left as it is, the same as a file the case no longer has.
+            await getCaseDocumentBlob({ caseId, caseDocumentId: savedId }).catch(() => null)
+          : null);
       const record = findSynced(latest(), target);
       if (!blob || !record || record.file?.id !== ref.id) return;
       nextRun(latest(), target);

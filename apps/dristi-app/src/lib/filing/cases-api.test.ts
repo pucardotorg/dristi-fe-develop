@@ -234,6 +234,80 @@ describe("findBankBranch", () => {
   });
 });
 
+describe("listPoliceStations", () => {
+  const notFound = () =>
+    Response.json(
+      { errors: [{ code: "E00404", message: "Not found." }], meta: META },
+      { status: 404 },
+    );
+
+  it("finds the pincode's district, then lists its active stations by name", async () => {
+    const { cases, calls } = setup((call) => {
+      if (call.url.includes("/ancestors")) {
+        return Response.json({
+          data: [
+            { code: "IN", name: "India", location_type: "country" },
+            { code: "IN_KL", name: "Kerala", location_type: "state" },
+            { code: "IN_KL_TSR", name: "Thrissur", location_type: "district" },
+          ],
+          meta: META,
+        });
+      }
+      return Response.json({
+        count: 3,
+        next: null,
+        previous: null,
+        results: [
+          { code: "15996003", name: "VIYYUR ", location_type: "police_station" },
+          { code: "15996001", name: "THRISSUR EAST", location_type: "police_station" },
+          { code: "15996004", name: "VIYYUR", location_type: "police_station" },
+        ],
+        meta: META,
+      });
+    });
+    const stations = await cases.listPoliceStations(" 680 001 ");
+    assert.equal(calls[0].url, "/api/v1/locations/code/PIN_680001/ancestors?is_active=true");
+    assert.equal(
+      calls[1].url,
+      "/api/v1/locations?parent_code=IN_KL_TSR&location_type=police_station&is_active=true&page_size=100&page=1",
+    );
+    assert.deepEqual(stations, ["THRISSUR EAST", "VIYYUR"]);
+  });
+
+  it("reads every page of a large district", async () => {
+    const { cases, calls } = setup((call) => {
+      if (call.url.includes("/ancestors")) {
+        return Response.json({
+          data: [{ code: "IN_KL_KZD", location_type: "district" }],
+          meta: META,
+        });
+      }
+      const first = call.url.includes("page=1");
+      return Response.json({
+        count: 2,
+        next: first ? "/api/v1/locations?page=2" : null,
+        previous: null,
+        results: [{ name: first ? "KOZHIKODE TOWN" : "FEROKE" }],
+        meta: META,
+      });
+    });
+    assert.deepEqual(await cases.listPoliceStations("673001"), ["FEROKE", "KOZHIKODE TOWN"]);
+    assert.equal(calls.length, 3);
+  });
+
+  it("suggests nothing for an unknown pincode, and asks nothing for an incomplete one", async () => {
+    const { cases, calls } = setup(notFound);
+    assert.deepEqual(await cases.listPoliceStations("999999"), []);
+    assert.deepEqual(await cases.listPoliceStations("6800"), []);
+    assert.equal(calls.length, 1);
+  });
+
+  it("passes on a failure that is not a missing pincode", async () => {
+    const { cases } = setup(() => new Response("", { status: 503 }));
+    await assert.rejects(cases.listPoliceStations("680001"));
+  });
+});
+
 describe("getDropDowns", () => {
   it("asks for each drop-down by its set and key, and leaves out one not listed", async () => {
     const { cases, calls } = setup((call) => {

@@ -164,6 +164,13 @@ export interface CaseFilingRepository {
   findBankBranch(ifsc: string, signal?: AbortSignal): Promise<BankBranch | null>;
 
   /**
+   * The names of the active police stations in the district this 6-digit pincode is in, to
+   * suggest for an address; empty when the pincode or its district is not known. Only a
+   * suggestion: the filer may type a station that is not listed.
+   */
+  listPoliceStations(pincode: string, signal?: AbortSignal): Promise<string[]>;
+
+  /**
    * The options of the form's drop-downs, as the backend's configuration lists them. A
    * drop-down it does not list is absent, and the form keeps its own options for it.
    */

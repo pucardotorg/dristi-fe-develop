@@ -23,6 +23,10 @@
  *                                                          → the switch; 404 means off
  *   findBankBranch      GET    /locations/code/{ifsc}?location_type=bank&is_active=true
  *                                                          → the branch, or 404 when unknown
+ *   listPoliceStations  GET    /locations/code/PIN_{pincode}/ancestors?is_active=true
+ *                                                          → the pincode's district, then
+ *                       GET    /locations?parent_code={district}&location_type=police_station
+ *                                     &is_active=true&page_size=100 → its stations
  *   getDocumentFile     GET    /cases/{id}/case-documents/{case_document_id}/stream
  *                                                          → the file, sent inline
 
@@ -94,7 +98,9 @@ import type {
 } from "./cases-api";
 import {
   ADVOCATE_SEARCH_MIN_LENGTH,
+  districtCodeOf,
   isCaseStatus,
+  stationNames,
   newestFirst,
   DROP_DOWN_CONFIG,
   DROP_DOWN_NAMES,
@@ -104,6 +110,7 @@ import {
   toCaseSummary,
   toDropDownEntries,
   type BankLocationBody,
+  type LocationBody,
   type PublicConfigurationBody,
 } from "./cases-api";
 import type { CaseFilingRepository, FilingRepository } from "./repository";
@@ -248,6 +255,47 @@ export function createCaseFilingApi(client: ApiClient = api) {
         if (isApiError(error) && error.status === 404) return null;
         throw error;
       }
+    },
+
+    /**
+     * A pincode's police stations (issue #250), in two reads: the pincode's ancestors give
+     * its district (`PIN_<pincode>`, active chain only), then that district's active
+     * stations. A pincode or district the backend does not have answers 404: no
+     * suggestions. State-wide units (railway police) sit under the state and are not listed.
+     */
+    async listPoliceStations(pincode: string, signal?: AbortSignal): Promise<string[]> {
+      const pin = pincode.replace(/\D/g, "");
+      if (pin.length !== 6) return [];
+      let ancestors: LocationBody[];
+      try {
+        ancestors = await client.get<LocationBody[]>(
+          `locations/code/${encodeURIComponent(`PIN_${pin}`)}/ancestors`,
+          { query: { is_active: "true" }, signal },
+        );
+      } catch (error) {
+        if (isApiError(error) && error.status === 404) return [];
+        throw error;
+      }
+      if (!Array.isArray(ancestors)) throw unexpected("pincode ancestors");
+      const district = districtCodeOf(ancestors);
+      if (!district) return [];
+      const rows: LocationBody[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        const body = await client.get<Page<LocationBody>>("locations", {
+          query: {
+            parent_code: district,
+            location_type: "police_station",
+            is_active: "true",
+            page_size: "100",
+            page: String(page),
+          },
+          signal,
+        });
+        if (!Array.isArray(body?.results)) throw unexpected("police stations");
+        rows.push(...body.results);
+        if (!body.next) break;
+      }
+      return stationNames(rows);
     },
 
     /**

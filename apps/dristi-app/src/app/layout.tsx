@@ -5,9 +5,11 @@ import { getLocale } from "next-intl/server";
 import { AccessProvider } from "@/components/access/access-state";
 import { CourtProvider } from "@/components/court/court-provider";
 import { FeedbackProvider } from "@/components/feedback-provider";
+import { FlagsProvider } from "@/components/flags/flags-provider";
 import { LocaleProvider } from "@/components/shell/locale";
 import { ThemeProvider } from "@/components/theme-provider";
 import { serverBrandHue, serverCourt, serverCourtText } from "@/lib/court/server";
+import { getFlags } from "@/lib/flags/server";
 import { LOCALE_COOKIE, parseLanguageCode } from "@/lib/locale/cookie";
 
 import "./globals.css";
@@ -42,6 +44,9 @@ export default async function RootLayout({
   // still shows the chosen language as selected.
   const locale = await getLocale();
   const language = parseLanguageCode((await cookies()).get(LOCALE_COOKIE)?.value);
+  // Read per request (this layout reads cookies, so it is never prerendered): the same
+  // image shows or hides alpha-release features by the deployment's FF_ALPHA_RELEASE.
+  const flags = getFlags();
 
   return (
     <html
@@ -62,15 +67,17 @@ export default async function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <LocaleProvider initialLanguage={language}>
-            <CourtProvider initialCourt={court}>
-              {/* Above both route groups, so office access given on a case
-                  (/cases) is still there on the People page (/people). */}
-              <AccessProvider>
-                <FeedbackProvider>{children}</FeedbackProvider>
-              </AccessProvider>
-            </CourtProvider>
-          </LocaleProvider>
+          <FlagsProvider flags={flags}>
+            <LocaleProvider initialLanguage={language}>
+              <CourtProvider initialCourt={court}>
+                {/* Above both route groups, so office access given on a case
+                    (/cases) is still there on the People page (/people). */}
+                <AccessProvider>
+                  <FeedbackProvider>{children}</FeedbackProvider>
+                </AccessProvider>
+              </CourtProvider>
+            </LocaleProvider>
+          </FlagsProvider>
         </ThemeProvider>
       </body>
     </html>

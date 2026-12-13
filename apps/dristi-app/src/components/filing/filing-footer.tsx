@@ -8,6 +8,11 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useFieldPolicy } from "@/components/filing/field-policy";
+import {
+  MissingFieldsButton,
+  useFixRoute,
+  useMissingFields,
+} from "@/components/filing/missing-fields";
 import { useInCorrection } from "@/components/filing/posture";
 import { SavingIndicator } from "@/components/filing/saving-indicator";
 
@@ -30,6 +35,7 @@ export function FilingFooter({
   showSaveState = true,
   leading,
   status,
+  pill,
   extra,
   className,
 }: {
@@ -59,6 +65,12 @@ export function FilingFooter({
   /** A right-side statement about the step ("2 sections incomplete"), where the save
    *  state sits. On a phone it joins the status line above the buttons. */
   status?: React.ReactNode;
+  /**
+   * What is left on the step, as a `CountPill`: it floats above the footer's right end, in
+   * view however far the screen scrolls, rather than crowding the footer (owner, 2026-12-03).
+   * A section's empty-field count goes here on its own.
+   */
+  pill?: React.ReactNode;
   /** Extra controls (buttons) between the save state and the primary action. */
   extra?: React.ReactNode;
   className?: string;
@@ -69,6 +81,25 @@ export function FilingFooter({
    * (brief D14 — ration teal). So the walking footer stands down.
    */
   const inCorrection = useInCorrection();
+  // What is still empty on the screen, as the way to it, in the floating pill.
+  const missingFields = useMissingFields();
+  if (missingFields && missingFields.count > 0 && pill === undefined) {
+    pill = <MissingFieldsButton />;
+  }
+  // A section opened to fix it leads to the next fix, and back to Preview (`useFixRoute`).
+  const fix = useFixRoute();
+  if (fix) {
+    continueHref = fix.next.href;
+    continueLabel = fix.next.label;
+    continueDisabled = false;
+    continueBlocked = false;
+    continueHint = undefined;
+    onContinue = undefined;
+    backHref = fix.back.href;
+    backLabel = fix.back.label;
+    onBack = undefined;
+  }
+
   // A host can send the primary action somewhere else (`FieldPolicy.next`).
   const hostNext = useFieldPolicy()?.next ?? null;
   if (hostNext) {
@@ -142,7 +173,10 @@ export function FilingFooter({
 
   if (inCorrection) return null;
 
-  const hasStatusLine = Boolean(leading || status || showSaveState);
+  const hasStatusLine = Boolean(leading || status || pill || showSaveState);
+  // A phone's status line: what leads the step, or its count, then its statement.
+  const phoneLeft = leading ?? pill ?? status;
+  const phoneRight = phoneLeft !== status ? status : null;
 
   return (
     <footer
@@ -151,6 +185,13 @@ export function FilingFooter({
         className,
       )}
     >
+      {pill ? (
+        /* From `sm` it floats; on a phone it would sit over the form while it scrolls, so
+           it takes the footer's status line there instead, which has room for it. */
+        <div className="pointer-events-none absolute right-6 bottom-full mb-3 hidden sm:flex [&>*]:pointer-events-auto">
+          {pill}
+        </div>
+      ) : null}
       {/* Phone: the actions stack, as every dialog footer in the product does below
           `sm`: the primary action on top at full width, Back under it. A second
           control (Print) shares Back's row half and half. What the step has to say
@@ -158,13 +199,15 @@ export function FilingFooter({
       <div className="flex flex-col gap-2 sm:hidden">
         {hasStatusLine ? (
           /* One quiet line. The save state always sits on the right (owner, Sept 22):
-             alone, or closing the line after the step's own statement on the left. */
-          <div className="flex items-center justify-between gap-3 text-caption [&_*]:text-caption">
-            {leading || status ? (
+             alone, or closing the line after the step's own statement on the left. At
+             the 14px floor, as on wider screens: a count is read, not metadata. */
+          <div className="flex items-center justify-between gap-3 text-body-compact [&_*]:text-body-compact">
+            {phoneLeft ? (
               <>
-                <div className="min-w-0">{leading ?? status}</div>
+                {/* The count sits in the line here, so it drops its floating lift. */}
+                <div className="min-w-0 [&>button]:shadow-none">{phoneLeft}</div>
                 <div className="flex shrink-0 items-center gap-3">
-                  {leading ? status : null}
+                  {phoneRight}
                   {showSaveState ? <SavingIndicator /> : null}
                 </div>
               </>
@@ -190,8 +233,10 @@ export function FilingFooter({
           {leading}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-3 sm:gap-4">
-          {showSaveState ? <SavingIndicator /> : null}
+          {/* What the step says first, then the save state: a tick beside "1 field left"
+              read as that field's tick (owner, 2026-11-30). */}
           {status}
+          {showSaveState ? <SavingIndicator /> : null}
           {extra}
           {primary}
         </div>

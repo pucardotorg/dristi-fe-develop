@@ -859,6 +859,8 @@ describe("listDocuments", () => {
         caseEvidenceId: null,
         fileName: "d1.pdf",
         fileSize: 10,
+        isDigital: null,
+        displayName: null,
       },
       {
         caseDocumentId: "d2",
@@ -867,6 +869,8 @@ describe("listDocuments", () => {
         caseEvidenceId: "e1",
         fileName: "d2.pdf",
         fileSize: 10,
+        isDigital: null,
+        displayName: null,
       },
     ]);
     assert.ok(calls[0].url.startsWith("/api/v1/cases/case-1/case-documents"));

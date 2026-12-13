@@ -515,7 +515,6 @@ export function registeredSummaryRows(cases: CaseSummary[]): QueueRow[] {
       parties,
       court: "",
       info: { lead: "Registered", sub: undefined, tone: "default" as InfoTone },
-      action: { label: "Open case", href: `/cases/${c.id}` },
       urgencyAt: NO_URGENCY,
       recencyAt: c.updatedAt.slice(0, 10),
       caseType: CASE_TYPE.label,

@@ -106,7 +106,7 @@ export function FilingsDashboard() {
   // copy, which is the only place their progress is kept today.
   const { ready, error, notConnected, readAt, drafts, discard, reload } = useDrafts();
   // The "Returned from scrutiny" tab, from the filing repository (not the tasks store).
-  const { returnedFilings } = useReturnedFilings();
+  const { returnedFilings, status: returnedStatus, reload: reloadReturned } = useReturnedFilings();
   const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING);
   const { state: scrutinyCaseList } = useCaseList(SCRUTINY_STATUSES);
   const { state: registeredCaseList } = useCaseList(REGISTERED_STATUSES);
@@ -188,6 +188,22 @@ export function FilingsDashboard() {
         ) : (
           <StatusLine tone="error">{error}</StatusLine>
         )
+      ) : null}
+      {returnedStatus === "not-connected" ? (
+        <StatusLine tone="neutral" icon={UnplugIcon}>
+          {t("filingsDashboard_returnedFilingsArentConnectedYet")}
+        </StatusLine>
+      ) : returnedStatus === "error" ? (
+        <StatusLine
+          tone="error"
+          action={
+            <Button variant="outline" size="sm" onClick={reloadReturned}>
+              {t("filingsDashboard_tryAgain")}
+            </Button>
+          }
+        >
+          {t("filingsDashboard_weCouldntReadYourReturnedFilings")}
+        </StatusLine>
       ) : null}
 
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">

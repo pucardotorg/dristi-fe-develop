@@ -3502,6 +3502,8 @@
   "filingsDashboard_thisCannotBeUndone": "This cannot be undone.",
   "filingsDashboard_tryAgain": "Try again",
   "filingsDashboard_weCouldntReadYourDrafts": "We couldn't read your drafts. Check your connection and try again.",
+  "filingsDashboard_returnedFilingsArentConnectedYet": "Returned filings aren't connected yet.",
+  "filingsDashboard_weCouldntReadYourReturnedFilings": "We couldn't read your returned filings. Check your connection and try again.",
   "filingsQueue_allCourts": "All courts",
   "filingsQueue_allYourFilingsFinishedAndIn": "All your filings, finished and in progress. Each tab is a stage.",
   "filingsQueue_clear": "Clear",

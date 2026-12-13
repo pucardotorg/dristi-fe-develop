@@ -3502,6 +3502,8 @@
   "filingsDashboard_thisCannotBeUndone": "इसे पूर्ववत नहीं किया जा सकता।",
   "filingsDashboard_tryAgain": "फिर से कोशिश करें",
   "filingsDashboard_weCouldntReadYourDrafts": "हम आपके ड्राफ़्ट नहीं पढ़ सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
+  "filingsDashboard_returnedFilingsArentConnectedYet": "लौटाई गई फाइलिंग अभी तक कनेक्ट नहीं हैं।",
+  "filingsDashboard_weCouldntReadYourReturnedFilings": "हम आपकी लौटाई गई फाइलिंग नहीं पढ़ सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
   "filingsQueue_allCourts": "सभी न्यायालय",
   "filingsQueue_allYourFilingsFinishedAndIn": "आपकी सभी फाइलिंग, पूरी और प्रगति में। प्रत्येक टैब एक चरण है।",
   "filingsQueue_clear": "साफ़ करें",

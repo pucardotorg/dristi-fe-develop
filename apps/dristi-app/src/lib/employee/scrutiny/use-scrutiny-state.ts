@@ -493,8 +493,21 @@ export function useScrutinyState(caseData: ScrutinyCase) {
         }
       }
       setState((st) => {
-        // The officer may have moved on; only settle if still composing this item.
-        if (st.composeField !== id) return { ...st, saving: null };
+        // Always merge the backend flag ids, even if the officer moved to a different field
+        // (Escape while saving), so the save is not silently dropped.
+        if (st.composeField !== id) {
+          const flags = { ...st.flags };
+          const flagIds = { ...st.flagIds };
+          for (const [feId, saved] of Object.entries(minted)) {
+            flags[feId] = saved.flag;
+            flagIds[feId] = saved.flagId;
+          }
+          for (const feId of withdrawn) {
+            delete flags[feId];
+            delete flagIds[feId];
+          }
+          return { ...st, flags, flagIds, saving: null };
+        }
         const next = applySaveFlag(st, look);
         const flags = { ...next.flags };
         const flagIds = { ...st.flagIds };

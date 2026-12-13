@@ -210,7 +210,9 @@ export function CaseWorkbench({
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (controller.composeField) controller.closeComposer();
+      // Do not close while saving — Escape mid-save would drop the flag from the screen
+      // while the backend still holds it, so the next send-back raises it invisibly.
+      if (controller.composeField && !controller.saving) controller.closeComposer();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

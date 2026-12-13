@@ -26,11 +26,13 @@ export class SandboxApproveRegistrationsRepository implements ApproveRegistratio
     return DECIDED_REGISTRATIONS.filter((entry) => entry.outcome === outcome);
   }
 
-  async approveRegistration(_id: string): Promise<void> {
-    // Screen manages optimistic state; no persistence in the sandbox.
+  async approveRegistration(id: string): Promise<void> {
+    const idx = REGISTRATIONS_QUEUE.findIndex((r) => r.id === id);
+    if (idx !== -1) REGISTRATIONS_QUEUE.splice(idx, 1);
   }
 
-  async rejectRegistration(_id: string, _reason: string): Promise<void> {
-    // Screen manages optimistic state; no persistence in the sandbox.
+  async rejectRegistration(id: string, _reason: string): Promise<void> {
+    const idx = REGISTRATIONS_QUEUE.findIndex((r) => r.id === id);
+    if (idx !== -1) REGISTRATIONS_QUEUE.splice(idx, 1);
   }
 }

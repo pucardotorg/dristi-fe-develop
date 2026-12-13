@@ -1304,6 +1304,7 @@
   "approveRegistrationsDialog_tryDownloadingItYouCanStill": "इसे डाउनलोड करके देखें। आप फिर भी इस अनुरोध पर निर्णय ले सकते हैं — या इसे अस्वीकार करके {noun} से कार्ड फिर से अपलोड करने को कह सकते हैं।",
   "approveRegistrationsDialog_viewNextApplication": "अगला आवेदन देखें",
   "approveRegistrationsDialog_whyAreYouRejectingThis": "आप इसे क्यों अस्वीकार कर रहे हैं?",
+  "approveRegistrationsDialog_actionFailed": "कुछ गलत हो गया। कृपया फिर से प्रयास करें।",
   "approveRegistrationsDialog_writeAReasonFirst": "पहले कारण लिखें।",
   "approveRegistrationsDialog_youAreApproving": "आप अनुमोदित कर रहे हैं",
   "approveRegistrationsDialog_youAreRejecting": "आप अस्वीकार कर रहे हैं",

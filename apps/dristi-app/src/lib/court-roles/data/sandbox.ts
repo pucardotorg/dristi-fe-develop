@@ -39,7 +39,7 @@ type DemoAccount = {
 const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
   "9811100002": {
     name: "Demo Scrutiny Officer",
-    actions: [...SCRUTINY_ACTIONS],
+    actions: [...SCRUTINY_ACTIONS, "requests.approve_registration"],
     withCourtrooms: true,
   },
   "9811100003": {

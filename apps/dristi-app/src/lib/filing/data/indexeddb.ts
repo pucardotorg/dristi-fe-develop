@@ -683,7 +683,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       .map((task) => {
         const c = byId.get(task.caseId);
         return {
-          id: task.id,
+          id: task.caseId,
           filingNumber: c?.stNumber ?? "",
           parties: c?.parties ?? task.title,
           caseType: CASE_TYPE.label,
@@ -699,7 +699,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
    */
   async getCorrections(caseId: string): Promise<Corrections | null> {
     const tasks = await getTasksRepository().listTasks();
-    const task = tasks.find((t) => t.id === caseId);
+    const task = tasks.find((t) => t.caseId === caseId);
     if (!task || task.kind !== "returned" || !task.returned) return null;
     const defects = task.returned.defects;
     const toDefect = (defect: (typeof defects)[number]) => ({
@@ -731,7 +731,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     const tasksRepo = getTasksRepository();
     const tasks = await tasksRepo.listTasks();
     const next = tasks.map((task) =>
-      task.id === caseId && task.returned
+      task.caseId === caseId && task.returned
         ? {
             ...task,
             returned: {
@@ -757,7 +757,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
 
   /** Submit the answered corrections; refuse an empty one, as the backend does. */
   async submitCorrections(caseId: string): Promise<CorrectionsSubmitResult> {
-    const task = (await getTasksRepository().listTasks()).find((t) => t.id === caseId);
+    const task = (await getTasksRepository().listTasks()).find((t) => t.caseId === caseId);
     const answered = task?.returned?.defects.some((d) => d.resolution) ?? false;
     if (!answered) throw new Error("Answer at least one item before resubmitting.");
     return { caseStatus: "PENDING_SIGN" };

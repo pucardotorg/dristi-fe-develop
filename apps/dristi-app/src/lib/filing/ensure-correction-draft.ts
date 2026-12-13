@@ -43,10 +43,24 @@ export async function ensureCorrectionDraft(
   } else {
     // Not best-effort: a flagged document is found through this list, and a screen that quietly
     // lost it would be one the filer can never finish.
-    const [read, documents] = await Promise.all([
-      cases.getCase(caseId),
-      cases.listDocuments(caseId),
-    ]);
+    //
+    // Exception: sandbox demo cases (c-sainaba, c-geeta, …) were never filed through the full
+    // flow, so they have no SandboxCase and getCase throws. The sandbox's getCorrections returns
+    // ref:"" for every flag, making all defects explain-only — no form-field value is read from
+    // the draft — so a blank draft is sufficient there.
+    let read, documents;
+    try {
+      [read, documents] = await Promise.all([cases.getCase(caseId), cases.listDocuments(caseId)]);
+    } catch {
+      const base: FilingDraft = {
+        ...createBlankDraft(draftId, profile),
+        caseId,
+        correctionHydration: CORRECTION_HYDRATION_VERSION,
+      };
+      const recorded = recordCorrectionBaselines(corrections, base);
+      await repo.putDraft(recorded);
+      return recorded;
+    }
     const base: FilingDraft = { ...createBlankDraft(draftId, profile), caseId };
     draft = hydrateCorrectionDraft(read, base, profile, documents);
   }

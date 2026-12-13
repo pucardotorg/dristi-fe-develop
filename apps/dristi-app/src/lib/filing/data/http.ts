@@ -16,7 +16,20 @@
  *                                                            case_evidence_id?
  *   updateDocument      PATCH  /cases/{id}/case-documents/{case_document_id}  link and details
  *   deleteDocument      DELETE /cases/{id}/case-documents/{case_document_id}
- *   listDocuments       GET    /cases/{id}/case-documents   → the case's documents, paged
+ *   listDocuments       GET    /cases/{id}/documents        → the case's documents, paged
+ *   getDropDowns        GET    /public-configuration/{set}/{key}   → one drop-down's
+ *                                                            {code: label}; 404 when unlisted
+ *   getFilingSettings   GET    /public-configuration/ui_efiling/natively_digital_document_submission_on
+ *                                                          → the switch; 404 means off
+ *   findBankBranch      GET    /locations/code/{ifsc}?location_type=bank&is_active=true
+ *                                                          → the branch, or 404 when unknown
+ *   listPoliceStations  GET    /locations/code/PIN_{pincode}/ancestors?is_active=true
+ *                                                          → the pincode's district, then
+ *                       GET    /locations?parent_code={district}&location_type=police_station
+ *                                     &is_active=true&page_size=100 → its stations
+ *   getDocumentFile     GET    /cases/{id}/case-documents/{case_document_id}/stream
+ *                                                          → the file, sent inline
+
  *   addParty            POST   /cases/{id}/complainants | /accused | /witnesses
  *   updateParticipant   PATCH  /cases/{id}/case-participants/{case_participant_id}
  *   removeParticipant   DELETE /cases/{id}/case-participants/{case_participant_id}
@@ -55,7 +68,14 @@ import {
   toSigningPackage,
   type SigningPackageResponse,
 } from "../signing-package";
-import type { CaseStatus, CaseSummary, SigningPackage } from "../types";
+import type {
+  BankBranch,
+  CaseStatus,
+  CaseSummary,
+  DropDownLists,
+  FilingSettings,
+  SigningPackage,
+} from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
 import type {
   AddedParty,
@@ -76,7 +96,23 @@ import type {
   UploadedCaseDocument,
   WitnessInput,
 } from "./cases-api";
-import { ADVOCATE_SEARCH_MIN_LENGTH, isCaseStatus, newestFirst, toCaseSummary } from "./cases-api";
+import {
+  ADVOCATE_SEARCH_MIN_LENGTH,
+  districtCodeOf,
+  isCaseStatus,
+  stationNames,
+  newestFirst,
+  DROP_DOWN_CONFIG,
+  DROP_DOWN_NAMES,
+  NATIVELY_DIGITAL_CONFIG,
+  toConfigBoolean,
+  toBankBranch,
+  toCaseSummary,
+  toDropDownEntries,
+  type BankLocationBody,
+  type LocationBody,
+  type PublicConfigurationBody,
+} from "./cases-api";
 import type {
   CaseFilingRepository,
   CorrectionDefect,
@@ -195,6 +231,8 @@ type CaseDocumentListBody = {
   case_evidence_id?: unknown;
   file_name?: unknown;
   file_size?: unknown;
+  is_digital?: unknown;
+  display_name?: unknown;
 };
 
 /** A case with more pages of documents than this is cut off, not looped on for ever. */
@@ -385,6 +423,8 @@ export function createCaseFilingApi(client: ApiClient = api) {
             caseEvidenceId: typeof row.case_evidence_id === "string" ? row.case_evidence_id : null,
             fileName: typeof row.file_name === "string" ? row.file_name : "",
             fileSize: typeof row.file_size === "number" ? row.file_size : 0,
+            isDigital: typeof row.is_digital === "boolean" ? row.is_digital : null,
+            displayName: typeof row.display_name === "string" ? row.display_name : null,
           });
         }
         if (!body.next) break;
@@ -422,6 +462,121 @@ export function createCaseFilingApi(client: ApiClient = api) {
       await client.delete(
         `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}`,
       );
+    },
+
+    /**
+     * A bank branch by its IFSC: a `bank` location keyed by the code (spec 0007 §8). Asked
+     * for an active bank only, so a closed branch or a code that is not a bank answers 404,
+     * which means "no pre-fill".
+     */
+    async findBankBranch(ifsc: string, signal?: AbortSignal): Promise<BankBranch | null> {
+      const code = ifsc.trim().toUpperCase();
+      try {
+        const body = await client.get<BankLocationBody>(
+          `locations/code/${encodeURIComponent(code)}`,
+          { query: { location_type: "bank", is_active: "true" }, signal },
+        );
+        const branch = toBankBranch(body);
+        if (!branch) throw unexpected("bank branch");
+        return branch;
+      } catch (error) {
+        if (isApiError(error) && error.status === 404) return null;
+        throw error;
+      }
+    },
+
+    /**
+     * A pincode's police stations (issue #250), in two reads: the pincode's ancestors give
+     * its district (`PIN_<pincode>`, active chain only), then that district's active
+     * stations. A pincode or district the backend does not have answers 404: no
+     * suggestions. State-wide units (railway police) sit under the state and are not listed.
+     */
+    async listPoliceStations(pincode: string, signal?: AbortSignal): Promise<string[]> {
+      const pin = pincode.replace(/\D/g, "");
+      if (pin.length !== 6) return [];
+      let ancestors: LocationBody[];
+      try {
+        ancestors = await client.get<LocationBody[]>(
+          `locations/code/${encodeURIComponent(`PIN_${pin}`)}/ancestors`,
+          { query: { is_active: "true" }, signal },
+        );
+      } catch (error) {
+        if (isApiError(error) && error.status === 404) return [];
+        throw error;
+      }
+      if (!Array.isArray(ancestors)) throw unexpected("pincode ancestors");
+      const district = districtCodeOf(ancestors);
+      if (!district) return [];
+      const rows: LocationBody[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        const body = await client.get<Page<LocationBody>>("locations", {
+          query: {
+            parent_code: district,
+            location_type: "police_station",
+            is_active: "true",
+            page_size: "100",
+            page: String(page),
+          },
+          signal,
+        });
+        if (!Array.isArray(body?.results)) throw unexpected("police stations");
+        rows.push(...body.results);
+        if (!body.next) break;
+      }
+      return stationNames(rows);
+    },
+
+    /**
+     * Each drop-down's entry in public configuration, asked for by its set and key (open to
+     * anyone, signed in or not). One the backend does not list (404) is left out.
+     */
+    async getDropDowns(signal?: AbortSignal): Promise<DropDownLists> {
+      const lists: DropDownLists = {};
+      await Promise.all(
+        DROP_DOWN_NAMES.map(async (name) => {
+          const { set, key } = DROP_DOWN_CONFIG[name];
+          try {
+            const body = await client.get<PublicConfigurationBody>(
+              `public-configuration/${encodeURIComponent(set)}/${encodeURIComponent(key)}`,
+              { signal },
+            );
+            const entries = toDropDownEntries(body);
+            if (entries) lists[name] = entries;
+          } catch (error) {
+            if (!(isApiError(error) && error.status === 404)) throw error;
+          }
+        }),
+      );
+      return lists;
+    },
+
+    /** The state's switches, from public configuration. A switch with no row (404) is off. */
+    async getFilingSettings(signal?: AbortSignal): Promise<FilingSettings> {
+      const { set, key } = NATIVELY_DIGITAL_CONFIG;
+      try {
+        const body = await client.get<PublicConfigurationBody>(
+          `public-configuration/${encodeURIComponent(set)}/${encodeURIComponent(key)}`,
+          { signal },
+        );
+        return { nativelyDigital: toConfigBoolean(body) };
+      } catch (error) {
+        if (isApiError(error) && error.status === 404) return { nativelyDigital: false };
+        throw error;
+      }
+    },
+
+    /** A saved document's file, as the backend streams it (inline, with its own type). */
+    async getDocumentFile(
+      caseId: string,
+      caseDocumentId: string,
+      signal?: AbortSignal,
+    ): Promise<Blob> {
+      const file = await client.get<Blob>(
+        `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}/stream`,
+        { signal, responseType: "blob" },
+      );
+      if (!(file instanceof Blob)) throw unexpected("document file");
+      return file;
     },
 
     /** Add a complainant, an accused or a witness (creating the case on its first save). */

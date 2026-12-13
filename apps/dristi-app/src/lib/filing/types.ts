@@ -120,9 +120,10 @@ export type SyncedFile = {
    * A correction round only: this file replaced the document scrutiny flagged. Names the
    * flagged document (the flag points at it, however many times it is replaced since) and the
    * local file already sent for it, so reopening the screen neither loses the flag nor sends
-   * the same file again.
+   * the same file again. `fileId` is absent after undo of a committed replacement: the
+   * association is kept so the slot is still findable, but no file has been chosen yet.
    */
-  correctionReplacement?: { flaggedDocumentId: string; fileId: string };
+  correctionReplacement?: { flaggedDocumentId: string; fileId?: string };
 };
 
 export type IntakeSlot = SyncedFile & {
@@ -724,6 +725,12 @@ export type FilingDraft = {
    * the case's documents on their slots, the witnesses), so it is rebuilt from the case.
    */
   correctionHydration?: number;
+  /**
+   * A correction's working copy only: which send-back round this draft was built for. A draft
+   * built for an earlier round is rebuilt so each round starts from fresh backend values and
+   * cleared replacement state.
+   */
+  correctionRound?: number | null;
   /**
    * A correction's working copy only: the value each flagged field had when the screen first
    * saw its flag, by flag id (flags are per round, so a later round starts from its own

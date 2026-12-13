@@ -1288,6 +1288,7 @@
   "approveRegistrationsDialog_accountCreated": "खाता बनाया गया",
   "approveRegistrationsDialog_accountRejected": "खाता अस्वीकार किया गया",
   "approveRegistrationsDialog_approve": "अनुमोदित करें",
+  "approveRegistrationsDialog_actionFailed": "कुछ गलत हो गया। कृपया पुनः प्रयास करें।",
   "approveRegistrationsDialog_confirmApproval": "अनुमोदन की पुष्टि करें",
   "approveRegistrationsDialog_confirmRejection": "अस्वीकृति की पुष्टि करें",
   "approveRegistrationsDialog_detail": "विवरण",

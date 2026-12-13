@@ -199,6 +199,68 @@ export async function saveCorrectionField(
 }
 
 /**
+ * Write every party (complainants, accused, witnesses) and details section (jurisdiction, prayer)
+ * in the draft to the backend in one pass. Used by mode=ALL corrections where there are no
+ * per-field flags, so the whole filing is open for editing and must be flushed before submit.
+ * Skips any party that has not changed from its last saved body.
+ */
+export async function flushAllParties(
+  api: SaveApi,
+  caseId: string,
+  draft: FilingDraft,
+  onPartySaved?: PartySaved,
+): Promise<void> {
+  for (let i = 0; i < draft.complainants.length; i++) {
+    const complainant = draft.complainants[i];
+    if (!complainant) continue;
+    if (complainant.type === "individual" && !addressFilled(complainant.res)) continue;
+    const before = complainant.savedBodies?.[0]
+      ? (JSON.parse(complainant.savedBodies[0]) as AnyPartyInput)
+      : undefined;
+    const wasSelf = !!before && "self" in before && (before as { self?: boolean }).self === true;
+    await writeParty(api, caseId, onPartySaved, {
+      section: "LIT",
+      record: i,
+      role: "complainants",
+      row: i,
+      participantId: complainant.caseParticipantIds?.[0],
+      body: complainantBodies(complainant, wasSelf)[0],
+      savedJson: complainant.savedBodies?.[0],
+    });
+  }
+  for (let i = 0; i < draft.accused.length; i++) {
+    const accused = draft.accused[i];
+    if (!accused) continue;
+    await writeParty(api, caseId, onPartySaved, {
+      section: "ACC",
+      record: i,
+      role: "accused",
+      row: i,
+      participantId: accused.caseParticipantIds?.[0],
+      body: accusedBodies(accused)[0],
+      savedJson: accused.savedBodies?.[0],
+    });
+  }
+  for (let i = 0; i < draft.witnesses.length; i++) {
+    const witness = draft.witnesses[i];
+    if (!witness) continue;
+    await writeParty(api, caseId, onPartySaved, {
+      section: "WIT",
+      record: i,
+      role: "witnesses",
+      row: i,
+      participantId: witness.caseParticipantIds?.[0],
+      body: witnessBodies(witness)[0],
+      savedJson: witness.savedBodies?.[0],
+    });
+  }
+  const jBody = jurisdictionDetails(draft);
+  if (jBody) await api.saveDetails(caseId, "jurisdiction_limitation", jBody);
+  const pBody = adrPrayerDetails(draft);
+  if (pBody) await api.saveDetails(caseId, "adr_other_prayer", pBody);
+}
+
+/**
  * Told when a flagged document was replaced on the case: the slot it sits in, the document that
  * is now there (a further replacement names this one), and which flagged document and local
  * file it answers — to record on the draft's slot.

@@ -36,9 +36,16 @@ export async function ensureCorrectionDraft(
 
   // A draft built by an older hydration lacks something the screen now reads (the parties on
   // their own, the case's documents on their slots, the witnesses), so it is rebuilt from the
-  // case. Nothing is lost: what a correction changes is written to the case as it is made.
+  // case. A draft from a previous send-back round is also rebuilt so each round starts from
+  // fresh backend values and cleared replacement state. Nothing is lost: what a correction
+  // changes is written to the case as it is made.
+  const existingRound = existing?.correctionRound ?? null;
+  const currentRound = corrections.round ?? null;
   let draft: FilingDraft;
-  if (existing?.correctionHydration === CORRECTION_HYDRATION_VERSION) {
+  if (
+    existing?.correctionHydration === CORRECTION_HYDRATION_VERSION &&
+    existingRound === currentRound
+  ) {
     draft = existing;
   } else {
     // Not best-effort: a flagged document is found through this list, and a screen that quietly
@@ -66,6 +73,11 @@ export async function ensureCorrectionDraft(
   }
 
   const recorded = recordCorrectionBaselines(corrections, draft);
-  if (recorded !== draft || draft !== existing) await repo.putDraft(recorded);
-  return recorded;
+  // Stamp the round so a future load detects when scrutiny sent the case back again.
+  const withRound: FilingDraft =
+    recorded.correctionRound !== currentRound
+      ? { ...recorded, correctionRound: currentRound }
+      : recorded;
+  if (withRound !== existing) await repo.putDraft(withRound);
+  return withRound;
 }

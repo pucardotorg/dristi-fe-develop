@@ -202,8 +202,11 @@ export type CorrectionBackend = {
    * record on the draft what the case now holds (a party written whole).
    */
   commit(changes: CorrectionChange[], draft: FilingDraft, update: DraftUpdate): Promise<void>;
-  /** Submit the corrections; the case goes on to be signed again. */
-  submit(): Promise<void>;
+  /**
+   * Submit the corrections; the case goes on to be signed again. Receives the latest pending
+   * changes, draft and updater so it can flush any unsaved edits before calling the backend.
+   */
+  submit(pending: CorrectionChange[], draft: FilingDraft, update: DraftUpdate): Promise<void>;
 };
 
 export function CorrectionScreen({
@@ -396,18 +399,40 @@ export function CorrectionScreen({
   const commitSoon = React.useRef(false);
 
   /**
+   * The set of defect numbers whose document replacement was already in `pending` on the
+   * previous effect run. Prevents a replaced-doc change from holding the debounce at zero
+   * for the entire session once it has been sent — after the first immediate fire the doc
+   * stays in `pending` until the task records the resolution (api mode does not update the
+   * task), so without this `docLanded` would be permanently true.
+   */
+  const prevDocNs = React.useRef(new Set<number>());
+
+  /**
    * Commit when typing stops. Blur commits too (see `onFrameBlur`), which is the usual
    * path; this catches the advocate who types a value and then reaches for the mouse
    * without leaving the field, and it is what keeps the record honest if the tab is closed.
    */
   React.useEffect(() => {
-    if (pending.length === 0) return;
+    if (pending.length === 0) {
+      prevDocNs.current = new Set();
+      return;
+    }
     /* A replaced document is a finished act the moment the upload lands — no typing to
-       wait out — so it is recorded at once and its card settles without a pause. */
-    const docLanded = pending.some(
-      (ch) => recorded.find((d) => d.n === ch.n)?.target.kind === "doc",
+       wait out — so it is recorded at once and its card settles without a pause. Only the
+       first time it appears in pending triggers the immediate commit; subsequent fires
+       (e.g. every keystroke in api mode where the task is never updated) use the normal
+       debounce. */
+    const prevNs = prevDocNs.current;
+    const docJustLanded = pending.some(
+      (ch) =>
+        ch.resolution?.how === "replaced" &&
+        recorded.find((d) => d.n === ch.n)?.target.kind === "doc" &&
+        !prevNs.has(ch.n),
     );
-    const wait = commitSoon.current || docLanded ? 0 : COMMIT_QUIET_MS;
+    prevDocNs.current = new Set(
+      pending.filter((ch) => ch.resolution?.how === "replaced").map((ch) => ch.n),
+    );
+    const wait = commitSoon.current || docJustLanded ? 0 : COMMIT_QUIET_MS;
     commitSoon.current = false;
     const id = window.setTimeout(() => commitRef.current(), wait);
     return () => window.clearTimeout(id);
@@ -611,15 +636,20 @@ export function CorrectionScreen({
                When a commit already replaced the document the backend soft-deleted the
                original, so restoring its case-document ref would cause a 404 on the next
                stream fetch. Use null instead: the card returns to unresolved, asking for
-               a new upload, and correctionReplacement is cleared so the slot is clean. */
+               a new upload. Keep flaggedDocumentId on correctionReplacement (without
+               fileId) so slotForFlaggedDocument can still locate this slot on a
+               subsequent replace attempt after undo. */
             const slot = intakeSlot(draft, target.slotKey);
             const wasCommitted = !!slot?.correctionReplacement;
+            const flaggedDocumentId = slot?.correctionReplacement?.flaggedDocumentId;
             const original = wasCommitted ? null : (originals.current.get(target.slotKey) ?? null);
             update((d) => {
               const s = intakeSlot(d, target.slotKey);
               if (s) {
                 s.file = original;
-                if (wasCommitted) s.correctionReplacement = undefined;
+                if (wasCommitted) {
+                  s.correctionReplacement = flaggedDocumentId ? { flaggedDocumentId } : undefined;
+                }
               }
             });
           }
@@ -697,7 +727,7 @@ export function CorrectionScreen({
    * right for someone who arrived from the task list and wrong for everyone else.
    */
   const origin = useOrigin();
-  const back = origin?.href ?? `/tasks?task=${encodeURIComponent(task.id)}`;
+  const back = origin?.href ?? "/filings?tab=returned";
 
   /*
    * Sending back, in windows over this screen (owner, 2026-10-12: it used to jump to the
@@ -786,7 +816,7 @@ export function CorrectionScreen({
     // (the real signing is its own flow). In the sandbox: run the in-screen signing flow.
     if (backend) {
       try {
-        await backend.submit();
+        await backend.submit(pending, draft, update);
         setSent(true);
       } catch {
         /* backend.submit reported the failure; stay on the screen to retry. */

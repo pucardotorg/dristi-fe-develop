@@ -22,6 +22,10 @@ export class SandboxApproveRegistrationsRepository implements ApproveRegistratio
     return [...REGISTRATIONS_QUEUE];
   }
 
+  async countPendingRegistrations(): Promise<number> {
+    return REGISTRATIONS_QUEUE.length;
+  }
+
   async listDecidedRegistrations(outcome: RegistrationOutcome): Promise<DecidedRegistration[]> {
     return DECIDED_REGISTRATIONS.filter((entry) => entry.outcome === outcome);
   }

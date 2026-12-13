@@ -58,6 +58,7 @@ import {
   type RegistrationRequest,
   type RegistrationsFilters,
 } from "@/lib/employee/approve-registrations";
+import { isNotIntegratedError } from "@/lib/data/source";
 import { useApproveRegistrations } from "@/lib/approve-registrations/use-approve-registrations";
 import type { ApproveRegistrationsStatus } from "@/lib/approve-registrations/use-approve-registrations";
 import { cn } from "@/lib/utils";
@@ -130,21 +131,31 @@ export function ApproveRegistrationsScreen() {
   const [decidedHistory, setDecidedHistory] = React.useState<DecidedRegistration[]>([]);
   const [decidedHistoryOutcome, setDecidedHistoryOutcome] =
     React.useState<RegistrationOutcome | null>(null);
+  const [decidedHistoryStatus, setDecidedHistoryStatus] = React.useState<
+    "idle" | "loading" | "ready" | "error" | "not-connected"
+  >("idle");
 
   React.useEffect(() => {
     if (tab === "pending") return;
     if (decidedHistoryOutcome === tab) return;
+    if (decidedHistoryStatus === "error" || decidedHistoryStatus === "not-connected") return;
     let cancelled = false;
-    fetchDecided(tab).then((rows) => {
-      if (!cancelled) {
+    (async () => {
+      try {
+        const rows = await fetchDecided(tab);
+        if (cancelled) return;
         setDecidedHistory(rows);
         setDecidedHistoryOutcome(tab);
+        setDecidedHistoryStatus("ready");
+      } catch (err) {
+        if (cancelled) return;
+        setDecidedHistoryStatus(isNotIntegratedError(err) ? "not-connected" : "error");
       }
-    });
+    })();
     return () => {
       cancelled = true;
     };
-  }, [tab, fetchDecided, decidedHistoryOutcome]);
+  }, [tab, fetchDecided, decidedHistoryOutcome, decidedHistoryStatus]);
 
   const decidedIds = new Set(decided.map((entry) => entry.request.id));
   const remaining = queue.filter((request) => !decidedIds.has(request.id));
@@ -190,6 +201,7 @@ export function ApproveRegistrationsScreen() {
     setTab(next);
     if (next !== "pending" && next !== decidedHistoryOutcome) {
       setDecidedHistory([]);
+      setDecidedHistoryStatus("idle");
     }
     setFilters((current) => ({
       ...EMPTY_REGISTRATIONS_FILTERS,
@@ -234,13 +246,15 @@ export function ApproveRegistrationsScreen() {
         {/* `APPROVE_REGISTRATIONS_TITLE` is shared with the rail and the tab, so the
             three can never disagree. */}
         <h1 className="text-title text-balance font-semibold">{APPROVE_REGISTRATIONS_TITLE}</h1>
-        <p className="text-body text-muted-foreground">
-          {remaining.length === 1
-            ? t("approveRegistrationsScreen_1RegistrationIsWaitingForApproval")
-            : t("approveRegistrationsScreen_lengthRegistrationsAreWaitingForApproval", {
-                length: String(remaining.length),
-              })}
-        </p>
+        {pendingStatus === "ready" ? (
+          <p className="text-body text-muted-foreground">
+            {remaining.length === 1
+              ? t("approveRegistrationsScreen_1RegistrationIsWaitingForApproval")
+              : t("approveRegistrationsScreen_lengthRegistrationsAreWaitingForApproval", {
+                  length: String(remaining.length),
+                })}
+          </p>
+        ) : null}
       </header>
 
       <Tabs
@@ -298,6 +312,22 @@ export function ApproveRegistrationsScreen() {
                   <QueueStatusMessage
                     kind={pendingStatus}
                     onRetry={pendingStatus === "error" ? reload : undefined}
+                  />
+                ) : tab !== "pending" &&
+                  (decidedHistoryStatus === "idle" || decidedHistoryStatus === "loading") ? (
+                  <QueueStatusMessage kind="loading" />
+                ) : tab !== "pending" &&
+                  (decidedHistoryStatus === "error" || decidedHistoryStatus === "not-connected") ? (
+                  <QueueStatusMessage
+                    kind={decidedHistoryStatus === "not-connected" ? "not-connected" : "error"}
+                    onRetry={
+                      decidedHistoryStatus === "error"
+                        ? () => {
+                            setDecidedHistoryStatus("idle");
+                            setDecidedHistoryOutcome(null);
+                          }
+                        : undefined
+                    }
                   />
                 ) : (
                   <>

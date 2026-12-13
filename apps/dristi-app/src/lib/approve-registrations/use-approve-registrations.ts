@@ -125,8 +125,8 @@ export function useApproveRegistrationsCount(enabled: boolean): number | null {
     let cancelled = false;
     (async () => {
       try {
-        const result = await getRepository().listPendingRegistrations();
-        if (!cancelled) setCount(result.length);
+        const n = await getRepository().countPendingRegistrations();
+        if (!cancelled) setCount(n);
       } catch {
         // Leave null; rail keeps its own fallback rather than showing zero.
       }

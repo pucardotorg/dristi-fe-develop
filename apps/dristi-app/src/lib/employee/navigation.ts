@@ -37,7 +37,7 @@ import type { CourtNavLayout } from "./nav-layout";
 import { findCaseRecord } from "../cases/party-cases";
 import { courtProfile, type CourtId } from "../court/profiles";
 import { scrutinyRegistersIn } from "./court-role";
-import { APPROVE_REGISTRATIONS_TITLE, REGISTRATIONS_QUEUE_COUNT } from "./approve-registrations";
+import { APPROVE_REGISTRATIONS_TITLE } from "./approve-registrations";
 import { registerCaseById, REGISTER_QUEUE_COUNT } from "./register-cases";
 import { readPendingOrders } from "./pending-orders";
 import { registerById, registerCrumb, REGISTERS_PAGE } from "./registers";
@@ -378,7 +378,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         label: APPROVE_REGISTRATIONS_TITLE,
         icon: UserCheckIcon,
         href: "/employee/approve-registrations",
-        count: REGISTRATIONS_QUEUE_COUNT,
+        count: 0,
       },
     ],
   },

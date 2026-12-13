@@ -178,7 +178,7 @@ export interface CaseFilingRepository {
 
   /**
    * Answer a flag without changing the filing — "keep as filed", with a note saying why
-   * (`POST /cases/{id}/corrections/{flagId}/explain/`). The court sees it as contested. The
+   * (`POST /cases/{id}/corrections/flags/{flagId}/explain/`). The court sees it as contested. The
    * note is required.
    */
   explainFlag(caseId: string, flagId: string, note: string): Promise<void>;

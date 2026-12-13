@@ -48,7 +48,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { CASE_REVIEW_STATUS, SUMMARY_TERMS, SYNOPSIS_FIELDS } from "@/lib/employee/case-review";
 import { causeTitle, formatListingDate } from "@/lib/employee/hearings";
-import { REGISTER_QUEUE, type RegisterCase } from "@/lib/employee/register-cases";
+import type { RegisterCase } from "@/lib/employee/register-cases";
 import { getRegistrationRepository } from "@/lib/employee/register-cases/data";
 import { useRegistrationCase } from "@/lib/employee/register-cases/use-registration-case";
 import { useRegistrationCaseFile } from "@/lib/employee/register-cases/use-registration-case-file";
@@ -196,7 +196,7 @@ function ComplaintPage({ detail }: { detail: RegistrationDetail }) {
       <ActDialog
         stage={stage}
         detail={detail}
-        next={nextInQueue(detail.caseId)}
+        next={null}
         onClose={() => {
           setReturnFocus(stage?.act ?? null);
           setStage(null);
@@ -208,15 +208,6 @@ function ComplaintPage({ detail }: { detail: RegistrationDetail }) {
       />
     </div>
   );
-}
-
-/**
- * The complaint after this one in the sandbox fixture queue — or none at the end, or none
- * in API mode where `REGISTER_QUEUE` does not reflect the backend.
- */
-function nextInQueue(caseId: string): RegisterCase | null {
-  const index = REGISTER_QUEUE.findIndex((complaint) => complaint.id === caseId);
-  return index >= 0 ? (REGISTER_QUEUE[index + 1] ?? null) : null;
 }
 
 /** "A v. B" → `{ complainant, accused }` for `causeTitle`. */

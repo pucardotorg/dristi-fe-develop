@@ -696,7 +696,7 @@ export function poaHolderBody(c: Complainant, isSelf = false): PoaHolderBody | n
 }
 
 /** The case's copy of the holder: everything PATCH may change for them. */
-function poaHolderPatch(body: PoaHolderBody, before?: PoaHolderBody): ParticipantPatch {
+export function poaHolderPatch(body: PoaHolderBody, before?: PoaHolderBody): ParticipantPatch {
   return {
     // `null` clears a name cleared in the form; the backend takes null as "not given".
     name_at_filing: body.person?.name ?? null,

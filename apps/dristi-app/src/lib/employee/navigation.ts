@@ -477,7 +477,13 @@ function cognizanceChildren(): CourtNavItem[] {
  * other screens stay reachable by URL; this decides what the rail offers.
  */
 const SEAT_ROWS: Partial<Record<CourtRole, ReadonlySet<string>>> = {
-  "scrutiny-officer": new Set(["dashboard", "scrutiny", "approve-registrations", "configurations"]),
+  "scrutiny-officer": new Set([
+    "dashboard",
+    "scrutiny",
+    "register-cases",
+    "approve-registrations",
+    "configurations",
+  ]),
   /* Owner, 2026-10-25: the Post officer sees Sign process and nothing else. */
   "post-officer": new Set(["sign-process"]),
 };

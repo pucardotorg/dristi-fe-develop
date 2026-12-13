@@ -18,8 +18,11 @@ import {
   accusedBodies,
   complainantBodies,
   patchFor,
+  poaHolderBody,
+  poaHolderPatch,
   witnessBodies,
   type AnyPartyInput,
+  type PoaHolderBody,
 } from "./parties";
 import { addressFilled } from "./selectors";
 import type { FilingDraft } from "./types";
@@ -128,6 +131,26 @@ export async function saveCorrectionField(
   if (fieldId.startsWith("LIT")) {
     const complainant = draft.complainants[instance];
     if (!complainant) return false;
+
+    // LIT-11..16 are PoA holder fields — write the holder participant, not the complainant.
+    // The holder is a separate backend participant with its own id.
+    const litNum = parseInt(fieldId.slice(4), 10);
+    if (litNum >= 11 && litNum <= 16) {
+      const holder = complainant.savedPoaHolder;
+      if (!holder) return false;
+      const body = poaHolderBody(complainant);
+      if (!body) return false;
+      const json = JSON.stringify(body);
+      if (json === holder.body) return false;
+      await api.updateParticipant(
+        caseId,
+        holder.participantId,
+        poaHolderPatch(body, JSON.parse(holder.body) as PoaHolderBody),
+      );
+      return true;
+    }
+
+    // LIT-1..10, LIT-17+: complainant's own fields — write the complainant body whole.
     // A party is written whole — the backend cannot tell which of its values changed, and
     // answers every open flag on it from this one write. So it is never written half-typed:
     // an address missing a part is refused, and the screen commits as typing pauses.

@@ -138,6 +138,9 @@ function ComplaintPage({ detail }: { detail: RegistrationDetail }) {
   /* The act the overlay was opened from: its button takes focus again when the overlay
      closes, rather than focus falling to the page. */
   const [returnFocus, setReturnFocus] = React.useState<Act | null>(null);
+  /* Latched true once an act settles — keeps both buttons hidden after the dialog closes
+     so the magistrate can't act on the same complaint twice (Text #8). */
+  const [resolved, setResolved] = React.useState(false);
   /* The acts ride along in the sticky tab bar once the header's own pair has scrolled
      off — the owner had to scroll back to the top of a three-screen file to act on it
      (2026-09-12). The header's pair stays in place so nothing reflows under the reader,
@@ -162,6 +165,7 @@ function ComplaintPage({ detail }: { detail: RegistrationDetail }) {
           detail={detail}
           actsRef={actsRef}
           offScreen={actsOffScreen}
+          resolved={resolved}
           returnFocus={returnFocus}
           onAct={act}
         />
@@ -171,7 +175,16 @@ function ComplaintPage({ detail }: { detail: RegistrationDetail }) {
             tab={tab}
             setTab={setTab}
             detail={detail}
-            acts={actsOffScreen ? <HeaderActs returnFocus={null} onAct={act} /> : null}
+            acts={
+              actsOffScreen ? (
+                <HeaderActs
+                  returnFocus={null}
+                  onAct={act}
+                  allowedActions={detail.allowedActions}
+                  resolved={resolved}
+                />
+              ) : null
+            }
           />
         </div>
       </div>
@@ -188,7 +201,10 @@ function ComplaintPage({ detail }: { detail: RegistrationDetail }) {
           setReturnFocus(stage?.act ?? null);
           setStage(null);
         }}
-        onSettle={() => setStage((current) => (current ? { ...current, settled: true } : null))}
+        onSettle={() => {
+          setResolved(true);
+          setStage((current) => (current ? { ...current, settled: true } : null));
+        }}
       />
     </div>
   );
@@ -220,6 +236,7 @@ function ComplaintHeader({
   detail,
   actsRef,
   offScreen,
+  resolved,
   returnFocus,
   onAct,
 }: {
@@ -227,6 +244,7 @@ function ComplaintHeader({
   actsRef: React.RefObject<HTMLDivElement | null>;
   /** The header's acts have scrolled under the sticky bar, which now carries them. */
   offScreen: boolean;
+  resolved: boolean;
   returnFocus: Act | null;
   onAct: (act: Act) => void;
 }) {
@@ -258,6 +276,8 @@ function ComplaintHeader({
              place so nothing reflows, but taken out of the tab order and off the
              accessibility tree, so the page never offers two Registers. */
         offScreen={offScreen}
+        resolved={resolved}
+        allowedActions={detail.allowedActions}
         returnFocus={returnFocus}
         onAct={onAct}
       />
@@ -276,11 +296,17 @@ function HeaderActs({
   offScreen,
   returnFocus,
   onAct,
+  allowedActions,
+  resolved,
 }: {
   ref?: React.RefObject<HTMLDivElement | null>;
   offScreen?: boolean;
   returnFocus: Act | null;
   onAct: (act: Act) => void;
+  /** From `RegistrationDetail.allowedActions`; when present, gates which buttons appear. */
+  allowedActions?: string[];
+  /** True after an act has settled — hides both buttons so the magistrate cannot act twice. */
+  resolved?: boolean;
 }) {
   const t = useTranslations();
   const sendBackRef = React.useRef<HTMLButtonElement>(null);
@@ -293,6 +319,11 @@ function HeaderActs({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const canSendBack = !resolved && (!allowedActions || allowedActions.includes("send-back"));
+  const canRegister = !resolved && (!allowedActions || allowedActions.includes("register"));
+
+  if (!canSendBack && !canRegister) return null;
+
   return (
     <div
       ref={ref}
@@ -300,12 +331,21 @@ function HeaderActs({
       aria-hidden={offScreen || undefined}
       className="flex shrink-0 flex-wrap gap-3"
     >
-      <Button ref={sendBackRef} type="button" variant="outline" onClick={() => onAct("send-back")}>
-        {t("registerCaseScreen_sendBackToScrutiny")}
-      </Button>
-      <Button ref={registerRef} type="button" onClick={() => onAct("register")}>
-        {t("registerCaseScreen_register")}
-      </Button>
+      {canSendBack ? (
+        <Button
+          ref={sendBackRef}
+          type="button"
+          variant="outline"
+          onClick={() => onAct("send-back")}
+        >
+          {t("registerCaseScreen_sendBackToScrutiny")}
+        </Button>
+      ) : null}
+      {canRegister ? (
+        <Button ref={registerRef} type="button" onClick={() => onAct("register")}>
+          {t("registerCaseScreen_register")}
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -1404,6 +1444,7 @@ function CaseFileTab({ caseId }: { caseId: string }) {
     );
   }
   if (status === "not-connected") return <TabNotConnected />;
+  if (status === "not-found") return <TabNotFound />;
   if (status === "error") {
     return (
       <div className="flex min-w-0 flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
@@ -1511,6 +1552,17 @@ function TabNotConnected() {
     <div className="flex min-w-0 flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
       <PlugZapIcon aria-hidden className="size-8" />
       <p className="text-body-compact">{t("registerCaseScreen_notConnectedYet")}</p>
+    </div>
+  );
+}
+
+/** Shown in a tab when the backend returned 404 for the requested resource. */
+function TabNotFound() {
+  const t = useTranslations();
+  return (
+    <div className="flex min-w-0 flex-col items-center justify-center gap-3 py-16 text-muted-foreground">
+      <FileQuestionIcon aria-hidden className="size-8" />
+      <p className="text-body-compact">{t("registerCaseScreen_caseFileNotAvailable")}</p>
     </div>
   );
 }

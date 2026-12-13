@@ -4978,6 +4978,7 @@
   "registerCaseScreen_timelineSCRUTINY": "जाँच में प्रवेश",
   "registerCaseScreen_timelineWAITING": "जाँच पूर्ण",
   "registerCaseScreen_actionFailed": "Couldn't complete the action. Try again.",
+  "registerCaseScreen_caseFileNotAvailable": "Case file not available",
   "registerCaseScreen_couldNotLoadTheCaseFile": "Couldn't load the case file",
   "registerCaseScreen_couldNotLoadThisComplaint": "Couldn't load this complaint",
   "registerCaseScreen_loadingThisComplaint": "Loading this complaint…",

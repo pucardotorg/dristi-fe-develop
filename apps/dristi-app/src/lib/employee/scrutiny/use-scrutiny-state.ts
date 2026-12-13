@@ -441,9 +441,28 @@ export function useScrutinyState(caseData: ScrutinyCase) {
     [fieldById],
   );
 
+  // Tracks the in-flight raiseAgain write so saveFlag can await it and cancel can withdraw it.
+  const raiseAgainPending = React.useRef<{
+    fieldId: string;
+    promise: Promise<SavedFlagMap>;
+  } | null>(null);
+
   const closeComposer = React.useCallback(() => {
+    // Withdraw the backend draft if a raiseAgain write is still in flight for the open
+    // field — otherwise cancel leaves an invisible flag that the next send-back raises.
+    const pending = raiseAgainPending.current;
+    const openField = stateRef.current.composeField;
+    if (pending && pending.fieldId === openField) {
+      raiseAgainPending.current = null;
+      pending.promise
+        .then((saved) => {
+          const fid = Object.values(saved)[0]?.flagId;
+          if (fid) repo.withdrawFlag(caseId, fid).catch(() => {});
+        })
+        .catch(() => {});
+    }
     patch({ ...CLOSED });
-  }, [patch]);
+  }, [caseId, patch, repo]);
 
   const updateDraft = React.useCallback((next: Partial<Draft>) => {
     setState((s) => (s.draft ? { ...s, draft: { ...s.draft, ...next } } : s));
@@ -467,6 +486,19 @@ export function useScrutinyState(caseData: ScrutinyCase) {
     if (!id || !draft) return;
     const field = fieldById[id];
     if (!field || !canSaveDraft(field, draft)) return;
+
+    // If raiseAgain is still writing for this field, await it so we have the new flagId
+    // before planning writes — otherwise saveFlag drafts a duplicate create.
+    const pending = raiseAgainPending.current;
+    if (pending?.fieldId === id) {
+      raiseAgainPending.current = null;
+      try {
+        await pending.promise;
+      } catch {
+        setState((st) => ({ ...st, saving: null }));
+        return;
+      }
+    }
 
     const partnerRowId = s.flags[id]?.linkedTo ?? null;
     const prior: PriorFlag = {
@@ -643,15 +675,19 @@ export function useScrutinyState(caseData: ScrutinyCase) {
 
   const raiseAgain = React.useCallback(
     (id: string, note: string) => {
+      // Guard against double-open while the first write is in flight.
+      if (raiseAgainPending.current?.fieldId === id) return;
       setState((s) => applyRaiseAgain(s, id, note, look));
       // Tell the backend this carried flag is being raised again. The backend creates a
       // new draft flag for the current round and returns its id. We store it in flagIds so
       // that saveFlag generates an edit instead of a duplicate create.
-      const flagId = caseData.returned?.items.find((item) => item.fieldId === id)?.flagId;
-      if (flagId) {
-        repo
-          .raiseAgain(caseId, flagId, note || undefined)
+      const returnedFlagId = caseData.returned?.items.find((item) => item.fieldId === id)?.flagId;
+      if (returnedFlagId) {
+        const promise = repo.raiseAgain(caseId, returnedFlagId, note || undefined);
+        raiseAgainPending.current = { fieldId: id, promise };
+        promise
           .then((saved) => {
+            if (raiseAgainPending.current?.fieldId === id) raiseAgainPending.current = null;
             setState((st) => {
               const flagIds = { ...st.flagIds };
               for (const [feId, { flagId: fid }] of Object.entries(saved)) {
@@ -661,6 +697,7 @@ export function useScrutinyState(caseData: ScrutinyCase) {
             });
           })
           .catch(() => {
+            if (raiseAgainPending.current?.fieldId === id) raiseAgainPending.current = null;
             patch({ actionError: "generic" });
           });
       }

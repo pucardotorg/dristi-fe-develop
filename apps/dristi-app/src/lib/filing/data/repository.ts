@@ -17,11 +17,8 @@
 
 import type { EvidenceType } from "../evidence";
 import type {
-  CaseListScope,
-  CaseStatus,
-  CaseSummary,
-  FilingDraft,
   BankBranch,
+  CaseListScope,
   CaseStatus,
   CaseSummary,
   DropDownLists,

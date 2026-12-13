@@ -70,9 +70,9 @@ import {
   toSigningPackage,
   type SigningPackageResponse,
 } from "../signing-package";
-import type { CaseListScope, CaseStatus, CaseSummary, SigningPackage } from "../types";
 import type {
   BankBranch,
+  CaseListScope,
   CaseStatus,
   CaseSummary,
   DropDownLists,

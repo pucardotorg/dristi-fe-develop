@@ -883,7 +883,7 @@ export function SignSection() {
     everyone.length > 0 &&
     !allSigned &&
     !frozenOnBackend &&
-    mayChooseSigning;
+    mayChooseSigning &&
     !lockedHere;
   /** Asked already on this visit — a close is not undone by a re-render. */
   const askedThisVisit = React.useRef(false);

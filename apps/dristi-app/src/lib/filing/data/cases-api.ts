@@ -15,9 +15,9 @@
 import { isApiError } from "@/lib/api";
 
 import { caseFilingCopy as copy } from "../content";
-import type { CaseRole, CaseStatus, CaseSummary, IntakeDocType } from "../types";
 import type {
   BankBranch,
+  CaseRole,
   CaseStatus,
   CaseSummary,
   DropDownEntry,

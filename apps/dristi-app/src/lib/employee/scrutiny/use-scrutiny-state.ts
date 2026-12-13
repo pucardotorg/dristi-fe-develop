@@ -595,48 +595,55 @@ export function useScrutinyState(caseData: ScrutinyCase) {
     [caseId, repo],
   );
 
+  // Re-fetch the case detail just before a terminal action so the workflowVersion is fresh.
+  // Flag writes may have bumped it since the page loaded; a stale version is refused with
+  // no reload offer, so reading it here prevents an unrecoverable stale error.
+  const latestVersion = React.useCallback(async (): Promise<number | null> => {
+    try {
+      const detail = await repo.getCaseDetail(caseId);
+      return detail?.workflowVersion ?? caseData.workflowVersion ?? null;
+    } catch {
+      return caseData.workflowVersion ?? null;
+    }
+  }, [caseId, caseData.workflowVersion, repo]);
+
   /**
    * Raise every draft and send the case back to the filer. Resolves to a result the dialog
    * branches on — a failure classified here (the API layer), so the dialog stays clear of it.
    */
   const sendBack = React.useCallback(async (): Promise<SendBackResult> => {
     try {
-      await repo.sendBack(caseId, caseData.workflowVersion ?? null);
+      await repo.sendBack(caseId, await latestVersion());
       return { ok: true };
     } catch (error) {
       return { ok: false, error: sendBackErrorToken(error) };
     }
-  }, [caseId, caseData.workflowVersion, repo]);
+  }, [caseId, latestVersion, repo]);
 
   /** Forward the case to the Case registerer. Same result shape as `sendBack`. */
   const forward = React.useCallback(
     async (registrationType: string, courtroomId: string | null): Promise<SendBackResult> => {
       try {
-        await repo.forward(caseId, caseData.workflowVersion ?? null, registrationType, courtroomId);
+        await repo.forward(caseId, await latestVersion(), registrationType, courtroomId);
         return { ok: true };
       } catch (error) {
         return { ok: false, error: sendBackErrorToken(error) };
       }
     },
-    [caseId, caseData.workflowVersion, repo],
+    [caseId, latestVersion, repo],
   );
 
   /** Register the case at Scrutiny, skipping the Registration stage. Same result shape as `sendBack`. */
   const register = React.useCallback(
     async (registrationType: string, courtroomId: string | null): Promise<SendBackResult> => {
       try {
-        await repo.register(
-          caseId,
-          caseData.workflowVersion ?? null,
-          registrationType,
-          courtroomId,
-        );
+        await repo.register(caseId, await latestVersion(), registrationType, courtroomId);
         return { ok: true };
       } catch (error) {
         return { ok: false, error: sendBackErrorToken(error) };
       }
     },
-    [caseId, caseData.workflowVersion, repo],
+    [caseId, latestVersion, repo],
   );
 
   const clearActionError = React.useCallback(() => {

@@ -39,7 +39,7 @@ import type { CourtNavLayout } from "./nav-layout";
 import { findCaseRecord } from "../cases/party-cases";
 import { courtProfile, type CourtId } from "../court/profiles";
 import { scrutinyRegistersIn } from "./court-role";
-import { APPROVE_REGISTRATIONS_TITLE, REGISTRATIONS_QUEUE_COUNT } from "./approve-registrations";
+import { APPROVE_REGISTRATIONS_TITLE } from "./approve-registrations";
 import { registerCaseById, REGISTER_QUEUE_COUNT } from "./register-cases";
 import { readPendingOrders } from "./pending-orders";
 import { registerById, registerCrumb, REGISTERS_PAGE } from "./registers";
@@ -380,7 +380,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         label: APPROVE_REGISTRATIONS_TITLE,
         icon: UserCheckIcon,
         href: "/employee/approve-registrations",
-        count: REGISTRATIONS_QUEUE_COUNT,
+        count: 0,
       },
     ],
   },
@@ -479,7 +479,13 @@ function cognizanceChildren(): CourtNavItem[] {
  * other screens stay reachable by URL; this decides what the rail offers.
  */
 const SEAT_ROWS: Partial<Record<CourtRole, ReadonlySet<string>>> = {
-  "scrutiny-officer": new Set(["dashboard", "scrutiny", "approve-registrations", "configurations"]),
+  "scrutiny-officer": new Set([
+    "dashboard",
+    "scrutiny",
+    "register-cases",
+    "approve-registrations",
+    "configurations",
+  ]),
   /* Owner, 2026-10-25: the Post officer sees Sign process and nothing else. */
   "post-officer": new Set(["sign-process"]),
 };

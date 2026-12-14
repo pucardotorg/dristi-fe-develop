@@ -155,6 +155,11 @@ export class HttpApproveRegistrationsRepository implements ApproveRegistrationsR
     });
   }
 
+  async countPendingRegistrations(): Promise<number> {
+    const list = await api.get<Page<ApprovalRow>>("dristi-requests/approvals");
+    return typeof list.count === "number" ? list.count : (list.results ?? []).length;
+  }
+
   async listDecidedRegistrations(outcome: RegistrationOutcome): Promise<DecidedRegistration[]> {
     const list = await api.get<Page<ApprovalRow>>("dristi-requests/approvals", {
       query: { status: outcome },

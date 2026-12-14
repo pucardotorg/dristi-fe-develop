@@ -8,6 +8,7 @@ import { ChevronDownIcon, LogOutIcon, RotateCcwIcon, SearchIcon, SettingsIcon } 
 import { useCourtRole, useCourtSession } from "@/components/employee/use-court-role";
 import { courtRoleLabel, type CourtRole } from "@/lib/employee/content";
 import { setCourtRole } from "@/lib/employee/court-role";
+import { getAuthService } from "@/lib/auth";
 import { clearCourtSession } from "@/lib/employee/session";
 import { COURT_ACCOUNTS, courtAccounts } from "@/lib/employee/sign-in";
 import { seatsIn } from "@/lib/employee/seat-roles";
@@ -1234,7 +1235,12 @@ function CourtIdentityFooter() {
   const showSettings = useFlag("FF_COURT_SETTINGS");
 
   // Back to the court sign-in, with nobody seated.
-  function onSignOut() {
+  async function onSignOut() {
+    try {
+      await getAuthService().signOut();
+    } catch {
+      // Clear local state and leave regardless of the backend's answer.
+    }
     clearCourtSession();
     router.push("/employee/login");
   }

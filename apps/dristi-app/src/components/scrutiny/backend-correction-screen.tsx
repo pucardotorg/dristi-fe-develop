@@ -11,6 +11,7 @@ import { answeredCorrections, buildCorrectionDefects } from "@/lib/filing/correc
 import { parseFieldRef } from "@/lib/filing/correction-targets";
 import {
   caseFilingErrorMessage,
+  flushAllParties,
   replaceFlaggedDocument,
   saveCorrectionField,
   type PartyRole,
@@ -99,9 +100,17 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
   const committedRef = React.useRef(new Map<number, string>());
   /** The reason sent with each flag the filer kept as filed, by defect number (see `commit`). */
   const keptRef = React.useRef(new Map<number, string>());
+  /**
+   * Serialises all `commit` calls so `submit` can wait for the last one to finish before
+   * calling `submitCorrections`. Without this, a debounced commit still running when the
+   * user clicks Submit races against the final POST — and the backend may reject the submit
+   * because the field has not arrived yet.
+   */
+  const commitQueueRef = React.useRef<Promise<void>>(Promise.resolve());
   React.useEffect(() => {
     committedRef.current = new Map();
     keptRef.current = new Map();
+    commitQueueRef.current = Promise.resolve();
   }, [caseId]);
 
   /**
@@ -207,152 +216,235 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
       notify.error(t("returnedCorrection_couldNotSaveTheCorrection"), {
         description: caseFilingErrorMessage(error),
       });
+    const commitQueue = commitQueueRef;
     return {
       async commit(changes, draft, update) {
-        // Which parties this commit wrote (by the backend's record, `LIT[0]`, `ACC[1]`), and the
-        // draft as the case now holds it, so a second edit to the same party in this pass
-        // compares against the first's body.
-        const written = new Set<string>();
-        let working = draft;
-        let evidenceDateSaved = false;
+        const run = async () => {
+          // Which parties this commit wrote (by the backend's record, `LIT[0]`, `ACC[1]`), and
+          // the draft as the case now holds it, so a second edit to the same party in this pass
+          // compares against the first's body.
+          const written = new Set<string>();
+          let working = draft;
+          let evidenceDateSaved = false;
 
-        // Edits first. A party is written whole, and that write answers *every* open flag on
-        // the party as corrected — a kept one too, since an explained flag still counts as
-        // open to it — so a keep must come after, never before.
-        for (const change of changes) {
-          const flag = byN.get(change.n);
-          const resolution = change.resolution;
-          if (!flag || resolution?.how !== "edited") continue;
-          const signature = signatureOf(resolution);
-          if (committed.get(change.n) === signature) continue;
+          // Reverts first. A change that had been saved as "edited" but is now undefined means
+          // the advocate undid it; restore the return value on the backend before any new edits
+          // in this pass overwrite the same party and before any keeps read the wrong value.
+          for (const change of changes) {
+            if (change.resolution !== undefined) continue;
+            const prev = committed.get(change.n);
+            if (!prev?.startsWith("edited:")) continue;
+            const flag = byN.get(change.n);
+            if (!flag) continue;
+            try {
+              await saveCorrectionField(repo, caseId, flag.ref, working, (party) => {
+                written.add(`${party.section}[${party.record}]`);
+                working = withSavedBody(working, party);
+                update((d) => {
+                  const row: { savedBodies?: string[] } | undefined = d[party.role][party.row];
+                  if (row) row.savedBodies = [party.savedBody];
+                });
+              });
+              committed.delete(change.n);
+              if (flag.ref.startsWith("CHQ") || flag.ref.startsWith("LDN")) {
+                evidenceDateSaved = true;
+              }
+            } catch (error) {
+              failed(error);
+            }
+          }
+
+          // Edits next. A party is written whole, and that write answers *every* open flag on
+          // the party as corrected — a kept one too, since an explained flag still counts as
+          // open to it — so a keep must come after, never before.
+          for (const change of changes) {
+            const flag = byN.get(change.n);
+            const resolution = change.resolution;
+            if (!flag || resolution?.how !== "edited") continue;
+            const signature = signatureOf(resolution);
+            if (committed.get(change.n) === signature) continue;
+            try {
+              const saved = await saveCorrectionField(repo, caseId, flag.ref, working, (party) => {
+                written.add(`${party.section}[${party.record}]`);
+                working = withSavedBody(working, party);
+                update((d) => {
+                  const row: { savedBodies?: string[] } | undefined = d[party.role][party.row];
+                  if (row) row.savedBodies = [party.savedBody];
+                });
+              });
+              if (saved) committed.set(change.n, signature);
+              if (flag.ref.startsWith("CHQ") || flag.ref.startsWith("LDN")) {
+                evidenceDateSaved = true;
+              }
+            } catch (error) {
+              failed(error);
+            }
+          }
+
+          // Then the documents. A flagged document is replaced on the case with the file the
+          // filer chose for its slot; the backend records the re-upload against the flag. The
+          // change is claimed before it is awaited, since the screen can commit again before the
+          // upload has finished, and given back if it fails so the next commit tries again.
+          for (const change of changes) {
+            const flag = byN.get(change.n);
+            const resolution = change.resolution;
+            if (!flag || resolution?.how !== "replaced") continue;
+            const signature = `replaced:${resolution.replacement?.id ?? ""}`;
+            if (committed.get(change.n) === signature) continue;
+            committed.set(change.n, signature);
+            try {
+              await replaceFlaggedDocument(
+                repo,
+                caseId,
+                flag.ref,
+                working,
+                getFileBlob,
+                (slotKey, replacement) =>
+                  update((d) => {
+                    const slot = intakeSlots(d.intake).find((s) => s.key === slotKey);
+                    if (!slot) return;
+                    // The document now there, so a further replacement names it; and what it
+                    // answers, so the flag is still found and the file is not sent twice.
+                    slot.caseDocumentId = replacement.caseDocumentId;
+                    slot.correctionReplacement = {
+                      flaggedDocumentId: replacement.flaggedDocumentId,
+                      fileId: replacement.fileId,
+                    };
+                  }),
+              );
+            } catch (error) {
+              committed.delete(change.n);
+              failed(error);
+            }
+          }
+
+          // Evidence keeps: write the current draft value to the backend before explaining.
+          // Party keeps don't need this — the whole-party write above covers every field on
+          // that party. Evidence fields (LDN, CHQ) are written individually, so a previous
+          // edit in this session may have dirtied the backend's value; we must restore it.
+          // The draft already holds valueAtReturn for the kept field (correction-screen's keep
+          // action writes it via writeTarget), so reading `working` gives the correct value.
+          // We skip this if the flag was already committed at the same resolution signature,
+          // relying on the same gate as the keeps loop below.
+          for (const change of changes) {
+            const flag = byN.get(change.n);
+            const resolution = change.resolution;
+            if (!flag || resolution?.how !== "kept") continue;
+            const ref = parseFieldRef(flag.ref);
+            if (!ref) continue;
+            const prefix = ref.fieldId.split("-")[0];
+            if (prefix === "LIT" || prefix === "ACC" || prefix === "WIT") continue;
+            const signature = signatureOf(resolution);
+            if (committed.get(change.n) === signature) continue;
+            try {
+              await saveCorrectionField(repo, caseId, flag.ref, working);
+              if (prefix === "CHQ" || prefix === "LDN") evidenceDateSaved = true;
+            } catch (error) {
+              failed(error);
+            }
+          }
+
+          // Evidence dates changed → re-save jurisdiction so cause_of_action_date stays in
+          // sync (E07005).
+          if (evidenceDateSaved) {
+            const body = jurisdictionDetails(working);
+            if (body) {
+              try {
+                await repo.saveDetails(caseId, "jurisdiction_limitation", body);
+              } catch (error) {
+                failed(error);
+              }
+            }
+          }
+
+          // Then the keeps. A change with no backend flag (a form-only target) or none at all
+          // (reverted) has nothing to persist.
+          const explained = new Set<number>();
+          for (const change of changes) {
+            const flag = byN.get(change.n);
+            const resolution = change.resolution;
+            if (!flag || resolution?.how !== "kept") continue;
+            const signature = signatureOf(resolution);
+            if (committed.get(change.n) === signature) continue;
+            try {
+              await repo.explainFlag(caseId, flag.id, resolution.reason ?? "");
+              committed.set(change.n, signature);
+              kept.set(change.n, resolution.reason ?? "");
+              explained.add(change.n);
+            } catch (error) {
+              failed(error);
+            }
+          }
+
+          // A party written above has just answered the flags the filer kept earlier on it as
+          // corrected; send each explanation again so it stands.
+          for (const [n, reason] of kept) {
+            if (explained.has(n)) continue;
+            const flag = byN.get(n);
+            const parsed = flag ? parseFieldRef(flag.ref) : null;
+            if (!flag || !parsed) continue;
+            if (!written.has(`${parsed.fieldId.split("-")[0]}[${parsed.instance}]`)) continue;
+            try {
+              await repo.explainFlag(caseId, flag.id, reason);
+            } catch (error) {
+              failed(error);
+            }
+          }
+        };
+        // Serialise through the queue so submit() can safely await all in-flight commits.
+        commitQueue.current = commitQueue.current.then(run, run);
+        await commitQueue.current;
+      },
+      async submit(latestPending, draft, update) {
+        // Wait for any in-flight commit to finish before the final POST.
+        await commitQueue.current.catch(() => {});
+
+        // mode=ALL (registration send-back): no per-field flags, so commit() was never
+        // called. Flush every party and document slot from the draft before submitting.
+        if (loaded.openAll) {
           try {
-            await saveCorrectionField(repo, caseId, flag.ref, working, (party) => {
-              written.add(`${party.section}[${party.record}]`);
-              working = withSavedBody(working, party);
+            await flushAllParties(repo, caseId, draft, (party) => {
               update((d) => {
                 const row: { savedBodies?: string[] } | undefined = d[party.role][party.row];
                 if (row) row.savedBodies = [party.savedBody];
               });
             });
-            committed.set(change.n, signature);
-            if (flag.ref.startsWith("CHQ") || flag.ref.startsWith("LDN")) {
-              evidenceDateSaved = true;
-            }
           } catch (error) {
             failed(error);
+            throw error;
           }
-        }
-
-        // Then the documents. A flagged document is replaced on the case with the file the
-        // filer chose for its slot; the backend records the re-upload against the flag. The
-        // change is claimed before it is awaited, since the screen can commit again before the
-        // upload has finished, and given back if it fails so the next commit tries again.
-        for (const change of changes) {
-          const flag = byN.get(change.n);
-          const resolution = change.resolution;
-          if (!flag || resolution?.how !== "replaced") continue;
-          const signature = `replaced:${resolution.replacement?.id ?? ""}`;
-          if (committed.get(change.n) === signature) continue;
-          committed.set(change.n, signature);
-          try {
-            await replaceFlaggedDocument(
-              repo,
-              caseId,
-              flag.ref,
-              working,
-              getFileBlob,
-              (slotKey, replacement) =>
-                update((d) => {
-                  const slot = intakeSlots(d.intake).find((s) => s.key === slotKey);
-                  if (!slot) return;
-                  // The document now there, so a further replacement names it; and what it
-                  // answers, so the flag is still found and the file is not sent twice.
-                  slot.caseDocumentId = replacement.caseDocumentId;
-                  slot.correctionReplacement = {
-                    flaggedDocumentId: replacement.flaggedDocumentId,
-                    fileId: replacement.fileId,
-                  };
-                }),
-            );
-          } catch (error) {
-            committed.delete(change.n);
-            failed(error);
-          }
-        }
-
-        // Evidence keeps: write the current draft value to the backend before explaining.
-        // Party keeps don't need this — the whole-party write above covers every field on
-        // that party. Evidence fields (LDN, CHQ) are written individually, so a previous
-        // edit in this session may have dirtied the backend's value; we must restore it.
-        // The draft already holds valueAtReturn for the kept field (correction-screen's keep
-        // action writes it via writeTarget), so reading `working` gives the correct value.
-        // We skip this if the flag was already committed at the same resolution signature,
-        // relying on the same gate as the keeps loop below.
-        for (const change of changes) {
-          const flag = byN.get(change.n);
-          const resolution = change.resolution;
-          if (!flag || resolution?.how !== "kept") continue;
-          const ref = parseFieldRef(flag.ref);
-          if (!ref) continue;
-          const prefix = ref.fieldId.split("-")[0];
-          if (prefix === "LIT" || prefix === "ACC" || prefix === "WIT") continue;
-          const signature = signatureOf(resolution);
-          if (committed.get(change.n) === signature) continue;
-          try {
-            await saveCorrectionField(repo, caseId, flag.ref, working);
-            if (prefix === "CHQ" || prefix === "LDN") evidenceDateSaved = true;
-          } catch (error) {
-            failed(error);
-          }
-        }
-
-        // Evidence dates changed → re-save jurisdiction so cause_of_action_date stays in sync (E07005).
-        if (evidenceDateSaved) {
-          const body = jurisdictionDetails(working);
-          if (body) {
+          for (const slot of intakeSlots(draft.intake)) {
+            if (!slot.file || !slot.caseDocumentId) continue;
             try {
-              await repo.saveDetails(caseId, "jurisdiction_limitation", body);
+              await replaceFlaggedDocument(
+                repo,
+                caseId,
+                slot.caseDocumentId,
+                draft,
+                getFileBlob,
+                (slotKey, replacement) =>
+                  update((d) => {
+                    const s = intakeSlots(d.intake).find((s) => s.key === slotKey);
+                    if (!s) return;
+                    s.caseDocumentId = replacement.caseDocumentId;
+                    s.correctionReplacement = {
+                      flaggedDocumentId: replacement.flaggedDocumentId,
+                      fileId: replacement.fileId,
+                    };
+                  }),
+              );
             } catch (error) {
               failed(error);
+              throw error;
             }
           }
+        } else if (latestPending.length > 0) {
+          // Any change that queued after the last debounce fired (e.g. the user clicked
+          // Submit immediately after the last keep) is flushed here.
+          await this.commit(latestPending, draft, update);
+          await commitQueue.current.catch(() => {});
         }
 
-        // Then the keeps. A change with no backend flag (a form-only target) or none at all
-        // (reverted) has nothing to persist.
-        const explained = new Set<number>();
-        for (const change of changes) {
-          const flag = byN.get(change.n);
-          const resolution = change.resolution;
-          if (!flag || resolution?.how !== "kept") continue;
-          const signature = signatureOf(resolution);
-          if (committed.get(change.n) === signature) continue;
-          try {
-            await repo.explainFlag(caseId, flag.id, resolution.reason ?? "");
-            committed.set(change.n, signature);
-            kept.set(change.n, resolution.reason ?? "");
-            explained.add(change.n);
-          } catch (error) {
-            failed(error);
-          }
-        }
-
-        // A party written above has just answered the flags the filer kept earlier on it as
-        // corrected; send each explanation again so it stands.
-        for (const [n, reason] of kept) {
-          if (explained.has(n)) continue;
-          const flag = byN.get(n);
-          const parsed = flag ? parseFieldRef(flag.ref) : null;
-          if (!flag || !parsed) continue;
-          if (!written.has(`${parsed.fieldId.split("-")[0]}[${parsed.instance}]`)) continue;
-          try {
-            await repo.explainFlag(caseId, flag.id, reason);
-          } catch (error) {
-            failed(error);
-          }
-        }
-      },
-      async submit() {
         try {
           await repo.submitCorrections(caseId);
         } catch (error) {

@@ -120,9 +120,10 @@ export type SyncedFile = {
    * A correction round only: this file replaced the document scrutiny flagged. Names the
    * flagged document (the flag points at it, however many times it is replaced since) and the
    * local file already sent for it, so reopening the screen neither loses the flag nor sends
-   * the same file again.
+   * the same file again. `fileId` is absent after undo of a committed replacement: the
+   * association is kept so the slot is still findable, but no file has been chosen yet.
    */
-  correctionReplacement?: { flaggedDocumentId: string; fileId: string };
+  correctionReplacement?: { flaggedDocumentId: string; fileId?: string };
 };
 
 export type IntakeSlot = SyncedFile & {
@@ -549,6 +550,17 @@ export type SignatureRecord = {
   with: SignInstrument;
 };
 
+/** One Aadhaar e-sign attempt, as the backend named it when it opened. */
+export type EsignAttempt = {
+  transactionId: string;
+  startedAt: string;
+  /**
+   * When the backend lets the attempt go, if it said. Until then it refuses a new attempt
+   * for the same signer (backend, 2026-12-11).
+   */
+  expiresAt?: string;
+};
+
 export type SignState = {
   /**
    * How this complaint is signed, at the level of the filing: every party signs in the
@@ -579,6 +591,13 @@ export type SignState = {
    * paper draft means the confirmation has not been taken yet, so the window asks first.
    */
   paperFallback: PaperFallback | null;
+  /**
+   * The Aadhaar e-sign attempt this browser last sent to C-DAC, until its outcome has been
+   * shown here. C-DAC opens in this tab, so a person who comes back without finishing (the
+   * browser's Back, a closed page) returns to a Sign step that would otherwise not know an
+   * attempt is open on the backend. Absent on drafts from before it existed.
+   */
+  esignAttempt?: EsignAttempt | null;
   /**
    * Signatory id → phone confirmation, for the upload path only. Every complainant row
    * has to be confirmed before an uploaded copy can be submitted.
@@ -707,6 +726,12 @@ export type FilingDraft = {
    */
   correctionHydration?: number;
   /**
+   * A correction's working copy only: which send-back round this draft was built for. A draft
+   * built for an earlier round is rebuilt so each round starts from fresh backend values and
+   * cleared replacement state.
+   */
+  correctionRound?: number | null;
+  /**
    * A correction's working copy only: the value each flagged field had when the screen first
    * saw its flag, by flag id (flags are per round, so a later round starts from its own
    * values). A field counts as corrected once it differs from this, and the draft holds the
@@ -793,6 +818,43 @@ export type CaseSummary = {
   filedAt: string | null;
   /** Assigned when the case is filed; `null` until then. */
   filingNumber?: string | null;
+};
+
+/* ─────────────────────────────────── Drop-downs ───────────────────────────────────── */
+
+/** The filing form's drop-downs whose options the backend's configuration lists. */
+export type DropDownName =
+  | "entityType"
+  | "returnReason"
+  | "natureOfDebt"
+  | "modeOfService"
+  | "nonDeliveryReason"
+  | "paymentStatus";
+
+/** One option as the backend lists it: its code and the label to show. */
+export type DropDownEntry = { code: string; label: string };
+
+/** The drop-downs the backend lists, each in display order; one it does not list is absent. */
+export type DropDownLists = Partial<Record<DropDownName, DropDownEntry[]>>;
+
+/** Per-state switches for the filing form, from the backend's public configuration. */
+export type FilingSettings = {
+  /**
+   * Ask, per uploaded document, whether it is natively digital (born digital, not a scan),
+   * and show that column in the complaint's list of documents.
+   */
+  nativelyDigital: boolean;
+};
+
+/* ────────────────────────────────── Bank branches ──────────────────────────────────── */
+
+/** A bank branch found by its IFSC, to fill a cheque's or the payee's bank details. */
+export type BankBranch = {
+  ifsc: string;
+  bank: string;
+  branch: string;
+  /** The branch's address, when the registry has one. */
+  address: string | null;
 };
 
 /* ─────────────────────────────────── Profile────────────────────────────────────── */

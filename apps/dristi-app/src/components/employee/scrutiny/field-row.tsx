@@ -210,7 +210,13 @@ export function FieldRow({
       {composing ? (
         <FlagComposer field={field} controller={controller} onGoToItem={onGoToItem} />
       ) : flag ? (
-        <RaisedItem field={field} flag={flag} controller={controller} onGoToItem={onGoToItem} />
+        <RaisedItem
+          field={field}
+          flag={flag}
+          controller={controller}
+          onGoToItem={onGoToItem}
+          readOnly={readOnly}
+        />
       ) : null}
     </DescriptionRow>
   );
@@ -420,11 +426,13 @@ export function RaisedItem({
   flag,
   controller,
   onGoToItem,
+  readOnly = false,
 }: {
   field: FlatField;
   flag: FlagType;
   controller: ScrutinyController;
   onGoToItem: (fieldId: string) => void;
+  readOnly?: boolean;
 }) {
   const t = useTranslations();
   const { docById, docRow, fieldById } = useScrutinyCase();
@@ -460,48 +468,50 @@ export function RaisedItem({
         <Badge variant="destructive">
           {field.docrow ? t("fieldRow_documentIssue") : t("fieldRow_flag")}
         </Badge>
-        <span className="ms-auto -my-1 flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover/frow:opacity-100 group-focus-within/frow:opacity-100 group-aria-selected/frow:opacity-100 [@media(hover:none)]:opacity-100">
-          {/* `xs` is the record's own density — two words inside a well inside a row —
-              but a coarse pointer still gets the 40px floor. */}
-          <Button
-            variant="ghost"
-            size="xs"
-            className="[@media(pointer:coarse)]:h-10"
-            onClick={(event) => {
-              event.stopPropagation();
-              controller.openComposer(field.id);
-            }}
-          >
-            {t("fieldRow_edit")}
-          </Button>
-          <Button
-            variant="destructive-ghost"
-            size="xs"
-            className="[@media(pointer:coarse)]:h-10"
-            onClick={(event) => {
-              event.stopPropagation();
-              const stranded = controller.removeFlag(field.id);
-              if (!stranded) return;
-              /*
-               * Removal never cascades: a bad scan is still a bad scan. Say what stayed
-               * behind, and offer the second removal rather than performing it.
-               */
-              notify.neutral(
-                t("fieldRow_flagRemovedTheDocumentIssueOn", {
-                  docName: docName(fieldById[stranded]?.docrow ?? "", docById),
-                }),
-                {
-                  action: {
-                    label: t("fieldRow_removeItToo"),
-                    onClick: () => controller.removeFlag(stranded),
+        {!readOnly && (
+          <span className="ms-auto -my-1 flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover/frow:opacity-100 group-focus-within/frow:opacity-100 group-aria-selected/frow:opacity-100 [@media(hover:none)]:opacity-100">
+            {/* `xs` is the record's own density — two words inside a well inside a row —
+                but a coarse pointer still gets the 40px floor. */}
+            <Button
+              variant="ghost"
+              size="xs"
+              className="[@media(pointer:coarse)]:h-10"
+              onClick={(event) => {
+                event.stopPropagation();
+                controller.openComposer(field.id);
+              }}
+            >
+              {t("fieldRow_edit")}
+            </Button>
+            <Button
+              variant="destructive-ghost"
+              size="xs"
+              className="[@media(pointer:coarse)]:h-10"
+              onClick={(event) => {
+                event.stopPropagation();
+                const stranded = controller.removeFlag(field.id);
+                if (!stranded) return;
+                /*
+                 * Removal never cascades: a bad scan is still a bad scan. Say what stayed
+                 * behind, and offer the second removal rather than performing it.
+                 */
+                notify.neutral(
+                  t("fieldRow_flagRemovedTheDocumentIssueOn", {
+                    docName: docName(fieldById[stranded]?.docrow ?? "", docById),
+                  }),
+                  {
+                    action: {
+                      label: t("fieldRow_removeItToo"),
+                      onClick: () => controller.removeFlag(stranded),
+                    },
                   },
-                },
-              );
-            }}
-          >
-            {t("fieldRow_remove")}
-          </Button>
-        </span>
+                );
+              }}
+            >
+              {t("fieldRow_remove")}
+            </Button>
+          </span>
+        )}
       </div>
 
       <RecordList>

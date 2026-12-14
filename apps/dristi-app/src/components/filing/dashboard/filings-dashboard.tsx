@@ -100,15 +100,13 @@ export function FilingsDashboard() {
   // What a pending payment costs follows the selected state's schedule (Settings).
   const courtFees = useCourt().profile.fees;
   const bulkFiling = useFlag("FF_BULK_EFILING");
-  // With the case screens switched off, a registered row has nowhere to open.
-  const casesShown = useFlag("FF_CASES");
   const mounted = useMounted();
   const { profile } = useProfile();
   // Drafts come from the backend case list. Signing and payment still read this browser's
   // copy, which is the only place their progress is kept today.
   const { ready, error, notConnected, readAt, drafts, discard, reload } = useDrafts();
   // The "Returned from scrutiny" tab, from the filing repository (not the tasks store).
-  const { returnedFilings } = useReturnedFilings();
+  const { returnedFilings, status: returnedStatus, reload: reloadReturned } = useReturnedFilings();
   const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING);
   const { state: scrutinyCaseList } = useCaseList(SCRUTINY_STATUSES);
   const { state: registeredCaseList } = useCaseList(REGISTERED_STATUSES);
@@ -141,10 +139,9 @@ export function FilingsDashboard() {
       pendingPayment,
       scrutiny: scrutinySummaryRows(scrutinyCases, today),
       returned: returnedFilingRows(returnedFilings),
-      registered: registeredSummaryRows(registeredCases, casesShown),
+      registered: registeredSummaryRows(registeredCases),
     };
   }, [
-    casesShown,
     drafts,
     caseList,
     scrutinyCaseList,
@@ -191,6 +188,22 @@ export function FilingsDashboard() {
         ) : (
           <StatusLine tone="error">{error}</StatusLine>
         )
+      ) : null}
+      {returnedStatus === "not-connected" ? (
+        <StatusLine tone="neutral" icon={UnplugIcon}>
+          {t("filingsDashboard_returnedFilingsArentConnectedYet")}
+        </StatusLine>
+      ) : returnedStatus === "error" ? (
+        <StatusLine
+          tone="error"
+          action={
+            <Button variant="outline" size="sm" onClick={reloadReturned}>
+              {t("filingsDashboard_tryAgain")}
+            </Button>
+          }
+        >
+          {t("filingsDashboard_weCouldntReadYourReturnedFilings")}
+        </StatusLine>
       ) : null}
 
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">

@@ -70,7 +70,13 @@ export function CaseWorkbench({
 }) {
   const tr = useTranslations();
   const aiOn = ai === "on";
-  const readOnly = ball === "advocate" || ball === "closed";
+  // Prefer the backend's ball value once available; fall back to the URL param so read-only
+  // links shared before the backend sends the real state still open in read-only mode.
+  const readOnly =
+    caseData.filing.ball === "advocate" ||
+    caseData.filing.ball === "closed" ||
+    ball === "advocate" ||
+    ball === "closed";
   const arrival = useArrival();
 
   /*
@@ -210,7 +216,9 @@ export function CaseWorkbench({
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (controller.composeField) controller.closeComposer();
+      // Do not close while saving — Escape mid-save would drop the flag from the screen
+      // while the backend still holds it, so the next send-back raises it invisibly.
+      if (controller.composeField && !controller.saving) controller.closeComposer();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

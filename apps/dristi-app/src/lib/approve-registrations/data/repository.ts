@@ -26,6 +26,11 @@ export interface ApproveRegistrationsRepository {
    */
   listPendingRegistrations(): Promise<RegistrationRequest[]>;
   /**
+   * Total count of pending registrations — the number behind the sidebar badge.
+   * Cheaper than `listPendingRegistrations`: no detail fetches, honours pagination.
+   */
+  countPendingRegistrations(): Promise<number>;
+  /**
    * Registrations this officer has already decided, filtered by outcome.
    */
   listDecidedRegistrations(outcome: RegistrationOutcome): Promise<DecidedRegistration[]>;

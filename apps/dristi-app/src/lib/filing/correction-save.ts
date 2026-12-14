@@ -18,8 +18,11 @@ import {
   accusedBodies,
   complainantBodies,
   patchFor,
+  poaHolderBody,
+  poaHolderPatch,
   witnessBodies,
   type AnyPartyInput,
+  type PoaHolderBody,
 } from "./parties";
 import { addressFilled } from "./selectors";
 import type { FilingDraft } from "./types";
@@ -128,6 +131,26 @@ export async function saveCorrectionField(
   if (fieldId.startsWith("LIT")) {
     const complainant = draft.complainants[instance];
     if (!complainant) return false;
+
+    // LIT-11..16 are PoA holder fields — write the holder participant, not the complainant.
+    // The holder is a separate backend participant with its own id.
+    const litNum = parseInt(fieldId.slice(4), 10);
+    if (litNum >= 11 && litNum <= 16) {
+      const holder = complainant.savedPoaHolder;
+      if (!holder) return false;
+      const body = poaHolderBody(complainant);
+      if (!body) return false;
+      const json = JSON.stringify(body);
+      if (json === holder.body) return false;
+      await api.updateParticipant(
+        caseId,
+        holder.participantId,
+        poaHolderPatch(body, JSON.parse(holder.body) as PoaHolderBody),
+      );
+      return true;
+    }
+
+    // LIT-1..10, LIT-17+: complainant's own fields — write the complainant body whole.
     // A party is written whole — the backend cannot tell which of its values changed, and
     // answers every open flag on it from this one write. So it is never written half-typed:
     // an address missing a part is refused, and the screen commits as typing pauses.
@@ -196,6 +219,68 @@ export async function saveCorrectionField(
   }
 
   return false;
+}
+
+/**
+ * Write every party (complainants, accused, witnesses) and details section (jurisdiction, prayer)
+ * in the draft to the backend in one pass. Used by mode=ALL corrections where there are no
+ * per-field flags, so the whole filing is open for editing and must be flushed before submit.
+ * Skips any party that has not changed from its last saved body.
+ */
+export async function flushAllParties(
+  api: SaveApi,
+  caseId: string,
+  draft: FilingDraft,
+  onPartySaved?: PartySaved,
+): Promise<void> {
+  for (let i = 0; i < draft.complainants.length; i++) {
+    const complainant = draft.complainants[i];
+    if (!complainant) continue;
+    if (complainant.type === "individual" && !addressFilled(complainant.res)) continue;
+    const before = complainant.savedBodies?.[0]
+      ? (JSON.parse(complainant.savedBodies[0]) as AnyPartyInput)
+      : undefined;
+    const wasSelf = !!before && "self" in before && (before as { self?: boolean }).self === true;
+    await writeParty(api, caseId, onPartySaved, {
+      section: "LIT",
+      record: i,
+      role: "complainants",
+      row: i,
+      participantId: complainant.caseParticipantIds?.[0],
+      body: complainantBodies(complainant, wasSelf)[0],
+      savedJson: complainant.savedBodies?.[0],
+    });
+  }
+  for (let i = 0; i < draft.accused.length; i++) {
+    const accused = draft.accused[i];
+    if (!accused) continue;
+    await writeParty(api, caseId, onPartySaved, {
+      section: "ACC",
+      record: i,
+      role: "accused",
+      row: i,
+      participantId: accused.caseParticipantIds?.[0],
+      body: accusedBodies(accused)[0],
+      savedJson: accused.savedBodies?.[0],
+    });
+  }
+  for (let i = 0; i < draft.witnesses.length; i++) {
+    const witness = draft.witnesses[i];
+    if (!witness) continue;
+    await writeParty(api, caseId, onPartySaved, {
+      section: "WIT",
+      record: i,
+      role: "witnesses",
+      row: i,
+      participantId: witness.caseParticipantIds?.[0],
+      body: witnessBodies(witness)[0],
+      savedJson: witness.savedBodies?.[0],
+    });
+  }
+  const jBody = jurisdictionDetails(draft);
+  if (jBody) await api.saveDetails(caseId, "jurisdiction_limitation", jBody);
+  const pBody = adrPrayerDetails(draft);
+  if (pBody) await api.saveDetails(caseId, "adr_other_prayer", pBody);
 }
 
 /**

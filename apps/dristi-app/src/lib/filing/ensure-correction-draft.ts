@@ -36,22 +36,48 @@ export async function ensureCorrectionDraft(
 
   // A draft built by an older hydration lacks something the screen now reads (the parties on
   // their own, the case's documents on their slots, the witnesses), so it is rebuilt from the
-  // case. Nothing is lost: what a correction changes is written to the case as it is made.
+  // case. A draft from a previous send-back round is also rebuilt so each round starts from
+  // fresh backend values and cleared replacement state. Nothing is lost: what a correction
+  // changes is written to the case as it is made.
+  const existingRound = existing?.correctionRound ?? null;
+  const currentRound = corrections.round ?? null;
   let draft: FilingDraft;
-  if (existing?.correctionHydration === CORRECTION_HYDRATION_VERSION) {
+  if (
+    existing?.correctionHydration === CORRECTION_HYDRATION_VERSION &&
+    existingRound === currentRound
+  ) {
     draft = existing;
   } else {
     // Not best-effort: a flagged document is found through this list, and a screen that quietly
     // lost it would be one the filer can never finish.
-    const [read, documents] = await Promise.all([
-      cases.getCase(caseId),
-      cases.listDocuments(caseId),
-    ]);
+    //
+    // Exception: sandbox demo cases (c-sainaba, c-geeta, …) were never filed through the full
+    // flow, so they have no SandboxCase and getCase throws. The sandbox's getCorrections returns
+    // ref:"" for every flag, making all defects explain-only — no form-field value is read from
+    // the draft — so a blank draft is sufficient there.
+    let read, documents;
+    try {
+      [read, documents] = await Promise.all([cases.getCase(caseId), cases.listDocuments(caseId)]);
+    } catch {
+      const base: FilingDraft = {
+        ...createBlankDraft(draftId, profile),
+        caseId,
+        correctionHydration: CORRECTION_HYDRATION_VERSION,
+      };
+      const recorded = recordCorrectionBaselines(corrections, base);
+      await repo.putDraft(recorded);
+      return recorded;
+    }
     const base: FilingDraft = { ...createBlankDraft(draftId, profile), caseId };
     draft = hydrateCorrectionDraft(read, base, profile, documents);
   }
 
   const recorded = recordCorrectionBaselines(corrections, draft);
-  if (recorded !== draft || draft !== existing) await repo.putDraft(recorded);
-  return recorded;
+  // Stamp the round so a future load detects when scrutiny sent the case back again.
+  const withRound: FilingDraft =
+    recorded.correctionRound !== currentRound
+      ? { ...recorded, correctionRound: currentRound }
+      : recorded;
+  if (withRound !== existing) await repo.putDraft(withRound);
+  return withRound;
 }

@@ -68,6 +68,12 @@ in orientation docs until PUCAR confirms them.
     act. A process owing both envelope and fee sits under Envelope due only.
   - **The process fee** column shows wherever a fee is recorded; states with no fee
     (Gujarat, Punjab & Haryana) need the backend to say so before the column can hide.
+- Court rail (court side, v1 cleanup, owner's table 2026-11-23): the table is silent on
+  whether the Scrutiny officer keeps Configurations; it stays, now in the profile menu,
+  for every seat but the Post officer, as before. Punjab & Haryana follows the code for
+  now (the Ahlmad scrutinises and approves registrations; Typist / Steno is one seat).
+  Approve copy application, Sign orders and the four separate Sign screens left the rail
+  but still open by URL: should any of them be retired?
 
 ## Evidence still needed
 

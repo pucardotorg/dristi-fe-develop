@@ -2,9 +2,11 @@
 
 import { useCourt } from "@/components/court/court-provider";
 import * as React from "react";
-import { CalendarX2Icon, SearchXIcon, VideoIcon } from "lucide-react";
+import Link from "next/link";
+import { CalendarX2Icon, RefreshCwIcon, SearchXIcon, VideoIcon } from "lucide-react";
 
 import { PILL_COUNT, PILL_ITEM, PILL_ROW } from "@/components/chrome/pill-plate";
+import { BULK_RESCHEDULE_HREF } from "@/lib/employee/bulk-reschedule";
 import { CounselCell } from "@/components/employee/counsel-cell";
 import {
   CauseListBulkBar,
@@ -428,6 +430,15 @@ export function HearingsScreen() {
             </div>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            {/* Bulk reschedule was a rail row; it is an action on the day's list now
+                (court rail cleanup, owner 2026-11-23). Outline, so Join VC stays the one
+                primary act in the header. */}
+            <Button asChild variant="outline" className="w-full shrink-0 sm:w-fit">
+              <Link href={BULK_RESCHEDULE_HREF}>
+                <RefreshCwIcon data-icon="inline-start" aria-hidden />
+                {t("hearingsScreen_bulkReschedule")}
+              </Link>
+            </Button>
             <JoinVideoCourt />
           </div>
         </div>

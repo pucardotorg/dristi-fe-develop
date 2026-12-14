@@ -18,6 +18,18 @@
 
 export const REGISTERS_PAGE = { href: "/employee/registers", label: "Registers" } as const;
 
+/**
+ * Cases with no next hearing date — the queue the rail's "Schedule hearing" row used to
+ * open, moved under Registers by the court rail cleanup (owner, 2026-11-23). Not one of
+ * the note's eighteen numbered registers, so it carries no number and sits ahead of them
+ * as its own card; the screen and its data are unchanged (`schedule.ts`).
+ */
+export const UNDATED_HEARINGS = {
+  id: "undated-hearings",
+  href: "/employee/registers/undated-hearings",
+  label: "Undated hearings",
+} as const;
+
 export type RegisterGroup =
   | "Cases and hearings"
   | "Statements"

@@ -6,10 +6,11 @@ import {
   COURT_DASHBOARD,
   COURT_NAV_GROUPS,
   COURT_NAV_LINKS,
-  COURT_NAV_TRAILING,
   courtHasNavRow,
   courtNavClubbed,
   courtNavGroupsForCourt,
+  courtNavGroupsForSeat,
+  courtNavItemsForSeat,
   courtNavClubbedTotal,
   courtNavKeptApart,
   courtNavRowsFor,
@@ -18,9 +19,15 @@ import {
   isCourtNavActive,
   isCourtNavCombinedActive,
   isCourtNavCombinedRow,
-  seatHasNavRow,
+  isCourtNavItemActive,
+  seatHasConfigurations,
+  seatHasRegistersTab,
 } from "./navigation";
-import { REGISTERS_PAGE } from "./registers";
+import { REGISTERS_PAGE, UNDATED_HEARINGS } from "./registers";
+import { seatsIn } from "./seat-roles";
+import { SIGN_KINDS, signQueueTotal } from "./sign";
+import type { CourtRole } from "./content";
+import type { CourtId } from "../court/profiles";
 import { translateMessage } from "@/i18n/messages";
 
 /** A message key read back as its English, so expectations read the way the screen does. */
@@ -55,9 +62,9 @@ describe("courtTrail", () => {
       { label: "Hearings" },
       { label: "Today’s hearings" },
     ]);
-    assert.deepEqual(courtTrail("/employee/sign-orders"), [
+    assert.deepEqual(courtTrail("/employee/sign"), [
+      { label: "Process and signing" },
       { label: "Sign" },
-      { label: "Sign orders" },
     ]);
     assert.deepEqual(courtTrail("/employee/scrutiny"), [
       { label: "Actions" },
@@ -196,9 +203,19 @@ describe("courtTrail", () => {
   });
 
   it("does not treat a hearings sibling as a nested listing", () => {
-    /* `schedule` is a row of its own at the foot of the rail (owner, 2026-10-14), not a
-       listing under today's list — a standalone row, so no trail. */
+    /* `schedule` is the old Schedule hearing address, now a redirect to Undated hearings
+       under Registers — not a listing under today's list, so no trail. */
     assert.deepEqual(courtTrail("/employee/hearings/schedule"), []);
+  });
+
+  it("puts Bulk reschedule under Today's hearings, named by its label", () => {
+    /* An action inside Today's hearings now, not a rail row (court rail cleanup). */
+    assert.deepEqual(courtTrail("/employee/hearings/bulk-reschedule"), [
+      { label: "Hearings", href: "/employee/hearings" },
+      { label: "Today’s hearings", href: "/employee/hearings" },
+      { label: "Bulk reschedule hearings" },
+    ]);
+    assert.ok(isCourtNavActive("/employee/hearings/bulk-reschedule", "/employee/hearings"));
   });
 
   it("still offers the way home on a route the rail does not know", () => {
@@ -213,7 +230,7 @@ describe("courtTrail", () => {
        naming the page would mean inventing a label. */
     for (const path of [
       "/employee/hearings",
-      "/employee/sign-orders",
+      "/employee/sign",
       "/employee/register-cases",
       /* One entry, not two: the complaint's file is a query and `courtTrail` reads a
          pathname, which is why the leaf could go (brief D25). */
@@ -229,23 +246,17 @@ describe("courtTrail", () => {
 });
 
 describe("the court's standalone rows", () => {
-  /* Dashboard and All cases were dead external rows transcribed from the reference and
-     are now built and internal. Configurations used to lead them; it now closes the rail
-     instead (`COURT_NAV_TRAILING`, owner 2026-09-23), because it is the one row here that
-     is not somewhere the bench works. */
-  it("are the dashboard, all cases and the registers, all internal and built", () => {
+  /* Court rail cleanup (owner, 2026-11-23): Registers became the Dashboard's second tab
+     and Configurations moved to the profile menu, leaving two standalone rows. */
+  it("are the dashboard and all cases, both internal, built and uncounted", () => {
     assert.deepEqual(
       COURT_NAV_LINKS.map((row) => row.href),
-      [COURT_DASHBOARD.href, COURT_CASES_PAGE.href, REGISTERS_PAGE.href],
+      [COURT_DASHBOARD.href, COURT_CASES_PAGE.href],
     );
-    for (const row of [...COURT_NAV_LINKS, ...COURT_NAV_TRAILING]) {
+    for (const row of COURT_NAV_LINKS) {
       assert.ok(row.href, `${row.id} still goes nowhere`);
       assert.equal(row.external, undefined, `${row.id} still leaves the app`);
-      /* The rail paints its counts in destructive red, and none of these numbers is
-         a backlog — except Schedule hearing's, a real queue moved to the foot of the
-         rail (owner, 2026-10-14). */
-      if (row.id !== "schedule-hearing")
-        assert.equal(row.count, undefined, `${row.id} carries a count`);
+      assert.equal(row.count, undefined, `${row.id} carries a count`);
     }
   });
 
@@ -257,24 +268,17 @@ describe("the court's standalone rows", () => {
   });
 });
 
-describe("the registers row", () => {
-  it("sits after All cases, and is not the Register cases queue", () => {
-    const ids = COURT_NAV_LINKS.map((row) => row.id);
-    assert.equal(ids.indexOf("registers"), ids.indexOf("all-cases") + 1);
-    const registers = COURT_NAV_LINKS.find((row) => row.id === "registers")!;
-    const queue = COURT_NAV_GROUPS.flatMap((g) => g.items).find(
-      (row) => row.id === "register-cases",
-    )!;
-    assert.notEqual(registers.label, queue.label);
-    assert.notEqual(registers.href, queue.href);
-    assert.notEqual(registers.icon, queue.icon);
-  });
+describe("the Dashboard's Registers tab", () => {
+  const dashboard = COURT_NAV_LINKS.find((row) => row.id === "dashboard");
 
-  it("stays lit on a register's own page, and only for a register that exists", () => {
-    assert.ok(isCourtNavActive(REGISTERS_PAGE.href, REGISTERS_PAGE.href));
-    assert.ok(isCourtNavActive("/employee/registers/statements", REGISTERS_PAGE.href));
-    assert.ok(!isCourtNavActive("/employee/registers/nope", REGISTERS_PAGE.href));
-    assert.ok(!isCourtNavActive("/employee/register-cases", REGISTERS_PAGE.href));
+  it("keeps the Dashboard row lit on the tab and on every register under it", () => {
+    assert.ok(dashboard);
+    assert.ok(isCourtNavItemActive(COURT_DASHBOARD.href, dashboard));
+    assert.ok(isCourtNavItemActive(REGISTERS_PAGE.href, dashboard));
+    assert.ok(isCourtNavItemActive("/employee/registers/statements", dashboard));
+    assert.ok(isCourtNavItemActive(UNDATED_HEARINGS.href, dashboard));
+    assert.ok(!isCourtNavItemActive("/employee/register-cases", dashboard));
+    assert.ok(!isCourtNavItemActive("/employee/registers-old", dashboard));
   });
 
   it("gives a register a trail back to the index, ending at its number", () => {
@@ -287,6 +291,22 @@ describe("the registers row", () => {
       { label: "Register 18" },
     ]);
     assert.deepEqual(courtTrail("/employee/registers/nope"), []);
+  });
+
+  it("gives Undated hearings a trail back to the index, ending at its name", () => {
+    assert.deepEqual(courtTrail(UNDATED_HEARINGS.href), [
+      { label: "Registers", href: REGISTERS_PAGE.href },
+      { label: "Undated hearings" },
+    ]);
+  });
+
+  it("is offered to every seat with a Dashboard but the Scrutiny officer", () => {
+    assert.ok(seatHasRegistersTab("magistrate"));
+    assert.ok(seatHasRegistersTab("bench-clerk"));
+    assert.ok(seatHasRegistersTab("typist"));
+    assert.ok(seatHasRegistersTab("ahlmad"));
+    assert.equal(seatHasRegistersTab("scrutiny-officer"), false);
+    assert.equal(seatHasRegistersTab("post-officer"), false);
   });
 });
 
@@ -428,7 +448,7 @@ describe("the combined rail layouts", () => {
 
   it("answers active for the combined row on any clubbed destination", () => {
     assert.ok(isCourtNavCombinedActive("/employee/scrutiny", "actions", "kerala"));
-    assert.ok(isCourtNavCombinedActive("/employee/sign-orders", "actions", "kerala"));
+    assert.ok(isCourtNavCombinedActive("/employee/sign", "actions", "kerala"));
     /* Nested under a clubbed queue counts too — the same rule `isCourtNavActive`
        already gives that queue's own row. */
     assert.ok(isCourtNavCombinedActive("/employee/register-cases/r-1840", "schedule", "kerala"));
@@ -439,8 +459,11 @@ describe("the combined rail layouts", () => {
   });
 
   it("does not answer active for a row it kept apart, or an unknown route", () => {
+    /* Bulk reschedule sits under Today's hearings now, so it goes where that row goes:
+       apart under "actions", folded in under "schedule". */
+    assert.ok(!isCourtNavCombinedActive("/employee/hearings/bulk-reschedule", "actions", "kerala"));
+    assert.ok(isCourtNavCombinedActive("/employee/hearings/bulk-reschedule", "schedule", "kerala"));
     for (const layout of ["actions", "schedule"] as const) {
-      assert.ok(!isCourtNavCombinedActive("/employee/hearings/bulk-reschedule", layout, "kerala"));
       assert.ok(!isCourtNavCombinedActive("/employee/sign-process", layout, "kerala"));
       assert.ok(!isCourtNavCombinedActive("/employee/not-a-queue", layout, "kerala"));
     }
@@ -476,40 +499,144 @@ describe("Register cases by who registers", () => {
   });
 });
 
-describe("rows hidden from the bench", () => {
-  const hidden = ["scrutiny", "approve-copy", "approve-registrations"];
+/** Every row a seat's rail renders, standalone and grouped, in rail order. */
+function railIds(court: CourtId, seat: CourtRole): string[] {
+  return [
+    ...courtNavItemsForSeat(COURT_NAV_LINKS, seat, court),
+    ...courtNavGroupsForSeat(courtNavGroupsForCourt(COURT_NAV_GROUPS, court), seat, court).flatMap(
+      (group) => group.items,
+    ),
+  ].map((item) => item.id);
+}
 
-  it("hides scrutiny and both approval queues from the magistrate and bench clerk", () => {
-    for (const seat of ["magistrate", "bench-clerk"] as const) {
-      for (const id of hidden) assert.equal(seatHasNavRow(seat, id), false, `${seat} ${id}`);
-      assert.ok(seatHasNavRow(seat, "applications"));
-      const clubbed = courtNavClubbed("schedule", "kerala", seat).map((item) => item.id);
-      assert.ok(hidden.every((id) => !clubbed.includes(id)));
+/**
+ * The owner's table, court rail cleanup v1 (2026-11-23): rows per seat and state, Search
+ * not counted. One fewer than the table wherever a seat has Today's hearings, because
+ * Bulk reschedule is an action inside it now.
+ */
+describe("rows per seat", () => {
+  const TABLE: Record<CourtId, Partial<Record<CourtRole, number>>> = {
+    kerala: {
+      magistrate: 10,
+      "bench-clerk": 10,
+      "scrutiny-officer": 3,
+      typist: 6,
+      "post-officer": 1,
+    },
+    gujarat: {
+      magistrate: 8,
+      "bench-clerk": 8,
+      "scrutiny-officer": 3,
+      typist: 5,
+      "post-officer": 1,
+    },
+    "punjab-haryana": {
+      magistrate: 8,
+      "bench-clerk": 8,
+      typist: 5,
+      ahlmad: 7,
+      "post-officer": 1,
+    },
+  };
+
+  it("matches the owner's table in every state, for every seat that state has", () => {
+    for (const [court, seats] of Object.entries(TABLE) as [CourtId, (typeof TABLE)[CourtId]][]) {
+      assert.deepEqual(Object.keys(seats).sort(), [...seatsIn(court)].sort(), court);
+      for (const seat of seatsIn(court)) {
+        assert.equal(railIds(court, seat).length, seats[seat], `${court} ${seat}`);
+      }
     }
   });
 
-  it("leaves them with the seats that still work them", () => {
-    assert.ok(seatHasNavRow("scrutiny-officer", "scrutiny"));
-    assert.ok(seatHasNavRow("scrutiny-officer", "approve-registrations"));
-    assert.equal(seatHasNavRow("typist", "approve-copy"), false);
-    assert.equal(seatHasNavRow("typist", "sign-orders"), false);
-    assert.equal(seatHasNavRow("magistrate", "sign-orders"), false);
-    assert.ok(seatHasNavRow("magistrate", "pending-orders"));
-    assert.ok(seatHasNavRow("typist", "pending-orders"));
+  it("gives the bench the three groups, in the table's order", () => {
+    assert.deepEqual(railIds("kerala", "magistrate"), [
+      "dashboard",
+      "all-cases",
+      "todays-hearings",
+      "pending-orders",
+      "register-cases",
+      "cognizance",
+      "applications",
+      "sign-process",
+      "sign",
+      "sign-a-diary",
+    ]);
+  });
+
+  it("gives the scrutiny officer and the post officer only their own rows", () => {
+    assert.deepEqual(railIds("kerala", "scrutiny-officer"), [
+      "dashboard",
+      "scrutiny",
+      "approve-registrations",
+    ]);
+    for (const court of ["kerala", "gujarat", "punjab-haryana"] as const) {
+      assert.deepEqual(railIds(court, "post-officer"), ["sign-process"]);
+    }
+  });
+
+  it("gives the Ahlmad scrutiny and registrations on top of the typist's rows", () => {
+    assert.deepEqual(railIds("punjab-haryana", "ahlmad"), [
+      ...railIds("punjab-haryana", "typist").slice(0, 4),
+      "scrutiny",
+      "applications",
+      "approve-registrations",
+    ]);
+  });
+
+  it("offers Configurations, in the profile menu, to every seat but the post officer", () => {
+    for (const seat of [
+      "magistrate",
+      "bench-clerk",
+      "scrutiny-officer",
+      "typist",
+      "ahlmad",
+    ] as const)
+      assert.ok(seatHasConfigurations(seat), seat);
+    assert.equal(seatHasConfigurations("post-officer"), false);
   });
 });
 
-describe("the rail's orders rows", () => {
-  it("puts Pending orders under Today's hearings and scheduling at the foot", () => {
+describe("the rail's groups", () => {
+  it("are Hearings, Actions, and Process and signing", () => {
+    assert.deepEqual(
+      COURT_NAV_GROUPS.map((group) => group.label),
+      ["Hearings", "Actions", "Process and signing"],
+    );
     const hearings = COURT_NAV_GROUPS.find((group) => group.id === "hearings");
     assert.deepEqual(
       hearings?.items.map((item) => item.id),
       ["todays-hearings", "pending-orders"],
     );
-    assert.deepEqual(
-      COURT_NAV_TRAILING.map((item) => item.id),
-      ["schedule-hearing", "bulk-reschedule", "configurations"],
+  });
+
+  it("drop the rows the cleanup took off the rail", () => {
+    const ids = [...COURT_NAV_LINKS, ...COURT_NAV_GROUPS.flatMap((group) => group.items)].map(
+      (item) => item.id,
     );
-    assert.equal(seatHasNavRow("magistrate", "sign-orders"), false);
+    for (const gone of [
+      "registers",
+      "approve-copy",
+      "schedule-hearing",
+      "bulk-reschedule",
+      "configurations",
+      "sign-forms",
+      "sign-orders",
+      "sign-bail-bonds",
+      "sign-deposition",
+      "sign-evidence",
+    ]) {
+      assert.ok(!ids.includes(gone), gone);
+    }
+  });
+
+  it("count Sign as the sum of its four kinds, and call the process line Process management", () => {
+    const rows = COURT_NAV_GROUPS.flatMap((group) => group.items);
+    const sign = rows.find((item) => item.id === "sign");
+    assert.equal(sign?.count, signQueueTotal());
+    assert.equal(
+      signQueueTotal(),
+      SIGN_KINDS.reduce((total, kind) => total + kind.count, 0),
+    );
+    assert.equal(rows.find((item) => item.id === "sign-process")?.label, "Process management");
   });
 });

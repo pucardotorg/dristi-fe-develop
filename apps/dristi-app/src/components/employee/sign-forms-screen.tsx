@@ -1,5 +1,6 @@
 "use client";
 
+import type { SignQueueScreenProps } from "@/components/employee/sign-queue-screen-props";
 import * as React from "react";
 import { FolderCheckIcon, SearchXIcon } from "lucide-react";
 
@@ -82,7 +83,7 @@ const SIGN_FORM_SORTS: CourtSortSpec<SignForm, SignFormSort>[] = [
  * queue and nothing else — see `lib/employee/sign-forms.ts`. No signature is applied,
  * no document is written, no provider is called, and nothing persists past a reload.
  */
-export function SignFormsScreen() {
+export function SignFormsScreen({ header }: SignQueueScreenProps = {}) {
   const t = useTranslations();
   /* One state, not a draft and an applied one: the list answers the controls as they
      are used — every one of them, so the screen has a single rule rather than a live
@@ -199,21 +200,25 @@ export function SignFormsScreen() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col gap-8 p-6 pb-0 md:p-8 md:pb-0">
-        <header className="flex flex-col gap-2">
-          <h1 className="text-title text-balance font-semibold">
-            {t("signFormsScreen_signForms")}
-          </h1>
-          {/* The count is the whole point of the queue, so the supporting line carries
-              it rather than restating the title. Singular is spelled out because
-              "1 forms" is the kind of thing a court notices. */}
-          <p className="text-body text-muted-foreground">
-            {remaining.length === 1
-              ? t("signFormsScreen_1FormIsWaitingForYour")
-              : t("signFormsScreen_lengthFormsAreWaitingForYour", {
-                  length: String(remaining.length),
-                })}
-          </p>
-        </header>
+        {header ? (
+          header(remaining.length)
+        ) : (
+          <header className="flex flex-col gap-2">
+            <h1 className="text-title text-balance font-semibold">
+              {t("signFormsScreen_signForms")}
+            </h1>
+            {/* The count is the whole point of the queue, so the supporting line carries
+                it rather than restating the title. Singular is spelled out because
+                "1 forms" is the kind of thing a court notices. */}
+            <p className="text-body text-muted-foreground">
+              {remaining.length === 1
+                ? t("signFormsScreen_1FormIsWaitingForYour")
+                : t("signFormsScreen_lengthFormsAreWaitingForYour", {
+                    length: String(remaining.length),
+                  })}
+            </p>
+          </header>
+        )}
 
         {/* One panel: filters, list and footer are one unit of work, so they share one
             lifted sheet — the same recipe every other court-side list uses. Nothing

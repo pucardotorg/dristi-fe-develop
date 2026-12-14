@@ -297,8 +297,8 @@ export function nextListingRecital(
 
 /**
  * Where a heard matter is posted to next, as the cause list sets it when the hearing is
- * ended (owner, 2026-10-15). The order's Next hearing used to be filled in the order; it
- * is now filled on the cause list and only shown in the order, disabled.
+ * ended (owner, 2026-10-15). The order's Next hearing strip writes the same posting
+ * (owner, 2026-11-27), so the order and the cause list never disagree.
  */
 export type CausePosting = Pick<OrderDraft, "next" | "nextPurpose" | "nextDate">;
 
@@ -310,8 +310,8 @@ export const NO_CAUSE_POSTING: CausePosting = {
 };
 
 /**
- * A hearing's order with the cause list's posting laid over it. The cause list is the one
- * place the posting is set, so whatever the order's own draft holds is ignored — and a
+ * A hearing's order with the cause list's posting laid over it. The order and the cause
+ * list share one posting, so whatever the order's own draft holds is ignored — and a
  * posting not set yet reads as not set, never as a date the order guessed.
  */
 export function withCausePosting(draft: OrderDraft, posting: CausePosting | undefined): OrderDraft {

@@ -83,6 +83,27 @@ in orientation docs until PUCAR confirms them.
     them (Mark as evidence reads Evidence marker; `EVM-26` gives it to Order drafter and
     Order signer).
 
+## Case file
+
+From the Case File PRD (`case-file.md`, PRDs branch of dristi-be), and from building
+its index in the app.
+
+- **PRD `Q-5`: pages generated on download.** The cover page for each section or
+  document, the cover page for the case file as a whole, and the format of the index
+  (§5.1). The app's downloaded PDF keeps its existing cover, index and docket pages until
+  these are set.
+- **PRD `Q-10`: the title of a document submitted with a bail bond.** Until a PRD sets
+  it, the case file has no name to show for it (§3.1). Blocking in the PRD. The sandbox
+  names its one "Document attached: Surety bail bond of S. Mohanan" meanwhile.
+- **PRD `Q-11`: Zimni orders.** In Punjab & Haryana, should Zimni orders be shown
+  separately from normal orders? The app shows them with the other orders, as §1 says
+  today.
+- **The accused's written statement and the plea / examination under section 313 CrPC
+  (351 BNSS).** No §1 category names them since v33 dropped the four kinds of recorded
+  statement. The sandbox's choice: the plea record and the 351 questionnaire sit in
+  Recorded statements, the accused's signed statement in Other documents. Both choices decide
+  whether the paper can be marked as evidence and where an order links to it.
+
 ## Evidence still needed
 
 - Confirmed product requirements / JTBD from PUCAR (not only statutory Requirements).

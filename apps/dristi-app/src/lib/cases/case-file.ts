@@ -23,6 +23,11 @@ export type CaseFileNode = {
   /** False where the registry gives the type no docket page in the
    *  downloaded case file (§6.3, CF-02): court-made documents. */
   docket?: boolean;
+  /** The document a place shows, a copy (CFL-04) included; absent on sections.
+   *  Set by `placeCaseFileDocuments`, for screens that act on the document. */
+  documentId?: string;
+  /** §1.1: an order can be linked to this place. Set by `placeCaseFileDocuments`. */
+  linkable?: boolean;
 };
 
 const CASE_FILE_PDF = {

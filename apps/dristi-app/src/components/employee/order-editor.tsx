@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileXIcon, PanelRightIcon, PencilLineIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+import { FileXIcon, PanelRightOpenIcon, PencilLineIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 
 import { Identifier } from "@/components/chrome/identifier";
 import {
@@ -27,7 +27,7 @@ import {
   AttendanceSection,
   FRAMED_BODY,
   FRAMED_HEAD,
-  NextHearingSection,
+  NextHearingStrip,
   type ComposerApplication,
   type ComposerFact,
 } from "@/components/employee/order-sections";
@@ -41,7 +41,7 @@ import {
   initialApplicationOutcome,
   type ApplicationOutcome,
 } from "@/lib/employee/application-outcome";
-import { ItemDialog, ItemsCard } from "@/components/employee/order-items";
+import { ItemsCard } from "@/components/employee/order-items";
 import { OrderSaveIndicator } from "@/components/employee/order-save-indicator";
 import { useCourt } from "@/components/court/court-provider";
 import { useOrderSigning } from "@/components/employee/use-order-signing";
@@ -61,7 +61,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Kbd } from "@/components/ui/kbd";
+import { Field, FieldDescription } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { appendShortcut } from "@/lib/employee/order-shortcuts";
 import { derivedOrderTitle, orderTitle } from "@/lib/employee/order-title";
@@ -71,6 +73,7 @@ import { Separator } from "@/components/ui/separator";
 import type { ListingApplicationDecision } from "@/lib/employee/listing-applications";
 import {
   createItemBlock,
+  missingMandatory,
   type ComposerContext,
   type ItemBlock,
 } from "@/lib/employee/order-composer";
@@ -82,6 +85,7 @@ import {
   type Appearance,
   type OrderDraft,
   type OrderRecitalLine,
+  type OrderType,
 } from "@/lib/employee/order-draft";
 import {
   combinationConflict,
@@ -105,37 +109,36 @@ import {
   type PendingOrderStage,
 } from "@/lib/employee/pending-orders";
 import { companionLabel, orderTypeLabel, orderTypeOf } from "@/lib/employee/order-type";
+import { linksForType } from "@/lib/employee/order-links";
+import type { OrderTypeRules } from "@/lib/court/profiles";
 import { cn } from "@/lib/utils";
-import { ConfirmMark, IrreversibleNote, notify } from "@/components/feedback";
+import { ConfirmMark, IrreversibleNote, notify, useRefusal } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
 /* ───────────────────────────────── the header ───────────────────────────────── */
 
 /**
- * The order screen's head band, as version D draws it (owner, 2026-10-14: "keep the top
- * panel as it is"): the cause title, the listing's facts, the side panel's switch and the
- * way on.
+ * The order screen's head band: the cause title and the listing's facts, then what to work
+ * on and the way on (order screen v6, owner 2026-11-23: one switch in the header, beside
+ * Next case — no bar of toggles under it).
  */
 export function OrderEditorHeader({
   heading,
   facts,
-  panelOpen,
-  onPanelToggle,
+  actions,
   navAction,
 }: {
   heading: string;
   facts: ComposerFact[];
-  panelOpen?: boolean;
-  /** Absent where the screen has no side panel to put away. */
-  onPanelToggle?: () => void;
+  /** The Order · Order data · Record statements switch, before the way on. */
+  actions?: React.ReactNode;
   navAction?: React.ReactNode;
 }) {
-  const t = useTranslations();
   return (
     <header
       data-order-head=""
-      className="sticky top-14 z-20 flex flex-col gap-3 border-b border-hairline bg-card px-6 py-4 sm:flex-row sm:items-start sm:justify-between md:px-8"
+      className="flex shrink-0 flex-col gap-3 border-b border-hairline bg-card px-4 py-4 md:px-8 lg:flex-row lg:items-center lg:justify-between lg:gap-6"
     >
       <div className="flex min-w-0 flex-col gap-2">
         <h1 className="min-w-0 text-title font-semibold text-balance">{heading}</h1>
@@ -152,54 +155,14 @@ export function OrderEditorHeader({
           ))}
         </div>
       </div>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        {onPanelToggle ? (
-          <Button
-            type="button"
-            variant="outline"
-            aria-pressed={panelOpen}
-            aria-controls="order-case-file"
-            className="w-full shrink-0 aria-pressed:bg-accent-strong sm:w-fit"
-            onClick={onPanelToggle}
-          >
-            <PanelRightIcon data-icon="inline-start" aria-hidden />
-            {t("orderEditor_sidePanel")}
-          </Button>
-        ) : null}
-        {navAction}
-      </div>
+      {actions || navAction ? (
+        <div className="flex min-w-0 shrink-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          {actions}
+          {navAction}
+        </div>
+      ) : null}
     </header>
   );
-}
-
-/**
- * The heights of the sticky head and foot bands, as CSS variables on the root — so the
- * side panel and the editor's toolbar sit level under the head as the page scrolls.
- */
-function useBands(rootRef: React.RefObject<HTMLDivElement | null>) {
-  const [bands, setBands] = React.useState({ head: 0, foot: 0 });
-  React.useEffect(() => {
-    const root = rootRef.current;
-    const head = root?.querySelector<HTMLElement>("header[data-order-head]");
-    const foot = root?.querySelector<HTMLElement>("footer[data-order-foot]");
-    if (!head || !foot) return;
-    const measure = () =>
-      setBands((current) =>
-        current.head === head.offsetHeight && current.foot === foot.offsetHeight
-          ? current
-          : { head: head.offsetHeight, foot: foot.offsetHeight },
-      );
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(head);
-    observer.observe(foot);
-    return () => observer.disconnect();
-  }, [rootRef]);
-  return {
-    "--order-head-bottom": `calc(3.5rem + ${bands.head}px)`,
-    "--order-panel-top": `calc(3.5rem + ${bands.head}px + 2rem)`,
-    "--order-panel-fill": `calc(100svh - 3.5rem - ${bands.head}px - ${bands.foot}px - 2rem)`,
-  } as React.CSSProperties;
 }
 
 /* ───────────────────────────────── the paper ────────────────────────────────── */
@@ -332,20 +295,20 @@ const PAPER = cn(
 );
 
 /**
- * The order as one page: the court's heading and the signature block are fixed — shown,
- * never typed into — and everything between them is the order's own rich text (owner,
- * 2026-10-14). The formatting toolbar rides at the top of the page and stays under the
- * head band as a long order scrolls.
+ * The writing card (order screen v6, owner 2026-11-23): the formatting toolbar across the
+ * card's top with Shortcuts at its end, attendance and the order's text in one column that
+ * scrolls on its own, and the next hearing pinned under it. The court's heading and the
+ * signature block are not typed into, so they are not drawn here: Preview shows the order
+ * as it prints.
  */
 export function OrderPaperEditor({
-  frame,
   value,
   onChange,
   revision,
   suggestion,
   parts,
+  toolbarEnd,
 }: {
-  frame: OrderPaperFrame;
   parts?: OrderPaperParts;
   value: RichTextValue;
   onChange: (value: RichTextValue) => void;
@@ -353,10 +316,21 @@ export function OrderPaperEditor({
   revision?: number;
   /** The `/` shortcuts (`order-shortcuts.ts`). */
   suggestion?: RichTextSuggestion;
+  /** Shortcuts, and the case file's way back when it is put away. */
+  toolbarEnd?: React.ReactNode;
 }) {
   const t = useTranslations();
+  const blank = isBlankOrder(value);
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    /* The card is its own frame, and the next hearing sits outside the input group: the
+       group dims itself whenever a control inside it is disabled, and Not listed again
+       disables the date and purpose. */
+    <div
+      className={cn(
+        PANEL_CLASS,
+        "flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-hairline bg-card text-card-foreground lg:h-full",
+      )}
+    >
       <span id="order-paper-label" className="sr-only">
         {t("orderEditor_orderText")}
       </span>
@@ -367,22 +341,25 @@ export function OrderPaperEditor({
         labelId="order-paper-label"
         suggestion={suggestion}
         tables
-        header={<PaperHead frame={frame} attendance={parts?.attendance} />}
-        footer={<PaperFoot frame={frame} nextHearing={parts?.nextHearing} />}
+        toolbarEnd={toolbarEnd}
+        header={
+          parts?.attendance ? (
+            <div className="px-4 pt-6 md:px-6 md:pt-8">{parts.attendance}</div>
+          ) : null
+        }
+        pageClassName="min-h-0 flex-1 gap-6 overflow-y-auto md:gap-8 [&>*]:w-full [&>*]:max-w-3xl"
         className={cn(
-          PAPER,
-          "border-hairline",
-          /* The toolbar holds under the head band while the page scrolls. */
-          "[&_[role=toolbar]]:sticky [&_[role=toolbar]]:top-(--order-head-bottom) [&_[role=toolbar]]:z-10 [&_[role=toolbar]]:rounded-t-xl [&_[role=toolbar]]:bg-card [&_[role=toolbar]]:px-3",
-          /* The typed text on the page's margins, a paragraph's breath between lines. */
-          "[&_[data-slot=input-group-control]]:min-h-[55svh] [&_[data-slot=input-group-control]]:px-6 [&_[data-slot=input-group-control]]:py-6 md:[&_[data-slot=input-group-control]]:px-12 [&_[data-slot=input-group-control]>*+*]:mt-4",
-          /* An empty page says where the order goes (owner, 2026-10-16: "it's not
-             obvious where they should click and start typing"). Drawn at the first
-             line's place, in muted ink, and gone the moment anything is typed. */
-          isBlankOrder(value) &&
-            "[&_[data-slot=input-group-control]]:relative [&_[data-slot=input-group-control]]:before:pointer-events-none [&_[data-slot=input-group-control]]:before:absolute [&_[data-slot=input-group-control]]:before:inset-x-6 [&_[data-slot=input-group-control]]:before:top-6 md:[&_[data-slot=input-group-control]]:before:inset-x-12 [&_[data-slot=input-group-control]]:before:text-muted-foreground [&_[data-slot=input-group-control]]:before:content-['Click_here_and_type_the_order._Type_/_for_a_shortcut.']",
+          "min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none dark:bg-transparent",
+          "[&_[role=toolbar]]:shrink-0 [&_[role=toolbar]]:px-2",
+          /* The typed text on the column's margins, a paragraph's breath between lines. */
+          "[&_[role=textbox]]:min-h-70 [&_[role=textbox]]:px-4 [&_[role=textbox]]:pb-12 md:[&_[role=textbox]]:px-6 [&_[role=textbox]>*+*]:mt-4",
+          parts?.attendance ? "[&_[role=textbox]]:pt-0" : "[&_[role=textbox]]:pt-6",
         )}
+        /* An empty page says where the order goes (owner, 2026-10-16: "it's not obvious
+           where they should click and start typing"), gone the moment anything is typed. */
+        placeholder={blank ? t("orderEditor_clickHereAndTypeTheOrder") : undefined}
       />
+      {parts?.nextHearing}
     </div>
   );
 }
@@ -498,6 +475,7 @@ export function orderPaperFields({
   appearances,
   onChange,
   disabled = false,
+  nextRefusal = 0,
 }: {
   draft: OrderDraft;
   setDraft: (update: (current: OrderDraft) => OrderDraft) => void;
@@ -507,6 +485,8 @@ export function orderPaperFields({
   /** After any change — the order's content moved. */
   onChange?: () => void;
   disabled?: boolean;
+  /** Send for signing refused while the next hearing is unsettled (`useRefusal`). */
+  nextRefusal?: number;
 }): OrderPaperParts {
   function update(change: (current: OrderDraft) => OrderDraft) {
     setDraft(change);
@@ -539,7 +519,7 @@ export function orderPaperFields({
     ) : undefined,
     /* Only in a hearing (owner, 2026-10-22). */
     nextHearing: appearances ? (
-      <NextHearingSection
+      <NextHearingStrip
         nextHearing={{
           next: draft.next,
           purpose: draft.nextPurpose,
@@ -554,6 +534,8 @@ export function orderPaperFields({
         }}
         today={today}
         disabled={disabled}
+        invalid={nextRefusal > 0}
+        attempt={nextRefusal}
       />
     ) : undefined,
   };
@@ -578,9 +560,18 @@ export function OrderWorkflowFields({
   titleLocked = false,
   applicationItem,
   orderKey,
+  refusal,
+  applicationRefusal = 0,
 }: {
+  /** Send for signing refused over the Application item's gaps: its questions open. */
+  applicationRefusal?: number;
   /** The order's draft key, which its type defaults from (`order-type.ts`). */
   orderKey: string;
+  /**
+   * Send for signing refused over an item's mandatory gaps: that item opens in place and
+   * says so (owner, 2026-11-27). A new `attempt` re-opens it if it was folded.
+   */
+  refusal?: { id: string; attempt: number };
   /** An order on an application: its Application item, first among the items. */
   applicationItem?: ApplicationOutcomeSubject;
   /** The order's typed text, which the A-Diary text starts from when unticked. */
@@ -602,12 +593,20 @@ export function OrderWorkflowFields({
   disabled?: boolean;
 }) {
   const t = useTranslations();
-  const [editing, setEditing] = React.useState<{
-    block: ItemBlock;
-    mode: "add" | "edit";
-  } | null>(null);
+  /* One item open at a time, in place in the Items card (owner, 2026-11-27). */
+  const [openId, setOpenId] = React.useState<string | null>(null);
+  const [seenAttempt, setSeenAttempt] = React.useState(refusal?.attempt ?? 0);
+  if (refusal && refusal.attempt !== seenAttempt) {
+    setSeenAttempt(refusal.attempt);
+    setOpenId(refusal.id);
+  }
   const items = draft.blocks.filter((block): block is ItemBlock => block.kind === "item");
   const [outcomeOpen, setOutcomeOpen] = React.useState(false);
+  const [seenApplicationRefusal, setSeenApplicationRefusal] = React.useState(applicationRefusal);
+  if (applicationRefusal !== seenApplicationRefusal) {
+    setSeenApplicationRefusal(applicationRefusal);
+    if (applicationRefusal > 0) setOutcomeOpen(true);
+  }
   const outcome = applicationItem
     ? withOnboarded(
         draft.applicationOutcome ?? initialApplicationOutcome(),
@@ -633,22 +632,21 @@ export function OrderWorkflowFields({
 
   /* Items are the order's workflow, as the catalogue defines them: each carries its own
      fields and what it sets moving once the order is signed. In E they are recorded here
-     and never written into the text — the words are the steno's (owner, 2026-10-14). */
-  function commit(block: ItemBlock, mode: "add" | "edit") {
-    setDraft((current) => ({
-      ...current,
-      blocks:
-        mode === "add"
-          ? [...current.blocks, block]
-          : current.blocks.map((entry) => (entry.id === block.id ? block : entry)),
-    }));
-  }
-
+     and never written into the text — the words are the steno's (owner, 2026-10-14). A
+     chosen item goes straight in and opens in place, so its answers reach the draft — and
+     the order beside it — as they are given (owner, 2026-11-27). */
   function choose(type: OrderTemplateId) {
     const block = createItemBlock(type, context);
+    setDraft((current) => ({ ...current, blocks: [...current.blocks, block] }));
     const asks = orderTemplate(type).fields.some((field) => !field.derived);
-    if (asks) setEditing({ block, mode: "add" });
-    else commit(block, "add");
+    setOpenId(asks ? block.id : null);
+  }
+
+  function change(block: ItemBlock) {
+    setDraft((current) => ({
+      ...current,
+      blocks: current.blocks.map((entry) => (entry.id === block.id ? block : entry)),
+    }));
   }
 
   const aDiarySame = draft.aDiarySame !== false;
@@ -661,41 +659,6 @@ export function OrderWorkflowFields({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      {/* The order's title (`TIT-01`, `TIT-02`): from its items until someone types one,
-          editable until the order is triggered. */}
-      <Card variant="raised" className="min-w-0 gap-0 p-0">
-        <div className={FRAMED_HEAD}>
-          <h2 className="text-body-compact font-semibold">
-            <label htmlFor="order-title">{t("orderEditor_title")}</label>
-          </h2>
-          {draft.title?.trim() && !titleLocked ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="-mr-3 text-body-compact"
-              onClick={() => setDraft((current) => ({ ...current, title: undefined }))}
-            >
-              {t("orderEditor_useTheItemsTitle")}
-            </Button>
-          ) : null}
-        </div>
-        <div className={cn(FRAMED_BODY, "flex min-w-0 flex-col gap-2")}>
-          <Input
-            id="order-title"
-            value={draft.title ?? ""}
-            placeholder={derivedOrderTitle(draft)}
-            disabled={titleLocked}
-            onChange={(event) => {
-              const title = event.target.value;
-              setDraft((current) => ({ ...current, title }));
-            }}
-          />
-          <p className="text-caption text-muted-foreground">
-            {t("orderEditor_listsOfOrdersShowThisTitle")}
-          </p>
-        </div>
-      </Card>
-
       <ItemsCard
         items={items}
         context={context}
@@ -704,7 +667,12 @@ export function OrderWorkflowFields({
         disabled={disabled}
         reasonFor={reasonFor}
         onChoose={choose}
-        onEdit={(block) => setEditing({ block, mode: "edit" })}
+        onEdit={(block) => setOpenId(block.id)}
+        openId={openId}
+        onOpen={setOpenId}
+        onChange={change}
+        today={today}
+        refusal={refusal}
         pinned={
           applicationItem && outcome
             ? {
@@ -784,6 +752,18 @@ export function OrderWorkflowFields({
         </Card>
       ) : null}
 
+      {/* The order's title, last (`TIT-01`, `TIT-02`; owner, 2026-11-27): it mostly
+          carries forward what the items above it say, so it comes after them. Their title
+          stands in the empty field as a suggestion — Tab takes it to edit from, typing
+          writes another. Editable until the order is triggered. */}
+      <OrderTitleCard
+        title={draft.title ?? ""}
+        suggestion={derivedOrderTitle(draft)}
+        locked={titleLocked}
+        onChange={(title) => setDraft((current) => ({ ...current, title }))}
+        onReset={() => setDraft((current) => ({ ...current, title: undefined }))}
+      />
+
       {applicationItem && outcome ? (
         <ApplicationOutcomeDialog
           open={outcomeOpen}
@@ -800,59 +780,111 @@ export function OrderWorkflowFields({
           }}
         />
       ) : null}
-
-      <ItemDialog
-        editing={editing}
-        context={context}
-        today={today}
-        onChange={(block) => setEditing((current) => (current ? { ...current, block } : current))}
-        onClose={() => setEditing(null)}
-        description={t("orderEditor_recordedInThisOrdersDataAnd")}
-        onConfirm={() => {
-          if (!editing) return;
-          commit(editing.block, editing.mode);
-          setEditing(null);
-        }}
-      />
     </div>
   );
 }
 
 /**
- * The order's type — Order or the state's alternative (Roznama, Zimni), shown only where
- * the state has one. It opens as the way in set it (`defaultOrderType`) and can be
- * changed until the order is signed (owner, 2026-10-30, proposed).
+ * The order's title, with the items' title as a suggestion in the empty field: Tab takes
+ * it into the field to edit from, typing writes another (owner, 2026-11-27). Left empty,
+ * the order goes by the suggestion. Tab only takes it while the field is empty; a second
+ * Tab moves on as usual.
  */
-function OrderTypeControl({
-  draft,
-  setDraft,
-  orderKey,
+function OrderTitleCard({
+  title,
+  suggestion,
   locked,
+  onChange,
+  onReset,
 }: {
-  draft: OrderDraft;
-  setDraft: (update: (current: OrderDraft) => OrderDraft) => void;
-  orderKey: string;
+  title: string;
+  suggestion: string;
   locked: boolean;
+  onChange: (title: string) => void;
+  onReset: () => void;
 }) {
   const t = useTranslations();
-  const { profile } = useCourt();
-  const rules = profile.orderTypes;
-  if (!rules.alternative) return null;
-  const type = orderTypeOf(draft, orderKey, rules);
+  const offered = !locked && title.length === 0 && suggestion.length > 0;
   return (
-    <div className="mr-auto flex items-center gap-2">
-      <span id="order-type-label" className="text-body-compact text-muted-foreground">
-        {t("orderEditor_type")}
+    <Card variant="raised" className="min-w-0 gap-0 p-0">
+      <div className={FRAMED_HEAD}>
+        <h2 className="text-body-compact font-semibold">
+          <label htmlFor="order-title">{t("orderEditor_title")}</label>
+        </h2>
+        {title.trim() && !locked ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="-mr-3 text-body-compact"
+            onClick={onReset}
+          >
+            {t("orderEditor_useTheItemsTitle")}
+          </Button>
+        ) : null}
+      </div>
+      {/* In a `Field`: outside one the DS input drops its id and description. */}
+      <Field className={cn(FRAMED_BODY, "min-w-0 gap-2")}>
+        <InputGroup>
+          <InputGroupInput
+            id="order-title"
+            value={title}
+            placeholder={suggestion}
+            disabled={locked}
+            aria-describedby={offered ? "order-title-tab" : undefined}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Tab" || event.shiftKey || !offered) return;
+              event.preventDefault();
+              onChange(suggestion);
+            }}
+          />
+          {offered ? (
+            <InputGroupAddon align="inline-end">
+              <Kbd aria-hidden>Tab</Kbd>
+              <span id="order-title-tab" className="sr-only">
+                {t("orderEditor_pressTabToUseTheSuggestedTitle")}
+              </span>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+        <FieldDescription className="text-caption">
+          {t("orderEditor_listsOfOrdersShowThisTitle")}
+        </FieldDescription>
+      </Field>
+    </Card>
+  );
+}
+
+/**
+ * Send as — Order or the state's alternative (Roznama, Zimni), beside Send for signing,
+ * because it decides what goes out (order screen v6, owner 2026-11-23). Shown only where
+ * the state has one. It opens as the way in set it (`defaultOrderType`, `OTY-03`) and can
+ * be changed until the order is sent. Going to the alternative with documents linked asks
+ * first: it carries no links (`OTY-06`).
+ */
+function SendAsControl({
+  type,
+  rules,
+  onChange,
+}: {
+  type: OrderType;
+  rules: OrderTypeRules;
+  onChange: (type: OrderType) => void;
+}) {
+  const t = useTranslations();
+  if (!rules.alternative) return null;
+  return (
+    <div className="flex items-center gap-2">
+      <span id="order-send-as-label" className="text-body-compact text-muted-foreground">
+        {t("orderEditor_sendAs")}
       </span>
       <SegmentedControl
         type="single"
         size="compact"
         value={type}
-        aria-labelledby="order-type-label"
-        disabled={locked}
+        aria-labelledby="order-send-as-label"
         onValueChange={(next) => {
-          if (next === "regular" || next === "alternative")
-            setDraft((current) => ({ ...current, orderType: next }));
+          if (next === "regular" || next === "alternative") onChange(next);
         }}
       >
         <SegmentedControlItem value="regular">
@@ -883,20 +915,20 @@ export function decideOnly(
   }));
 }
 
-/* ─────────────────────────────── version E ─────────────────────────────────── */
+/* ─────────────────────────────── the composer ──────────────────────────────── */
 
 type EditorView = "order" | "workflow" | "evidence";
 
 /**
- * Version E of the order screen — the order as one full-page document (owner,
- * 2026-10-14). D's head band and side panel (the case file and its history); between
- * them, the page: a fixed heading and signature block with the order's rich text in
- * between. Attendance opens the page and the next hearing closes it, entered as fields
- * rather than typed. A switch above the page turns it to the order's workflow — its
- * items and the applications.
+ * The order screen (order screen v6, owner 2026-11-23). The head band carries the cause
+ * title, its facts, the switch between the Order, its Order data and Record statements,
+ * and the way on. Below it the work fills the window: in Order, the writing card and the
+ * case file beside it, each scrolling on its own; in Order data, the order as it prints
+ * beside its title, items, applications and companion text. The foot band never moves:
+ * Discard on the left; Send as, Saved and Send for signing on the right.
  *
  * Drafting ends with **Send for signing**: the order goes to the magistrate in Pending
- * orders (`pending-orders.ts`). Its workflow can be filled here at any time, and is
+ * orders (`pending-orders.ts`). Its order data can be filled here at any time, and is
  * triggered from Pending orders once the order is signed.
  */
 export function OrderEditorComposer({
@@ -949,12 +981,11 @@ export function OrderEditorComposer({
   evidence?: EvidenceContext;
 }) {
   const t = useTranslations();
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const bands = useBands(rootRef);
   const [panelOpen, setPanelOpen] = React.useState(true);
   const [view, setView] = React.useState<EditorView>("order");
   const [askOpen, setAskOpen] = React.useState(false);
   const [askDiscard, setAskDiscard] = React.useState(false);
+  const [askDropLinks, setAskDropLinks] = React.useState(false);
   const [sentOpen, setSentOpen] = React.useState(false);
   const router = useRouter();
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
@@ -963,6 +994,8 @@ export function OrderEditorComposer({
   const shortcuts = useShortcutSuggestion();
   const pending = usePendingOrders();
   const signing = useOrderSigning();
+  const { profile } = useCourt();
+  const rules = profile.orderTypes;
   const entry = pending[queue.key];
   const stage = entry ? pendingOrderStage(entry, signing) : "drafting";
   const finished = stage !== "drafting";
@@ -970,11 +1003,43 @@ export function OrderEditorComposer({
   const empty = body.text.trim().length === 0;
   const { key, heading: queueHeading, caseNumber, origin } = queue;
   const title = orderTitle(draft);
+  const type = orderTypeOf(draft, queue.key, rules);
+  /* A Roznama carries no links (`OTY-06`): no Link in the case file, none in the text. */
+  const carriesLinks = type === "regular";
   /* Where the drafter goes once this one is sent: the next order still in Drafting. */
   const nextDraft = nextDraftOrder(pending, signing, queue.key);
   /* What at this hearing its person has not signed yet, on the switch. */
   const recorded = useHearingEvidence(evidence?.hearingId ?? "");
   const unsigned = unsignedCount(recorded);
+
+  /* What holds up Send for signing (owner, 2026-11-27): an item's mandatory details, the
+     application's outcome, and — on a hearing's order — the next hearing, until it has a
+     date and purpose or is not listed again. Pressing Send with one left is refused in
+     place: the screen goes to it, rings it and says what is left; a repeat shakes it. */
+  const refusal = useRefusal();
+  const gapItem = draft.blocks.find(
+    (block): block is ItemBlock =>
+      block.kind === "item" && missingMandatory(block, context).length > 0,
+  );
+  const applicationGaps =
+    applicationItem !== undefined &&
+    applicationOutcomeGaps(
+      withOnboarded(
+        draft.applicationOutcome ?? initialApplicationOutcome(),
+        applicationItem.onboarded,
+      ),
+      Boolean(applicationItem.workflow),
+    ).length > 0;
+  const nextUnsettled = Boolean(appearances) && !postingSettled(draft);
+  const [refusedOn, setRefusedOn] = React.useState<"items" | "next" | null>(null);
+  const preview = (
+    <OrderPaperView
+      frame={frame}
+      value={body}
+      status={paperStatus(stage)}
+      parts={orderPaperRecitals(draft, appearances)}
+    />
+  );
 
   /* Once there are words, the order is in Pending orders — every order, a hearing's or
      not (owner, 2026-10-14). */
@@ -996,14 +1061,6 @@ export function OrderEditorComposer({
       notify.neutral(t("orderEditor_typeTheOrderBeforeSendingIt"), { icon: PencilLineIcon });
       return;
     }
-    if (appearances && !postingSettled(draft)) {
-      setView("order");
-      notify.neutral(t("orderEditor_setTheNextHearingsDateAnd"), { icon: PencilLineIcon });
-      window.requestAnimationFrame(() =>
-        window.document.getElementById("order-next-hearing")?.focus(),
-      );
-      return;
-    }
     sendOrderForSigning({
       ...queue,
       title,
@@ -1013,175 +1070,204 @@ export function OrderEditorComposer({
     setSentOpen(true);
   }
 
+  function setType(next: OrderType) {
+    if (next === "alternative" && draft.links.length > 0) {
+      setAskDropLinks(true);
+      return;
+    }
+    setDraft((current) => ({ ...current, orderType: next }));
+  }
+
+  const viewSwitch = (
+    <SegmentedControl
+      type="single"
+      value={view}
+      onValueChange={(next) => {
+        if (next === "order" || next === "workflow") setView(next);
+        else if (next === "evidence" && evidence) {
+          /* Nothing recorded yet: open on a new statement, not an empty state. */
+          if (recorded.length === 0) startEvidenceRecord(evidence);
+          setView(next);
+        }
+      }}
+      aria-label={t("orderEditor_whatToWorkOn")}
+    >
+      <SegmentedControlItem value="order">{t("orderEditor_order")}</SegmentedControlItem>
+      <SegmentedControlItem value="workflow">{t("orderEditor_orderData")}</SegmentedControlItem>
+      {/* What was taken at this hearing is the third thing worked on here (owner,
+          2026-10-28; rename 2026-10-29). Only a hearing's order has one. */}
+      {evidence ? (
+        <SegmentedControlItem value="evidence">
+          {t("orderEditor_recordStatements")}
+          {unsigned > 0 ? (
+            <Badge variant="warning" className="ml-1.5 tabular-nums">
+              {unsigned}
+              <span className="sr-only"> {t("orderEditor_notSignedLowercase")}</span>
+            </Badge>
+          ) : null}
+        </SegmentedControlItem>
+      ) : null}
+    </SegmentedControl>
+  );
+
+  /* The case file's way back, where the panel was put away from its own tab row. */
+  const reopen = panelOpen ? null : (
+    <Button type="button" variant="ghost" size="sm" onClick={() => setPanelOpen(true)}>
+      <PanelRightOpenIcon data-icon="inline-start" aria-hidden />
+      {t("orderCasePanel_caseFile")}
+    </Button>
+  );
+
   return (
-    <div ref={rootRef} className="flex min-h-0 min-w-0 flex-1 flex-col" style={bands}>
+    <div
+      className="flex min-h-0 min-w-0 flex-1 flex-col lg:h-(--order-fill) lg:flex-none lg:overflow-hidden"
+      style={{ "--order-fill": "calc(100svh - 3.5rem)" } as React.CSSProperties}
+    >
       <OrderEditorHeader
         heading={heading}
         facts={facts}
-        panelOpen={view !== "workflow" && panelOpen}
-        onPanelToggle={() => {
-          /* In Workflow the right is the workflow's; the case file comes back with the
-             order view. */
-          if (view === "workflow") {
-            setView("order");
-            setPanelOpen(true);
-          } else setPanelOpen((open) => !open);
-        }}
+        actions={viewSwitch}
         navAction={navAction}
       />
 
-      <div
-        className={cn(
-          "grid min-w-0 flex-1 items-start gap-6 bg-muted p-6 md:p-8 lg:pb-0 dark:bg-background",
-          /* Workflow: the order stays where it was, read only, and the workflow takes
-             the right — the main work, so the wider share (owner, 2026-10-14). */
-          view === "workflow"
-            ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"
-            : /* The panel wide enough to read a filed paper in, the order the larger
-                 share still (owner, 2026-10-15). */
-              panelOpen &&
-                "lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]",
-        )}
-      >
-        <div className="flex min-w-0 flex-col gap-4 lg:pb-8">
-          <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <SegmentedControl
-              type="single"
-              size="compact"
-              value={view}
-              onValueChange={(next) => {
-                if (next === "order" || next === "workflow") setView(next);
-                else if (next === "evidence" && evidence) {
-                  /* Nothing recorded yet: open on a new statement, not an empty state. */
-                  if (recorded.length === 0) startEvidenceRecord(evidence);
-                  setView(next);
-                }
-              }}
-              aria-label={t("orderEditor_whatToWorkOn")}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted p-4 md:p-6 lg:px-8 dark:bg-background">
+        {view === "workflow" ? (
+          /* Order data: the order as it prints on the left to read, the data on the
+             right, each scrolling on its own. */
+          <div className="grid min-h-0 min-w-0 flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:grid-rows-[minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,35rem)]">
+            <Card
+              variant="raised"
+              aria-label={t("orderEditor_orderAsPrinted")}
+              className="min-h-0 min-w-0 gap-0 overflow-y-auto bg-surface-sunken p-4 md:p-6"
             >
-              <SegmentedControlItem value="order">{t("orderEditor_order")}</SegmentedControlItem>
-              <SegmentedControlItem value="workflow">
-                {t("orderEditor_orderData")}
-              </SegmentedControlItem>
-              {/* What was taken at this hearing is the third thing worked on here
-                  (owner, 2026-10-28; rename 2026-10-29). "Record statements": one
-                  screen for complainant evidence, witness deposition and
-                  examination of the accused. "Evidence" already names marked
-                  exhibits. Only a hearing's order has one. */}
-              {evidence ? (
-                <SegmentedControlItem value="evidence">
-                  {t("orderEditor_recordStatements")}
-                  {unsigned > 0 ? (
-                    <Badge variant="warning" className="ml-1.5 tabular-nums">
-                      {unsigned}
-                      <span className="sr-only"> {t("orderEditor_notSignedLowercase")}</span>
-                    </Badge>
-                  ) : null}
-                </SegmentedControlItem>
-              ) : null}
-            </SegmentedControl>
-            <OrderTypeControl
-              draft={draft}
-              setDraft={setDraft}
-              orderKey={queue.key}
-              locked={signing[queue.key] === "signed"}
-            />
-            {view === "evidence" ? null : finished ? (
-              <OrderProgress stage={stage} workflowComplete={Boolean(entry?.workflowComplete)} />
-            ) : view === "order" ? (
-              <div className="flex items-center gap-3">
-                <span className="hidden text-body-compact text-muted-foreground sm:inline">
-                  {t.rich("orderEditor_typeForAShortcut", {
-                    kbd: (chunks) => <kbd className="font-mono">{chunks}</kbd>,
-                  })}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setShortcutsOpen(true)}
-                >
-                  {t("orderEditor_shortcuts")}
-                </Button>
+              {preview}
+            </Card>
+            <div className="-m-1 min-h-0 min-w-0 overflow-y-auto p-1">
+              <OrderWorkflowFields
+                draft={draft}
+                setDraft={setDraft}
+                today={today}
+                applications={applications}
+                onOpenApplication={onOpenApplication}
+                context={context}
+                purpose={purpose}
+                inHearing={Boolean(appearances)}
+                fixedIds={fixedIds}
+                disabled={stage === "triggered" || Boolean(entry?.workflowComplete)}
+                orderText={body.text}
+                titleLocked={stage === "triggered"}
+                applicationItem={applicationItem}
+                orderKey={queue.key}
+                refusal={
+                  refusedOn === "items" && gapItem
+                    ? { id: gapItem.id, attempt: refusal.attempt }
+                    : undefined
+                }
+                applicationRefusal={
+                  refusedOn === "items" && !gapItem && applicationGaps ? refusal.attempt : 0
+                }
+              />
+            </div>
+          </div>
+        ) : (
+          <div
+            className={cn(
+              "grid min-h-0 min-w-0 flex-1 gap-6 lg:grid-rows-[minmax(0,1fr)]",
+              panelOpen &&
+                "lg:grid-cols-[minmax(0,1fr)_27.5rem] 2xl:grid-cols-[minmax(0,1fr)_32rem]",
+            )}
+          >
+            {view === "evidence" && evidence ? (
+              <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:overflow-y-auto">
+                {reopen ? <div className="flex justify-end">{reopen}</div> : null}
+                <EvidenceView context={evidence} />
               </div>
+            ) : finished ? (
+              <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:overflow-y-auto">
+                {reopen ? <div className="flex justify-end">{reopen}</div> : null}
+                {preview}
+              </div>
+            ) : (
+              <OrderPaperEditor
+                parts={orderPaperFields({
+                  draft,
+                  setDraft,
+                  today,
+                  appearances,
+                  onChange: () => noteOrderTextEdited(queue.key),
+                  /* Refused once, the strip stays marked until it is settled. */
+                  nextRefusal: refusedOn !== null && nextUnsettled ? refusal.attempt : 0,
+                })}
+                value={body}
+                revision={revision}
+                onChange={(value) => {
+                  setDraft((current) => ({ ...current, body: value }));
+                  /* Edited after its workflow was completed: the workflow goes back to
+                     incomplete (owner, 2026-10-14). */
+                  noteOrderTextEdited(queue.key);
+                }}
+                suggestion={shortcuts}
+                toolbarEnd={
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShortcutsOpen(true)}
+                    >
+                      {t("orderEditor_shortcuts")}
+                    </Button>
+                    {reopen ? (
+                      <>
+                        <Separator orientation="vertical" className="h-5 bg-hairline" />
+                        {reopen}
+                      </>
+                    ) : null}
+                  </>
+                }
+              />
+            )}
+
+            {panelOpen ? (
+              <OrderCasePanel
+                className="min-h-80 lg:h-full lg:min-h-0"
+                /* An order screen knows its case only by number until its listing carries the
+                   case's id; the sandbox finds a case by either. */
+                caseId={queue.caseNumber}
+                links={draft.links}
+                onLinksChange={(links) => setDraft((current) => ({ ...current, links }))}
+                disabled={finished}
+                linksOff={!carriesLinks}
+                historyContent={historyContent}
+                dataFlagsContent={dataFlagsContent}
+                previewContent={finished ? undefined : preview}
+                onCollapse={() => setPanelOpen(false)}
+              />
             ) : null}
           </div>
-
-          {view === "evidence" && evidence ? (
-            <EvidenceView context={evidence} />
-          ) : view === "workflow" || finished ? (
-            <OrderPaperView
-              frame={frame}
-              value={body}
-              status={paperStatus(stage)}
-              parts={orderPaperRecitals(draft, appearances)}
-            />
-          ) : (
-            <OrderPaperEditor
-              frame={frame}
-              parts={orderPaperFields({
-                draft,
-                setDraft,
-                today,
-                appearances,
-                onChange: () => noteOrderTextEdited(queue.key),
-              })}
-              value={body}
-              revision={revision}
-              onChange={(value) => {
-                setDraft((current) => ({ ...current, body: value }));
-                /* Edited after its workflow was completed: the workflow goes back to
-                   incomplete (owner, 2026-10-14). */
-                noteOrderTextEdited(queue.key);
-              }}
-              suggestion={shortcuts}
-            />
-          )}
-        </div>
-
-        {view === "workflow" ? (
-          <div className="min-w-0 lg:pb-8">
-            <OrderWorkflowFields
-              draft={draft}
-              setDraft={setDraft}
-              today={today}
-              applications={applications}
-              onOpenApplication={onOpenApplication}
-              context={context}
-              purpose={purpose}
-              inHearing={Boolean(appearances)}
-              fixedIds={fixedIds}
-              disabled={stage === "triggered" || Boolean(entry?.workflowComplete)}
-              orderText={body.text}
-              titleLocked={stage === "triggered"}
-              applicationItem={applicationItem}
-              orderKey={queue.key}
-            />
-          </div>
-        ) : panelOpen ? (
-          <OrderCasePanel
-            className="lg:sticky lg:top-(--order-panel-top) lg:h-(--order-panel-fill) lg:rounded-b-none lg:border-b-0"
-            links={draft.links}
-            onLinksChange={(links) => setDraft((current) => ({ ...current, links }))}
-            disabled={false}
-            historyContent={historyContent}
-            dataFlagsContent={dataFlagsContent}
-          />
-        ) : null}
+        )}
       </div>
 
       <footer
         data-order-foot=""
-        className="sticky bottom-0 z-30 border-t border-hairline bg-card px-6 py-3 md:px-8 md:py-4"
+        className="sticky bottom-0 z-30 shrink-0 border-t border-hairline bg-card px-4 py-3 md:px-8 md:py-4 lg:static"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex min-h-10 items-center">
+          <div className="flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2">
             {finished ? (
-              <Button asChild variant="link" className="-ml-3">
-                <Link href={pendingOrderHref(queue.key)}>
-                  {t("orderEditor_openInPendingOrders")}
-                </Link>
-              </Button>
+              <>
+                <Button asChild variant="link" className="-ml-3">
+                  <Link href={pendingOrderHref(queue.key)}>
+                    {t("orderEditor_openInPendingOrders")}
+                  </Link>
+                </Button>
+                {view === "evidence" ? null : (
+                  <OrderProgress
+                    stage={stage}
+                    workflowComplete={Boolean(entry?.workflowComplete)}
+                  />
+                )}
+              </>
             ) : !empty || entry ? (
               /* `DFT-06`: the order drafter may discard a draft; it issues nothing and
                  records nothing on the case. */
@@ -1213,16 +1299,37 @@ export function OrderEditorComposer({
             </Button>
           ) : null}
           {finished ? null : (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              {rules.alternative ? (
+                <>
+                  <SendAsControl type={type} rules={rules} onChange={setType} />
+                  <Separator orientation="vertical" className="hidden h-6 bg-hairline sm:block" />
+                </>
+              ) : null}
               <OrderSaveIndicator />
               <Button
                 type="button"
                 className="w-full sm:w-fit"
                 onClick={() => {
-                  if (empty || (appearances && !postingSettled(draft))) {
+                  if (empty) {
                     finish();
                     return;
                   }
+                  /* The items first: they are what the order sets moving. */
+                  if (gapItem || applicationGaps) {
+                    setRefusedOn("items");
+                    setView("workflow");
+                    refusal.refuse();
+                    return;
+                  }
+                  if (nextUnsettled) {
+                    setRefusedOn("next");
+                    setView("order");
+                    refusal.refuse();
+                    return;
+                  }
+                  setRefusedOn(null);
+                  refusal.reset();
                   setAskOpen(true);
                 }}
               >
@@ -1245,6 +1352,43 @@ export function OrderEditorComposer({
             <AlertDialogCancel>{t("common_back")}</AlertDialogCancel>
             <AlertDialogAction onClick={() => finish()}>
               {t("orderEditor_sendForSigning")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Going to the alternative type with documents linked: it carries no links
+          (`OTY-06`), so they come off — the plain alert (owner: confirmations are a
+          question, one line, Back and the act). */}
+      <AlertDialog open={askDropLinks} onOpenChange={setAskDropLinks}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("orderEditor_changeToType", {
+                type: orderTypeLabel("alternative", rules),
+              })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("orderEditor_typeCarriesNoLinks", {
+                type: orderTypeLabel("alternative", rules),
+                count: draft.links.length,
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common_back")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() =>
+                setDraft((current) => ({
+                  ...current,
+                  orderType: "alternative",
+                  links: [...linksForType(current.links, false)],
+                }))
+              }
+            >
+              {t("orderEditor_changeToTypeAction", {
+                type: orderTypeLabel("alternative", rules),
+              })}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -11,8 +11,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { CASE_FILE_TREE } from "@/lib/cases/case-file";
+import { UnplugIcon } from "lucide-react";
+
+import { fileNumberLabel, isCaseFileFolder, type CaseFileNode } from "@/lib/cases/case-file";
+import { pickCaseFileParts } from "@/lib/cases/case-file-places";
 import { buildCaseFileBundle } from "@/lib/cases/case-file-bundle";
+import type { CaseRecord } from "@/lib/cases/types";
+import { useCaseFileEvidence } from "@/lib/cases/use-case-file-evidence";
+import { useCaseFileTree } from "@/lib/cases/use-case-file-tree";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -34,25 +40,31 @@ const FORMATS: { value: Format; label: string }[] = [
 ];
 
 /**
- * ACT-01. The PRD documents one compiled PDF; the ZIP and the section picker
- * are a working guess (open question Q-2). The one PDF and the chosen
- * sections are compiled in the browser (`case-file-bundle`); the ZIP is not
- * built yet and only confirms the request.
+ * ACT-01, `case-file.md` §5. The one PDF (CFL-15) and the chosen sections and
+ * sub-sections (CFL-11) are compiled in the browser (`case-file-bundle`), with the
+ * numbers the case file has on screen (CFL-10, CFL-12). The ZIP (CFL-14) is not built
+ * yet and only confirms the request; leaving out kinds of linked document is not offered
+ * yet either.
  */
 export function DownloadCaseFileDialog({
   open,
   onOpenChange,
+  record,
   caseNumber,
   title,
   court,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  record: CaseRecord;
   caseNumber: string;
   title: string;
   court: string;
 }) {
   const t = useTranslations();
+  const evidence = useCaseFileEvidence(record);
+  const caseFile = useCaseFileTree(record.id, evidence.exhibitFor);
+  const tree = caseFile.tree;
   const [format, setFormat] = React.useState<Format>("pdf");
   const [sections, setSections] = React.useState<string[]>([]);
   const [preparing, setPreparing] = React.useState(false);
@@ -67,7 +79,8 @@ export function DownloadCaseFileDialog({
   // it: re-voice for the selected state here, as the header shows them.
   const localNumber = useCaseNumber();
   const localText = useCourtText();
-  const blocked = (format === "sections" && sections.length === 0) || preparing;
+  const blocked =
+    caseFile.status !== "ready" || (format === "sections" && sections.length === 0) || preparing;
   /* The choices outlive a close, so discarding is what puts them back. */
   const guard = useDiscardGuard(!preparing && (format !== "pdf" || sections.length > 0), () => {
     setFormat("pdf");
@@ -91,14 +104,11 @@ export function DownloadCaseFileDialog({
     setPreparing(true);
     setFailed(false);
     try {
-      // Picked sections keep their case-file numbers, so the docket pages
-      // still point at the same place in the tree.
-      const tree =
-        format === "sections"
-          ? CASE_FILE_TREE.filter((node) => sections.includes(node.id))
-          : CASE_FILE_TREE;
+      // Picked parts keep their case-file numbers, so the docket pages
+      // still point at the same place in the tree (CFL-12).
+      const parts = format === "sections" ? pickCaseFileParts(tree, sections) : tree;
       const number = localNumber(caseNumber);
-      const blob = await buildCaseFileBundle(tree, {
+      const blob = await buildCaseFileBundle(parts, {
         caseNumber: number,
         title: localText(title),
         court: localText(court),
@@ -154,19 +164,38 @@ export function DownloadCaseFileDialog({
           {format === "sections" ? (
             <fieldset className="flex flex-col gap-1 rounded-lg bg-surface-sunken p-3">
               <legend className="sr-only">{t("downloadCaseFileDialog_sectionsToInclude")}</legend>
-              {CASE_FILE_TREE.map((node) => (
-                <div key={node.id} className="flex min-h-8 items-center gap-2">
-                  <Checkbox
-                    id={`download-section-${node.id}`}
-                    checked={sections.includes(node.id)}
-                    onCheckedChange={(checked) => toggleSection(node.id, checked === true)}
-                  />
-                  <Label htmlFor={`download-section-${node.id}`} className="font-normal">
-                    {node.label}
-                  </Label>
-                </div>
-              ))}
+              {tree.flatMap((node) => [
+                <PartChoice
+                  key={node.id}
+                  node={node}
+                  checked={sections.includes(node.id)}
+                  onCheckedChange={(checked) => toggleSection(node.id, checked)}
+                />,
+                /* A section's sub-sections can be left out on their own (CFL-11). */
+                ...(node.children ?? [])
+                  .filter(isCaseFileFolder)
+                  .map((part) => (
+                    <PartChoice
+                      key={part.id}
+                      node={part}
+                      nested
+                      checked={sections.includes(node.id) || sections.includes(part.id)}
+                      disabled={sections.includes(node.id)}
+                      onCheckedChange={(checked) => toggleSection(part.id, checked)}
+                    />
+                  )),
+              ])}
             </fieldset>
+          ) : null}
+
+          {caseFile.status === "not-connected" ? (
+            <StatusLine tone="neutral" icon={UnplugIcon} still>
+              {t("casesCaseFile_caseFileIsntConnectedYet")}
+            </StatusLine>
+          ) : caseFile.status === "error" ? (
+            <StatusLine tone="error" still title={t("casesCaseFile_caseFileCouldNotBeLoaded")}>
+              {t("casesCaseFile_refreshThePageToTryAgain")}
+            </StatusLine>
           ) : null}
 
           {failed ? (
@@ -189,5 +218,40 @@ export function DownloadCaseFileDialog({
         <DiscardQuestion guard={guard} />
       </ChromeDialogContent>
     </Dialog>
+  );
+}
+
+/** One section or sub-section to keep in the download, with its on-screen number. */
+function PartChoice({
+  node,
+  nested = false,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  node: CaseFileNode;
+  nested?: boolean;
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  const id = `download-section-${node.id}`;
+  return (
+    <div
+      className={
+        nested ? "flex min-h-8 items-center gap-2 pl-6" : "flex min-h-8 items-center gap-2"
+      }
+    >
+      <Checkbox
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(value) => onCheckedChange(value === true)}
+      />
+      <Label htmlFor={id} className="font-normal">
+        <span className="tabular-nums text-muted-foreground">{fileNumberLabel(node.number)}</span>
+        {node.label}
+      </Label>
+    </div>
   );
 }

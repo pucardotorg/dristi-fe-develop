@@ -19,13 +19,12 @@ COPY . .
 # Public FasterFixes project ID, inlined into the client bundle at build time
 # (same default as netlify.toml). Pass an empty value to build without the widget.
 ARG NEXT_PUBLIC_FASTERFIXES_PROJECT_ID=proj_34da4857dae6d8831cbd098f
-# Where screens get their data and who answers sign-in: `sandbox` (in the browser, demo
-# data) or `api` (the backend). Both are baked in at build time. Empty means unset: data
-# then defaults to api, and sign-in follows data. The published image
-# (.github/workflows/docker-publish.yml) passes sandbox data with api sign-in until the
-# features are connected, so that image shows demo data wherever it is deployed.
-ARG NEXT_PUBLIC_DATA_SOURCE=
-ARG NEXT_PUBLIC_AUTH_SOURCE=
+# Where screens get their data and who answers sign-in: `api` (the backend) or `sandbox`
+# (in the browser, demo data). Both are baked in at build time. Deployed images use the
+# backend; local development uses the sandbox through apps/dristi-app/.env.development
+# and `npm run dev:sandbox`. Override with --build-arg only for a one-off demo image.
+ARG NEXT_PUBLIC_DATA_SOURCE=api
+ARG NEXT_PUBLIC_AUTH_SOURCE=api
 # Our own image hosts (origins, comma- or space-separated) that the Content-Security-Policy
 # lets images come from, such as where the CMS keeps page images. Baked in at build time;
 # empty allows images from the app only. See docs/engineering/self-hosted-assets.md.
@@ -52,8 +51,11 @@ ENV NODE_ENV=production \
 # it at run:
 #   docker run -e API_BASE_URL=https://be.dristi-dev.in/api/v1 -p 3000:3000 <image>
 # Unset, /api/v1 answers 503 with a hint and the rest of the app works as before.
+# FF_ALPHA_RELEASE (gates alpha-release features) is also read at request time: pass
+# `-e FF_ALPHA_RELEASE=true` on the alpha deployment only; unset means off.
 # NEXT_PUBLIC_* settings (data and sign-in source, app address) are the exception: they
-# are fixed at build time; see apps/dristi-app/.env.example.
+# are fixed at build time (data and sign-in default to api, above); see
+# apps/dristi-app/.env.example.
 
 WORKDIR /app
 

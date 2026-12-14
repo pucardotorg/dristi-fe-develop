@@ -51,8 +51,13 @@ import {
 
 import { appUrl } from "@/lib/config";
 import { signingRules } from "@/lib/filing/config";
-import { lockForSigning, returnCaseToDraft as reopenCaseOnBackend } from "@/lib/filing/case-esign";
-import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
+import {
+  lockForSigning,
+  readEsignAttempt,
+  returnCaseToDraft as reopenCaseOnBackend,
+} from "@/lib/filing/case-esign";
+import { parseEsignOutcome, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { useComplaintPdfDownload } from "@/lib/filing/use-complaint-pdf-download";
 import { newCaseFileNumber, newPaymentRef } from "@/lib/filing/data";
 import {
@@ -63,6 +68,9 @@ import {
   voidedSlots,
 } from "@/lib/filing/signing-package";
 import { useSigningPackage } from "@/lib/filing/use-signing-package";
+import { signStepLocked } from "@/lib/filing/sign-readiness";
+import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
+import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import { discardStoredFile } from "@/lib/filing/files";
 import { money, toLongDate } from "@/lib/filing/format";
 import {
@@ -83,10 +91,12 @@ import {
   processPlan,
   signatories,
   type AccusedPlan,
-  type BilledLine,
 } from "@/lib/filing/selectors";
 import { FILINGS_HOME, neighbours } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
+import { markDraftPaid, readCasePayment } from "@/lib/filing/case-payment";
+import { PAYMENT_RESULT_PARAM } from "@/lib/payments/payment-flow";
+import type { Payment } from "@/lib/payments/types";
 import { useTasks } from "@/lib/tasks/store";
 import { refile } from "@/lib/tasks/transitions";
 import type { SignInstrument, Signatory } from "@/lib/filing/types";
@@ -132,6 +142,8 @@ import { useSourceDock } from "@/hooks/use-min-width";
 import { TOP_BAR_HEIGHT } from "@/components/filing/chrome";
 import { ConfirmDialog } from "@/components/filing/confirm-dialog";
 import { DownloadPdfButton } from "@/components/filing/download-pdf-button";
+import { CasePaymentDialog } from "@/components/filing/case-payment-dialog";
+import { FeeGroup } from "@/components/filing/fee-group";
 import { useBrowserBackGuard } from "@/components/filing/browser-back-guard";
 import { SectionNotice } from "@/components/filing/notices";
 import { FilingFooter } from "@/components/filing/filing-footer";
@@ -335,76 +347,10 @@ function SignatureSummary({
   );
 }
 
-/* ───────────────────────────── Fees ────────────────────────────────── */
-
-/**
- * One group of the bill: its lines, and what they come to.
- *
- * A line states its rate and its multiplier whenever it is charged more than once
- * ("₹49 × 3 addresses"), so the number on the right can always be accounted for. The
- * group is a well inside the dialog panel, and its total is the only bold thing in it.
- */
-function FeeGroup({
-  title,
-  caption,
-  lines,
-  total,
-  summary = false,
-}: {
-  title: React.ReactNode;
-  caption?: string;
-  lines: BilledLine[];
-  total: number;
-  /** One line — the group's name and its total, no breakdown. */
-  summary?: boolean;
-}) {
-  if (!lines.length) return null;
-  if (summary) {
-    return (
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-sunken p-4">
-        <h3 className="text-body-compact font-semibold text-foreground">{title}</h3>
-        <span className="text-body-compact font-semibold tabular-nums">{money(total)}</span>
-      </div>
-    );
-  }
-  return (
-    <div className="flex shrink-0 flex-col gap-3 rounded-lg bg-surface-sunken p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-body-compact font-semibold text-foreground">{title}</h3>
-        <span className="text-body-compact font-semibold tabular-nums">{money(total)}</span>
-      </div>
-      {caption ? <p className="text-caption text-muted-foreground">{caption}</p> : null}
-      <dl className="flex flex-col divide-y divide-hairline">
-        {lines.map((line) => (
-          <div key={line.key} className="flex items-baseline justify-between gap-4 py-2">
-            <dt className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-body-compact text-foreground">
-                {line.label}
-                {line.unitNote ? (
-                  <span className="text-muted-foreground tabular-nums">
-                    {" "}
-                    · {money(line.rate)} × {line.unitNote}
-                  </span>
-                ) : null}
-              </span>
-              {/* What the charge is for — only where a source says so. */}
-              {line.note ? (
-                <span className="text-caption text-muted-foreground">{line.note}</span>
-              ) : null}
-            </dt>
-            <dd className="shrink-0 text-body-compact font-medium tabular-nums">
-              {money(line.amount)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
 export function SignSection() {
   const tr = useTranslations();
   const courtText = useCourtText();
+  const { nativelyDigital } = useFilingSettings();
   const { draft, update, hrefFor, flush } = useFiling();
   const { profile } = useProfile();
   const { prev } = neighbours("sign");
@@ -421,11 +367,20 @@ export function SignSection() {
    */
   const searchParams = useSearchParams();
   const pathname = usePathname();
-  const [esignReturn] = React.useState(() => searchParams.get("esign") === "signed");
+  const [esignBack] = React.useState(() => parseEsignOutcome(searchParams.get("esign")));
+  const esignReturn = esignBack === "signed";
+  /*
+   * Back from Aadhaar e-sign without a signature (`?esign=failed`, …), or found on arrival
+   * from the attempt the draft remembers: the window opens on what happened, with the way
+   * forward, until it is closed.
+   */
+  const [esignOutcome, setEsignOutcome] = React.useState<EsignOutcome | null>(
+    esignBack && esignBack !== "signed" ? esignBack : null,
+  );
   /** The signing window, and the stage the complaint is actually at when it opens. */
-  const [flowOpen, setFlowOpen] = React.useState(esignReturn);
+  const [flowOpen, setFlowOpen] = React.useState(esignBack !== null);
   const [flowStart, setFlowStart] = React.useState<SignFlowStart>(
-    esignReturn ? "status" : "choose",
+    esignReturn ? "status" : esignBack ? "attempt" : "choose",
   );
   /** How the person asked to leave while this version is out for signature. */
   const [leaveTo, setLeaveTo] = React.useState<{ go: () => void } | null>(null);
@@ -487,6 +442,16 @@ export function SignSection() {
     refresh: refreshPackage,
   } = useSigningPackage(caseEsign ? draft.caseId : undefined);
   /*
+   * Locked in the steps menu until the filing is complete; reached anyway (a bookmark, a
+   * reload), a draft not on the backend goes back to Preview, which lists what is left. A
+   * backend case is never sent back on this device's check: the backend decides, when Sign
+   * is asked for and again when a way to sign is chosen (`lockForSigning`).
+   */
+  const lockedHere = signStepLocked(draft, profile);
+  React.useEffect(() => {
+    if (lockedHere) router.replace(hrefFor("preview"));
+  }, [lockedHere, router, hrefFor]);
+  /*
    * What made a signature the package newly shows. Aadhaar comes back through C-DAC and a
    * fresh page; a DSC signs inside the window, which says so here before the package is
    * read again (`afterSignature`). The effect below takes the note once that package shows
@@ -525,8 +490,101 @@ export function SignSection() {
   /** The window's outcome names the Aadhaar signature until it is first closed. */
   const [returnOutcome, setReturnOutcome] = React.useState(esignReturn);
   React.useEffect(() => {
-    if (esignReturn) router.replace(pathname);
-  }, [esignReturn, pathname, router]);
+    if (!esignBack) return;
+    router.replace(pathname);
+    // Signed: nothing left to say about the attempt. Otherwise it is kept until the window
+    // closes, so "Try again" sends the same attempt to C-DAC again.
+    if (esignBack === "signed") {
+      update((d) => {
+        d.sign.esignAttempt = null;
+      });
+    }
+  }, [esignBack, pathname, router, update]);
+
+  /*
+   * Arriving with an attempt still remembered and no result from the landing route: the
+   * person left C-DAC's page some other way (the browser's Back, a closed tab). Ask the
+   * backend where it stands and say so, once.
+   */
+  const attemptId = sign.esignAttempt?.transactionId ?? null;
+  const askedAttempt = React.useRef(esignBack !== null);
+  React.useEffect(() => {
+    if (!attemptId || askedAttempt.current || filed) return;
+    // Marked asked only once the answer is in: an aborted read (a re-render) asks again.
+    const controller = new AbortController();
+    readEsignAttempt(attemptId, controller.signal).then(
+      (now) => {
+        if (controller.signal.aborted) return;
+        askedAttempt.current = true;
+        if (now === "finish") {
+          router.replace(`${ESIGN_RETURN_PATH}?transaction_id=${encodeURIComponent(attemptId)}`);
+          return;
+        }
+        setEsignOutcome(now);
+        setFlowStart("attempt");
+        setFlowOpen(true);
+      },
+      () => {
+        // The backend no longer knows it (a reset sandbox, say): nothing to say about it.
+        if (controller.signal.aborted) return;
+        askedAttempt.current = true;
+        update((d) => {
+          d.sign.esignAttempt = null;
+        });
+      },
+    );
+    return () => controller.abort();
+  }, [attemptId, filed, router, update]);
+
+  /*
+   * The browser's Back from C-DAC can restore this page exactly as it was left: the window
+   * open on "Opening Aadhaar e-sign…" for ever. Load it afresh instead, so it reads where
+   * the attempt stands.
+   */
+  React.useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
+
+  /** The paid bill, recorded on the draft, and its outcome shown. */
+  const recordFiled = (payment: Payment | null) => {
+    const now = new Date().toISOString();
+    update((d) => markDraftPaid(d, payment, now));
+    setModal("success");
+  };
+
+  /*
+   * Back from the payment gateway (`?payment=<id>`, set by `/payments/return`, which has
+   * already waited for the outcome): a paid bill shows "Payment successful"; anything else
+   * opens the pay window, which says what happened. The query is dropped, once.
+   */
+  const [paymentReturn] = React.useState(() => searchParams.get(PAYMENT_RESULT_PARAM));
+  React.useEffect(() => {
+    if (!paymentReturn) return;
+    router.replace(pathname);
+    let live = true;
+    readCasePayment(paymentReturn).then(
+      (payment) => {
+        if (!live) return;
+        if (payment.status === "SUCCESS") {
+          const now = new Date().toISOString();
+          update((d) => markDraftPaid(d, payment, now));
+          setModal("success");
+        } else {
+          setModal("payment");
+        }
+      },
+      () => {
+        if (live) setModal("payment");
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [paymentReturn, pathname, router, update]);
 
   /** The bill, derived from this draft — see `feeBill` for what makes it specific. */
   // The selected state's schedule (`CourtSwitch`); Kerala's is the default.
@@ -575,6 +633,23 @@ export function SignSection() {
     onPaper && !allSigned
       ? complainants.filter((s) => paperOthers.some((p) => confirmerSlot(p.id) === s.id))
       : everyone.filter((s) => !s.you && isOutstanding(s));
+  /*
+   * Sandbox only: back signed from the stand-in C-DAC page on a draft with no backend case
+   * (a sample draft). Nothing recorded the signature on a case, so it is marked here, as
+   * the pretend OTP does.
+   */
+  const markedSampleSignature = React.useRef(false);
+  React.useEffect(() => {
+    if (!IS_SANDBOX || !esignReturn || draft.caseId || markedSampleSignature.current) return;
+    if (yous.length === 0) return;
+    markedSampleSignature.current = true;
+    const at = new Date().toISOString();
+    const ids = yous.map((s) => s.id);
+    update((d) => {
+      for (const id of ids) d.sign.signed[id] ??= { at, with: "aadhaar" };
+    });
+  }, [esignReturn, draft.caseId, yous, update]);
+
   /** Everyone the requests go out to — the signatories who are not at this keyboard. */
   const otherSigners = Math.max(0, everyone.length - yous.length);
   const others =
@@ -784,13 +859,15 @@ export function SignSection() {
   // A backend case is asked about only once it is known not to be locked: a locked case had
   // its way to sign chosen already (perhaps in another tab or on another device).
   const shouldAsk =
-    !esignReturn &&
+    esignBack === null &&
+    !esignOutcome &&
     !filed &&
     !requested &&
     !onPaper &&
     everyone.length > 0 &&
     !allSigned &&
-    !frozenOnBackend;
+    !frozenOnBackend &&
+    !lockedHere;
   /** Asked already on this visit — a close is not undone by a re-render. */
   const askedThisVisit = React.useRef(false);
   React.useEffect(() => {
@@ -1305,7 +1382,6 @@ export function SignSection() {
                 : "draft"
             }
             caseId={draft.caseId}
-            validate={false}
           />
         ) : (
           /* Scrolls on its own, so it is focusable — a keyboard user must be able to
@@ -1316,7 +1392,7 @@ export function SignSection() {
             aria-label={tr("signSection_complaintDocument")}
             className="max-h-[calc(100vh-18rem)] overflow-y-auto rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <CourtDocument draft={draft} />
+            <CourtDocument draft={draft} nativelyDigital={nativelyDigital} />
           </div>
         )}
       </FilingMain>
@@ -1392,10 +1468,21 @@ export function SignSection() {
         start={flowStart}
         onOpenChange={(open) => {
           setFlowOpen(open);
-          if (!open) setReturnOutcome(false);
+          if (!open) {
+            setReturnOutcome(false);
+            // Closing the window on an attempt's outcome is how the person stops: it is
+            // not asked about again.
+            if (esignOutcome) {
+              update((d) => {
+                d.sign.esignAttempt = null;
+              });
+            }
+            setEsignOutcome(null);
+          }
         }}
         onDownload={pdf.download}
         justSigned={returnOutcome ? "aadhaar" : undefined}
+        esignOutcome={esignOutcome ?? undefined}
         onCommit={commitToSigning}
         onSigned={afterSignature}
       />
@@ -1632,7 +1719,23 @@ export function SignSection() {
         no switch here any more: what is being paid for was decided on the step before,
         process by process, and this screen only adds it up.
       */}
-      <Dialog open={modal === "payment"} onOpenChange={(open) => !open && closeModal()}>
+      {/*
+        A filing on a backend case pays the bill the backend raised, online through e-GRAS
+        (`CasePaymentDialog`); the window below is the in-browser demo bill, for drafts
+        with no backend case.
+      */}
+      {caseEsign && draft.caseId ? (
+        <CasePaymentDialog
+          open={modal === "payment"}
+          onOpenChange={(open) => !open && closeModal()}
+          caseId={draft.caseId}
+          onFiled={recordFiled}
+        />
+      ) : null}
+      <Dialog
+        open={modal === "payment" && !(caseEsign && draft.caseId)}
+        onOpenChange={(open) => !open && closeModal()}
+      >
         <ChromeDialogContent
           mobileSheet
           className="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[calc(100svh-2rem)] sm:max-w-xl"
@@ -1679,11 +1782,14 @@ export function SignSection() {
             {tr("signSection_payMoneyOnline", { money: money(bill.total) })}
           </Button>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setModal("procaddr")}>
-              {tr("signSection_changeProcessAddress")}
-            </Button>
-          </DialogFooter>
+          {/*
+            "Change process & address" (which opens the window above) is hidden for now.
+            The backend bills the state's default process rounds at every address of each
+            accused (dristi-be PR 406), and the choice can only be changed while the case
+            is a draft (`PUT /cases/{id}/upfront-processes`, refused once signed). Bring it
+            back, before signing, once upfront process choice is integrated; until then
+            both bills use the defaults.
+          */}
         </ChromeDialogContent>
       </Dialog>
 

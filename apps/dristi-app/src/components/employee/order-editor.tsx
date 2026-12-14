@@ -370,10 +370,12 @@ export function OrderPaperEditor({
   }, [textRefusal]);
   const modeTabs = (
     <TabsList aria-label={t("orderEditor_orderText")}>
-      <TabsTrigger value="write" className="px-2.5">
+      {/* Clicks set the mode themselves: the formatting toolbar cancels mousedown to keep
+          the text's selection, and Radix tabs ignore a cancelled mousedown. */}
+      <TabsTrigger value="write" className="px-2.5" onClick={() => onModeChange("write")}>
         {t("orderEditor_write")}
       </TabsTrigger>
-      <TabsTrigger value="preview" className="px-2.5">
+      <TabsTrigger value="preview" className="px-2.5" onClick={() => onModeChange("preview")}>
         {t("orderEditor_preview")}
       </TabsTrigger>
     </TabsList>
@@ -408,10 +410,11 @@ export function OrderPaperEditor({
             suggestion={suggestion}
             tables
             toolbarEnd={
-              <>
+              /* Wraps onto its own line rather than running off a phone's edge. */
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 {toolbarEnd}
                 {modeTabs}
-              </>
+              </div>
             }
             header={
               <div className="flex flex-col gap-6 px-4 pt-6 md:px-6 md:pt-8">
@@ -555,7 +558,7 @@ export function OrderDocument({
     {
       id: "order",
       name: title,
-      kindLabel: t("orderEditor_order"),
+      kindLabel: t("orderEditor_draftOrder"),
       content: (
         <OrderPaperView
           sheet
@@ -966,6 +969,7 @@ export function OrderWorkflowFields({
           <OrderTitleSection
             title={draft.title ?? ""}
             suggestion={derivedOrderTitle(draft)}
+            fromItems={items.length > 0}
             locked={titleLocked}
             onChange={(title) => setDraft((current) => ({ ...current, title }))}
             onReset={() => setDraft((current) => ({ ...current, title: undefined }))}
@@ -1005,15 +1009,18 @@ function OrderTitleSection({
   locked,
   onChange,
   onReset,
+  fromItems,
 }: {
   title: string;
   suggestion: string;
+  /** The suggestion comes from items; with none, it is only the default name, "Order". */
+  fromItems: boolean;
   locked: boolean;
   onChange: (title: string) => void;
   onReset: () => void;
 }) {
   const t = useTranslations();
-  const offered = !locked && title.length === 0 && suggestion.length > 0;
+  const offered = !locked && title.length === 0 && fromItems;
   return (
     <section aria-labelledby="order-title-heading" className="flex min-w-0 flex-col gap-3">
       <OrderDataLabel
@@ -1033,7 +1040,7 @@ function OrderTitleSection({
           id="order-title"
           value={title}
           placeholder={
-            suggestion ? t("orderEditor_followsTheOrderItems", { title: suggestion }) : undefined
+            fromItems ? t("orderEditor_followsTheOrderItems", { title: suggestion }) : suggestion
           }
           disabled={locked}
           onChange={(event) => onChange(event.target.value)}

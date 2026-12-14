@@ -138,6 +138,14 @@ export function AttendanceSection({
   const folded = allMarked && !editing;
   const refused = attempt > 0 && !allMarked;
   const listRef = React.useRef<HTMLUListElement>(null);
+  const editRef = React.useRef<HTMLButtonElement>(null);
+  /* Folding removes the control that had focus (Mark all present, a last mark, Done):
+     focus goes to Edit rather than dropping to the page. */
+  React.useEffect(() => {
+    if (folded && window.document.activeElement === window.document.body) {
+      editRef.current?.focus();
+    }
+  }, [folded]);
   /* A refused send lands on the first person still unmarked, after the control's own
      focus has run. */
   React.useEffect(() => {
@@ -186,6 +194,7 @@ export function AttendanceSection({
           <div className="-mr-3 flex items-center gap-1">
             {folded ? (
               <Button
+                ref={editRef}
                 type="button"
                 variant="ghost"
                 aria-label={t("orderSections_editAttendance")}
@@ -311,7 +320,9 @@ function MarkButton({
           : "text-muted-foreground hover:bg-accent hover:text-foreground",
       )}
     >
-      <Icon className="size-4" aria-hidden />
+      {/* The glyph goes where the roll is too narrow for three marks with it; the label
+          and the fill still say which is chosen. */}
+      <Icon className="hidden size-4 @min-[24rem]:block" aria-hidden />
       {label}
     </button>
   );
@@ -469,9 +480,12 @@ export function NextHearingStrip({
       id="order-next-hearing"
       tabIndex={-1}
       aria-labelledby={`${id}-heading`}
-      className="flex min-w-0 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-hairline bg-card px-4 py-3 outline-none md:px-6"
+      className="flex min-w-0 shrink-0 flex-wrap items-start gap-x-3 gap-y-2 border-t border-hairline bg-card px-4 py-3 outline-none md:px-6"
     >
-      <h2 id={`${id}-heading`} className="mr-1 text-body-compact font-semibold whitespace-nowrap">
+      <h2
+        id={`${id}-heading`}
+        className="mr-1 flex min-h-10 items-center text-body-compact font-semibold whitespace-nowrap"
+      >
         {t("orderSections_nextHearing")}
       </h2>
       <StatusFieldControl
@@ -503,7 +517,7 @@ export function NextHearingStrip({
             value={listed ? nextHearing.purpose : ""}
             disabled={off}
             invalid={invalid && listed && !nextHearing.purpose}
-            placeholder="orderSections_purpose"
+            placeholder="orderSections_choose"
             onChange={(purpose) => change({ purpose })}
             labelledBy={`${id}-purpose-label`}
           />

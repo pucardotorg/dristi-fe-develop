@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/command";
 import { useTranslations } from "next-intl";
 
+import { useFlag } from "@/components/flags/flags-provider";
+
 /**
  * The court side's search — a spotlight over the page, not a filter inside the rail.
  *
@@ -193,8 +195,11 @@ export function CourtSearchProvider({ children }: { children: React.ReactNode })
   const t = useTranslations();
   const [open, setOpen] = React.useState(false);
   const shortcut = useShortcutLabel();
+  /* Search switched off for this deployment (`FF_COURT_SEARCH`): no shortcut, no dialog. */
+  const enabled = useFlag("FF_COURT_SEARCH");
 
   React.useEffect(() => {
+    if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
@@ -203,7 +208,7 @@ export function CourtSearchProvider({ children }: { children: React.ReactNode })
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [enabled]);
 
   const value = React.useMemo<CourtSearchValue>(
     () => ({ open: () => setOpen(true), shortcut }),
@@ -213,14 +218,16 @@ export function CourtSearchProvider({ children }: { children: React.ReactNode })
   return (
     <CourtSearchContext.Provider value={value}>
       {children}
-      <CommandDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t("courtSearch_searchThisCourt")}
-        description={t("courtSearch_findAQueueOrAScreen")}
-      >
-        <Results onNavigate={() => setOpen(false)} />
-      </CommandDialog>
+      {enabled ? (
+        <CommandDialog
+          open={open}
+          onOpenChange={setOpen}
+          title={t("courtSearch_searchThisCourt")}
+          description={t("courtSearch_findAQueueOrAScreen")}
+        >
+          <Results onNavigate={() => setOpen(false)} />
+        </CommandDialog>
+      ) : null}
     </CourtSearchContext.Provider>
   );
 }

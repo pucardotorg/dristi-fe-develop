@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { policeStationsFor as courtSide } from "../employee/case-people";
 import { districtCodeOf, stationNames } from "./data/cases-api";
 import { policeStationsFor, policeStationsNear } from "./options";
-import { completePincode } from "./use-police-stations";
+import { stationLabel } from "./use-police-stations";
 
 test("Panchkula is offered only to a Punjab and Haryana court", () => {
   for (const court of ["punjab-haryana"] as const) {
@@ -47,7 +47,9 @@ test("station names are trimmed, without blanks or repeats, in order", () => {
   );
 });
 
-test("a pincode is complete at six digits, whatever else was typed", () => {
-  assert.equal(completePincode("680 001"), "680001");
-  assert.equal(completePincode("68000"), null);
+test("a station is listed with 'Police Station', added once", () => {
+  assert.equal(stationLabel("SECTOR 17"), "SECTOR 17 Police Station");
+  assert.equal(stationLabel(" Manimajra "), "Manimajra Police Station");
+  assert.equal(stationLabel("Town East Police Station"), "Town East Police Station");
+  assert.equal(stationLabel("CHANDIMANDIR POLICE STATION"), "CHANDIMANDIR POLICE STATION");
 });

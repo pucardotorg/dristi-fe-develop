@@ -124,31 +124,30 @@ export function ContactList({
 }
 
 /**
- * The police station an address falls under. The backend suggests the stations of the
- * district the address's pincode is in; the field stays open to any name, so an empty or
+ * A police station field: every station the backend lists is suggested, with no pincode
+ * needed (for the demo, 2026-12-14). The field stays open to any name, so an empty or
  * failed list only says why there is nothing to pick.
  */
-function PoliceStationCombo({
+export function PoliceStationCombo({
   value,
   onChange,
-  pincode,
+  ariaLabel,
 }: {
   value: string;
   onChange: (value: string) => void;
-  pincode: string;
+  /** The field's name for assistive technology, when it is not just "Police station". */
+  ariaLabel?: string;
 }) {
   const t = useTranslations();
-  const stations = usePoliceStations(pincode);
+  const stations = usePoliceStations();
   const emptyLabel =
-    stations.status === "no-pincode"
-      ? t("repeatLists_enterThePincodeForStations")
-      : stations.status === "loading"
-        ? t("repeatLists_loadingStations")
-        : stations.status === "failed"
-          ? t("repeatLists_couldNotLoadStations")
-          : stations.status === "not-connected"
-            ? t("repeatLists_stationsNotConnected")
-            : t("repeatLists_noStationByThatName");
+    stations.status === "loading"
+      ? t("repeatLists_loadingStations")
+      : stations.status === "failed"
+        ? t("repeatLists_couldNotLoadStations")
+        : stations.status === "not-connected"
+          ? t("repeatLists_stationsNotConnected")
+          : t("repeatLists_noStationByThatName");
   return (
     <ComboField
       value={value}
@@ -156,7 +155,7 @@ function PoliceStationCombo({
       items={stations.status === "ready" ? stations.stations : []}
       placeholder={t("repeatLists_searchStations")}
       emptyLabel={emptyLabel}
-      ariaLabel={t("repeatLists_policeStation")}
+      ariaLabel={ariaLabel ?? t("repeatLists_policeStation")}
     />
   );
 }
@@ -222,7 +221,6 @@ export function AddressBlockList({
               <PoliceStationCombo
                 value={b.police}
                 onChange={(v: string) => setAt(i, { police: v })}
-                pincode={b.addr.pin}
               />
             </FormField>
           </HalfWidth>
@@ -332,7 +330,6 @@ export function RepresentativeList({
               <PoliceStationCombo
                 value={r.police ?? ""}
                 onChange={(v: string) => setAt(i, { police: v })}
-                pincode={r.addr.pin}
               />
             </FormField>
           </HalfWidth>

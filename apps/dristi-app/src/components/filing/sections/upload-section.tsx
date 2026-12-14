@@ -486,6 +486,7 @@ export function UploadSection() {
       <FilePreviewDialog
         file={previewFile}
         label={previewSlot?.label ?? t("uploadSection_thisDocument")}
+        caseId={draft.caseId}
         onClose={() => setPreviewKey(null)}
         onReplace={() => {
           if (previewKey) chooseFile(previewKey);

@@ -519,6 +519,7 @@ export function DocumentsSection() {
       <FilePreviewDialog
         file={previewFile}
         label={previewDoc?.name || t("documentsSection_thisDocument")}
+        caseId={draft.caseId}
         onClose={() => setPreviewId(null)}
         onReplace={() => {
           if (previewId) uploadDoc(previewId);

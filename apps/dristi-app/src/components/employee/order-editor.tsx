@@ -78,6 +78,8 @@ import { derivedOrderTitle, orderTitle } from "@/lib/employee/order-title";
 import { unsignedCount } from "@/lib/employee/hearing-evidence";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Separator } from "@/components/ui/separator";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { useIsWide } from "@/hooks/use-min-width";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ListingApplicationDecision } from "@/lib/employee/listing-applications";
 import {
@@ -1187,6 +1189,11 @@ export function OrderEditorComposer({
 }) {
   const t = useTranslations();
   const [panelOpen, setPanelOpen] = React.useState(true);
+  /* Below 1280 the case file is an overlay drawer, so the order keeps the width (design
+     review 2026-12-10, c16); the same toggle opens and closes it. */
+  const wide = useIsWide();
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
+  const panelInline = wide && panelOpen;
   const [view, setView] = React.useState<EditorView>("order");
   /* The viewer's Expand in Order data: the order takes the panel's room too. */
   const [documentExpanded, setDocumentExpanded] = React.useState(false);
@@ -1350,11 +1357,38 @@ export function OrderEditorComposer({
   );
 
   /* The case file's way back, where the panel was put away from its own tab row. */
-  const reopen = panelOpen ? null : (
-    <Button type="button" variant="ghost" size="sm" onClick={() => setPanelOpen(true)}>
+  const reopen = panelInline ? null : (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      aria-controls="order-case-file"
+      aria-expanded={wide ? false : drawerOpen}
+      onClick={() => (wide ? setPanelOpen(true) : setDrawerOpen(true))}
+    >
       <PanelRightOpenIcon data-icon="inline-start" aria-hidden />
       {t("orderCasePanel_caseFile")}
     </Button>
+  );
+
+  /** The case file beside the order: inline from 1280, a drawer below it. */
+  const casePanel = (className: string, onCollapse: () => void) => (
+    <OrderCasePanel
+      className={className}
+      /* An order screen knows its case only by number until its listing carries the
+         case's id; the sandbox finds a case by either. */
+      caseId={queue.caseNumber}
+      links={draft.links}
+      onLinksChange={(links) => setDraft((current) => ({ ...current, links }))}
+      disabled={finished}
+      linksOff={!carriesLinks}
+      linksOffNote={t("orderEditor_typeCantLinkDocuments", {
+        type: orderTypeLabel("alternative", rules),
+      })}
+      historyContent={historyContent}
+      dataFlagsContent={dataFlagsContent}
+      onCollapse={onCollapse}
+    />
   );
 
   return (
@@ -1429,8 +1463,8 @@ export function OrderEditorComposer({
           <div
             className={cn(
               "grid min-h-0 min-w-0 flex-1 gap-6 lg:grid-rows-[minmax(0,1fr)]",
-              panelOpen &&
-                "lg:grid-cols-[minmax(0,1fr)_27.5rem] 2xl:grid-cols-[minmax(0,1fr)_32rem]",
+              panelInline &&
+                "grid-cols-[minmax(0,1fr)_27.5rem] 2xl:grid-cols-[minmax(0,1fr)_32rem]",
             )}
           >
             {view === "evidence" && evidence ? (
@@ -1500,24 +1534,9 @@ export function OrderEditorComposer({
               />
             )}
 
-            {panelOpen ? (
-              <OrderCasePanel
-                className="min-h-80 lg:h-full lg:min-h-0"
-                /* An order screen knows its case only by number until its listing carries the
-                   case's id; the sandbox finds a case by either. */
-                caseId={queue.caseNumber}
-                links={draft.links}
-                onLinksChange={(links) => setDraft((current) => ({ ...current, links }))}
-                disabled={finished}
-                linksOff={!carriesLinks}
-                linksOffNote={t("orderEditor_typeCantLinkDocuments", {
-                  type: orderTypeLabel("alternative", rules),
-                })}
-                historyContent={historyContent}
-                dataFlagsContent={dataFlagsContent}
-                onCollapse={() => setPanelOpen(false)}
-              />
-            ) : null}
+            {panelInline
+              ? casePanel("min-h-80 lg:h-full lg:min-h-0", () => setPanelOpen(false))
+              : null}
           </div>
         )}
       </div>
@@ -1753,6 +1772,21 @@ export function OrderEditorComposer({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {wide || view === "workflow" ? null : (
+        <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+          <SheetContent
+            side="right"
+            showCloseButton={false}
+            className="w-full gap-0 p-0 sm:max-w-md"
+          >
+            <SheetTitle className="sr-only">{t("orderCasePanel_caseFile")}</SheetTitle>
+            {casePanel("h-full min-h-0 rounded-none border-0 shadow-none", () =>
+              setDrawerOpen(false),
+            )}
+          </SheetContent>
+        </Sheet>
+      )}
 
       <OrderShortcutsDialog
         open={shortcutsOpen}

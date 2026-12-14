@@ -32,6 +32,11 @@ import {
 } from "@/components/employee/order-sections";
 import { OrderCasePanel } from "@/components/employee/order-case-panel";
 import {
+  LinkedDocumentViewer,
+  type ViewerDocument,
+} from "@/components/linked-documents/linked-document-viewer";
+import { saveText } from "@/lib/linked-documents/save";
+import {
   ApplicationOutcomeDialog,
   type ApplicationOutcomeSubject,
 } from "@/components/employee/application-outcome-dialog";
@@ -388,17 +393,32 @@ export function OrderPaperView({
   value,
   status,
   parts,
+  sheet = false,
   className,
 }: {
   frame: OrderPaperFrame;
   parts?: OrderPaperParts;
   value: RichTextValue;
   status?: string;
+  /**
+   * Drawn as a sheet in the document viewer (`OrderDocument`): flat paper in the paper's
+   * own ink, which stays light in both themes, so its muted lines and rules take the
+   * paper's tokens rather than the page's.
+   */
+  sheet?: boolean;
   className?: string;
 }) {
   const t = useTranslations();
   return (
-    <article aria-label={t("orderEditor_orderText")} className={cn(PAPER, className)}>
+    <article
+      aria-label={t("orderEditor_orderText")}
+      className={cn(
+        sheet
+          ? "rounded-md bg-paper text-paper-foreground [&_.text-muted-foreground]:text-paper-muted-foreground [&_[data-slot=separator]]:bg-paper-border"
+          : PAPER,
+        className,
+      )}
+    >
       <PaperHead frame={frame} attendance={parts?.attendance} />
       {value.text.trim() ? (
         <RichTextValueView value={value} className={cn("py-6 text-body [&>*+*]:mt-4", PAGE_X)} />
@@ -410,6 +430,74 @@ export function OrderPaperView({
       <PaperFoot frame={frame} status={status} nextHearing={parts?.nextHearing} />
     </article>
   );
+}
+
+/**
+ * The order read as every other document is read: in the linked-documents viewer, taken
+ * as it is (design review 2026-12-10, 1.9 and 1.10) — one frame, the viewer's own tools,
+ * and the order as a flat sheet whose signature block says it is not signed. Nothing of
+ * the order's own is added to the viewer: here the order is only read; it is edited in
+ * the Order view.
+ */
+export function OrderDocument({
+  frame,
+  value,
+  status,
+  draft,
+  appearances,
+  title,
+  expand,
+  className,
+}: {
+  frame: OrderPaperFrame;
+  value: RichTextValue;
+  /** What the signature block says ("Not signed"). */
+  status: string;
+  draft: OrderDraft;
+  appearances?: Appearance[];
+  /** What the order is called, on the viewer's header. */
+  title: string;
+  /** The viewer's Expand, where the screen can give it the room beside it. */
+  expand?: { expanded: boolean; onToggle: () => void };
+  className?: string;
+}) {
+  const t = useTranslations();
+  const documents: ViewerDocument[] = [
+    {
+      id: "order",
+      name: title,
+      kindLabel: t("orderEditor_order"),
+      content: (
+        <OrderPaperView
+          sheet
+          frame={frame}
+          value={value}
+          status={status}
+          parts={orderPaperRecitals(draft, appearances)}
+        />
+      ),
+      onDownload: () =>
+        saveText(
+          [
+            frame.courtLine,
+            frame.subLine,
+            ...(appearances ? attendanceRecital(appearances, draft.marks) : []).map(
+              (line) => `${line.label}: ${line.value}`,
+            ),
+            title,
+            value.text.trim(),
+            ...(appearances ? nextListingRecital(draft) : []).map(
+              (line) => `${line.label}: ${line.value}`,
+            ),
+            `${frame.signatory}\n${status}`,
+          ]
+            .filter((line) => line.length > 0)
+            .join("\n\n"),
+          title,
+        ),
+    },
+  ];
+  return <LinkedDocumentViewer documents={documents} expand={expand} className={className} />;
 }
 
 /* ─────────────────────────────── the progress ──────────────────────────────── */
@@ -1009,6 +1097,8 @@ export function OrderEditorComposer({
   const t = useTranslations();
   const [panelOpen, setPanelOpen] = React.useState(true);
   const [view, setView] = React.useState<EditorView>("order");
+  /* The viewer's Expand in Order data: the order takes the panel's room too. */
+  const [documentExpanded, setDocumentExpanded] = React.useState(false);
   const [askOpen, setAskOpen] = React.useState(false);
   const [askDiscard, setAskDiscard] = React.useState(false);
   const [askDropLinks, setAskDropLinks] = React.useState(false);
@@ -1179,15 +1269,27 @@ export function OrderEditorComposer({
         {view === "workflow" ? (
           /* Order data: the order as it prints on the left to read, the data on the
              right, each scrolling on its own. */
-          <div className="grid min-h-0 min-w-0 flex-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] lg:grid-rows-[minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,35rem)]">
-            <Card
-              variant="raised"
-              aria-label={t("orderEditor_orderAsPrinted")}
-              className="min-h-0 min-w-0 gap-0 overflow-y-auto bg-surface-sunken p-4 md:p-6"
-            >
-              {preview}
-            </Card>
-            <div className="flex min-h-0 min-w-0 flex-col">
+          <div
+            className={cn(
+              "grid min-h-0 min-w-0 flex-1 gap-6 lg:grid-rows-[minmax(0,1fr)]",
+              !documentExpanded &&
+                "lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,35rem)]",
+            )}
+          >
+            <OrderDocument
+              frame={frame}
+              value={body}
+              status={paperStatus(stage)}
+              draft={draft}
+              appearances={appearances}
+              title={title}
+              expand={{
+                expanded: documentExpanded,
+                onToggle: () => setDocumentExpanded((v) => !v),
+              }}
+              className="h-[70svh] overflow-hidden rounded-xl border border-hairline lg:h-auto"
+            />
+            <div className={cn("flex min-h-0 min-w-0 flex-col", documentExpanded && "hidden")}>
               <OrderWorkflowFields
                 draft={draft}
                 setDraft={setDraft}

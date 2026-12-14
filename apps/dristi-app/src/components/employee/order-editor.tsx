@@ -25,9 +25,8 @@ import {
 import {
   ApplicationsSection,
   AttendanceSection,
-  FRAMED_BODY,
-  FRAMED_HEAD,
   NextHearingStrip,
+  OrderDataLabel,
   type ComposerApplication,
   type ComposerFact,
 } from "@/components/employee/order-sections";
@@ -41,7 +40,7 @@ import {
   initialApplicationOutcome,
   type ApplicationOutcome,
 } from "@/lib/employee/application-outcome";
-import { ItemsCard } from "@/components/employee/order-items";
+import { ItemsSection, OrderItemForm } from "@/components/employee/order-items";
 import { OrderSaveIndicator } from "@/components/employee/order-save-indicator";
 import { useCourt } from "@/components/court/court-provider";
 import { useOrderSigning } from "@/components/employee/use-order-signing";
@@ -61,9 +60,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Kbd } from "@/components/ui/kbd";
-import { Field, FieldDescription } from "@/components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { appendShortcut } from "@/lib/employee/order-shortcuts";
 import { derivedOrderTitle, orderTitle } from "@/lib/employee/order-title";
@@ -593,7 +596,7 @@ export function OrderWorkflowFields({
   disabled?: boolean;
 }) {
   const t = useTranslations();
-  /* One item open at a time, in place in the Items card (owner, 2026-11-27). */
+  /* One item open at a time, as the panel's own step (design review 2026-12-10, c9). */
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [seenAttempt, setSeenAttempt] = React.useState(refusal?.attempt ?? 0);
   if (refusal && refusal.attempt !== seenAttempt) {
@@ -657,112 +660,137 @@ export function OrderWorkflowFields({
   const type = orderTypeOf(draft, orderKey, rules);
   const companion = companionLabel(type, rules);
 
+  const open = items.find((block) => block.id === openId && !disabled);
+  const openTemplate = open ? orderTemplate(open.type) : null;
+
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <ItemsCard
-        items={items}
-        context={context}
-        purpose={purpose}
-        fixedIds={fixedIds}
-        disabled={disabled}
-        reasonFor={reasonFor}
-        onChoose={choose}
-        onEdit={(block) => setOpenId(block.id)}
-        openId={openId}
-        onOpen={setOpenId}
-        onChange={change}
-        today={today}
-        refusal={refusal}
-        pinned={
-          applicationItem && outcome
-            ? {
-                label: `Application · ${applicationItem.label}`,
-                gaps: applicationOutcomeGaps(outcome, Boolean(applicationItem.workflow)).length,
-                onEdit: () => setOutcomeOpen(true),
-              }
-            : undefined
-        }
-        onRemove={(block) =>
-          setDraft((current) => ({
-            ...current,
-            blocks: current.blocks.filter((entry) => entry.id !== block.id),
-          }))
-        }
-      />
-
-      {/* Pending applications last, under the items (owner, 2026-10-14). */}
-      {applications && applications.length > 0 ? (
-        <Card variant="raised" className="min-w-0 gap-0 p-0">
-          <ApplicationsSection
-            applications={{
-              list: applications,
-              onDecide: (id, decision) => decideOnly(setDraft, id, decision),
-              onOpen: (id) => onOpenApplication?.(id),
-            }}
+    /* One panel for the whole order data (design review 2026-12-10, 1.2, 1.13, c11):
+       plain section labels that hold at its top as it scrolls, 24px between sections,
+       no inner header bands. An item's fields take the panel over as their own step. */
+    <Card variant="raised" className="min-h-0 min-w-0 gap-0 overflow-hidden p-0 lg:h-full">
+      {open && openTemplate ? (
+        <OrderItemForm
+          key={open.id}
+          label={openTemplate.label}
+          block={open}
+          gaps={missingMandatory(open, context).map((gap) => gap.key)}
+          context={context}
+          today={today}
+          attempt={refusal?.id === open.id ? refusal.attempt : 0}
+          removable={!fixedIds.includes(open.id)}
+          onChange={change}
+          onRemove={() => {
+            setDraft((current) => ({
+              ...current,
+              blocks: current.blocks.filter((entry) => entry.id !== open.id),
+            }));
+            setOpenId(null);
+          }}
+          onDone={() => {
+            setOpenId(null);
+            /* Back on the list, on the row the form came from. */
+            window.requestAnimationFrame(() =>
+              window.document
+                .querySelector<HTMLElement>(`#order-item-${CSS.escape(open.id)} button`)
+                ?.focus(),
+            );
+          }}
+        />
+      ) : (
+        <div className="flex min-h-0 min-w-0 flex-col gap-6 px-4 pb-6 md:px-6 lg:overflow-y-auto">
+          <ItemsSection
+            items={items}
+            context={context}
+            purpose={purpose}
+            fixedIds={fixedIds}
             disabled={disabled}
-            framed
+            reasonFor={reasonFor}
+            onChoose={choose}
+            onEdit={(block) => setOpenId(block.id)}
+            pinned={
+              applicationItem && outcome
+                ? {
+                    label: `Application · ${applicationItem.label}`,
+                    gaps: applicationOutcomeGaps(outcome, Boolean(applicationItem.workflow)).length,
+                    onEdit: () => setOutcomeOpen(true),
+                  }
+                : undefined
+            }
+            onRemove={(block) =>
+              setDraft((current) => ({
+                ...current,
+                blocks: current.blocks.filter((entry) => entry.id !== block.id),
+              }))
+            }
           />
-        </Card>
-      ) : null}
 
-      {/* The companion text, last (§6, `PUB-04`): the order text by default, or its own.
-          Kerala's A-Diary text, Gujarat's Roznama, P&H's Summary; none on a Roznama order. */}
-      {companion ? (
-        <Card variant="raised" className="min-w-0 gap-0 p-0">
-          <div className={FRAMED_HEAD}>
-            <h2 className="text-body-compact font-semibold">{companion}</h2>
-          </div>
-          <div className={cn(FRAMED_BODY, "flex min-w-0 flex-col gap-3")}>
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="order-adiary-same"
-                checked={aDiarySame}
-                disabled={disabled}
-                onCheckedChange={(checked) =>
-                  setDraft((current) => ({
-                    ...current,
-                    aDiarySame: checked === true,
-                    /* Unticked for the first time: start from the order's own words. */
-                    aDiaryText:
-                      checked === true ? current.aDiaryText : (current.aDiaryText ?? orderText),
-                  }))
-                }
-              />
-              <label htmlFor="order-adiary-same" className="text-body-compact">
-                {t("orderEditor_theCompanionAndOrderTextAre", { companion })}
-              </label>
-            </div>
-            {aDiarySame ? (
-              <p className="text-caption text-muted-foreground">
-                {t("orderEditor_theCompanionEntryIsTheOrder", { companion })}
-              </p>
-            ) : (
-              <Textarea
-                aria-label={companion}
-                value={draft.aDiaryText ?? ""}
-                disabled={disabled}
-                rows={5}
-                onChange={(event) => {
-                  const aDiaryText = event.target.value;
-                  setDraft((current) => ({ ...current, aDiaryText }));
-                }}
-              />
-            )}
-          </div>
-        </Card>
-      ) : null}
+          {/* Pending applications, under the items (owner, 2026-10-14). */}
+          {applications && applications.length > 0 ? (
+            <ApplicationsSection
+              applications={{
+                list: applications,
+                onDecide: (id, decision) => decideOnly(setDraft, id, decision),
+                onOpen: (id) => onOpenApplication?.(id),
+              }}
+              disabled={disabled}
+              sticky
+            />
+          ) : null}
 
-      {/* The order's title, last (`TIT-01`, `TIT-02`; owner, 2026-11-27): it mostly
-          carries forward what the items above it say, so it comes after them. Their title
-          stands in the empty field as a suggestion — Tab takes it to edit from, typing
-          writes another. Editable until the order is triggered. */}
-      <OrderTitleCard
-        title={draft.title ?? ""}
-        suggestion={derivedOrderTitle(draft)}
-        locked={titleLocked}
-        onChange={(title) => setDraft((current) => ({ ...current, title }))}
-        onReset={() => setDraft((current) => ({ ...current, title: undefined }))}
-      />
+          {/* The companion text (§6, `PUB-04`): the order text by default, or its own.
+              Kerala's A-Diary text, Gujarat's Roznama, P&H's Summary; none on a Roznama
+              order. The checkbox says what ticking it does, so no line under it does. */}
+          {companion ? (
+            <section
+              aria-labelledby="order-companion-heading"
+              className="flex min-w-0 flex-col gap-3"
+            >
+              <OrderDataLabel id="order-companion-heading">{companion}</OrderDataLabel>
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  id="order-adiary-same"
+                  checked={aDiarySame}
+                  disabled={disabled}
+                  onCheckedChange={(checked) =>
+                    setDraft((current) => ({
+                      ...current,
+                      aDiarySame: checked === true,
+                      /* Unticked for the first time: start from the order's own words. */
+                      aDiaryText:
+                        checked === true ? current.aDiaryText : (current.aDiaryText ?? orderText),
+                    }))
+                  }
+                />
+                <Label htmlFor="order-adiary-same" className="text-body-compact font-normal">
+                  {t("orderEditor_useTheOrderTextAsTheCompanion", { companion })}
+                </Label>
+              </div>
+              {aDiarySame ? null : (
+                <Textarea
+                  aria-label={companion}
+                  value={draft.aDiaryText ?? ""}
+                  disabled={disabled}
+                  rows={5}
+                  onChange={(event) => {
+                    const aDiaryText = event.target.value;
+                    setDraft((current) => ({ ...current, aDiaryText }));
+                  }}
+                />
+              )}
+            </section>
+          ) : null}
+
+          {/* The order's title, last (`TIT-01`, `TIT-02`; owner, 2026-11-27): it mostly
+              carries forward what the items above it say. Editable until triggered. */}
+          <OrderTitleSection
+            title={draft.title ?? ""}
+            suggestion={derivedOrderTitle(draft)}
+            locked={titleLocked}
+            onChange={(title) => setDraft((current) => ({ ...current, title }))}
+            onReset={() => setDraft((current) => ({ ...current, title: undefined }))}
+          />
+        </div>
+      )}
 
       {applicationItem && outcome ? (
         <ApplicationOutcomeDialog
@@ -780,17 +808,17 @@ export function OrderWorkflowFields({
           }}
         />
       ) : null}
-    </div>
+    </Card>
   );
 }
 
 /**
- * The order's title, with the items' title as a suggestion in the empty field: Tab takes
- * it into the field to edit from, typing writes another (owner, 2026-11-27). Left empty,
- * the order goes by the suggestion. Tab only takes it while the field is empty; a second
- * Tab moves on as usual.
+ * The order's title. Empty, it goes by its items, and the field says so in its
+ * placeholder ("Follows the order items: …"); Enter, → or Use takes that title in to edit
+ * from, and typing writes another. Tab only moves on (design review 2026-12-10, 1.15,
+ * c12, c13).
  */
-function OrderTitleCard({
+function OrderTitleSection({
   title,
   suggestion,
   locked,
@@ -806,52 +834,48 @@ function OrderTitleCard({
   const t = useTranslations();
   const offered = !locked && title.length === 0 && suggestion.length > 0;
   return (
-    <Card variant="raised" className="min-w-0 gap-0 p-0">
-      <div className={FRAMED_HEAD}>
-        <h2 className="text-body-compact font-semibold">
-          <label htmlFor="order-title">{t("orderEditor_title")}</label>
-        </h2>
-        {title.trim() && !locked ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="-mr-3 text-body-compact"
-            onClick={onReset}
-          >
-            {t("orderEditor_useTheItemsTitle")}
-          </Button>
+    <section aria-labelledby="order-title-heading" className="flex min-w-0 flex-col gap-3">
+      <OrderDataLabel
+        id="order-title-heading"
+        aside={
+          title.trim() && !locked ? (
+            <Button type="button" variant="ghost" className="-mr-3" onClick={onReset}>
+              {t("orderEditor_useTheItemsTitle")}
+            </Button>
+          ) : null
+        }
+      >
+        <label htmlFor="order-title">{t("orderEditor_title")}</label>
+      </OrderDataLabel>
+      <InputGroup>
+        <InputGroupInput
+          id="order-title"
+          value={title}
+          placeholder={
+            suggestion ? t("orderEditor_followsTheOrderItems", { title: suggestion }) : undefined
+          }
+          disabled={locked}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (!offered) return;
+            if (event.key !== "Enter" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            onChange(suggestion);
+          }}
+        />
+        {offered ? (
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              size="sm"
+              aria-label={t("orderEditor_useTitle", { title: suggestion })}
+              onClick={() => onChange(suggestion)}
+            >
+              {t("orderEditor_use")}
+            </InputGroupButton>
+          </InputGroupAddon>
         ) : null}
-      </div>
-      {/* In a `Field`: outside one the DS input drops its id and description. */}
-      <Field className={cn(FRAMED_BODY, "min-w-0 gap-2")}>
-        <InputGroup>
-          <InputGroupInput
-            id="order-title"
-            value={title}
-            placeholder={suggestion}
-            disabled={locked}
-            aria-describedby={offered ? "order-title-tab" : undefined}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Tab" || event.shiftKey || !offered) return;
-              event.preventDefault();
-              onChange(suggestion);
-            }}
-          />
-          {offered ? (
-            <InputGroupAddon align="inline-end">
-              <Kbd aria-hidden>Tab</Kbd>
-              <span id="order-title-tab" className="sr-only">
-                {t("orderEditor_pressTabToUseTheSuggestedTitle")}
-              </span>
-            </InputGroupAddon>
-          ) : null}
-        </InputGroup>
-        <FieldDescription className="text-caption">
-          {t("orderEditor_listsOfOrdersShowThisTitle")}
-        </FieldDescription>
-      </Field>
-    </Card>
+      </InputGroup>
+    </section>
   );
 }
 
@@ -1163,7 +1187,7 @@ export function OrderEditorComposer({
             >
               {preview}
             </Card>
-            <div className="-m-1 min-h-0 min-w-0 overflow-y-auto p-1">
+            <div className="flex min-h-0 min-w-0 flex-col">
               <OrderWorkflowFields
                 draft={draft}
                 setDraft={setDraft}

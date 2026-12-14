@@ -69,12 +69,28 @@ export type ComposerNextHearing = {
 /* ───────────────────────────────── the sections ────────────────────────────── */
 
 /**
- * A section standing as its own card: its heading sits in a 56px band over a hairline,
- * so the heading and its action read as the card's head, not as content floating in it.
+ * A section label in the order data's one panel: 14px semibold on the panel's own white,
+ * no band, held at the top of the panel's scroll so nothing slides under a header
+ * (design review 2026-12-10, 1.2, c11). `aside` sits at its end — a count, a reset.
  */
-export const FRAMED_HEAD =
-  "flex min-h-14 items-center justify-between gap-4 border-b border-hairline px-4 py-1 md:px-6";
-export const FRAMED_BODY = "p-4 md:p-6";
+export function OrderDataLabel({
+  id,
+  children,
+  aside,
+}: {
+  id: string;
+  children: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
+  return (
+    <div className="sticky top-0 z-10 -mx-4 flex min-h-12 items-center justify-between gap-3 bg-card px-4 md:-mx-6 md:px-6">
+      <h2 id={id} className="text-body-compact font-semibold">
+        {children}
+      </h2>
+      {aside ? <div className="flex items-center text-body-compact">{aside}</div> : null}
+    </div>
+  );
+}
 
 /** Who the row is, on one line: the advocates on record for a counsel line, else the name. */
 function attendanceWho(appearance: Appearance): { name: string; role: string | null } {
@@ -262,12 +278,12 @@ function MarkButton({
 export function ApplicationsSection({
   applications,
   disabled,
-  framed = false,
+  sticky = false,
 }: {
   applications: ComposerApplications;
   disabled: boolean;
-  /** Standing as its own card, with a head band (the order data). */
-  framed?: boolean;
+  /** A section of the order data's one panel: its label holds at the panel's top. */
+  sticky?: boolean;
 }) {
   const t = useTranslations();
   return (
@@ -275,13 +291,19 @@ export function ApplicationsSection({
       id="order-applications"
       tabIndex={-1}
       aria-labelledby="order-applications-heading"
-      className={cn("flex min-w-0 scroll-mt-40 flex-col outline-none", !framed && "gap-3")}
+      className="flex min-w-0 scroll-mt-40 flex-col gap-3 outline-none"
     >
-      <div className={framed ? FRAMED_HEAD : "flex min-h-10 items-center"}>
-        <h2 id="order-applications-heading" className="text-body-compact font-semibold">
+      {sticky ? (
+        <OrderDataLabel id="order-applications-heading">
           {t("orderSections_applications")}
-        </h2>
-      </div>
+        </OrderDataLabel>
+      ) : (
+        <div className="flex min-h-10 items-center">
+          <h2 id="order-applications-heading" className="text-body-compact font-semibold">
+            {t("orderSections_applications")}
+          </h2>
+        </div>
+      )}
       <div className="min-w-0">
         <ul className="@container flex min-w-0 flex-col divide-y divide-hairline rounded-xl border border-hairline">
           {applications.list.map((application) => (

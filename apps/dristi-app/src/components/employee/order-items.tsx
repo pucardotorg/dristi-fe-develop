@@ -1,15 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
-import { FRAMED_BODY, FRAMED_HEAD } from "@/components/employee/order-sections";
 import { OrderItemFields } from "@/components/employee/order-item-fields";
+import { OrderDataLabel } from "@/components/employee/order-sections";
 import { StatusFieldControl } from "@/components/feedback";
 import { QueueSearchField } from "@/components/employee/queue-search-field";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
   missingMandatory,
   setItemRecipients,
@@ -28,11 +27,25 @@ import {
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
+/** "2 fields to fill" — an item's mandatory gaps, on its row and at the head of its form. */
+function GapCaption({ gaps }: { gaps: number }) {
+  const t = useTranslations();
+  if (gaps < 1) return null;
+  return (
+    <span className="text-caption text-warning-ink">
+      {t("orderItems_fieldsToFill", { count: gaps })}
+    </span>
+  );
+}
+
 /**
- * **Items** — what is in this order, then the catalogue to add from: the screen's own
- * card, renamed (owner, 2026-10-12: "just make sure that you call it items").
+ * **Items** — what is in this order, then the catalogue to add from (owner, 2026-10-12:
+ * "just make sure that you call it items"). A section of the order data's one panel: its
+ * label and count hold at the top of the panel's scroll, and every row stays a 48px line
+ * that never opens in place — an item's fields open as the panel's own step
+ * (`OrderItemForm`; design review 2026-12-10, 1.12, 1.13 and c9).
  */
-export function ItemsCard({
+export function ItemsSection({
   items,
   context,
   purpose,
@@ -43,22 +56,7 @@ export function ItemsCard({
   onEdit,
   onRemove,
   pinned,
-  openId,
-  onOpen,
-  onChange,
-  today,
-  refusal,
 }: {
-  /** The item open in place, its fields under its row (owner, 2026-11-27). */
-  openId: string | null;
-  onOpen: (id: string | null) => void;
-  onChange: (block: ItemBlock) => void;
-  today: string;
-  /**
-   * Send for signing was refused over this open item's mandatory gaps (`useRefusal`): its
-   * box takes the invalid ring, says what is left, and its first gap takes focus.
-   */
-  refusal?: { id: string; attempt: number };
   /**
    * An item the order always carries ahead of the catalogue's — an application order's
    * Application item. Its own pop-up, never removed.
@@ -75,22 +73,19 @@ export function ItemsCard({
   onRemove: (block: ItemBlock) => void;
 }) {
   const t = useTranslations();
-  const openRef = React.useRef<HTMLLIElement>(null);
-  /* An item opened — chosen, edited, or pointed at by a refused send — comes into view. */
-  React.useEffect(() => {
-    if (!openId) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    openRef.current?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
-  }, [openId, refusal?.attempt]);
   return (
-    <Card variant="raised" className="min-w-0 gap-0 p-0">
-      <div className={FRAMED_HEAD}>
-        <h2 className="text-body-compact font-semibold">{t("orderItems_items")}</h2>
-        <span className="text-body-compact tabular-nums text-muted-foreground">
-          {t("orderItems_valueInThisOrder", { value: String(items.length + (pinned ? 1 : 0)) })}
-        </span>
-      </div>
-      <div className={cn(FRAMED_BODY, "flex min-w-0 flex-col gap-4")}>
+    <section aria-labelledby="order-items-heading" className="flex min-w-0 flex-col gap-3">
+      <OrderDataLabel
+        id="order-items-heading"
+        aside={
+          <span className="font-normal tabular-nums text-muted-foreground">
+            {t("orderItems_valueInThisOrder", { value: String(items.length + (pinned ? 1 : 0)) })}
+          </span>
+        }
+      >
+        {t("orderItems_items")}
+      </OrderDataLabel>
+      <div className="flex min-w-0 flex-col gap-4">
         {items.length > 0 || pinned ? (
           <ol className="flex min-w-0 flex-col divide-y divide-hairline rounded-xl border border-hairline">
             {pinned ? (
@@ -98,11 +93,7 @@ export function ItemsCard({
                 <span className="text-body-compact tabular-nums text-muted-foreground">1.</span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-body-compact">{pinned.label}</span>
-                  {pinned.gaps > 0 ? (
-                    <span className="text-caption text-warning-ink">
-                      {t("orderItems_gapsMandatoryToFill", { gaps: String(pinned.gaps) })}
-                    </span>
-                  ) : null}
+                  <GapCaption gaps={pinned.gaps} />
                 </span>
                 {disabled ? null : (
                   <Button
@@ -122,37 +113,11 @@ export function ItemsCard({
               const template = orderTemplate(block.type);
               const asks = template.fields.some((field) => !field.derived);
               const number = index + (pinned ? 2 : 1);
-              const open = asks && openId === block.id && !disabled;
               const removable = !disabled && !fixedIds.includes(block.id);
-              const caption =
-                gaps.length > 0 ? (
-                  <span className="text-caption text-warning-ink">
-                    {t("orderItems_lengthMandatoryToFill", { length: String(gaps.length) })}
-                  </span>
-                ) : null;
-              if (open) {
-                return (
-                  <OpenItem
-                    key={block.id}
-                    ref={openRef}
-                    number={number}
-                    label={template.label}
-                    caption={caption}
-                    block={block}
-                    gaps={gaps.map((gap) => gap.key)}
-                    context={context}
-                    today={today}
-                    attempt={refusal?.id === block.id ? refusal.attempt : 0}
-                    removable={removable}
-                    onChange={onChange}
-                    onRemove={() => onRemove(block)}
-                    onDone={() => onOpen(null)}
-                  />
-                );
-              }
               return (
                 <li
                   key={block.id}
+                  id={`order-item-${block.id}`}
                   className="flex min-h-12 min-w-0 items-center gap-2 py-1 pr-1 pl-3"
                 >
                   <span className="text-body-compact tabular-nums text-muted-foreground">
@@ -160,7 +125,7 @@ export function ItemsCard({
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-body-compact">{template.label}</span>
-                    {caption}
+                    <GapCaption gaps={gaps.length} />
                   </span>
                   {disabled ? null : (
                     <>
@@ -170,7 +135,6 @@ export function ItemsCard({
                           variant="ghost"
                           size="icon"
                           aria-label={t("orderItems_editLabel", { label: template.label })}
-                          aria-expanded={false}
                           onClick={() => onEdit(block)}
                         >
                           <PencilIcon aria-hidden />
@@ -199,7 +163,7 @@ export function ItemsCard({
           <ItemSearch purpose={purpose} reasonFor={reasonFor} onChoose={onChoose} />
         )}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -499,18 +463,15 @@ function CatalogueRow({
 }
 
 /**
- * An item open in place (owner, 2026-11-27): its fields under its row, inside the Items
- * card, so the order as it prints stays in view beside it while they are filled — a
- * dialog covered it. Every answer goes into the draft as it is given, so the preview
- * follows; Done folds the item back to its row. Mandatory gaps never hold back Done: an
- * item can be left half-filled and finished later (`VAR-06`), but Send for signing waits
- * for them (owner, 2026-11-27).
+ * An item's fields as the panel's own step (design review 2026-12-10, c9 over 1.12): the
+ * list slides out and the form takes the whole panel — Back and the item's name at its
+ * head, the fields on the panel's one flat surface, Remove and Done pinned at its foot.
+ * The order stays in view and live on the left: every answer goes into the draft as it
+ * is given, so the page follows (owner, 2026-11-27, why it is not a centred dialog).
+ * Mandatory gaps never hold back Done (`VAR-06`).
  */
-function OpenItem({
-  ref,
-  number,
+export function OrderItemForm({
   label,
-  caption,
   block,
   gaps,
   context,
@@ -521,10 +482,7 @@ function OpenItem({
   onRemove,
   onDone,
 }: {
-  ref: React.Ref<HTMLLIElement>;
-  number: number;
   label: string;
-  caption: React.ReactNode;
   block: ItemBlock;
   /** The keys of its unanswered mandatory fields, in the catalogue's order. */
   gaps: string[];
@@ -539,8 +497,15 @@ function OpenItem({
 }) {
   const t = useTranslations();
   const boxRef = React.useRef<HTMLDivElement>(null);
+  const headRef = React.useRef<HTMLHeadingElement>(null);
   const refused = attempt > 0 && gaps.length > 0;
   const firstGap = gaps[0];
+  /* Opened: focus comes to the form's name, so a screen reader hears which item. */
+  React.useEffect(() => {
+    if (attempt < 1) headRef.current?.focus();
+    // Only on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /* A refused send lands on the first thing left to answer, not on the item's first
      field. Runs after `StatusFieldControl` has taken focus, so it has the last word. */
   React.useEffect(() => {
@@ -554,48 +519,63 @@ function OpenItem({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
   return (
-    <li ref={ref} className="flex min-w-0 scroll-mt-4 flex-col gap-1 p-2">
-      <div className="flex min-h-10 min-w-0 items-center gap-2 pl-1">
-        <span className="text-body-compact tabular-nums text-muted-foreground">{number}.</span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-body-compact font-semibold">{label}</span>
-          {caption}
-        </span>
+    <div
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          event.preventDefault();
+          onDone();
+        }
+      }}
+    >
+      <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-hairline px-2 md:px-4">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t("orderItems_backToItems")}
+          onClick={onDone}
+        >
+          <ArrowLeftIcon aria-hidden />
+        </Button>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 ref={headRef} tabIndex={-1} className="text-body-compact font-semibold outline-none">
+            {label}
+          </h2>
+          <GapCaption gaps={gaps.length} />
+        </div>
       </div>
       {/* A refused send rings and marks each field still to answer, under itself (owner,
-          2026-11-27: "I needed to hunt for it"); a repeat shakes the item. */}
-      <StatusFieldControl attempt={refused ? attempt : 0}>
-        <div
-          ref={boxRef}
-          role="group"
-          aria-label={label}
-          className="flex min-w-0 flex-col gap-6 rounded-lg border border-hairline bg-surface-sunken p-4"
-        >
-          <OrderItemFields
-            block={block}
-            context={context}
-            today={today}
-            disabled={false}
-            missing={refused ? gaps : []}
-            attempt={attempt}
-            onValue={(key, value) => onChange(setItemValue(block, key, value, context))}
-            onRecipients={(recipients) => onChange(setItemRecipients(block, recipients, context))}
-          />
-          <div className="-mx-1 -mb-1 flex items-center justify-between gap-2">
-            {removable ? (
-              <Button type="button" variant="destructive-ghost" onClick={onRemove}>
-                <Trash2Icon data-icon="inline-start" aria-hidden />
-                {t("orderItems_remove")}
-              </Button>
-            ) : (
-              <span />
-            )}
-            <Button type="button" variant="outline" onClick={onDone}>
-              {t("orderItems_done")}
-            </Button>
+          2026-11-27: "I needed to hunt for it"); a repeat shakes the form. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-6">
+        <StatusFieldControl attempt={refused ? attempt : 0}>
+          <div ref={boxRef} role="group" aria-label={label} className="flex min-w-0 flex-col gap-6">
+            <OrderItemFields
+              block={block}
+              context={context}
+              today={today}
+              disabled={false}
+              missing={refused ? gaps : []}
+              attempt={attempt}
+              onValue={(key, value) => onChange(setItemValue(block, key, value, context))}
+              onRecipients={(recipients) => onChange(setItemRecipients(block, recipients, context))}
+            />
           </div>
-        </div>
-      </StatusFieldControl>
-    </li>
+        </StatusFieldControl>
+      </div>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline px-4 py-3 md:px-6">
+        {removable ? (
+          <Button type="button" variant="destructive-ghost" className="-ml-3" onClick={onRemove}>
+            <Trash2Icon data-icon="inline-start" aria-hidden />
+            {t("orderItems_remove")}
+          </Button>
+        ) : (
+          <span />
+        )}
+        <Button type="button" onClick={onDone}>
+          {t("orderItems_done")}
+        </Button>
+      </div>
+    </div>
   );
 }

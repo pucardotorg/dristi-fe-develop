@@ -1462,7 +1462,6 @@ export function CorrectionScreen({
               : undefined
           }
           onOpenChange={setSignOpen}
-          onPrint={() => window.print()}
         />
       </CorrectionProvider>
     </FilingChromeContext.Provider>

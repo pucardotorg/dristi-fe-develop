@@ -730,12 +730,6 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     });
   }
 
-  async listCases(
-    statuses: readonly CaseStatus[],
-    _signal?: AbortSignal,
-    scope: CaseListScope = "mine",
-  ): Promise<CaseSummary[]> {
-
   /**
    * The demo returned filings, read from the tasks sandbox so the "Returned from scrutiny"
    * tab shows exactly the same rows it always has (and its "Fix defects" links still
@@ -871,7 +865,11 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     throw new Error("Document streaming is not available in the sandbox.");
   }
 
-  async listCases(statuses: readonly CaseStatus[]): Promise<CaseSummary[]> {
+  async listCases(
+    statuses: readonly CaseStatus[],
+    _signal?: AbortSignal,
+    scope: CaseListScope = "mine",
+  ): Promise<CaseSummary[]> {
     const account = await this.account().catch(() => null);
     const mobile = account?.mobile ?? "";
     const wanted = new Set(statuses);

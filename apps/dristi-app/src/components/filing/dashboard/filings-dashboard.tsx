@@ -4,17 +4,11 @@ import * as React from "react";
 import { UnplugIcon } from "lucide-react";
 
 import { StatusLine } from "@/components/feedback";
-import { IS_SANDBOX } from "@/lib/data/source";
 
 import { Button } from "@/components/ui/button";
 import {
   caseDraftRows,
   pendingRows,
-  registeredRows,
-  returnedRows,
-  scrutinyRows,
-  pendingPaymentRows,
-  pendingSignatureRows,
   registeredSummaryRows,
   returnedFilingRows,
   scrutinySummaryRows,
@@ -23,12 +17,11 @@ import {
 } from "@/lib/filing/queue";
 import { firstNameOf, useProfile } from "@/lib/filing/profile";
 import { useMounted } from "@/lib/filing/store";
-import { DRAFTING, SIGNING_AND_PAYING, useCaseList } from "@/lib/filing/use-case-list";
-
 import {
   DRAFTING,
   REGISTERED_STATUSES,
   SCRUTINY_STATUSES,
+  SIGNING_AND_PAYING,
   useCaseList,
 } from "@/lib/filing/use-case-list";
 import { useDrafts } from "@/lib/filing/use-drafts";
@@ -114,14 +107,14 @@ export function FilingsDashboard() {
   // first draft. This browser's drafts fill in what the backend does not list (a draft
   // signed on paper is still a draft to it), and everything while that list can't be read.
   const { ready, error, notConnected, readAt, drafts, discard, reload } = useDrafts();
-  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING, "involved");
-  const { state: involved, reload: reloadInvolved } = useCaseList(SIGNING_AND_PAYING, "involved");
-  const { tasks, cases: taskCases } = useTasks();
   // The "Returned from scrutiny" tab, from the filing repository (not the tasks store).
   const { returnedFilings, status: returnedStatus, reload: reloadReturned } = useReturnedFilings();
-  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING);
-  const { state: scrutinyCaseList } = useCaseList(SCRUTINY_STATUSES);
-  const { state: registeredCaseList } = useCaseList(REGISTERED_STATUSES);
+  // "involved": every case the person is on the complainant's side of, not only the ones
+  // they started, so a co-complainant or PoA holder sees it at every stage.
+  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING, "involved");
+  const { state: involved, reload: reloadInvolved } = useCaseList(SIGNING_AND_PAYING, "involved");
+  const { state: scrutinyCaseList } = useCaseList(SCRUTINY_STATUSES, "involved");
+  const { state: registeredCaseList } = useCaseList(REGISTERED_STATUSES, "involved");
   // The drafts awaiting a discard confirmation — one from a row's bin, several from
   // the selection. Empty means the dialog is closed.
   const [confirmIds, setConfirmIds] = React.useState<string[]>([]);
@@ -147,7 +140,6 @@ export function FilingsDashboard() {
     // A draft signed on paper is still a draft to the backend; it belongs on the tab that
     // shows its signing, not twice.
     const later = new Set([...pendingSignature, ...pendingPayment].map((row) => row.id));
-    const cases = caseList.status === "ready" ? caseList.cases : [];
     const scrutinyCases = scrutinyCaseList.status === "ready" ? scrutinyCaseList.cases : [];
     const registeredCases = registeredCaseList.status === "ready" ? registeredCaseList.cases : [];
     return {
@@ -157,12 +149,6 @@ export function FilingsDashboard() {
       ),
       pendingSignature,
       pendingPayment,
-      // The scrutiny rows are demo cases: shown in the sandbox only, never as real filings.
-      scrutiny: IS_SANDBOX ? scrutinyRows(today) : [],
-      returned: returnedRows(tasks, taskCases),
-      registered: registeredRows(today),
-    };
-  }, [drafts, caseList, involved, profile, courtFees, tasks, taskCases, today]);
       scrutiny: scrutinySummaryRows(scrutinyCases, today),
       returned: returnedFilingRows(returnedFilings),
       registered: registeredSummaryRows(registeredCases),
@@ -170,6 +156,7 @@ export function FilingsDashboard() {
   }, [
     drafts,
     caseList,
+    involved,
     scrutinyCaseList,
     registeredCaseList,
     profile,

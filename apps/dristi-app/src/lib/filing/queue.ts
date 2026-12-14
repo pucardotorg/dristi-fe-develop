@@ -85,7 +85,6 @@ export type QueueRow = {
    * yes. Only the filing side pays: a complainant matched by mobile sees the row, not the act.
    */
   payable?: boolean;
-  action: { label: string; href: string };
   /** Absent on rows that have no destination yet — the row is then inert (non-clickable). */
   action?: { label: string; href: string };
   /** When this row needs attention — ascending puts the most pressing first. */

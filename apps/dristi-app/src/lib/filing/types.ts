@@ -832,6 +832,8 @@ export type CaseSummary = {
   mySignatureOwed?: boolean;
   /** Rupees still to pay on the filing bill while pending payment; `null` otherwise. */
   amountDue?: number | null;
+  /** Assigned when the case is filed; `null` until then. */
+  filingNumber?: string | null;
 };
 
 /** Someone's part on a case, as the cases list reports it: the first that applies. */
@@ -839,9 +841,6 @@ export type CaseRole = "FILER" | "ADVOCATE" | "POA_HOLDER" | "COMPLAINANT";
 
 /** Whose cases a list holds: the ones you filed, or every one you are on the filing side of. */
 export type CaseListScope = "mine" | "involved";
-  /** Assigned when the case is filed; `null` until then. */
-  filingNumber?: string | null;
-};
 
 /* ─────────────────────────────────── Drop-downs ───────────────────────────────────── */
 

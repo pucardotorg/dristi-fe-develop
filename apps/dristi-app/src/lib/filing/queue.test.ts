@@ -498,20 +498,20 @@ describe("Pending signature and payment from the backend's involved list", () =>
     const [row] = casePendingSignatureRows([base]);
     assert.equal(row.info.lead, "2");
     assert.equal(row.info.sub, "Waiting on 2 other parties");
-    assert.equal(row.action.label, "Continue signing");
-    assert.equal(row.action.href, "/filings/case-1/sign");
+    assert.equal(row.action?.label, "Continue signing");
+    assert.equal(row.action?.href, "/filings/case-1/sign");
   });
 
   it("says when one of them is yours, and asks you to sign", () => {
     const [row] = casePendingSignatureRows([{ ...base, mySignatureOwed: true }]);
     assert.equal(row.info.sub, "Waiting on you and 1 other party");
     assert.equal(row.info.tone, "warning");
-    assert.equal(row.action.label, "Sign");
+    assert.equal(row.action?.label, "Sign");
   });
 
   it("lets a complainant who only reads it view the signing", () => {
     const [row] = casePendingSignatureRows([{ ...base, filingSide: false, myRole: "COMPLAINANT" }]);
-    assert.equal(row.action.label, "View signing");
+    assert.equal(row.action?.label, "View signing");
   });
 
   it("offers a bulk sign only on a case this browser holds a draft for, on the filing side", () => {
@@ -534,13 +534,13 @@ describe("Pending signature and payment from the backend's involved list", () =>
     const [mine] = casePendingPaymentRows([paying]);
     assert.equal(mine.amount, 1250);
     assert.equal(mine.payable, true);
-    assert.equal(mine.action.label, "Pay court fee");
+    assert.equal(mine.action?.label, "Pay court fee");
 
     const [theirs] = casePendingPaymentRows([{ ...paying, filingSide: false }]);
     assert.equal(theirs.payable, false);
     assert.equal(theirs.amount, undefined);
     assert.equal(theirs.info.sub, "To be paid by the filer");
-    assert.equal(theirs.action.label, "View filing");
+    assert.equal(theirs.action?.label, "View filing");
   });
 
   it("says so when the bill is not raised yet", () => {

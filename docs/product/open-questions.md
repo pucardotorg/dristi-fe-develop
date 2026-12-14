@@ -83,6 +83,17 @@ in orientation docs until PUCAR confirms them.
     them (Mark as evidence reads Evidence marker; `EVM-26` gives it to Order drafter and
     Order signer).
 
+- Order screen (court side), from the design review of 10 Dec 2026:
+  - **Sign now beside Send for signing.** The designer asked for Send for signing to
+    become a split button with _Sign now_. `SND-01` makes Send for signing the footer's
+    only primary action, and only an order signer may sign (court-roles: a Typist holds
+    order drafter and data filler, never signer). For a magistrate holding both roles it
+    could save a step, but no PRD says so. Raised for product as a PRD change; not built.
+  - **The readiness line.** A footer line names what still holds the send (attendance,
+    order text, next hearing; `SND-02`, `SND-03`, `ATT-04`) and a refused send goes to the
+    first one. The order items' mandatory gaps also hold the send (owner, 2026-11-27),
+    which `SND-04` does not ask for; should they?
+
 ## Case file
 
 From the Case File PRD (`case-file.md`, PRDs branch of dristi-be), and from building

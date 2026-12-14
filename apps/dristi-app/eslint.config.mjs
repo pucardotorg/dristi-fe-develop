@@ -105,7 +105,6 @@ const STILL_IMPORT_FIXTURES = [
   "src/components/cases/case-detail.tsx",
   "src/components/cases/case-timeline.tsx",
   "src/components/cases/submit-documents-form.tsx",
-  "src/components/employee/scrutiny/scrutiny-queue.tsx",
 ];
 const STILL_USE_STORAGE = [
   "src/app/join/*/join-flow.tsx",

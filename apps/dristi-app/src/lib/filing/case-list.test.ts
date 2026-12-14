@@ -35,6 +35,7 @@ describe("toCaseSummary", () => {
       signaturesTotal: null,
       mySignatureOwed: false,
       amountDue: null,
+      filingNumber: null,
     });
   });
 

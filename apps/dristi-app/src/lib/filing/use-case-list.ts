@@ -34,6 +34,13 @@ export function useCaseList(
   /** "involved" adds the cases the person is on the complainant's side of (`listCases`). */
   scope: CaseListScope = "mine",
 ): {
+/** Cases the registry has not cleared — waiting for a scrutiny officer. */
+export const SCRUTINY_STATUSES: readonly CaseStatus[] = ["UNDER_SCRUTINY"];
+
+/** Cases the court has numbered and placed on its board. */
+export const REGISTERED_STATUSES: readonly CaseStatus[] = ["REGISTERED"];
+
+export function useCaseList(statuses: readonly CaseStatus[]): {
   state: CaseListState;
   reload: () => void;
 } {

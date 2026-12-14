@@ -132,6 +132,8 @@ type FieldBody = {
   label?: unknown;
   value?: unknown;
   source_document_id?: unknown;
+  /** When `false`, the officer cannot flag this field (auto-computed). Added in backend PR #489. */
+  flaggable?: unknown;
 };
 type GroupBody = { title?: unknown; fields?: unknown };
 type SectionBody = { id?: unknown; title?: unknown; groups?: unknown };
@@ -287,6 +289,8 @@ function toField(body: FieldBody): Field {
     // The backend names the source document but cannot serve its content yet, so there
     // is a `doc` to point at but no `region`/`thumb` to show.
     ...(doc ? { doc } : {}),
+    // Absent means flaggable; only record the explicit false so absent fields stay truthy.
+    ...(body.flaggable === false ? { flaggable: false } : {}),
   };
 }
 
@@ -602,9 +606,6 @@ function toCourtroom(body: NamedBody): Courtroom {
  * " · round N" suffix is part of the title; for all others the suffix moves
  * into `meta` alongside the formatted date.
  *
- * NOTE: `HistoryItemSerializer` omits `target_ref`, so the `ref` field on each
- * item is the flag UUID rather than a field code — clicking navigates silently
- * nowhere. Add `target_ref` to the serializer and map it here when that lands.
  */
 function toHistoryEvents(entries: HistoryEntryBody[]): HistoryEvent[] {
   if (!entries.length) return [];
@@ -630,8 +631,9 @@ function toHistoryEvents(entries: HistoryEntryBody[]): HistoryEvent[] {
             const isDocument = text(item.target_type) === "DOCUMENT";
             const answer = isRecord(item.answer) ? item.answer : null;
             const answerKind = text(answer?.kind);
+            const rawRef = text(item.target_ref) || text(item.flag_id);
             return {
-              ref: text(item.target_ref) || text(item.flag_id),
+              ref: isDocument && rawRef ? docRowId(rawRef) : rawRef,
               what: `${text(item.target_label)} · ${isDocument ? "re-upload" : "flag"}`,
               was: isDocument ? "" : normalizeValue(item.value_at_flag).text,
               status: text(answer?.text) || "not answered",

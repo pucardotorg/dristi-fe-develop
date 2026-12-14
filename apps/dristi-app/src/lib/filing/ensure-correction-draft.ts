@@ -13,8 +13,10 @@ import {
   CORRECTION_HYDRATION_VERSION,
   correctionDraftId,
   hydrateCorrectionDraft,
+  linkSourceDocuments,
   recordCorrectionBaselines,
 } from "./correction-draft";
+import { linkDocumentSlots } from "./correction-documents";
 import { getCaseFilingRepository, getRepository } from "./data";
 import type { Corrections } from "./data/repository";
 import type { FilingDraft, UserProfile } from "./types";
@@ -46,7 +48,19 @@ export async function ensureCorrectionDraft(
     existing?.correctionHydration === CORRECTION_HYDRATION_VERSION &&
     existingRound === currentRound
   ) {
-    draft = existing;
+    // The stored draft has its document slots emptied (withoutCaseDocuments strips
+    // caseDocumentId on save), so re-link them from the case's documents. Without this,
+    // a document flag cannot find its slot after a reload and the defect disappears.
+    const [read, documents] = await Promise.all([
+      cases.getCase(caseId).catch(() => null),
+      cases.listDocuments(caseId).catch(() => []),
+    ]);
+    if (read) linkSourceDocuments(read, existing);
+    linkDocumentSlots(documents, existing);
+    // Spread to a new object so the reference-equality check at line 92 always triggers
+    // putDraft: FilingProvider reads from IDB independently of this in-memory draft, and
+    // the mutations above do not update IDB on their own.
+    draft = { ...existing };
   } else {
     // Not best-effort: a flagged document is found through this list, and a screen that quietly
     // lost it would be one the filer can never finish.

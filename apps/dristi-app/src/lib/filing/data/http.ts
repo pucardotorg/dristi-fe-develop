@@ -128,8 +128,11 @@ type CaseListRow = {
   filing_number?: unknown;
   party_title?: unknown;
 };
-/** `GET /cases/{id}/corrections/` — only the two arrays the defect count sums. */
-type CorrectionsCountBody = { flags?: unknown; document_issues?: unknown };
+/** `GET /cases/{id}/corrections/` — only the fields the defect count needs. */
+type CorrectionsCountBody = {
+  flags?: { auto_marked_by?: unknown }[];
+  document_issues?: unknown[];
+};
 
 /** One flagged item from `GET /cases/{id}/corrections/`. */
 type CorrectionItemBody = {
@@ -199,7 +202,11 @@ async function defectCountOf(client: ApiClient, caseId: string): Promise<number>
     const body = await client.get<CorrectionsCountBody>(
       `cases/${encodeURIComponent(caseId)}/corrections/`,
     );
-    const flags = Array.isArray(body?.flags) ? body.flags.length : 0;
+    // Auto-marked chain flags are answered implicitly once their source is corrected;
+    // the filer is never shown them, so exclude them from the count shown in the table.
+    const flags = Array.isArray(body?.flags)
+      ? body.flags.filter((f) => !f.auto_marked_by).length
+      : 0;
     const docs = Array.isArray(body?.document_issues) ? body.document_issues.length : 0;
     return flags + docs;
   } catch {

@@ -90,10 +90,30 @@ const FIELD_TARGET: Record<string, { step: TargetableStep; field: string }> = {
   "CHQ-3": { step: "cheque", field: "amount" },
   "CHQ-8": { step: "cheque", field: "presentDate" },
   "CHQ-9": { step: "cheque", field: "returnDate" },
+  "LDN-1": { step: "demand-notice", field: "natureDebt" },
+  "LDN-1a": { step: "demand-notice", field: "natureDebtOther" },
   "LDN-2": { step: "demand-notice", field: "dispatchDate" },
+  "LDN-3": { step: "demand-notice", field: "modeService" },
+  "LDN-4": { step: "demand-notice", field: "tracking" },
+  "LDN-5": { step: "demand-notice", field: "delivered" },
   "LDN-6": { step: "demand-notice", field: "deliveryDate" },
-  // Jurisdiction: only the condonation reason is a user-typed field. JUR-9/10/11 are
-  // auto-computed (service + 15 days; today; delay duration) and stay explain-only.
+  // LDN-7: return date when the notice was not delivered (shown only when LDN-5 = no).
+  "LDN-7": { step: "demand-notice", field: "returnDate" },
+  "LDN-8": { step: "demand-notice", field: "nonDeliveryReason" },
+  "LDN-9": { step: "demand-notice", field: "replied" },
+  "LDN-10": { step: "demand-notice", field: "paymentStatus" },
+  "LDN-11": { step: "demand-notice", field: "partAmount" },
+  // Jurisdiction: JUR-1..8 are user-entered fields. JUR-9/10/11 are auto-computed
+  // (cause of action, filing date, delay duration) and stay explain-only.
+  // JUR-7/8 (other pending cases: court name and case number) are list fields with
+  // no plain single-value control — they also stay explain-only.
+  "JUR-1": { step: "jurisdiction", field: "deposited" },
+  "JUR-2": { step: "jurisdiction", field: "ifsc" },
+  "JUR-3": { step: "jurisdiction", field: "payeeBankName" },
+  "JUR-4": { step: "jurisdiction", field: "payeeBankBranch" },
+  "JUR-5": { step: "jurisdiction", field: "payeePolice" },
+  "JUR-6a": { step: "jurisdiction", field: "drawerPolice" },
+  "JUR-6b": { step: "jurisdiction", field: "otherPending" },
   "JUR-12": { step: "jurisdiction", field: "condonationReason" },
   // ADR preference: a three-way radio (yes / no / maybe). PRY-1/2/3/4 (rich text) stay
   // explain-only until the correction card has a rich-text control.

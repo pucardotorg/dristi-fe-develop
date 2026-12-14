@@ -93,6 +93,11 @@ export interface Field {
   /** No document exists to verify this against — said plainly, not hidden. */
   nodoc?: string;
   /**
+   * When `false`, this field cannot be flagged (it is auto-computed and the advocate has no
+   * way to correct it directly). The flag button is hidden. Absent means flaggable.
+   */
+  flaggable?: boolean;
+  /**
    * AI searched the bundle and found no document carrying this value — "Not in any
    * document". Unlike `nodoc`, saying so takes reading the documents, so it needs AI on.
    */

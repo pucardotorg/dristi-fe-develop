@@ -13,6 +13,7 @@
  * Pure, so it is tested without rendering.
  */
 
+import { isCorrectionDraft } from "./correction-draft";
 import type { CaseDocumentRead } from "./data/cases-api";
 import { caseFileRef } from "./intake-read";
 import { intakeSlots, resolveIntakeSlot } from "./selectors";
@@ -53,9 +54,13 @@ function emptiedIntake(intake: Intake): Intake {
  * An own row not on the case keeps its name, so a row typed but not uploaded stays.
  */
 export function withoutCaseDocuments<
-  T extends Pick<FilingDraft, "caseId" | "intake" | "documents">,
+  T extends Pick<FilingDraft, "id" | "caseId" | "intake" | "documents">,
 >(draft: T): T {
-  if (!draft.caseId) return draft;
+  // A correction draft's documents are re-linked from the case each time the draft opens
+  // (ensureCorrectionDraft), but unlike the normal filing flow there is no CaseCatchUp to
+  // restore them after the FilingProvider loads. Keep them so the form UI shows the filed
+  // documents on each slot.
+  if (!draft.caseId || isCorrectionDraft(draft)) return draft;
   const documents: DocumentGroup[] = draft.documents.map((group) => ({
     ...group,
     docs: group.docs

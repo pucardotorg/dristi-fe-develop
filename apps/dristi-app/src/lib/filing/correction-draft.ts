@@ -97,7 +97,7 @@ function orStarter<T>(fromCase: T[], starter: T[]): T[] {
  * would try to un-link the document — a change outside the flagged scope the backend
  * refuses (E07029). With the real id in place the autosave sees no change and stays quiet.
  */
-function linkSourceDocuments(read: CaseRead, draft: FilingDraft): void {
+export function linkSourceDocuments(read: CaseRead, draft: FilingDraft): void {
   const docOf = (evidenceId: string | undefined): string | undefined =>
     evidenceId
       ? (read.evidence.find((e) => e.case_evidence_id === evidenceId)?.case_document_id ??
@@ -133,6 +133,9 @@ function fieldDefectTarget(item: CorrectionDefect, draft: FilingDraft): DefectTa
     item.autoMarked ? null : explainOnlyTargetForRef(item.ref, item.label, item.section);
   const target = fieldTargetForRef(item.ref, item.label, item.section);
   if (!target) return explainOnly();
+  // Auto-marked chain flags (dates that follow a flagged source date) are answered
+  // automatically once their source is — the filer is never asked about them directly.
+  if (item.autoMarked) return null;
   if (target.kind === "field" && target.step === "accused") {
     // The flag's index counts accused people; the form's rows are accused parties.
     const row = accusedRowForOrdinal(draft, target.instance ?? 0);

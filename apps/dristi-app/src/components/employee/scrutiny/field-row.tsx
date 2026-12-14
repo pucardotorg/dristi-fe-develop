@@ -167,7 +167,7 @@ export function FieldRow({
                 </TooltipContent>
               </Tooltip>
             ) : null}
-            {!readOnly ? (
+            {!readOnly && field.flaggable !== false ? (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

@@ -35,9 +35,9 @@ export function orderTypeOf(
   return draft?.orderType ?? defaultOrderType(key);
 }
 
-/** What the type is called: "Order", or the state's own name for the alternative. */
+/** What the type is called: "Normal" (`OTY-01`), or the state's own name for the other. */
 export function orderTypeLabel(type: OrderType, rules: OrderTypeRules): string {
-  return type === "alternative" && rules.alternative ? rules.alternative : "Order";
+  return type === "alternative" && rules.alternative ? rules.alternative : "Normal";
 }
 
 /** The companion text's name on this order, or `null` where it carries none. */

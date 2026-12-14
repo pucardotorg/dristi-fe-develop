@@ -89,7 +89,10 @@ export function OrderCasePanel({
   previewContent,
   onCollapse,
   linksOff = false,
+  linksOffNote,
 }: {
+  /** Why there is no Link (a Roznama), said once where the linked list would be. */
+  linksOffNote?: string;
   className?: string;
   /** The case whose case file this is. */
   caseId: string;
@@ -362,7 +365,11 @@ export function OrderCasePanel({
                   />
                 </div>
 
-                {needle || linksOff ? null : linkedRows.length === 0 ? (
+                {needle ? null : linksOff ? (
+                  linksOffNote ? (
+                    <p className="px-1 text-body-compact text-muted-foreground">{linksOffNote}</p>
+                  ) : null
+                ) : linkedRows.length === 0 ? (
                   <p className="px-1 text-body-compact text-muted-foreground">
                     {t("orderCasePanel_noDocumentsLinked")}
                   </p>

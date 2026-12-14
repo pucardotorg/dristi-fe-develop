@@ -856,13 +856,15 @@ function OrderTitleCard({
 }
 
 /**
- * Send as — Order or the state's alternative (Roznama, Zimni), beside Send for signing,
- * because it decides what goes out (order screen v6, owner 2026-11-23). Shown only where
- * the state has one. It opens as the way in set it (`defaultOrderType`, `OTY-03`) and can
- * be changed until the order is sent. Going to the alternative with documents linked asks
- * first: it carries no links (`OTY-06`).
+ * The order's type — Normal or the state's other (Roznama, Zimni), `OTY-01` — in the
+ * footer, beside Send for signing (order screen v6, owner 2026-11-23). It is a property of
+ * the order, so it reads "Type", and it is the compact control: the header's switch
+ * changes the workspace, this one a field, and the two must not look equal (design review
+ * 2026-12-10, 1.3 and c1). Shown only where the state has a choice. It opens as the way in
+ * set it (`defaultOrderType`, `OTY-03`) and can be changed until the order is sent. Going
+ * to the other type with documents linked asks first: it carries no links (`OTY-07`).
  */
-function SendAsControl({
+function OrderTypeControl({
   type,
   rules,
   onChange,
@@ -875,14 +877,14 @@ function SendAsControl({
   if (!rules.alternative) return null;
   return (
     <div className="flex items-center gap-2">
-      <span id="order-send-as-label" className="text-body-compact text-muted-foreground">
-        {t("orderEditor_sendAs")}
+      <span id="order-type-label" className="text-body-compact text-muted-foreground">
+        {t("orderEditor_type")}
       </span>
       <SegmentedControl
         type="single"
         size="compact"
         value={type}
-        aria-labelledby="order-send-as-label"
+        aria-labelledby="order-type-label"
         onValueChange={(next) => {
           if (next === "regular" || next === "alternative") onChange(next);
         }}
@@ -925,7 +927,7 @@ type EditorView = "order" | "workflow" | "evidence";
  * and the way on. Below it the work fills the window: in Order, the writing card and the
  * case file beside it, each scrolling on its own; in Order data, the order as it prints
  * beside its title, items, applications and companion text. The foot band never moves:
- * Discard on the left; Send as, Saved and Send for signing on the right.
+ * Discard on the left; Type, Saved and Send for signing on the right.
  *
  * Drafting ends with **Send for signing**: the order goes to the magistrate in Pending
  * orders (`pending-orders.ts`). Its order data can be filled here at any time, and is
@@ -1078,9 +1080,19 @@ export function OrderEditorComposer({
     setDraft((current) => ({ ...current, orderType: next }));
   }
 
+  /* The switch changes the whole workspace, so it is a tab list and the work area its
+     panel (design review 2026-12-10, c1); it keeps the segmented look. */
+  const viewTab = (value: EditorView) => ({
+    id: `order-view-${value}`,
+    role: "tab",
+    "aria-selected": view === value,
+    "aria-checked": undefined,
+    "aria-controls": "order-view-panel",
+  });
   const viewSwitch = (
     <SegmentedControl
       type="single"
+      role="tablist"
       value={view}
       onValueChange={(next) => {
         if (next === "order" || next === "workflow") setView(next);
@@ -1092,12 +1104,16 @@ export function OrderEditorComposer({
       }}
       aria-label={t("orderEditor_whatToWorkOn")}
     >
-      <SegmentedControlItem value="order">{t("orderEditor_order")}</SegmentedControlItem>
-      <SegmentedControlItem value="workflow">{t("orderEditor_orderData")}</SegmentedControlItem>
+      <SegmentedControlItem value="order" {...viewTab("order")}>
+        {t("orderEditor_order")}
+      </SegmentedControlItem>
+      <SegmentedControlItem value="workflow" {...viewTab("workflow")}>
+        {t("orderEditor_orderData")}
+      </SegmentedControlItem>
       {/* What was taken at this hearing is the third thing worked on here (owner,
           2026-10-28; rename 2026-10-29). Only a hearing's order has one. */}
       {evidence ? (
-        <SegmentedControlItem value="evidence">
+        <SegmentedControlItem value="evidence" {...viewTab("evidence")}>
           {t("orderEditor_recordStatements")}
           {unsigned > 0 ? (
             <Badge variant="warning" className="ml-1.5 tabular-nums">
@@ -1130,7 +1146,12 @@ export function OrderEditorComposer({
         navAction={navAction}
       />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted p-4 md:p-6 lg:px-8 dark:bg-background">
+      <div
+        id="order-view-panel"
+        role="tabpanel"
+        aria-labelledby={`order-view-${view}`}
+        className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted p-4 md:p-6 lg:px-8 dark:bg-background"
+      >
         {view === "workflow" ? (
           /* Order data: the order as it prints on the left to read, the data on the
              right, each scrolling on its own. */
@@ -1238,6 +1259,9 @@ export function OrderEditorComposer({
                 onLinksChange={(links) => setDraft((current) => ({ ...current, links }))}
                 disabled={finished}
                 linksOff={!carriesLinks}
+                linksOffNote={t("orderEditor_typeCantLinkDocuments", {
+                  type: orderTypeLabel("alternative", rules),
+                })}
                 historyContent={historyContent}
                 dataFlagsContent={dataFlagsContent}
                 previewContent={finished ? undefined : preview}
@@ -1302,7 +1326,7 @@ export function OrderEditorComposer({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
               {rules.alternative ? (
                 <>
-                  <SendAsControl type={type} rules={rules} onChange={setType} />
+                  <OrderTypeControl type={type} rules={rules} onChange={setType} />
                   <Separator orientation="vertical" className="hidden h-6 bg-hairline sm:block" />
                 </>
               ) : null}

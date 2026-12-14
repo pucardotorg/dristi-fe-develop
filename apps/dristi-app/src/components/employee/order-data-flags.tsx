@@ -120,13 +120,18 @@ function AttendanceLine({
   /* Name first, the office under it, as on the order's roll (design review 2026-12-10,
      c8). A side's counsel is one line; the advocates on record name it. */
   const advocates = appearance.kind === "counsel" ? (appearance.advocates ?? []) : [];
-  const name = advocates.length > 0 ? advocates.join(", ") : appearance.name;
-  const detail = appearance.role === name ? null : appearance.role;
+  const names = advocates.length > 0 ? advocates : [appearance.name];
+  const detail = appearance.role === names[0] ? null : appearance.role;
 
   return (
     <li className="flex min-h-14 items-center gap-3 border-b border-hairline py-2 last:border-b-0">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-body-compact font-medium break-words">{name}</span>
+        {/* One advocate a line, as on the order's roll, rather than a run-on list. */}
+        {names.map((name) => (
+          <span key={name} className="text-body-compact font-medium break-words">
+            {name}
+          </span>
+        ))}
         {detail ? (
           <span className="text-body-compact break-words text-muted-foreground">{detail}</span>
         ) : null}

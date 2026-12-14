@@ -11,7 +11,8 @@ import {
 } from "@/lib/court/profiles";
 import { localizeCaseNumber, localizeCourtText, localizeDeep } from "@/lib/court/localize";
 
-import { setSigningRules } from "@/lib/filing/config";
+import { setAdvocateSigning, setSigningRules } from "@/lib/filing/config";
+import { useFlag } from "@/components/flags/flags-provider";
 
 import { CourtTextLayer } from "./court-text-layer";
 
@@ -45,6 +46,8 @@ export function CourtProvider({
   // The state's signing rules, read by the filing selectors. Set in render, before any
   // child reads them; a change of court reloads the page, so this never goes stale.
   setSigningRules(courtProfile(court).signing);
+  // Whether advocates sign at all — a feature flag, read the same way and at the same time.
+  setAdvocateSigning(useFlag("FF_ADVOCATE_SIGNING"));
 
   const value = React.useMemo<CourtValue>(
     () => ({

@@ -11,7 +11,7 @@
  * Keep this table identical to court-roles §3 (v10.6). The Post officer is a seat in all
  * three states: it holds Process dispatcher and Process reporter for e-Post only. Which
  * process types and channels a process role covers (`RLE-09`) is not carried here —
- * `sign-process.ts` scopes the Post officer to e-Post.
+ * `lib/process/process.ts` reads them for process management.
  *
  * **Still a view rule, not a permission.** Nothing here authenticates anybody; it decides
  * what a screen offers. A real build reads roles from the court directory and enforces

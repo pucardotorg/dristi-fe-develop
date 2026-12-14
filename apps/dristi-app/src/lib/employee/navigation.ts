@@ -46,13 +46,6 @@ import { SIGN_BAIL_BOND_QUEUE_COUNT } from "./sign-bail-bonds";
 import { SIGN_EVIDENCE_QUEUE_COUNT } from "./sign-evidence";
 import { SIGN_FORM_QUEUE_COUNT } from "./sign-forms";
 import { SIGN_ORDER_PENDING_COUNT } from "./sign-orders";
-import {
-  PROCESS_LINE,
-  PROCESS_QUEUE_COUNT,
-  processQueueCount,
-  processScopeFor,
-  scopeLine,
-} from "./sign-process";
 import { WITNESS_DEPOSITION_QUEUE_COUNT } from "./sign-witness-deposition";
 import type { CourtRole } from "./content";
 
@@ -82,7 +75,7 @@ import type { CourtRole } from "./content";
  * `lib/employee/approve-copy-application.ts`,
  * `lib/employee/approve-registrations.ts`,
  * `lib/employee/sign-forms.ts`, `lib/employee/sign-orders.ts`,
- * `lib/employee/sign-process.ts`, `lib/employee/sign-bail-bonds.ts`,
+ * `lib/process/process.ts`, `lib/employee/sign-bail-bonds.ts`,
  * `lib/employee/sign-witness-deposition.ts`, `lib/employee/sign-evidence.ts`,
  * `lib/employee/sign-a-diary.ts`) — still demo data
  * underneath, but a real count of it, so the rail cannot claim a different number from
@@ -404,13 +397,12 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
       },
       {
         id: "sign-process",
-        label: "Sign process",
+        /* Renamed from "Sign process" (owner, 26 Nov): the screen signs, sends and
+           records returns. The URL stays, so links and bookmarks keep working. */
+        label: "Process management",
         icon: SendIcon,
         href: "/employee/sign-process",
-        /* The three stages of the line that still need an act, not its whole length:
-           that screen also holds what has been sent and what has come back, and a badge
-           counting those would send the bench to less work than the number promised. */
-        count: PROCESS_QUEUE_COUNT,
+        /* No count here: the rail sets it live from the line (`useProcessWorkCount`). */
       },
       {
         id: "sign-bail-bonds",
@@ -549,16 +541,7 @@ export function courtNavItemsForSeat(
   role: CourtRole,
   court: CourtId = "kerala",
 ): CourtNavItem[] {
-  return items
-    .filter((item) => seatHasNavRow(role, item.id, court))
-    .map((item) => (item.id === "sign-process" ? withSeatProcessCount(item, role) : item));
-}
-
-/** Sign process counts what the seat's own scope of the line holds — e-Post alone for the Post officer. */
-function withSeatProcessCount(item: CourtNavItem, role: CourtRole): CourtNavItem {
-  const scope = processScopeFor(role);
-  if (!scope.channels) return item;
-  return { ...item, count: processQueueCount(scopeLine(PROCESS_LINE, scope)) };
+  return items.filter((item) => seatHasNavRow(role, item.id, court));
 }
 
 /** Groups, less the rows this seat does not see — and less any group left empty. */

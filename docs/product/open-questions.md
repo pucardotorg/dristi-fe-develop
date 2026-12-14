@@ -25,6 +25,23 @@ in orientation docs until PUCAR confirms them.
   backend case. A draft does not follow the filer to another device, and clearing the
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
+- Filing Preview on an incomplete filing: the e-filing PRD (§5 Gating, §16) opens Preview
+  only once every mandatory field is filled, so the complaint PDF is never rendered from
+  incomplete data. The app keeps Preview open (owner, 2026-11-30): its summary is drawn
+  from the draft and lists what is left (missing fields, missing documents, and whether
+  the filer is on the case, `FIL-06`), and its Complaint PDF is fetched on an incomplete
+  filing too, with blanks printed as they are (owner, 2026-12-03). Only signing and
+  paying need everything in place: Sign stays locked until the filing is complete
+  (issue #82). Does the PM accept this, or should the PRD change?
+- E-filing documents (owner direction, 2026-12-03): upload limits and formats (the app
+  refuses files over 15 MB and anything but a photo or a PDF, a stand-in nobody has
+  confirmed); whether several photos can make one document; what "natively digital"
+  means to a filer and whether the label may carry a definition, and which states turn
+  it on (`nativelyDigitalColumn`); whether the reply (`DCM-6`) is required once a reply
+  is received (the app keeps it optional); and while signing, whether documents lock (as
+  built) or edits void the signatures (§20.2). Proof of reasons for delay (`DCM-8`) has
+  no upload slot yet, so the Documents step cannot ask for it. `FIL-06`'s wording on
+  Preview is a placeholder until the PRD's text is used.
 - Filing drafts, where the filer is: the step they were last on, the steps they have
   opened and the notices they have dismissed are kept in this browser's localStorage, one
   key per draft (issue #79). Discarding a draft in this browser removes its key; nothing
@@ -32,6 +49,25 @@ in orientation docs until PUCAR confirms them.
   expires. How long should this be kept, and should it be cleared when the filing leaves
   the draft stage? Another device starts from the first step, with no ticks and nothing
   dismissed.
+
+- Process management (feature/process-management-edit, iteration 6). Choices made so the
+  screen could be built, each the smallest that fits; confirm or correct:
+  - **Errored processes that a resend cannot fix.** `DSP-11` allows resending any errored
+    process but does not separate a wrong number or unknown station from a timeout. The
+    sandbox lets both be resent; a wrong destination fails again. How it gets fixed (a
+    fresh order, an edit) is open.
+  - **The Post officer seat.** Its roles cover e-Post only (court-roles §3), which is
+    post-launch (process.md §13.1), so it holds nothing on this screen. The rail still
+    shows it the row; should the seat exist at launch?
+  - **Envelopes one at a time or in stacks** at the counter: the screen offers both
+    (type-and-Enter, and ticking rows).
+  - **Delivery words**: process.md says Delivered / Not delivered; warrants, proclamations
+    and attachments use Executed / Not executed. The screen uses both by type.
+  - **Fee due pill.** process.md §15 lists a view of processes waiting for their court fee
+    as a future enhancement; the screen has it now as its own pill under To sign, with no
+    act. A process owing both envelope and fee sits under Envelope due only.
+  - **The process fee** column shows wherever a fee is recorded; states with no fee
+    (Gujarat, Punjab & Haryana) need the backend to say so before the column can hide.
 
 ## Evidence still needed
 

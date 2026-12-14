@@ -482,7 +482,7 @@ function ApplicationsTable({
         <TableBody key={band.id} className={tableBodyClass({ selectable: false })}>
           {band.label ? (
             <tr>
-              {/* The band label of Sign processes (`sign-process-table.tsx`): 14px, the
+              {/* A band label: 14px, the
                   table's own size, ruled off from the rows it heads. */}
               <th scope="rowgroup" colSpan={columns} className="p-0 text-left">
                 <div className="flex w-full items-baseline gap-2 border-b border-hairline px-4 pt-4 pb-2">

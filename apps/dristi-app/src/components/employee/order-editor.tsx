@@ -78,6 +78,7 @@ import { derivedOrderTitle, orderTitle } from "@/lib/employee/order-title";
 import { unsignedCount } from "@/lib/employee/hearing-evidence";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ListingApplicationDecision } from "@/lib/employee/listing-applications";
 import {
   createItemBlock,
@@ -304,12 +305,19 @@ const PAPER = cn(
 
 /**
  * The writing card (order screen v6, owner 2026-11-23): the formatting toolbar across the
- * card's top with Shortcuts at its end, attendance and the order's text in one column that
- * scrolls on its own, and the next hearing pinned under it. The court's heading and the
- * signature block are not typed into, so they are not drawn here: Preview shows the order
- * as it prints.
+ * card's top with Shortcuts and Write / Preview at its end, the order's text in one column
+ * that scrolls on its own, and the next hearing pinned under it. The page is the order as
+ * it prints, framed in the editor itself (design review 2026-12-10, 1.5 and c3): the
+ * court's heading as one compact muted line above attendance, scrolling with the page, and
+ * the signature block at the card's foot, under the next hearing. Neither is typed into.
+ *
+ * Write / Preview is the bulk-filing text box's mode switch (owner, 2026-11-12): Preview
+ * shows the whole order as it prints, in place of the editor, without leaving the card.
  */
 export function OrderPaperEditor({
+  frame,
+  status,
+  preview,
   value,
   onChange,
   revision,
@@ -317,6 +325,11 @@ export function OrderPaperEditor({
   parts,
   toolbarEnd,
 }: {
+  frame: OrderPaperFrame;
+  /** What the signature block says ("Not signed"). */
+  status: string;
+  /** The order as it prints, for Preview. */
+  preview: React.ReactNode;
   parts?: OrderPaperParts;
   value: RichTextValue;
   onChange: (value: RichTextValue) => void;
@@ -329,6 +342,17 @@ export function OrderPaperEditor({
 }) {
   const t = useTranslations();
   const blank = isBlankOrder(value);
+  const [mode, setMode] = React.useState<"write" | "preview">("write");
+  const modeTabs = (
+    <TabsList aria-label={t("orderEditor_orderText")}>
+      <TabsTrigger value="write" className="px-2.5">
+        {t("orderEditor_write")}
+      </TabsTrigger>
+      <TabsTrigger value="preview" className="px-2.5">
+        {t("orderEditor_preview")}
+      </TabsTrigger>
+    </TabsList>
+  );
   return (
     /* The card is its own frame, and the next hearing sits outside the input group: the
        group dims itself whenever a control inside it is disabled, and Not listed again
@@ -342,32 +366,66 @@ export function OrderPaperEditor({
       <span id="order-paper-label" className="sr-only">
         {t("orderEditor_orderText")}
       </span>
-      <RichTextField
-        key={revision}
-        value={value}
-        onChange={onChange}
-        labelId="order-paper-label"
-        suggestion={suggestion}
-        tables
-        toolbarEnd={toolbarEnd}
-        header={
-          parts?.attendance ? (
-            <div className="px-4 pt-6 md:px-6 md:pt-8">{parts.attendance}</div>
-          ) : null
-        }
-        pageClassName="min-h-0 flex-1 gap-6 overflow-y-auto md:gap-8 [&>*]:w-full [&>*]:max-w-3xl"
-        className={cn(
-          "min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none dark:bg-transparent",
-          "[&_[role=toolbar]]:shrink-0 [&_[role=toolbar]]:px-2",
-          /* The typed text on the column's margins, a paragraph's breath between lines. */
-          "[&_[role=textbox]]:min-h-70 [&_[role=textbox]]:px-4 [&_[role=textbox]]:pb-12 md:[&_[role=textbox]]:px-6 [&_[role=textbox]>*+*]:mt-4",
-          parts?.attendance ? "[&_[role=textbox]]:pt-0" : "[&_[role=textbox]]:pt-6",
-        )}
-        /* An empty page says where the order goes (owner, 2026-10-16: "it's not obvious
-           where they should click and start typing"), gone the moment anything is typed. */
-        placeholder={blank ? t("orderEditor_clickHereAndTypeTheOrder") : undefined}
-      />
-      {parts?.nextHearing}
+      <Tabs
+        value={mode}
+        onValueChange={(next) => {
+          if (next === "write" || next === "preview") setMode(next);
+        }}
+        className="min-h-0 flex-1 gap-0"
+      >
+        <TabsContent value="write" className="flex min-h-0 flex-col">
+          <RichTextField
+            key={revision}
+            value={value}
+            onChange={onChange}
+            labelId="order-paper-label"
+            suggestion={suggestion}
+            tables
+            toolbarEnd={
+              <>
+                {toolbarEnd}
+                {modeTabs}
+              </>
+            }
+            header={
+              <div className="flex flex-col gap-6 px-4 pt-6 md:px-6 md:pt-8">
+                <p className="text-body-compact text-muted-foreground">
+                  {frame.courtLine} · {frame.subLine}
+                </p>
+                {parts?.attendance}
+              </div>
+            }
+            pageClassName="min-h-0 flex-1 gap-6 overflow-y-auto md:gap-8 [&>*]:w-full [&>*]:max-w-3xl"
+            className={cn(
+              "min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none dark:bg-transparent",
+              "[&_[role=toolbar]]:shrink-0 [&_[role=toolbar]]:px-2",
+              /* The typed text on the column's margins, a paragraph's breath between lines. */
+              "[&_[role=textbox]]:min-h-70 [&_[role=textbox]]:px-4 [&_[role=textbox]]:pt-0 [&_[role=textbox]]:pb-12 md:[&_[role=textbox]]:px-6 [&_[role=textbox]>*+*]:mt-4",
+            )}
+            /* An empty page says where the order goes (owner, 2026-10-16: "it's not obvious
+               where they should click and start typing"), gone the moment anything is typed. */
+            placeholder={blank ? t("orderEditor_clickHereAndTypeTheOrder") : undefined}
+          />
+        </TabsContent>
+        <TabsContent value="preview" className="flex min-h-0 flex-col">
+          <div className="flex min-h-12 shrink-0 items-center justify-end gap-1 border-b border-hairline px-2">
+            {modeTabs}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto bg-surface-sunken p-4 md:p-6">
+            <div className="mx-auto w-full max-w-3xl">{preview}</div>
+          </div>
+        </TabsContent>
+      </Tabs>
+      {mode === "write" ? (
+        <>
+          {parts?.nextHearing}
+          <p className="shrink-0 border-t border-hairline px-4 py-3 text-right text-body-compact md:px-6">
+            {frame.signatory}
+            <br />
+            <span className="text-muted-foreground">{translateText(t, status)}</span>
+          </p>
+        </>
+      ) : null}
     </div>
   );
 }
@@ -1336,6 +1394,17 @@ export function OrderEditorComposer({
               </div>
             ) : (
               <OrderPaperEditor
+                frame={frame}
+                status={paperStatus(stage)}
+                preview={
+                  <OrderPaperView
+                    sheet
+                    frame={frame}
+                    value={body}
+                    status={paperStatus(stage)}
+                    parts={orderPaperRecitals(draft, appearances)}
+                  />
+                }
                 parts={orderPaperFields({
                   draft,
                   setDraft,
@@ -1390,7 +1459,6 @@ export function OrderEditorComposer({
                 })}
                 historyContent={historyContent}
                 dataFlagsContent={dataFlagsContent}
-                previewContent={finished ? undefined : preview}
                 onCollapse={() => setPanelOpen(false)}
               />
             ) : null}

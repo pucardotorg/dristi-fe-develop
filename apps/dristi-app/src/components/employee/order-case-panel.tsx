@@ -73,8 +73,6 @@ type DocumentRow = {
  *
  * **Data flags** (`ORD-15`): named, not yet defined.
  *
- * **Preview**: the order as it prints, when the screen gives it (order screen v6).
- *
  * The panel puts itself away from its own tab row (`onCollapse`). An order of a type that
  * carries no links (a Roznama) shows no link controls and no linked list.
  */
@@ -86,7 +84,6 @@ export function OrderCasePanel({
   disabled,
   historyContent,
   dataFlagsContent,
-  previewContent,
   onCollapse,
   linksOff = false,
   linksOffNote,
@@ -96,8 +93,6 @@ export function OrderCasePanel({
   className?: string;
   /** The case whose case file this is. */
   caseId: string;
-  /** The order as it prints — shows the Preview tab. */
-  previewContent?: React.ReactNode;
   /** Puts the panel away; shows the button at the tab row's end. */
   onCollapse?: () => void;
   /** The order carries no links (a Roznama): no Link, no linked list. */
@@ -240,11 +235,6 @@ export function OrderCasePanel({
               <TabsTrigger value="data-flags" className="h-full flex-none text-body-compact">
                 {t("orderCasePanel_dataFlags")}
               </TabsTrigger>
-              {previewContent ? (
-                <TabsTrigger value="preview" className="h-full flex-none text-body-compact">
-                  {t("orderCasePanel_preview")}
-                </TabsTrigger>
-              ) : null}
             </TabsList>
             {onCollapse ? (
               <Button
@@ -538,14 +528,6 @@ export function OrderCasePanel({
           <TabsContent value="data-flags" className="min-h-0 flex-1 overflow-y-auto p-4">
             {dataFlagsContent ?? <OrderDataFlags />}
           </TabsContent>
-          {previewContent ? (
-            <TabsContent
-              value="preview"
-              className="min-h-0 flex-1 overflow-y-auto bg-surface-sunken p-4"
-            >
-              {previewContent}
-            </TabsContent>
-          ) : null}
         </Tabs>
       </CaseFileTreeContext.Provider>
 

@@ -4163,7 +4163,6 @@
   "orderCasePanel_linkToTheOrder": "आदेश से लिंक करें",
   "orderCasePanel_noDocumentsLinked": "कोई दस्तावेज़ लिंक नहीं किया गया",
   "orderCasePanel_nothingInTheCaseFileMatches": "मामले की फ़ाइल में “{trim}” से मेल खाता कुछ नहीं है।",
-  "orderCasePanel_preview": "पूर्वावलोकन",
   "orderCasePanel_searchTheCaseFile": "मामले की फ़ाइल में खोजें",
   "orderCasePanel_thisPaperHasNoCopyIn": "इस कागज़ की कोई प्रति मामले की फ़ाइल में दिखाने के लिए नहीं है।",
   "orderCasePanel_unlink": "लिंक हटाएँ",

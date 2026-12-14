@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { buildScrutinyCase, HERO_FILING_NO } from "./case";
 import { findFiling } from "./queue";
-import type { Draft, FlagMap, ScrutinyLookups } from "./types";
+import type { Draft, FlatField, FlagMap, ScrutinyLookups } from "./types";
 import {
   applyAccept,
   applyLinkDoc as applyLinkDocRaw,
@@ -11,9 +11,12 @@ import {
   applyRemoveFlag,
   applySaveFlag as applySaveFlagRaw,
   applyUndoAccept,
+  planFlagWrites,
+  seedState,
   survivingPartner,
   uncheckedCount,
   verdictOf,
+  type PriorFlag,
   type ScrutinyState,
 } from "./use-scrutiny-state";
 
@@ -39,11 +42,15 @@ function draft(over: Partial<Draft> = {}): Draft {
 function state(over: Partial<ScrutinyState> = {}): ScrutinyState {
   return {
     flags: {},
+    flagIds: {},
     accepted: {},
     selectedId: null,
     composeField: null,
     draft: null,
     pendingFocus: null,
+    saving: null,
+    saveError: null,
+    actionError: null,
     ...over,
   };
 }
@@ -260,5 +267,160 @@ describe("re-scrutiny verdicts", () => {
     assert.equal(applyAccept(raised, "c1-name"), raised);
     // Withdrawing the flag returns it to unchecked, not to accepted.
     assert.equal(verdictOf(applyRemoveFlag(raised, "c1-name"), "c1-name"), "unchecked");
+  });
+});
+
+/* ── persistence: seeding and the write plan ──────────────────────────────── */
+
+function field(over: Partial<FlatField> = {}): FlatField {
+  return {
+    id: "c1-amt",
+    label: "Amount",
+    value: "",
+    group: "Cheque",
+    section: "Case details",
+    sectionId: "case",
+    ...over,
+  };
+}
+
+const NONE: PriorFlag = { fieldFlagId: undefined, partnerRowId: null, partnerFlagId: undefined };
+
+describe("seedState", () => {
+  it("opens empty when the case has no saved flags", () => {
+    const s = seedState(HERO);
+    assert.deepEqual(s.flags, {});
+    assert.deepEqual(s.flagIds, {});
+  });
+
+  it("seeds the flags and their backend ids from savedFlags", () => {
+    const s = seedState({
+      ...HERO,
+      savedFlags: {
+        "c1-amt": { flagId: "f1", flag: { reason: null, comment: "Wrong amount", linkedTo: null } },
+        "d-doc9": {
+          flagId: "f2",
+          flag: { reason: "Blurry / unreadable", comment: null, linkedFrom: null },
+        },
+      },
+    });
+    assert.equal(s.flags["c1-amt"]?.comment, "Wrong amount");
+    assert.equal(s.flags["d-doc9"]?.reason, "Blurry / unreadable");
+    assert.deepEqual(s.flagIds, { "c1-amt": "f1", "d-doc9": "f2" });
+  });
+});
+
+describe("planFlagWrites", () => {
+  it("a new field flag is one create, note trimmed, no document issue", () => {
+    const ops = planFlagWrites(field(), draft({ text: "  wrong value  " }), NONE);
+    assert.deepEqual(ops, [
+      {
+        kind: "create",
+        input: {
+          target: "field",
+          ref: "c1-amt",
+          note: "wrong value",
+          reason: null,
+          documentIssue: null,
+        },
+      },
+    ]);
+  });
+
+  it("a new field flag with a linked document carries the issue in its own create", () => {
+    const ops = planFlagWrites(
+      field(),
+      draft({
+        text: "note",
+        linked: { rowId: "d-doc9", docId: "doc9", reason: "Page missing", note: " also " },
+      }),
+      NONE,
+    );
+    assert.equal(ops.length, 1);
+    assert.deepEqual(ops[0], {
+      kind: "create",
+      input: {
+        target: "field",
+        ref: "c1-amt",
+        note: "note",
+        reason: null,
+        documentIssue: { documentId: "doc9", reason: "Page missing", note: "also" },
+      },
+    });
+  });
+
+  it("a new document-row flag creates a document target with its reason", () => {
+    const ops = planFlagWrites(
+      field({ id: "d-doc9", docrow: "doc9" }),
+      draft({ text: "", reason: "Wrong document" }),
+      NONE,
+    );
+    assert.deepEqual(ops, [
+      {
+        kind: "create",
+        input: {
+          target: "document",
+          ref: "doc9",
+          note: "",
+          reason: "Wrong document",
+          documentIssue: null,
+        },
+      },
+    ]);
+  });
+
+  it("editing a saved field flag is a note edit on its id", () => {
+    const prior: PriorFlag = { fieldFlagId: "f1", partnerRowId: null, partnerFlagId: undefined };
+    const ops = planFlagWrites(field(), draft({ text: "sharper note" }), prior);
+    assert.deepEqual(ops, [{ kind: "edit", flagId: "f1", input: { note: "sharper note" } }]);
+  });
+
+  it("adding a linked document on edit creates a standalone document flag", () => {
+    const prior: PriorFlag = { fieldFlagId: "f1", partnerRowId: null, partnerFlagId: undefined };
+    const ops = planFlagWrites(
+      field(),
+      draft({
+        text: "note",
+        linked: { rowId: "d-doc9", docId: "doc9", reason: "Page missing", note: "x" },
+      }),
+      prior,
+    );
+    assert.equal(ops.length, 2);
+    assert.deepEqual(ops[1], {
+      kind: "create",
+      input: {
+        target: "document",
+        ref: "doc9",
+        note: "x",
+        reason: "Page missing",
+        documentIssue: null,
+      },
+    });
+  });
+
+  it("removing a linked document on edit withdraws the partner flag", () => {
+    const prior: PriorFlag = { fieldFlagId: "f1", partnerRowId: "d-doc9", partnerFlagId: "f2" };
+    const ops = planFlagWrites(field(), draft({ text: "note", linked: null }), prior);
+    assert.deepEqual(ops, [
+      { kind: "edit", flagId: "f1", input: { note: "note" } },
+      { kind: "withdraw", flagId: "f2", id: "d-doc9" },
+    ]);
+  });
+
+  it("keeping a linked document on edit edits the partner's reason and note", () => {
+    const prior: PriorFlag = { fieldFlagId: "f1", partnerRowId: "d-doc9", partnerFlagId: "f2" };
+    const ops = planFlagWrites(
+      field(),
+      draft({
+        text: "note",
+        linked: { rowId: "d-doc9", docId: "doc9", reason: "Blurry / unreadable", note: "fix" },
+      }),
+      prior,
+    );
+    assert.deepEqual(ops[1], {
+      kind: "edit",
+      flagId: "f2",
+      input: { note: "fix", reason: "Blurry / unreadable" },
+    });
   });
 });

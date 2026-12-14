@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { CheckIcon, EyeIcon, Redo2Icon, XIcon } from "lucide-react";
+import { CheckCheckIcon, CheckIcon, EyeIcon, MinusIcon, PencilIcon, XIcon } from "lucide-react";
 
 import { useCausePostingWriter } from "@/components/employee/cause-posting";
 import { StatusFieldControl, StatusFieldError } from "@/components/feedback";
@@ -15,7 +15,12 @@ import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { type CourtHearingPurposeId } from "@/lib/employee/hearings";
 import type { ListingApplicationDecision } from "@/lib/employee/listing-applications";
-import type { Appearance, AttendanceMark, NextListingChoice } from "@/lib/employee/order-draft";
+import {
+  attendanceCounts,
+  type Appearance,
+  type AttendanceMark,
+  type NextListingChoice,
+} from "@/lib/employee/order-draft";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -92,20 +97,26 @@ export function OrderDataLabel({
   );
 }
 
-/** Who the row is, on one line: the advocates on record for a counsel line, else the name. */
-function attendanceWho(appearance: Appearance): { name: string; role: string | null } {
-  const name =
+/**
+ * Who the row is: the name first, the office under it. A counsel line names the
+ * advocates on record, one to a line, so none is cut short; the side is asked once
+ * (`ATT-01`), so they share the line's one mark.
+ */
+function attendanceWho(appearance: Appearance): { names: readonly string[]; role: string | null } {
+  const names =
     appearance.advocates && appearance.advocates.length > 0
-      ? appearance.advocates.join(", ")
-      : appearance.name;
-  return { name, role: appearance.role === name ? null : appearance.role };
+      ? appearance.advocates
+      : [appearance.name];
+  const role = appearance.role === appearance.name ? null : appearance.role;
+  return { names, role };
 }
 
 /**
- * The hearing's roll on the order (`ATT-01`–`ATT-05`): one 40px line per person — name ·
- * role — with Present, Absent and Skip. Once everyone has a mark it folds to what the
- * order prints (Present, Absent, Skipped) with Edit, so the text comes up under it; Done
- * folds it again after an edit (order screen v6, owner 2026-11-23).
+ * The hearing's roll on the order (`ATT-01`–`ATT-05`): a line per person — the name
+ * taking the roll's width, the office under it, never shortened — with Present, Absent
+ * and Not required (design review 2026-12-10, c4, c5). Once everyone has a mark it folds
+ * to one line ("6 present, 1 absent") with Edit, so the text comes up under it; Done
+ * folds it again after an edit.
  */
 export function AttendanceSection({
   attendance,
@@ -119,22 +130,16 @@ export function AttendanceSection({
   const { appearances, marks } = attendance;
   const allMarked = appearances.length > 0 && appearances.every((entry) => marks[entry.id]);
   const folded = allMarked && !editing;
-  const groups = (
-    [
-      ["present", t("orderSections_present")],
-      ["absent", t("orderSections_absent")],
-      ["not-required", t("orderSections_skipped")],
-    ] as const
-  )
-    .map(([mark, label]) => ({
-      label,
-      names: appearances
-        .filter((entry) => marks[entry.id] === mark)
-        /* The counsel line by its office ("Advocate for …"), so the summary says which
-           side was represented, as the order prints it. */
-        .map((entry) => entry.name),
-    }))
-    .filter((group) => group.names.length > 0);
+  const counts = attendanceCounts(appearances, marks);
+  const summary = [
+    counts.present > 0 ? t("orderSections_countPresent", { count: counts.present }) : null,
+    counts.absent > 0 ? t("orderSections_countAbsent", { count: counts.absent }) : null,
+    counts.notRequired > 0
+      ? t("orderSections_countNotRequired", { count: counts.notRequired })
+      : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(", ");
 
   return (
     <section
@@ -143,10 +148,15 @@ export function AttendanceSection({
       aria-labelledby="order-attendance-heading"
       className="flex min-w-0 scroll-mt-40 flex-col gap-3 outline-none"
     >
-      <div className="-my-1 flex min-h-10 items-center justify-between gap-3">
-        <h2 id="order-attendance-heading" className="text-body-compact font-semibold">
-          {t("orderSections_attendance")}
-        </h2>
+      <div className="-my-1 flex min-h-10 flex-wrap items-center justify-between gap-x-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h2 id="order-attendance-heading" className="text-body-compact font-semibold">
+            {t("orderSections_attendance")}
+          </h2>
+          {folded ? (
+            <p className="text-body-compact tabular-nums text-muted-foreground">{summary}</p>
+          ) : null}
+        </div>
         {disabled ? null : (
           <div className="-mr-3 flex items-center gap-1">
             {folded ? (
@@ -156,11 +166,13 @@ export function AttendanceSection({
                 aria-label={t("orderSections_editAttendance")}
                 onClick={() => setEditing(true)}
               >
+                <PencilIcon data-icon="inline-start" aria-hidden />
                 {t("orderSections_edit")}
               </Button>
             ) : (
               <>
                 <Button type="button" variant="ghost" onClick={attendance.onMarkAllPresent}>
+                  <CheckCheckIcon data-icon="inline-start" aria-hidden />
                   {t("orderSections_markAllPresent")}
                 </Button>
                 {editing && allMarked ? (
@@ -173,37 +185,30 @@ export function AttendanceSection({
           </div>
         )}
       </div>
-      {folded ? (
-        <dl className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-hairline px-4 py-3 text-body-compact">
-          {groups.map((group) => (
-            <React.Fragment key={group.label}>
-              <dt className="text-muted-foreground">{group.label}</dt>
-              <dd className="min-w-0">{group.names.join(", ")}</dd>
-            </React.Fragment>
-          ))}
-        </dl>
-      ) : (
+      {folded ? null : (
         /* A container, so every row changes shape together at the list's width — never
            one row wrapping because its name happens to be long. */
         <ul className="@container flex min-w-0 flex-col divide-y divide-hairline rounded-xl border border-hairline">
           {appearances.map((appearance) => {
             const mark = marks[appearance.id];
             const who = attendanceWho(appearance);
-            const full = who.role ? `${who.name} · ${who.role}` : who.name;
+            const full = who.role ? `${who.names.join(", ")}, ${who.role}` : who.names.join(", ");
             return (
               <li
                 key={appearance.id}
-                className="flex min-h-10 min-w-0 flex-col gap-1 py-1 pr-1 pl-4 @min-[30rem]:flex-row @min-[30rem]:items-center @min-[30rem]:gap-4 @min-[30rem]:py-0"
+                className="flex min-h-12 min-w-0 flex-col gap-2 py-2 pr-2 pl-4 @min-[32rem]:flex-row @min-[32rem]:items-center @min-[32rem]:gap-4"
               >
-                <p title={full} className="min-w-0 flex-1 truncate text-body-compact">
-                  <span className="font-medium">{who.name}</span>
-                  {who.role ? <span className="text-muted-foreground"> · {who.role}</span> : null}
-                </p>
-                <div
-                  role="radiogroup"
-                  aria-label={full}
-                  className="grid shrink-0 grid-cols-3 gap-1 @min-[30rem]:w-72"
-                >
+                <div className="flex min-w-0 flex-1 flex-col text-body-compact">
+                  {who.names.map((name) => (
+                    <span key={name} className="font-medium break-words">
+                      {name}
+                    </span>
+                  ))}
+                  {who.role ? (
+                    <span className="break-words text-muted-foreground">{who.role}</span>
+                  ) : null}
+                </div>
+                <div role="radiogroup" aria-label={full} className="flex shrink-0 flex-wrap gap-1">
                   {(["present", "absent", "not-required"] as const).map((tone) => (
                     <MarkButton
                       key={tone}
@@ -212,7 +217,7 @@ export function AttendanceSection({
                           ? t("orderSections_present")
                           : tone === "absent"
                             ? t("orderSections_absent")
-                            : t("orderSections_skip")
+                            : t("orderSections_notRequired")
                       }
                       checked={mark === tone}
                       tone={tone}
@@ -233,9 +238,9 @@ export function AttendanceSection({
 }
 
 /**
- * Present, Absent or Skip — a mark pressed again is cleared, because no answer for a
- * person is a real state and an uncorrectable one is not (`ATT-02`). 32px to fit the
- * 40px line, its hit area stretched to 40px.
+ * Present, Absent or Not required — a mark pressed again is cleared, because no answer
+ * for a person is a real state and an uncorrectable one is not (`ATT-02`). 32px to fit
+ * the line, its hit area stretched to 40px.
  */
 function MarkButton({
   label,
@@ -250,7 +255,7 @@ function MarkButton({
   disabled: boolean;
   onClick: () => void;
 }) {
-  const Icon = tone === "present" ? CheckIcon : tone === "absent" ? XIcon : Redo2Icon;
+  const Icon = tone === "present" ? CheckIcon : tone === "absent" ? XIcon : MinusIcon;
   return (
     <button
       type="button"
@@ -259,13 +264,13 @@ function MarkButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-body-compact font-medium transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
+        "relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-body-compact font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
         checked
           ? tone === "present"
             ? "bg-success-muted text-success-muted-foreground hover:bg-success-muted-hover"
             : tone === "absent"
               ? "bg-destructive-muted text-destructive-muted-foreground hover:bg-destructive-muted-hover"
-              : "bg-accent-strong text-muted-foreground"
+              : "bg-accent-strong text-foreground"
           : "text-muted-foreground hover:bg-accent hover:text-foreground",
       )}
     >
@@ -436,7 +441,9 @@ export function NextHearingStrip({
         attempt={invalid ? attempt : 0}
         className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2"
       >
-        <span id={`${id}-date-label`} className="sr-only">
+        {/* Short visible labels before each field, so a filled field still says what
+            it holds (design review 2026-12-10, c6). */}
+        <span id={`${id}-date-label`} className="text-body-compact text-muted-foreground">
           {t("orderSections_date")}
         </span>
         <div className="w-40 shrink-0">
@@ -450,7 +457,7 @@ export function NextHearingStrip({
             onChange={(date) => change({ date: date || null })}
           />
         </div>
-        <span id={`${id}-purpose-label`} className="sr-only">
+        <span id={`${id}-purpose-label`} className="text-body-compact text-muted-foreground">
           {t("orderSections_purpose")}
         </span>
         {/* In a `Field`: outside one the DS input drops `aria-invalid`. */}

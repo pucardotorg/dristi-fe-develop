@@ -4291,8 +4291,6 @@
   "orderSections_purpose": "प्रयोजन",
   "orderSections_reject": "अस्वीकार करें",
   "orderSections_rejected": "अस्वीकृत",
-  "orderSections_skip": "छोड़ें",
-  "orderSections_skipped": "छोड़े गए",
   "orderSections_undo": "पूर्ववत करें",
   "orderSections_view": "देखें",
   "orderSections_viewTypeNumber": "{type} {number} देखें",

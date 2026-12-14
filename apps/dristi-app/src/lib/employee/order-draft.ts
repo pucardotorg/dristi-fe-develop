@@ -231,6 +231,22 @@ export function recitalText(line: OrderRecitalLine): string {
   return `${line.label}: ${line.value}`;
 }
 
+/** How many on the roll carry each mark — the folded roll's one line. */
+export type AttendanceCounts = { present: number; absent: number; notRequired: number };
+
+export function attendanceCounts(
+  appearances: readonly Appearance[],
+  marks: Readonly<Record<string, AttendanceMark | undefined>>,
+): AttendanceCounts {
+  const count = (mark: AttendanceMark) =>
+    appearances.filter((appearance) => marks[appearance.id] === mark).length;
+  return {
+    present: count("present"),
+    absent: count("absent"),
+    notRequired: count("not-required"),
+  };
+}
+
 /**
  * Attendance as the order opens on it: a **Present** line and an **Absent** line, naming
  * each person and the office they appear in (`ATT-03`). A side with nobody marked prints

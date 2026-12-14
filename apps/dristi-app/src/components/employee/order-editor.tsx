@@ -3,7 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FileXIcon, PanelRightOpenIcon, PencilLineIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+import {
+  FileXIcon,
+  KeyboardIcon,
+  PanelRightOpenIcon,
+  PencilLineIcon,
+  Trash2Icon,
+  Undo2Icon,
+} from "lucide-react";
 
 import { Identifier } from "@/components/chrome/identifier";
 import {
@@ -1431,6 +1438,7 @@ export function OrderEditorComposer({
                       size="sm"
                       onClick={() => setShortcutsOpen(true)}
                     >
+                      <KeyboardIcon data-icon="inline-start" aria-hidden />
                       {t("orderEditor_shortcuts")}
                     </Button>
                     {reopen ? (

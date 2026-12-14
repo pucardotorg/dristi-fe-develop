@@ -594,12 +594,10 @@ function CaseDocument({ src, title }: { src: string; title: string }) {
  * One paper in the case file's list, always the same shape however long its words: the
  * name on one line, shortening rather than wrapping (the full text is the row's
  * tooltip).
- * One hover covers the row. Link is not drawn at rest, so thirty papers do not carry
- * thirty buttons — a quiet link glyph marks the papers that can be linked (order screen
- * v6), and the case's own orders carry none and the words keep the row's full width: on hover or keyboard focus it
- * comes in over the row's end, on the row's own fill, with no box of its own; on a touch
- * screen it always stands at the end. A linked paper keeps its tick. A paper that is a
- * section of its own carries a glyph (`icon`) in the chevron's column.
+ * One hover covers the row. A paper that can be linked ends in a quiet Link (glyph and
+ * word, in muted ink) at rest; the case's own orders carry none. A linked paper keeps its
+ * tick. A paper that is a section of its own carries a glyph (`icon`) in the chevron's
+ * column.
  */
 function DocumentLine({
   row,
@@ -663,34 +661,20 @@ function DocumentLine({
           </Button>
         )
       ) : disabled ? null : (
-        <>
-          <LinkIcon
-            aria-hidden
-            className="mr-3 size-4 shrink-0 text-muted-foreground transition-opacity group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0 [@media(hover:none)]:hidden"
-          />
-          {/* Over the row's end, fading in from the row's fill so a shortened name runs
-              under it rather than stopping short of it. */}
-          <div
-            className={cn(
-              "pointer-events-none absolute inset-y-0 right-0 flex items-center rounded-r-lg bg-linear-to-l from-accent from-75% to-transparent pl-6 opacity-0 transition-opacity",
-              "group-hover/row:pointer-events-auto group-hover/row:opacity-100 has-focus-visible:pointer-events-auto has-focus-visible:opacity-100",
-              "[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:static [@media(hover:none)]:bg-none [@media(hover:none)]:pl-0 [@media(hover:none)]:opacity-100",
-            )}
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-pressed={false}
-              aria-label={t("orderCasePanel_linkLabelToTheOrder", { label: row.label })}
-              className="px-2 text-body-compact font-medium hover:bg-accent-strong"
-              onClick={onToggle}
-            >
-              <LinkIcon data-icon="inline-start" aria-hidden />
-              {t("orderCasePanel_link")}
-            </Button>
-          </div>
-        </>
+        /* The word with the glyph at rest, mirroring "✓ Linked", so it reads as a control
+           without a hover (design review 2026-12-10, c7). */
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={false}
+          aria-label={t("orderCasePanel_linkLabelToTheOrder", { label: row.label })}
+          className="relative shrink-0 px-2 text-body-compact font-medium text-muted-foreground after:absolute after:-inset-1 after:content-[''] group-hover/row:text-foreground hover:bg-accent-strong"
+          onClick={onToggle}
+        >
+          <LinkIcon data-icon="inline-start" aria-hidden />
+          {t("orderCasePanel_link")}
+        </Button>
       )}
     </li>
   );

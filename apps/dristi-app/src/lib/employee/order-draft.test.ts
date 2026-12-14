@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { CAUSE_LIST } from "./hearings";
 import {
   appearancesFor,
+  attendanceCounts,
   attendanceRecital,
   EMPTY_ORDER_DRAFT,
   hearingOrderDocument,
@@ -178,5 +179,19 @@ describe("hearingOrderDocument", () => {
       "2026-09-07",
     );
     assert.deepEqual(document.paragraphs, []);
+  });
+});
+
+describe("attendanceCounts", () => {
+  it("counts each mark on the roll, and leaves the unmarked out", () => {
+    const rows = appearancesFor(hearing);
+    assert.ok(rows.length >= 3);
+    const marks = {
+      [rows[0].id]: "present",
+      [rows[1].id]: "absent",
+      [rows[2].id]: "present",
+    } as const;
+    assert.deepEqual(attendanceCounts(rows, marks), { present: 2, absent: 1, notRequired: 0 });
+    assert.deepEqual(attendanceCounts(rows, {}), { present: 0, absent: 0, notRequired: 0 });
   });
 });

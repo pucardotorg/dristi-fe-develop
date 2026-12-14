@@ -10,6 +10,7 @@ import { OrderDatePicker } from "@/components/employee/order-item-fields";
 import { PurposeField } from "@/components/employee/purpose-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
@@ -230,7 +231,9 @@ export function AttendanceSection({
         <ul
           ref={listRef}
           className={cn(
-            "@container flex min-w-0 flex-col divide-y divide-hairline rounded-xl border",
+            /* Hairlines between people, no box around them: the roll is part of the page,
+               not a card on it. */
+            "@container flex min-w-0 flex-col divide-y divide-hairline border-y",
             refused ? "border-destructive" : "border-hairline",
           )}
         >
@@ -242,7 +245,7 @@ export function AttendanceSection({
               <li
                 key={appearance.id}
                 data-appearance={appearance.id}
-                className="flex min-h-12 min-w-0 flex-col gap-2 py-2 pr-2 pl-4 @min-[32rem]:flex-row @min-[32rem]:items-center @min-[32rem]:gap-4"
+                className="flex min-h-14 min-w-0 flex-col gap-2 py-2 @min-[32rem]:flex-row @min-[32rem]:items-center @min-[32rem]:gap-4"
               >
                 <div className="flex min-w-0 flex-1 flex-col text-body-compact">
                   {who.names.map((name) => (
@@ -254,77 +257,58 @@ export function AttendanceSection({
                     <span className="break-words text-muted-foreground">{who.role}</span>
                   ) : null}
                 </div>
-                <div role="radiogroup" aria-label={full} className="flex shrink-0 flex-wrap gap-1">
-                  {(["present", "absent", "not-required"] as const).map((tone) => (
-                    <MarkButton
-                      key={tone}
-                      label={
-                        tone === "present"
-                          ? t("orderSections_present")
-                          : tone === "absent"
-                            ? t("orderSections_absent")
-                            : t("orderSections_notRequired")
-                      }
-                      checked={mark === tone}
-                      tone={tone}
-                      disabled={disabled}
-                      onClick={() =>
-                        attendance.onMark(appearance.id, mark === tone ? undefined : tone)
-                      }
-                    />
-                  ))}
-                </div>
+                {/* One control per person: three marks in one well, one tab stop, arrows
+                    between them. Pressing the chosen mark again clears it (`ATT-02`). */}
+                <SegmentedControl
+                  type="single"
+                  size="compact"
+                  aria-label={full}
+                  value={mark ?? ""}
+                  disabled={disabled}
+                  className="shrink-0"
+                  onValueChange={(next) =>
+                    attendance.onMark(
+                      appearance.id,
+                      next === "present" || next === "absent" || next === "not-required"
+                        ? next
+                        : undefined,
+                    )
+                  }
+                >
+                  {(["present", "absent", "not-required"] as const).map((tone) => {
+                    const Icon =
+                      tone === "present" ? CheckIcon : tone === "absent" ? XIcon : MinusIcon;
+                    return (
+                      <SegmentedControlItem key={tone} value={tone}>
+                        <span className="inline-flex items-center gap-1.5">
+                          {/* The glyph takes its status ink once chosen; it drops out where
+                              the roll is too narrow for three marks with it. */}
+                          <Icon
+                            aria-hidden
+                            className={cn(
+                              "hidden size-4 @min-[24rem]:block",
+                              tone === "present" &&
+                                "group-data-[state=on]/segment:text-success-ink",
+                              tone === "absent" &&
+                                "group-data-[state=on]/segment:text-destructive-ink",
+                            )}
+                          />
+                          {tone === "present"
+                            ? t("orderSections_present")
+                            : tone === "absent"
+                              ? t("orderSections_absent")
+                              : t("orderSections_notRequired")}
+                        </span>
+                      </SegmentedControlItem>
+                    );
+                  })}
+                </SegmentedControl>
               </li>
             );
           })}
         </ul>
       )}
     </section>
-  );
-}
-
-/**
- * Present, Absent or Not required — a mark pressed again is cleared, because no answer
- * for a person is a real state and an uncorrectable one is not (`ATT-02`). 32px to fit
- * the line, its hit area stretched to 40px.
- */
-function MarkButton({
-  label,
-  checked,
-  tone,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  checked: boolean;
-  tone: AttendanceMark;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  const Icon = tone === "present" ? CheckIcon : tone === "absent" ? XIcon : MinusIcon;
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        "relative inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-body-compact font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50",
-        checked
-          ? tone === "present"
-            ? "bg-success-muted text-success-muted-foreground hover:bg-success-muted-hover"
-            : tone === "absent"
-              ? "bg-destructive-muted text-destructive-muted-foreground hover:bg-destructive-muted-hover"
-              : "bg-accent-strong text-foreground"
-          : "text-muted-foreground hover:bg-accent hover:text-foreground",
-      )}
-    >
-      {/* The glyph goes where the roll is too narrow for three marks with it; the label
-          and the fill still say which is chosen. */}
-      <Icon className="hidden size-4 @min-[24rem]:block" aria-hidden />
-      {label}
-    </button>
   );
 }
 
@@ -480,71 +464,74 @@ export function NextHearingStrip({
       id="order-next-hearing"
       tabIndex={-1}
       aria-labelledby={`${id}-heading`}
-      className="flex min-w-0 shrink-0 flex-wrap items-start gap-x-3 gap-y-2 border-t border-hairline bg-card px-4 py-3 outline-none md:px-6"
+      className="shrink-0 border-t border-hairline bg-card py-3 outline-none"
     >
-      <h2
-        id={`${id}-heading`}
-        className="mr-1 flex min-h-10 items-center text-body-compact font-semibold whitespace-nowrap"
-      >
-        {t("orderSections_nextHearing")}
-      </h2>
-      <StatusFieldControl
-        attempt={invalid ? attempt : 0}
-        className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2"
-      >
-        {/* Short visible labels before each field, so a filled field still says what
+      {/* In the page's document column, so its edges meet the text's. */}
+      <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-wrap items-start gap-x-3 gap-y-2 px-4 md:px-6">
+        <h2
+          id={`${id}-heading`}
+          className="mr-1 flex min-h-10 items-center text-body-compact font-semibold whitespace-nowrap"
+        >
+          {t("orderSections_nextHearing")}
+        </h2>
+        <StatusFieldControl
+          attempt={invalid ? attempt : 0}
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2"
+        >
+          {/* Short visible labels before each field, so a filled field still says what
             it holds (design review 2026-12-10, c6). */}
-        <span id={`${id}-date-label`} className="text-body-compact text-muted-foreground">
-          {t("orderSections_date")}
-        </span>
-        <div className="w-40 shrink-0">
-          <OrderDatePicker
-            id={`${id}-date`}
-            label={null}
-            value={listed ? (nextHearing.date ?? "") : ""}
-            today={today}
-            disabled={off}
-            invalid={invalid && listed && !nextHearing.date}
-            onChange={(date) => change({ date: date || null })}
-          />
-        </div>
-        <span id={`${id}-purpose-label`} className="text-body-compact text-muted-foreground">
-          {t("orderSections_purpose")}
-        </span>
-        {/* In a `Field`: outside one the DS input drops `aria-invalid`. */}
-        <Field className="min-w-40 flex-1 basis-40">
-          <PurposeField
-            value={listed ? nextHearing.purpose : ""}
-            disabled={off}
-            invalid={invalid && listed && !nextHearing.purpose}
-            placeholder="orderSections_choose"
-            onChange={(purpose) => change({ purpose })}
-            labelledBy={`${id}-purpose-label`}
-          />
-        </Field>
-        <div className="flex min-h-10 shrink-0 items-center gap-2">
-          <Checkbox
-            id={`${id}-none`}
-            checked={!listed}
-            disabled={disabled}
-            onCheckedChange={(checked) => change({ next: checked === true ? "none" : "list" })}
-          />
-          <Label
-            htmlFor={`${id}-none`}
-            className="cursor-pointer text-body-compact font-normal whitespace-nowrap"
-          >
-            {t("orderSections_notListedAgain")}
-          </Label>
-        </div>
-      </StatusFieldControl>
-      {invalid ? (
-        /* Its own row under the strip: the line's reveal wrapper is the flex item. */
-        <div className="basis-full">
-          <StatusFieldError attempt={attempt}>
-            {t("orderSections_setTheNextHearingOrTick")}
-          </StatusFieldError>
-        </div>
-      ) : null}
+          <span id={`${id}-date-label`} className="text-body-compact text-muted-foreground">
+            {t("orderSections_date")}
+          </span>
+          <div className="w-40 shrink-0">
+            <OrderDatePicker
+              id={`${id}-date`}
+              label={null}
+              value={listed ? (nextHearing.date ?? "") : ""}
+              today={today}
+              disabled={off}
+              invalid={invalid && listed && !nextHearing.date}
+              onChange={(date) => change({ date: date || null })}
+            />
+          </div>
+          <span id={`${id}-purpose-label`} className="text-body-compact text-muted-foreground">
+            {t("orderSections_purpose")}
+          </span>
+          {/* In a `Field`: outside one the DS input drops `aria-invalid`. */}
+          <Field className="min-w-40 flex-1 basis-40">
+            <PurposeField
+              value={listed ? nextHearing.purpose : ""}
+              disabled={off}
+              invalid={invalid && listed && !nextHearing.purpose}
+              placeholder="orderSections_choose"
+              onChange={(purpose) => change({ purpose })}
+              labelledBy={`${id}-purpose-label`}
+            />
+          </Field>
+          <div className="flex min-h-10 shrink-0 items-center gap-2">
+            <Checkbox
+              id={`${id}-none`}
+              checked={!listed}
+              disabled={disabled}
+              onCheckedChange={(checked) => change({ next: checked === true ? "none" : "list" })}
+            />
+            <Label
+              htmlFor={`${id}-none`}
+              className="cursor-pointer text-body-compact font-normal whitespace-nowrap"
+            >
+              {t("orderSections_notListedAgain")}
+            </Label>
+          </div>
+        </StatusFieldControl>
+        {invalid ? (
+          /* Its own row under the strip: the line's reveal wrapper is the flex item. */
+          <div className="basis-full">
+            <StatusFieldError attempt={attempt}>
+              {t("orderSections_setTheNextHearingOrTick")}
+            </StatusFieldError>
+          </div>
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -429,7 +429,9 @@ export function OrderPaperEditor({
                 ) : null}
               </div>
             }
-            pageClassName="min-h-0 flex-1 gap-6 overflow-y-auto md:gap-8 [&>*]:w-full [&>*]:max-w-3xl"
+            /* One document column, centred in the card, that the heading line, the roll,
+               the text, the next hearing and the signature all share. */
+            pageClassName="min-h-0 flex-1 gap-6 overflow-y-auto md:gap-8 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-4xl"
             className={cn(
               "min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none dark:bg-transparent",
               "[&_[role=toolbar]]:shrink-0 [&_[role=toolbar]]:px-2",
@@ -453,11 +455,14 @@ export function OrderPaperEditor({
       {mode === "write" ? (
         <>
           {parts?.nextHearing}
-          <p className="shrink-0 border-t border-hairline px-4 py-3 text-right text-body-compact md:px-6">
-            {frame.signatory}
-            <br />
-            <span className="text-muted-foreground">{translateText(t, status)}</span>
-          </p>
+          {/* The signature block, as one quiet line under the next hearing: it is
+              printed, never typed into, so it takes no more of the card than it needs. */}
+          <div className="shrink-0 border-t border-hairline">
+            <p className="mx-auto w-full max-w-4xl px-4 py-2.5 text-right text-body-compact md:px-6">
+              {frame.signatory}
+              <span className="text-muted-foreground"> · {translateText(t, status)}</span>
+            </p>
+          </div>
         </>
       ) : null}
     </div>
@@ -589,7 +594,12 @@ export function OrderDocument({
         ),
     },
   ];
-  return <LinkedDocumentViewer documents={documents} expand={expand} className={className} />;
+  /* `mainNamed`: no header card over the sheet. The order's name is the panel's Title
+     beside it, and a raised header over a raised sheet in a framed well stacked three
+     surfaces where one reads (design review pass, 14 Dec 2026). */
+  return (
+    <LinkedDocumentViewer documents={documents} expand={expand} className={className} mainNamed />
+  );
 }
 
 /* ─────────────────────────────── the progress ──────────────────────────────── */
@@ -1553,7 +1563,14 @@ export function OrderEditorComposer({
         className="sticky bottom-0 z-30 shrink-0 border-t border-hairline bg-card px-4 py-3 md:px-8 md:py-4 lg:static"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <div className="flex min-h-10 flex-wrap items-center gap-x-6 gap-y-2">
+          {/* Empty on a fresh draft: no row of its own then, which on a phone is a 40px
+              gap at the head of the sticky footer. */}
+          <div
+            className={cn(
+              "min-h-10 flex-wrap items-center gap-x-6 gap-y-2",
+              finished || !empty || entry ? "flex" : "hidden sm:flex",
+            )}
+          >
             {finished ? (
               <>
                 <Button asChild variant="link" className="-ml-3">

@@ -206,17 +206,25 @@ function ItemSearch({
   const matches = (template: OrderTemplate) =>
     !needle || template.label.toLowerCase().includes(needle);
   const likely = purpose ? likelyTemplatesFor(purpose) : [];
+  /* At rest, only what can be added is suggested (design review 2026-12-10, 1.11, c10). */
+  const addableLikely = likely.filter((template) => reasonFor(template) === null);
+  /* In the list, what can be added comes first in each group; what cannot follows, with
+     why. */
+  const addableFirst = (rows: OrderTemplate[]) => [
+    ...rows.filter((template) => reasonFor(template) === null),
+    ...rows.filter((template) => reasonFor(template) !== null),
+  ];
   const groups = [
     {
       id: "likely",
       label: t("orderItems_likelyAtThisHearing"),
-      rows: likely.filter(matches),
+      rows: addableFirst(likely.filter(matches)),
     },
     ...ORDER_GROUPS.map((group) => ({
       id: group.id,
       label: group.label,
-      rows: browsableTemplates().filter(
-        (template) => template.group === group.id && matches(template),
+      rows: addableFirst(
+        browsableTemplates().filter((template) => template.group === group.id && matches(template)),
       ),
     })),
   ].filter((group) => group.rows.length > 0);
@@ -283,7 +291,9 @@ function ItemSearch({
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const stops = [
       inputRef.current,
-      ...(listRef.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])") ?? []),
+      ...(listRef.current?.querySelectorAll<HTMLButtonElement>(
+        "button:not([disabled]):not([aria-disabled=true])",
+      ) ?? []),
     ].filter((node): node is HTMLInputElement | HTMLButtonElement => !!node);
     const at = stops.indexOf(window.document.activeElement as never);
     if (at < 0) return;
@@ -410,13 +420,14 @@ function ItemSearch({
         </PopoverContent>
       </Popover>
 
-      {likely.length > 0 ? (
+      {addableLikely.length > 0 ? (
         <section aria-labelledby="catalogue-suggested" className="flex min-w-0 flex-col gap-1">
-          <h3 id="catalogue-suggested" className="text-body-compact text-muted-foreground">
+          {/* In the voice of the field's own label, "Add an item". */}
+          <h3 id="catalogue-suggested" className="text-body-compact font-medium">
             {t("orderItems_likelyAtThisHearing")}
           </h3>
           <ul className="-mx-2 flex min-w-0 flex-col">
-            {likely.map((template) => (
+            {addableLikely.map((template) => (
               <CatalogueRow
                 key={template.id}
                 template={template}
@@ -431,7 +442,11 @@ function ItemSearch({
   );
 }
 
-/** One catalogue item: its name, and — only when it cannot be added — why not, under it. */
+/**
+ * One catalogue item: its name in ink, and — only when it cannot be added — a short muted
+ * reason under it (`ITM-03`). A blocked row stays in the list and readable, but says it is
+ * unavailable (`aria-disabled`) and does nothing when pressed.
+ */
 function CatalogueRow({
   template,
   reason,
@@ -441,20 +456,27 @@ function CatalogueRow({
   reason: string | null;
   onChoose: (type: OrderTemplateId) => void;
 }) {
+  const blocked = reason !== null;
   return (
     <li className="min-w-0">
       <button
         type="button"
-        disabled={reason !== null}
-        onClick={() => onChoose(template.id)}
-        className="flex min-h-10 w-full min-w-0 items-start gap-2 rounded-lg px-2 py-2.5 text-left text-body-compact transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none"
+        aria-disabled={blocked || undefined}
+        tabIndex={blocked ? -1 : undefined}
+        onClick={() => {
+          if (!blocked) onChoose(template.id);
+        }}
+        className={cn(
+          "flex min-h-10 w-full min-w-0 items-start gap-2 rounded-lg px-2 py-2.5 text-left text-body-compact transition-colors focus-visible:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          blocked ? "cursor-default" : "hover:bg-accent",
+        )}
       >
         <PlusIcon
           aria-hidden
-          className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground", reason && "invisible")}
+          className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground", blocked && "invisible")}
         />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cn(reason && "text-muted-foreground")}>{template.label}</span>
+          <span className="font-medium">{template.label}</span>
           {reason ? <span className="text-muted-foreground">{reason}</span> : null}
         </span>
       </button>

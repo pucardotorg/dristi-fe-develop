@@ -91,7 +91,7 @@ import {
   type OrderType,
 } from "@/lib/employee/order-draft";
 import {
-  combinationConflict,
+  catalogueConflict,
   orderTemplate,
   unavailableReason,
   type OrderTemplate,
@@ -623,7 +623,7 @@ export function OrderWorkflowFields({
         hearingOngoing: inHearing,
         hearingScheduled: Boolean(context.scheduledHearing),
       }) ??
-      combinationConflict(
+      catalogueConflict(
         template.id,
         items.map((block) => ({
           type: block.type,

@@ -13,6 +13,7 @@ import {
 import { casePeopleFor } from "./case-people";
 import { stepsFor } from "./process-variables";
 import {
+  catalogueConflict,
   combinationConflict,
   ORDER_TEMPLATES,
   openSlots,
@@ -123,6 +124,18 @@ describe("combination restrictions", () => {
       combinationConflict("cognizance", [{ type: "cognizance" }]),
       "You cannot add two Cognizance items",
     );
+  });
+
+  it("gives the catalogue a short reason", () => {
+    assert.equal(
+      catalogueConflict("referral-to-adr", [{ type: "referral-to-adr" }]),
+      "Already in this order",
+    );
+    assert.equal(
+      catalogueConflict("case-settlement", [{ type: "referral-to-adr" }]),
+      "Conflicts with Referral of case to ADR",
+    );
+    assert.equal(catalogueConflict("issue-of-summons", [{ type: "issue-of-summons" }]), null);
   });
 
   it("allows two summonses, which are two order items", () => {

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useScrutinyCase } from "@/components/employee/scrutiny/scrutiny-case-context";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useTranslations } from "next-intl";
@@ -42,6 +43,10 @@ export function FlagComposer({
   const t = useTranslations();
   const { draft, pendingFocus } = controller;
   const noteRef = React.useRef<HTMLTextAreaElement>(null);
+  /* This flag is being written to the backend: the composer holds, showing the save, so a
+     failure keeps the note on screen to retry rather than losing it. */
+  const isSaving = controller.saving === field.id;
+  const saveError = controller.saveError;
 
   React.useEffect(() => {
     if (!pendingFocus) return;
@@ -72,7 +77,7 @@ export function FlagComposer({
     if (event.key !== "Enter") return;
     if (event.metaKey || event.ctrlKey) {
       event.preventDefault();
-      if (canSave) controller.saveFlag();
+      if (canSave && !isSaving) void controller.saveFlag();
     }
   }
 
@@ -107,6 +112,7 @@ export function FlagComposer({
         <Textarea
           ref={noteRef}
           className="max-h-32 min-h-16"
+          disabled={isSaving}
           placeholder={
             isDocRow ? t("flagComposer_eGOnlyTheAddressSide") : t("flagComposer_eGTheAmountDoesNot")
           }
@@ -120,6 +126,7 @@ export function FlagComposer({
         {isDocRow ? (
           <ReasonChips
             value={draft.reason}
+            disabled={isSaving}
             onChange={(reason) => controller.updateDraft({ reason })}
           />
         ) : null}
@@ -140,6 +147,16 @@ export function FlagComposer({
       {/* The second item, once asked for, sits between the note and the Save it joins. */}
       {draft.linked ? <LinkedBlock controller={controller} /> : null}
 
+      {/* The save failed — said where the officer is, with the note still in the box to
+          retry. "Not connected yet" is its own state, never a failure to retry. */}
+      {saveError ? (
+        <p role="alert" className="text-body-compact text-destructive-ink">
+          {saveError === "not-connected"
+            ? t("flagComposer_notConnectedToTheBackendYet")
+            : t("flagComposer_couldNotSaveTheFlagTryAgain")}
+        </p>
+      ) : null}
+
       {/*
        * One action row. The whole-document switch takes the start side, in view at rest
        * without standing between the note and Save; the commit pair keeps the end. Every
@@ -149,18 +166,20 @@ export function FlagComposer({
       <div className="flex flex-wrap items-center gap-2">
         <DocSwitch field={field} controller={controller} onGoToItem={onGoToItem} />
         <div className="ms-auto flex items-center gap-2">
-          <Button variant="ghost" onClick={() => controller.closeComposer()}>
+          <Button variant="ghost" disabled={isSaving} onClick={() => controller.closeComposer()}>
             {t("common_cancel")}
           </Button>
           {/*
            * Primary, like the workbench's other inline Save (the case-title editor): the
-           * card is its own region, and an officer mid-note is looking for one commit.
+           * card is its own region, and an officer mid-note is looking for one commit. It
+           * holds a spinner while the flag is written, so the officer sees the save land.
            */}
           <Button
-            disabled={!canSave}
+            disabled={!canSave || isSaving}
             aria-label={draft.linked ? t("flagComposer_saveTheFlagAndTheDocument") : undefined}
-            onClick={() => controller.saveFlag()}
+            onClick={() => void controller.saveFlag()}
           >
+            {isSaving ? <Spinner /> : null}
             {draft.linked
               ? t("flagComposer_saveBoth")
               : isDocRow
@@ -183,9 +202,11 @@ export function FlagComposer({
 function ReasonChips({
   value,
   onChange,
+  disabled = false,
 }: {
   value: string | null;
   onChange: (reason: string | null) => void;
+  disabled?: boolean;
 }) {
   const t = useTranslations();
   return (
@@ -202,6 +223,7 @@ function ReasonChips({
       type="single"
       value={value ?? ""}
       onValueChange={(next) => onChange(next || null)}
+      disabled={disabled}
       className="flex flex-wrap gap-1.5"
       aria-label={t("flagComposer_whatIsWrongWithTheDocument")}
     >

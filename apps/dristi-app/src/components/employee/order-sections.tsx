@@ -121,15 +121,40 @@ function attendanceWho(appearance: Appearance): { names: readonly string[]; role
 export function AttendanceSection({
   attendance,
   disabled,
+  attempt = 0,
 }: {
   attendance: ComposerAttendance;
   disabled: boolean;
+  /**
+   * Send for signing refused while the roll is incomplete (`ATT-04`, `useRefusal`): the
+   * roll takes focus on its first unmarked line and says what is missing.
+   */
+  attempt?: number;
 }) {
   const t = useTranslations();
   const [editing, setEditing] = React.useState(false);
   const { appearances, marks } = attendance;
   const allMarked = appearances.length > 0 && appearances.every((entry) => marks[entry.id]);
   const folded = allMarked && !editing;
+  const refused = attempt > 0 && !allMarked;
+  const listRef = React.useRef<HTMLUListElement>(null);
+  /* A refused send lands on the first person still unmarked, after the control's own
+     focus has run. */
+  React.useEffect(() => {
+    if (attempt < 1) return;
+    const first = appearances.find((entry) => !marks[entry.id]);
+    if (!first) return;
+    const frame = window.requestAnimationFrame(() => {
+      const row = listRef.current?.querySelector<HTMLElement>(
+        `[data-appearance="${CSS.escape(first.id)}"] [role=radio]`,
+      );
+      row?.scrollIntoView({ block: "center" });
+      row?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+    // Only a new refusal moves focus; marking must not pull it away.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt]);
   const counts = attendanceCounts(appearances, marks);
   const summary = [
     counts.present > 0 ? t("orderSections_countPresent", { count: counts.present }) : null,
@@ -185,10 +210,21 @@ export function AttendanceSection({
           </div>
         )}
       </div>
+      {refused ? (
+        <StatusFieldError attempt={attempt}>
+          {t("orderSections_markAttendanceBeforeSending")}
+        </StatusFieldError>
+      ) : null}
       {folded ? null : (
         /* A container, so every row changes shape together at the list's width — never
            one row wrapping because its name happens to be long. */
-        <ul className="@container flex min-w-0 flex-col divide-y divide-hairline rounded-xl border border-hairline">
+        <ul
+          ref={listRef}
+          className={cn(
+            "@container flex min-w-0 flex-col divide-y divide-hairline rounded-xl border",
+            refused ? "border-destructive" : "border-hairline",
+          )}
+        >
           {appearances.map((appearance) => {
             const mark = marks[appearance.id];
             const who = attendanceWho(appearance);
@@ -196,6 +232,7 @@ export function AttendanceSection({
             return (
               <li
                 key={appearance.id}
+                data-appearance={appearance.id}
                 className="flex min-h-12 min-w-0 flex-col gap-2 py-2 pr-2 pl-4 @min-[32rem]:flex-row @min-[32rem]:items-center @min-[32rem]:gap-4"
               >
                 <div className="flex min-w-0 flex-1 flex-col text-body-compact">

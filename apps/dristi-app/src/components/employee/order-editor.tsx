@@ -3,14 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  FileXIcon,
-  KeyboardIcon,
-  PanelRightOpenIcon,
-  PencilLineIcon,
-  Trash2Icon,
-  Undo2Icon,
-} from "lucide-react";
+import { FileXIcon, KeyboardIcon, PanelRightOpenIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 
 import { Identifier } from "@/components/chrome/identifier";
 import {
@@ -97,10 +90,11 @@ import {
   attendanceRecital,
   EMPTY_ORDER_DRAFT,
   nextListingRecital,
-  postingSettled,
+  orderSendGaps,
   type Appearance,
   type OrderDraft,
   type OrderRecitalLine,
+  type OrderSendGap,
   type OrderType,
 } from "@/lib/employee/order-draft";
 import {
@@ -128,7 +122,13 @@ import { companionLabel, orderTypeLabel, orderTypeOf } from "@/lib/employee/orde
 import { linksForType } from "@/lib/employee/order-links";
 import type { OrderTypeRules } from "@/lib/court/profiles";
 import { cn } from "@/lib/utils";
-import { ConfirmMark, IrreversibleNote, notify, useRefusal } from "@/components/feedback";
+import {
+  ConfirmMark,
+  IrreversibleNote,
+  notify,
+  StatusFieldError,
+  useRefusal,
+} from "@/components/feedback";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -331,7 +331,15 @@ export function OrderPaperEditor({
   suggestion,
   parts,
   toolbarEnd,
+  mode,
+  onModeChange,
+  textRefusal = 0,
 }: {
+  /** Write or Preview — the screen's, so a refused send can bring Write back. */
+  mode: "write" | "preview";
+  onModeChange: (mode: "write" | "preview") => void;
+  /** Send for signing refused on an empty text (`useRefusal`); 0 when not. */
+  textRefusal?: number;
   frame: OrderPaperFrame;
   /** What the signature block says ("Not signed"). */
   status: string;
@@ -349,7 +357,15 @@ export function OrderPaperEditor({
 }) {
   const t = useTranslations();
   const blank = isBlankOrder(value);
-  const [mode, setMode] = React.useState<"write" | "preview">("write");
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  /* A refused send on an empty order lands in the text, after the editor has mounted. */
+  React.useEffect(() => {
+    if (textRefusal < 1) return;
+    const frame = window.requestAnimationFrame(() =>
+      cardRef.current?.querySelector<HTMLElement>("[role=textbox]")?.focus(),
+    );
+    return () => window.cancelAnimationFrame(frame);
+  }, [textRefusal]);
   const modeTabs = (
     <TabsList aria-label={t("orderEditor_orderText")}>
       <TabsTrigger value="write" className="px-2.5">
@@ -365,6 +381,7 @@ export function OrderPaperEditor({
        group dims itself whenever a control inside it is disabled, and Not listed again
        disables the date and purpose. */
     <div
+      ref={cardRef}
       className={cn(
         PANEL_CLASS,
         "flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-hairline bg-card text-card-foreground lg:h-full",
@@ -376,7 +393,7 @@ export function OrderPaperEditor({
       <Tabs
         value={mode}
         onValueChange={(next) => {
-          if (next === "write" || next === "preview") setMode(next);
+          if (next === "write" || next === "preview") onModeChange(next);
         }}
         className="min-h-0 flex-1 gap-0"
       >
@@ -400,6 +417,11 @@ export function OrderPaperEditor({
                   {frame.courtLine} · {frame.subLine}
                 </p>
                 {parts?.attendance}
+                {textRefusal > 0 ? (
+                  <StatusFieldError attempt={textRefusal}>
+                    {t("orderEditor_typeTheOrderBeforeSending")}
+                  </StatusFieldError>
+                ) : null}
               </div>
             }
             pageClassName="min-h-0 flex-1 gap-6 overflow-y-auto md:gap-8 [&>*]:w-full [&>*]:max-w-3xl"
@@ -632,7 +654,10 @@ export function orderPaperFields({
   onChange,
   disabled = false,
   nextRefusal = 0,
+  attendanceRefusal = 0,
 }: {
+  /** Send for signing refused while attendance is incomplete (`useRefusal`). */
+  attendanceRefusal?: number;
   draft: OrderDraft;
   setDraft: (update: (current: OrderDraft) => OrderDraft) => void;
   today: string;
@@ -671,6 +696,7 @@ export function orderPaperFields({
             })),
         }}
         disabled={disabled}
+        attempt={attendanceRefusal}
       />
     ) : undefined,
     /* Only in a hearing (owner, 2026-10-22). */
@@ -1211,8 +1237,31 @@ export function OrderEditorComposer({
       ),
       Boolean(applicationItem.workflow),
     ).length > 0;
-  const nextUnsettled = Boolean(appearances) && !postingSettled(draft);
-  const [refusedOn, setRefusedOn] = React.useState<"items" | "next" | null>(null);
+  const [refusedOn, setRefusedOn] = React.useState<OrderSendGap | "items" | null>(null);
+  /* What the PRD holds Send for signing on, in page order (`SND-02`, `SND-03`, `ATT-04`). */
+  const sendGaps = orderSendGaps(draft, appearances);
+  /* Still the gap that was refused: its mark stays until it is filled. */
+  const refusedGap =
+    refusedOn !== null && refusedOn !== "items" && sendGaps.includes(refusedOn) ? refusedOn : null;
+  const [mode, setMode] = React.useState<"write" | "preview">("write");
+
+  /** Brings a gap's field into view and focus — the readiness line's jumps. */
+  function jumpTo(gap: OrderSendGap) {
+    setView("order");
+    setMode("write");
+    window.requestAnimationFrame(() => {
+      const target =
+        gap === "attendance"
+          ? window.document.querySelector<HTMLElement>("#order-attendance [role=radio]")
+          : gap === "text"
+            ? window.document.querySelector<HTMLElement>("#order-view-panel [role=textbox]")
+            : window.document.querySelector<HTMLElement>(
+                "#order-next-hearing :is(button, input):not([disabled])",
+              );
+      target?.scrollIntoView({ block: "center" });
+      target?.focus();
+    });
+  }
   const preview = (
     <OrderPaperView
       frame={frame}
@@ -1237,11 +1286,6 @@ export function OrderEditorComposer({
   }, [empty, key, queueHeading, caseNumber, origin, title]);
 
   function finish() {
-    if (empty) {
-      setView("order");
-      notify.neutral(t("orderEditor_typeTheOrderBeforeSendingIt"), { icon: PencilLineIcon });
-      return;
-    }
     sendOrderForSigning({
       ...queue,
       title,
@@ -1401,6 +1445,9 @@ export function OrderEditorComposer({
               </div>
             ) : (
               <OrderPaperEditor
+                mode={mode}
+                onModeChange={setMode}
+                textRefusal={refusedGap === "text" ? refusal.attempt : 0}
                 frame={frame}
                 status={paperStatus(stage)}
                 preview={
@@ -1418,8 +1465,9 @@ export function OrderEditorComposer({
                   today,
                   appearances,
                   onChange: () => noteOrderTextEdited(queue.key),
-                  /* Refused once, the strip stays marked until it is settled. */
-                  nextRefusal: refusedOn !== null && nextUnsettled ? refusal.attempt : 0,
+                  /* A refused send marks the first gap, and it stays marked until filled. */
+                  nextRefusal: refusedGap === "next" ? refusal.attempt : 0,
+                  attendanceRefusal: refusedGap === "attendance" ? refusal.attempt : 0,
                 })}
                 value={body}
                 revision={revision}
@@ -1526,6 +1574,33 @@ export function OrderEditorComposer({
           ) : null}
           {finished ? null : (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              {/* What is left before the order can go, each a way to its field; gone once
+                  nothing is (design review 2026-12-10, 1.16). */}
+              {sendGaps.length > 0 ? (
+                <>
+                  <p className="flex flex-wrap items-center gap-x-1 text-body-compact text-muted-foreground">
+                    <span>{t("orderEditor_left")}</span>
+                    {sendGaps.map((gap, index) => (
+                      <React.Fragment key={gap}>
+                        {index > 0 ? <span aria-hidden>·</span> : null}
+                        <Button
+                          type="button"
+                          variant="link"
+                          className="h-auto min-h-10 px-1 text-body-compact text-muted-foreground hover:text-foreground"
+                          onClick={() => jumpTo(gap)}
+                        >
+                          {gap === "attendance"
+                            ? t("orderEditor_gapAttendance")
+                            : gap === "text"
+                              ? t("orderEditor_gapOrderText")
+                              : t("orderEditor_gapNextHearing")}
+                        </Button>
+                      </React.Fragment>
+                    ))}
+                  </p>
+                  <Separator orientation="vertical" className="hidden h-6 bg-hairline sm:block" />
+                </>
+              ) : null}
               {rules.alternative ? (
                 <>
                   <OrderTypeControl type={type} rules={rules} onChange={setType} />
@@ -1537,20 +1612,21 @@ export function OrderEditorComposer({
                 type="button"
                 className="w-full sm:w-fit"
                 onClick={() => {
-                  if (empty) {
-                    finish();
-                    return;
-                  }
-                  /* The items first: they are what the order sets moving. */
-                  if (gapItem || applicationGaps) {
-                    setRefusedOn("items");
-                    setView("workflow");
+                  /* A gap the PRD holds the send on: no confirmation; the screen goes to
+                     the first one in page order, focuses it and says what is missing
+                     there (design review 2026-12-10, c15). */
+                  const first = sendGaps[0];
+                  if (first) {
+                    setRefusedOn(first);
+                    setView("order");
+                    setMode("write");
                     refusal.refuse();
                     return;
                   }
-                  if (nextUnsettled) {
-                    setRefusedOn("next");
-                    setView("order");
+                  /* Then the items' mandatory details (owner, 2026-11-27). */
+                  if (gapItem || applicationGaps) {
+                    setRefusedOn("items");
+                    setView("workflow");
                     refusal.refuse();
                     return;
                   }

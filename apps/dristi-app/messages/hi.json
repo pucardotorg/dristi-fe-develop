@@ -4220,7 +4220,6 @@
   "orderEditor_toFill": "भरना है",
   "orderEditor_triggered": "लागू किया गया",
   "orderEditor_typeCarriesNoLinks": "{type} में कोई लिंक नहीं होता। {count, plural, one {# लिंक किया गया दस्तावेज़} other {# लिंक किए गए दस्तावेज़}} हटा दिए जाएँगे।",
-  "orderEditor_typeTheOrderBeforeSendingIt": "हस्ताक्षर के लिए भेजने से पहले आदेश टाइप करें।",
   "orderEditor_useTheItemsTitle": "मदों का शीर्षक उपयोग करें",
   "orderEditor_whatToWorkOn": "किस पर काम करना है",
   "orderEditor_whereThisOrderStands": "यह आदेश किस स्थिति में है",

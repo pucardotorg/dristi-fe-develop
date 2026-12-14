@@ -291,6 +291,27 @@ export function postingSettled(
   return Boolean(draft.nextPurpose && draft.nextDate);
 }
 
+/** What still stands between an order and Send for signing, by the PRD's gates. */
+export type OrderSendGap = "attendance" | "text" | "next";
+
+/**
+ * The gaps that hold back Send for signing (`SND-02`, `SND-03`, `ATT-04`), in the order
+ * the page meets them: attendance at its head, the text, the next hearing at its foot.
+ * Attendance and the next hearing only bind an order with a hearing's roll.
+ */
+export function orderSendGaps(
+  draft: Pick<OrderDraft, "marks" | "body" | "next" | "nextPurpose" | "nextDate">,
+  appearances?: readonly Appearance[],
+): OrderSendGap[] {
+  const gaps: OrderSendGap[] = [];
+  if (appearances && !appearances.every((appearance) => draft.marks[appearance.id])) {
+    gaps.push("attendance");
+  }
+  if (!draft.body?.text.trim()) gaps.push("text");
+  if (appearances && !postingSettled(draft)) gaps.push("next");
+  return gaps;
+}
+
 /**
  * The posting as the order closes on it: the date, then what it is for. Nothing while
  * the posting is half given (`NXT-02`); a matter not listed again says so.

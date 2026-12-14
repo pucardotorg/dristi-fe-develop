@@ -58,6 +58,7 @@ import {
   returnCaseToDraft as reopenCaseOnBackend,
 } from "@/lib/filing/case-esign";
 import { parseEsignOutcome, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import { lockForPaperSigning } from "@/lib/filing/case-paper-signing";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { newCaseFileNumber, newPaymentRef } from "@/lib/filing/data";
 import {
@@ -737,9 +738,9 @@ export function SignSection() {
   /**
    * A way to sign was chosen in the window: lock the case and create the copy everyone
    * signs, before the window goes on. Turning to paper on a case locked for e-signing takes
-   * it back to draft first and locks it again, so the backend holds a copy for the way
-   * actually chosen (it will record that way once `submit-for-signing` takes one). Answers
-   * what to say when it could not, so the window stays on the choice.
+   * it back to draft first and locks it again, then switches the round to paper
+   * (`lockForPaperSigning`), so the backend holds a copy for the way actually chosen.
+   * Answers what to say when it could not, so the window stays on the choice.
    */
   const commitToSigning = async (mode: CommitMode): Promise<string | null> => {
     const caseId = draft.caseId;
@@ -754,7 +755,9 @@ export function SignSection() {
         }
         clearPackage();
       }
-      adoptPackage(await lockForSigning(caseId));
+      adoptPackage(
+        await (mode === "upload" ? lockForPaperSigning(caseId) : lockForSigning(caseId)),
+      );
       return null;
     } catch (error) {
       return caseFilingErrorMessage(error);
@@ -1469,6 +1472,9 @@ export function SignSection() {
         esignOutcome={esignOutcome ?? undefined}
         onCommit={commitToSigning}
         onSigned={afterSignature}
+        signingPackage={caseEsign ? signingPackage : null}
+        onSigningPackage={adoptPackage}
+        onRefreshPackage={refreshPackage}
       />
 
       {/* ── Choose process & address ── */}

@@ -68,6 +68,20 @@ in orientation docs until PUCAR confirms them.
     act. A process owing both envelope and fee sits under Envelope due only.
   - **The process fee** column shows wherever a fee is recorded; states with no fee
     (Gujarat, Punjab & Haryana) need the backend to say so before the column can hide.
+- Court rail (court side), built to `navigation.md` v0.87 §3.1:
+  - **Where court staff land.** The court home page is not described (`navigation.md`
+    `Q-1`), and Dashboard and Registers comes after launch (`NAV-51`). At launch the
+    rail has no row for `/employee`, where sign-in lands; All cases is the first row.
+  - **Configurations** is not in the PRD's panel; the Account item has only name,
+    courtroom and sign out (`NAV-65`). It stays in the profile menu behind
+    `FF_COURT_CONFIGURATIONS`, so it is gone at launch. Should it go, or be specified?
+  - **Screens with no item**: Approve copy application (`NAV-68`, no role approves copy
+    applications), Sign orders (orders are signed from Pending orders, `SGN-02`) and the
+    four separate signing queues still open by URL. Should any be retired?
+  - **Withdrawn roles** Application onboarder (court-roles v10.8) and Evidence marker
+    (v10.16) are still held in `lib/employee/seat-roles.ts`, because screens still read
+    them (Mark as evidence reads Evidence marker; `EVM-26` gives it to Order drafter and
+    Order signer).
 
 ## Evidence still needed
 

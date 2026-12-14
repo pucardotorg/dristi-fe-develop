@@ -306,9 +306,22 @@ describe("acts", () => {
     assert.equal(returnProblem({ delivered: true }), null);
   });
 
-  it("counts the rail's work for the seat, without fees or expired rows", () => {
-    assert.ok(processWorkCount(line, bench) > 0);
-    assert.ok(processWorkCount(line, magistrate) < processWorkCount(line, bench));
+  it("counts what waits for the seat's signature and what is signed for it to send (NAV-61)", () => {
+    const toSign = line.filter((p) => canSign(bench, p)).length;
+    const toSend = line.filter((p) => p.status === "signed").length;
+    assert.equal(processWorkCount(line, bench), toSign + toSend);
+    assert.equal(
+      processWorkCount(line, magistrate),
+      line.filter((p) => canSign(magistrate, p)).length,
+    );
+    /* Envelopes due and returns to record are not counted. */
+    const notCounted = line.filter(
+      (p) => (p.status === "waiting" && p.envelopeDue) || p.status === "sent",
+    );
+    assert.equal(processWorkCount(notCounted, bench), 0);
+  });
+
+  it("counts nothing for fees or closed rows", () => {
     assert.equal(
       processWorkCount(
         line.filter((p) => p.status === "closed"),

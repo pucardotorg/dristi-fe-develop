@@ -1,6 +1,5 @@
 "use client";
 
-import type { SignQueueScreenProps } from "@/components/employee/sign-queue-screen-props";
 import * as React from "react";
 import { FileSignatureIcon, SearchXIcon } from "lucide-react";
 
@@ -103,7 +102,7 @@ function plural(count: number, one: string, many: string): string {
  * **Nothing is signed, published or refused.** Every path only moves a row's status in the
  * demo queue — see `lib/employee/sign-bail-bonds.ts`.
  */
-export function SignBailBondsScreen({ header }: SignQueueScreenProps = {}) {
+export function SignBailBondsScreen() {
   const t = useTranslations();
   const courtText = useCourtText();
   /* The queue is state because signing and rejecting change it. One list, so the table,
@@ -230,25 +229,21 @@ export function SignBailBondsScreen({ header }: SignQueueScreenProps = {}) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col gap-8 p-6 pb-0 md:p-8 md:pb-0">
-        {header ? (
-          header(pending.length)
-        ) : (
-          <header className="flex flex-col gap-2">
-            <h1 className="text-title text-balance font-semibold">
-              {t("signBailBondsScreen_signBailBonds")}
-            </h1>
-            {/* The count is the whole point of the queue, so the supporting line carries it
-                rather than restating the title. Singular is spelled out because "1 bail
-                bonds" is the kind of thing a court notices. */}
-            <p className="text-body text-muted-foreground">
-              {pending.length === 1
-                ? t("signBailBondsScreen_1BailBondIsWaitingFor")
-                : t("signBailBondsScreen_lengthBailBondsAreWaitingFor", {
-                    length: String(pending.length),
-                  })}
-            </p>
-          </header>
-        )}
+        <header className="flex flex-col gap-2">
+          <h1 className="text-title text-balance font-semibold">
+            {t("signBailBondsScreen_signBailBonds")}
+          </h1>
+          {/* The count is the whole point of the queue, so the supporting line carries it
+              rather than restating the title. Singular is spelled out because "1 bail
+              bonds" is the kind of thing a court notices. */}
+          <p className="text-body text-muted-foreground">
+            {pending.length === 1
+              ? t("signBailBondsScreen_1BailBondIsWaitingFor")
+              : t("signBailBondsScreen_lengthBailBondsAreWaitingFor", {
+                  length: String(pending.length),
+                })}
+          </p>
+        </header>
 
         {/* One panel: the search, the list and the pager are one unit of work, so they
             share one lifted sheet — the same recipe every other court-side list uses.

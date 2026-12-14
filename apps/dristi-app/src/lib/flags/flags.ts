@@ -32,7 +32,7 @@ export const FLAGS = {
   },
   FF_SEARCH: {
     source: "alpha-release",
-    description: "The rail's Search row and its Ctrl+K / ⌘K shortcut.",
+    description: "The rail's Search row and its Ctrl+K / ⌘K shortcut, on both sides.",
   },
   FF_CASES: {
     source: "alpha-release",
@@ -76,6 +76,19 @@ export const FLAGS = {
     source: "alpha-release",
     description:
       "Advocates as signatories: their rows on the Sign step, their place in the signed count, and the court fee waiting on them.",
+  },
+  FF_COURT_DASHBOARD: {
+    source: "alpha-release",
+    description:
+      "Court side: the Dashboard rail row, whose page has Dashboard and Registers tabs (navigation NAV-51).",
+  },
+  FF_BULK_RESCHEDULE: {
+    source: "alpha-release",
+    description: "Court side: the Bulk reschedule hearings rail row (navigation NAV-67).",
+  },
+  FF_COURT_CONFIGURATIONS: {
+    source: "alpha-release",
+    description: "Court side: Configurations in the profile menu and in search.",
   },
   FF_PROVAKIL_DEMO: {
     source: "alpha-release",

@@ -96,7 +96,7 @@ export function ScheduleScreen() {
     <div className="flex min-w-0 flex-1 flex-col gap-8 p-6 md:p-8">
       <header className="flex flex-col gap-2">
         <h1 className="text-title text-balance font-semibold">
-          {t("scheduleScreen_undatedHearings")}
+          {t("scheduleScreen_scheduleHearing")}
         </h1>
         {/* The count is the whole point of the queue, so the supporting line carries it
             rather than restating the title. Singular is spelled out because "1 matters"

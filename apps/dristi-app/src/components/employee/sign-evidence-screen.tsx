@@ -1,6 +1,5 @@
 "use client";
 
-import type { SignQueueScreenProps } from "@/components/employee/sign-queue-screen-props";
 import * as React from "react";
 import { SearchXIcon, StampIcon } from "lucide-react";
 
@@ -114,7 +113,7 @@ function plural(count: number, one: string, many: string): string {
  * queue and nothing else; editing a marking changes it in that same demo queue. See
  * `lib/employee/sign-evidence.ts`.
  */
-export function SignEvidenceScreen({ header }: SignQueueScreenProps = {}) {
+export function SignEvidenceScreen() {
   const t = useTranslations();
   /* The queue is state because signing empties it and Edit details rewrites rows in it.
      One list, so the table, the bar and the dialog can never disagree about what a
@@ -230,25 +229,21 @@ export function SignEvidenceScreen({ header }: SignQueueScreenProps = {}) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex min-w-0 flex-1 flex-col gap-8 p-6 pb-0 md:p-8 md:pb-0">
-        {header ? (
-          header(rows.length)
-        ) : (
-          <header className="flex flex-col gap-2">
-            <h1 className="text-title text-balance font-semibold">
-              {t("signEvidenceScreen_signEvidence")}
-            </h1>
-            {/* The count is the whole point of the queue, so the supporting line carries it
-                rather than restating the title. Singular is spelled out because "1
-                documents" is the kind of thing a court notices. */}
-            <p className="text-body text-muted-foreground">
-              {rows.length === 1
-                ? t("signEvidenceScreen_1DocumentMarkedAsEvidenceIs")
-                : t("signEvidenceScreen_lengthDocumentsMarkedAsEvidenceAre", {
-                    length: String(rows.length),
-                  })}
-            </p>
-          </header>
-        )}
+        <header className="flex flex-col gap-2">
+          <h1 className="text-title text-balance font-semibold">
+            {t("signEvidenceScreen_signEvidence")}
+          </h1>
+          {/* The count is the whole point of the queue, so the supporting line carries it
+              rather than restating the title. Singular is spelled out because "1
+              documents" is the kind of thing a court notices. */}
+          <p className="text-body text-muted-foreground">
+            {rows.length === 1
+              ? t("signEvidenceScreen_1DocumentMarkedAsEvidenceIs")
+              : t("signEvidenceScreen_lengthDocumentsMarkedAsEvidenceAre", {
+                  length: String(rows.length),
+                })}
+          </p>
+        </header>
 
         {/* One panel: filters, list and footer are one unit of work, so they share one
             lifted sheet — the same recipe every other court-side list uses. Nothing

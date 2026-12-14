@@ -9,13 +9,7 @@ import { useCourtSession } from "@/components/employee/use-court-role";
 import { PANEL_CLASS } from "@/components/shell/panel";
 import { Badge } from "@/components/ui/badge";
 import { formatCount, registerIndexCount } from "@/lib/employee/register-rows";
-import {
-  REGISTER_GROUPS,
-  REGISTERS,
-  registerHref,
-  UNDATED_HEARINGS,
-} from "@/lib/employee/registers";
-import { SCHEDULING_QUEUE_COUNT } from "@/lib/employee/schedule";
+import { REGISTER_GROUPS, REGISTERS, registerHref } from "@/lib/employee/registers";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
@@ -63,30 +57,6 @@ export function RegistersScreen() {
                 {group}
               </h2>
               <ul className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {/* Undated hearings leads the first group: the old Schedule hearing queue,
-                  moved here off the rail (court rail cleanup, owner 2026-11-23). */}
-                {group === REGISTER_GROUPS[0] ? (
-                  <li className="flex min-w-0">
-                    <Link href={UNDATED_HEARINGS.href} className={CARD_CLASS}>
-                      <span className="flex min-h-6 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                        <span className="text-caption text-muted-foreground tabular-nums">
-                          {SCHEDULING_QUEUE_COUNT === 1
-                            ? t("registersScreen_1Case")
-                            : t("registersScreen_countCases", {
-                                count: formatCount(SCHEDULING_QUEUE_COUNT),
-                              })}
-                        </span>
-                        <Badge variant="outline">{t("registersScreen_new")}</Badge>
-                      </span>
-                      <span className="text-body font-semibold">
-                        {t("registersScreen_undatedHearings")}
-                      </span>
-                      <span className="text-body-compact text-muted-foreground">
-                        {t("registersScreen_casesWithNoNextHearingDate")}
-                      </span>
-                    </Link>
-                  </li>
-                ) : null}
                 {registers.map((register) => {
                   const count = registerIndexCount(docket, register);
                   return (

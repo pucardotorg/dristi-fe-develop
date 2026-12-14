@@ -10,10 +10,13 @@ import {
   COURT_CONFIGURATIONS,
   COURT_NAV_LINKS,
   COURT_REGISTERS_TAB,
+  courtNavItemsShown,
   seatHasConfigurations,
   seatHasRegistersTab,
   type CourtNavItem,
 } from "@/lib/employee/navigation";
+import { useFlag, useFlags } from "@/components/flags/flags-provider";
+import type { Flags } from "@/lib/flags/resolve";
 import { useCourt } from "@/components/court/court-provider";
 import { useCourtRole } from "@/components/employee/use-court-role";
 import type { CourtRole } from "@/lib/employee/content";
@@ -63,13 +66,23 @@ type CourtSearchRow = {
   family: string | null;
 };
 
-function courtSearchRows(court: CourtId, seat: CourtRole): CourtSearchRow[] {
-  /* The Registers tab and Configurations are not rail rows any more, but they are still
-     places a seat can go, so search keeps finding them for the seats that have them. */
+function courtSearchRows(court: CourtId, seat: CourtRole, flags: Flags): CourtSearchRow[] {
+  /* The Registers tab and Configurations are not rail rows, but they are still places a
+     seat can go, so search finds them for the seats that have them, where they are on. */
   const extras: CourtSearchRow[] = [
-    ...(seatHasRegistersTab(seat) ? [{ item: COURT_REGISTERS_TAB, family: null }] : []),
+    ...(seatHasRegistersTab(seat, court) ? [{ item: COURT_REGISTERS_TAB, family: null }] : []),
     ...(seatHasConfigurations(seat) ? [{ item: COURT_CONFIGURATIONS, family: null }] : []),
   ];
+  const shown = new Set(
+    courtNavItemsShown(
+      [
+        ...COURT_NAV_LINKS,
+        ...COURT_NAV_GROUPS.flatMap((g) => g.items),
+        ...extras.map((e) => e.item),
+      ],
+      flags,
+    ).map((item) => item.id),
+  );
   return [
     ...[
       ...COURT_NAV_LINKS.map((item) => ({ item, family: null })),
@@ -78,7 +91,7 @@ function courtSearchRows(court: CourtId, seat: CourtRole): CourtSearchRow[] {
       ),
     ].filter((row) => seatHasNavRow(seat, row.item.id, court)),
     ...extras,
-  ];
+  ].filter((row) => shown.has(row.item.id));
 }
 
 /**
@@ -100,7 +113,8 @@ function Results({ onNavigate }: { onNavigate: () => void }) {
   const needle = query.trim().toLowerCase();
   const { court } = useCourt();
   const seat = useCourtRole();
-  const rows = courtSearchRows(court, seat).filter(
+  const flags = useFlags();
+  const rows = courtSearchRows(court, seat, flags).filter(
     (row) => row.item.href !== undefined && haystack(row).includes(needle),
   );
 
@@ -204,8 +218,11 @@ export function CourtSearchProvider({ children }: { children: React.ReactNode })
   const t = useTranslations();
   const [open, setOpen] = React.useState(false);
   const shortcut = useShortcutLabel();
+  // Off (`FF_SEARCH`, after launch per `NAV-50`): no shortcut and no dialog.
+  const enabled = useFlag("FF_SEARCH");
 
   React.useEffect(() => {
+    if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
@@ -214,7 +231,7 @@ export function CourtSearchProvider({ children }: { children: React.ReactNode })
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [enabled]);
 
   const value = React.useMemo<CourtSearchValue>(
     () => ({ open: () => setOpen(true), shortcut }),
@@ -224,14 +241,16 @@ export function CourtSearchProvider({ children }: { children: React.ReactNode })
   return (
     <CourtSearchContext.Provider value={value}>
       {children}
-      <CommandDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t("courtSearch_searchThisCourt")}
-        description={t("courtSearch_findAQueueOrAScreen")}
-      >
-        <Results onNavigate={() => setOpen(false)} />
-      </CommandDialog>
+      {enabled ? (
+        <CommandDialog
+          open={open}
+          onOpenChange={setOpen}
+          title={t("courtSearch_searchThisCourt")}
+          description={t("courtSearch_findAQueueOrAScreen")}
+        >
+          <Results onNavigate={() => setOpen(false)} />
+        </CommandDialog>
+      ) : null}
     </CourtSearchContext.Provider>
   );
 }

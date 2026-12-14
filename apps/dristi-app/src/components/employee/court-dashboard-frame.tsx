@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
+import { useCourt } from "@/components/court/court-provider";
 import { useCourtRole } from "@/components/employee/use-court-role";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { COURT_DASHBOARD, seatHasRegistersTab } from "@/lib/employee/navigation";
@@ -19,18 +20,20 @@ type CourtDashboardFrameProps = {
 };
 
 /**
- * The Dashboard row's page: one heading over two tabs, Dashboard and Registers (court
- * rail cleanup, owner 2026-11-23). Registers used to be a rail row of its own.
+ * The Dashboard row's page: one heading over two tabs, Dashboard and Registers — the
+ * Navigation PRD's one item **Dashboard and Registers** (`NAV-51`). It comes after launch:
+ * the row carries a flag (`navigation.ts`).
  *
  * Each tab is its own route (`/employee`, `/employee/registers`), so a tab is a link and
  * survives a reload or a shared URL; the tablist is the DS `Tabs`, with manual activation
- * so arrowing along the tabs moves focus without navigating. A seat without the
- * Registers tab (the Scrutiny officer) gets the heading and the dashboard, no tablist.
+ * so arrowing along the tabs moves focus without navigating. A seat that does not hold
+ * both Dashboard viewer and Register viewer gets the heading and its page, no tablist.
  */
 export function CourtDashboardFrame({ tab, description, children }: CourtDashboardFrameProps) {
   const t = useTranslations();
   const seat = useCourtRole();
-  const tabs = seatHasRegistersTab(seat);
+  const { court } = useCourt();
+  const tabs = seatHasRegistersTab(seat, court);
   const title =
     tabs || tab === "dashboard"
       ? t("courtDashboardScreen_dashboard")

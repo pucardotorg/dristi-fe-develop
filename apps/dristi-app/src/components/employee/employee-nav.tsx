@@ -15,6 +15,8 @@ import { seatsIn } from "@/lib/employee/seat-roles";
 import {
   COURT_NAV_LINKS,
   COURT_CONFIGURATIONS,
+  courtNavGroupsShown,
+  courtNavItemsShown,
   courtNavRowsFor,
   courtNavGroupsFor,
   courtNavGroupsForCourt,
@@ -48,6 +50,9 @@ import {
 import type { CourtNavLayout } from "@/lib/employee/nav-layout";
 import { BrandGlyph } from "@/components/brand-lockup";
 import { useCourtSearch } from "@/components/employee/court-search";
+import { useFlag, useFlags } from "@/components/flags/flags-provider";
+import { today, useApplicationsReady, useLifecycleApplications } from "@/lib/applications/store";
+import { applicationWorkCount } from "@/lib/employee/application-queue";
 import {
   CHROME_FOLD_TRIGGER,
   ChromeRail,
@@ -1163,6 +1168,7 @@ function CourtIdentityFooter() {
   const role = useCourtRole();
   const { court: state } = useCourt();
   const router = useRouter();
+  const showConfigurations = useFlag("FF_COURT_CONFIGURATIONS");
   /* The username alone (owner, 2026-10-14) — the live seat's, so switching the seat
      in settings changes it too. In P&H it is the seat's own name ("reader"). */
   const username = (courtAccounts(state)[role] ?? COURT_ACCOUNTS[role]).username;
@@ -1211,10 +1217,10 @@ function CourtIdentityFooter() {
           collisionPadding={16}
           className="flex w-56 flex-col gap-1 p-2"
         >
-          {/* Configurations moved here from the rail's foot (court rail cleanup, owner
-              2026-11-23): it is not somewhere the bench works, so it sits with the
-              account rather than among the queues. */}
-          {seatHasConfigurations(role) && COURT_CONFIGURATIONS.href ? (
+          {/* Not a rail row: it is not somewhere the bench works. The PRD's Account item
+              has only name, courtroom and sign out (`NAV-65`), so it shows only where its
+              flag is on. */}
+          {showConfigurations && seatHasConfigurations(role) && COURT_CONFIGURATIONS.href ? (
             <>
               <Button asChild variant="ghost" className="w-full justify-start">
                 <Link href={COURT_CONFIGURATIONS.href}>
@@ -1255,7 +1261,8 @@ function withPendingCount(groups: CourtNavGroup[], count: number | undefined): C
 
 /**
  * A row's live count, set on it: for rows whose work lives in this browser's data rather
- * than the rail's own (Process management reads its line through a repository).
+ * than the rail's own (Process management reads its line through a repository, Review
+ * applications its store).
  */
 function withRowCount(
   groups: CourtNavGroup[],
@@ -1276,22 +1283,35 @@ export function EmployeeNav() {
   /* The split rows are the delay split's; a case-type deployment keeps its tabs. */
   const pendingCount = pendingOrderCountFor(seat, usePendingOrders(), useOrderSigning(), court);
   const processCount = useProcessWorkCount(seat, court);
-  const groups = withRowCount(
-    withPendingCount(
-      courtNavGroupsForSeat(
-        courtNavGroupsForCourt(
-          courtNavGroupsFor(
-            courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+  const applicationsReady = useApplicationsReady();
+  const applications = useLifecycleApplications();
+  const applicationCount = applicationsReady
+    ? applicationWorkCount(applications, today())
+    : undefined;
+  const flags = useFlags();
+  const groups = courtNavGroupsShown(
+    withRowCount(
+      withRowCount(
+        withPendingCount(
+          courtNavGroupsForSeat(
+            courtNavGroupsForCourt(
+              courtNavGroupsFor(
+                courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+              ),
+              court,
+            ),
+            seat,
+            court,
           ),
-          court,
+          pendingCount,
         ),
-        seat,
-        court,
+        "sign-process",
+        processCount,
       ),
-      pendingCount,
+      "applications",
+      applicationCount,
     ),
-    "sign-process",
-    processCount,
+    flags,
   );
   const { openId, setOpenId, currentId } = useCourtNavDisclosure(groups);
   const [savedLayout] = useCourtNavLayout();
@@ -1315,10 +1335,12 @@ export function EmployeeNav() {
             same vertical rhythm instead of each section padding itself. */}
         <SidebarGroup className="gap-1">
           <SidebarMenu className={RAIL_MENU}>
-            <CourtSearchRow />
-            {courtNavItemsForSeat(COURT_NAV_LINKS, seat, court).map((item) => (
-              <CourtNavRow key={item.id} item={item} />
-            ))}
+            {flags.FF_SEARCH ? <CourtSearchRow /> : null}
+            {courtNavItemsShown(courtNavItemsForSeat(COURT_NAV_LINKS, seat, court), flags).map(
+              (item) => (
+                <CourtNavRow key={item.id} item={item} />
+              ),
+            )}
           </SidebarMenu>
           {layout === "open" ? (
             groups.map((group) => <CourtNavOpenSection key={group.id} group={group} />)

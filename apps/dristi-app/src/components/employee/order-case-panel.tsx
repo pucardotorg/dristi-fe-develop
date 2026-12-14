@@ -71,7 +71,8 @@ type DocumentRow = {
  *
  * **Case history**: the court's own case history, when the screen gives one.
  *
- * **Data flags** (`ORD-15`): named, not yet defined.
+ * **Attendance** (`ORD-15`'s Data flags, named for what it holds until the PRD defines
+ * more for it; design review 2026-12-10, 1.8): the roll's attendance history.
  *
  * The panel puts itself away from its own tab row (`onCollapse`). An order of a type that
  * carries no links (a Roznama) shows no link controls and no linked list.
@@ -233,7 +234,7 @@ export function OrderCasePanel({
                 </TabsTrigger>
               ) : null}
               <TabsTrigger value="data-flags" className="h-full flex-none text-body-compact">
-                {t("orderCasePanel_dataFlags")}
+                {t("orderCasePanel_attendance")}
               </TabsTrigger>
             </TabsList>
             {onCollapse ? (

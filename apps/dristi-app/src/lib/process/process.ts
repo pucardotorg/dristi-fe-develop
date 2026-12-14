@@ -929,9 +929,19 @@ export function returnProblem(entry: Partial<ProcessReturn>): "outcome" | "reaso
   return null;
 }
 
-/** The rail's count: this seat's work, the sum of its tabs' counts. */
+/**
+ * The rail's count (`navigation.md` `NAV-61`): for a Process signer, the processes waiting
+ * for their signature; for a Process dispatcher, the signed processes ready to send; the
+ * sum for someone who holds both. Each counts only the process types and channels the
+ * seat holds the role for. Receiving an envelope and recording a return are not counted:
+ * when the envelope or the report arrives is not in the court's control.
+ */
 export function processWorkCount(rows: readonly CourtProcess[], seat: ProcessSeat): number {
-  return seat.tabs.reduce((sum, tab) => sum + (tabCount(rows, seat, tab) ?? 0), 0);
+  return rows.filter(
+    (process) =>
+      (!seat.channels || seat.channels.includes(process.channel)) &&
+      (canSign(seat, process) || (seat.dispatches && process.status === "signed")),
+  ).length;
 }
 
 export type { CourtProcess, ProcessStatus } from "./types";

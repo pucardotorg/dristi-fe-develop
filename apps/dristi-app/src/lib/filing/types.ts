@@ -818,6 +818,8 @@ export type CaseSummary = {
   filedAt: string | null;
   /** Assigned when the case is filed; `null` until then. */
   filingNumber?: string | null;
+  /** Assigned at registration; `null` until then. */
+  caseNumber?: string | null;
 };
 
 /* ─────────────────────────────────── Drop-downs ───────────────────────────────────── */

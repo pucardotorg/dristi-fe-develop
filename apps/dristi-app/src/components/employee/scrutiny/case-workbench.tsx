@@ -315,7 +315,7 @@ export function CaseWorkbench({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="shrink-0 text-muted-foreground"
+                        className="hidden shrink-0 text-muted-foreground"
                         aria-label={tr("caseWorkbench_editCaseTitle")}
                         onClick={() => setEditingTitle(true)}
                       >

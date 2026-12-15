@@ -72,11 +72,7 @@ export function CaseWorkbench({
   const aiOn = ai === "on";
   // Prefer the backend's ball value once available; fall back to the URL param so read-only
   // links shared before the backend sends the real state still open in read-only mode.
-  const readOnly =
-    caseData.filing.ball === "advocate" ||
-    caseData.filing.ball === "closed" ||
-    ball === "advocate" ||
-    ball === "closed";
+  const [settled, setSettled] = React.useState(false);
   const arrival = useArrival();
 
   /*
@@ -106,6 +102,13 @@ export function CaseWorkbench({
   const { party, allFields, fieldById, historyRound, returned } = caseData;
   const filingNo = caseData.filing.no;
   const controller = useScrutinyState(caseData);
+  const readOnly =
+    settled ||
+    controller.saveError === "no-round" ||
+    caseData.filing.ball === "advocate" ||
+    caseData.filing.ball === "closed" ||
+    ball === "advocate" ||
+    ball === "closed";
   // The live registry queue — needed to find the real next case after a decision.
   // `filterQueue` over live rows replaces the fixture QUEUE inside `nextFilingAfter`.
   const { rows: queueRows } = useScrutinyQueue("registry", "anyone", "");
@@ -516,9 +519,21 @@ export function CaseWorkbench({
             decision={decision}
             flags={controller.flags}
             onGoToItem={goToItem}
-            onSendBack={controller.sendBack}
-            onForward={controller.forward}
-            onRegister={controller.register}
+            onSendBack={async () => {
+              const r = await controller.sendBack();
+              if (r.ok) setSettled(true);
+              return r;
+            }}
+            onForward={async (type, court) => {
+              const r = await controller.forward(type, court);
+              if (r.ok) setSettled(true);
+              return r;
+            }}
+            onRegister={async (type, court) => {
+              const r = await controller.register(type, court);
+              if (r.ok) setSettled(true);
+              return r;
+            }}
             onOpenChange={(open) => !open && setDecision(null)}
             /* The settled stage offers the next file rather than the queue, and navigates
            with a `Link` of its own — so nothing is pushed from here. */

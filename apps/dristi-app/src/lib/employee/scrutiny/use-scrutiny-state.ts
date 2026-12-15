@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { isApiError } from "@/lib/api";
 import { isNotIntegratedError } from "@/lib/data/source";
 import { isStaleVersionError } from "./data/repository";
 import { getScrutinyRepository } from "@/lib/employee/scrutiny/data";
@@ -23,7 +24,7 @@ import type {
 export type PendingFocus = "note" | null;
 
 /** Why a write failed, as a token the screens translate (never a raw backend message). */
-export type WriteError = "generic" | "not-connected";
+export type WriteError = "generic" | "not-connected" | "no-round";
 
 /** Why a send-back could not go through — `stale` is the case moving under the officer. */
 export type SendBackError = WriteError | "stale";
@@ -335,7 +336,9 @@ export function planFlagWrites(field: FlatField, draft: Draft, prior: PriorFlag)
 
 /** A write failure as a token the screens translate: the "not connected yet" case apart. */
 export function errorToken(error: unknown): WriteError {
-  return isNotIntegratedError(error) ? "not-connected" : "generic";
+  if (isNotIntegratedError(error)) return "not-connected";
+  if (isApiError(error) && error.hasCode("E09001")) return "no-round";
+  return "generic";
 }
 
 /** A send-back failure as a token: the stale-case (412 / E08005) case told from the rest. */
@@ -368,6 +371,20 @@ export function useScrutinyState(caseData: ScrutinyCase) {
   /* Start (claim) the round once, before the first flag. Idempotent on the backend; a ref
      so a re-render does not re-send it. */
   const started = React.useRef(false);
+
+  React.useEffect(() => {
+    if (started.current) return;
+    repo
+      .startScrutiny(caseId)
+      .then(() => {
+        started.current = true;
+      })
+      .catch((error) => {
+        if (isApiError(error) && error.hasCode("E09001")) {
+          setState((st) => ({ ...st, saveError: "no-round" }));
+        }
+      });
+  }, [caseId, repo]);
 
   /* The two id→record maps the pure transitions resolve against, from this case. Built
      once per case so the callbacks below keep a stable identity between renders. */

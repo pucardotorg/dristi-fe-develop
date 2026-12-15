@@ -82,6 +82,11 @@ export const FLAGS = {
     description:
       "The Provakil demo: its section in Settings, every /provakil screen and its /provakil/api routes.",
   },
+  FF_BAIL_BOND_LINK: {
+    source: "alpha-release",
+    description:
+      "/bond, the bail bond signing link. Only hidden screens (Cases' bail flow, Sign bail bonds) send people there.",
+  },
 
   /* The court side. Kept on: All cases, Register cases, Scrutinise cases, Approve
      registrations — the screens connected to the backend. */

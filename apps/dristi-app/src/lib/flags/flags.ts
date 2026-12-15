@@ -87,6 +87,11 @@ export const FLAGS = {
     description:
       "/bond, the bail bond signing link. Only hidden screens (Cases' bail flow, Sign bail bonds) send people there.",
   },
+  FF_SUMMONS: {
+    source: "alpha-release",
+    description:
+      "/summons, the demo summons, and the View the original summons button in the sign-in help that opens it.",
+  },
 
   /* The court side. Kept on: All cases, Register cases, Scrutinise cases, Approve
      registrations — the screens connected to the backend. */

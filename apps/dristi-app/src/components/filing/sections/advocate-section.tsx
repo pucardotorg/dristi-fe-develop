@@ -547,6 +547,11 @@ export function AdvocateSection() {
             : []
         }
         file={vakalatnama?.file ?? null}
+        backendDoc={
+          vakalatnama?.caseDocumentId && draft.caseId
+            ? { caseId: draft.caseId, caseDocumentId: vakalatnama.caseDocumentId }
+            : undefined
+        }
         uploadHref={hrefFor("upload")}
         imageAlt="Uploaded Vakalatnama"
         note={t("advocateSection_copyTheAdvocatesNameAndBar")}

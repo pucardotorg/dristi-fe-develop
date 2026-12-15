@@ -403,4 +403,13 @@ export class HttpRegistrationRepository implements RegistrationRepository {
       throw error;
     }
   }
+
+  async openDocument(caseId: string, caseDocumentId: string): Promise<Blob> {
+    const file = await this.client.get<Blob>(
+      `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}/stream`,
+      { responseType: "blob" },
+    );
+    if (!(file instanceof Blob)) throw new Error("The server did not return the document file.");
+    return file;
+  }
 }

@@ -1446,7 +1446,13 @@ function CaseFileTab({ caseId }: { caseId: string }) {
     );
   }
   if (!caseFile) return <TabNotConnected />;
-  return <CaseFileView review={registrationCaseFileToReview(caseFile)} />;
+
+  return (
+    <CaseFileView
+      review={registrationCaseFileToReview(caseFile)}
+      fetchDocument={(documentKey) => getRegistrationRepository().openDocument(caseId, documentKey)}
+    />
+  );
 }
 
 /** Shown in a tab when the data it needs is not connected to the backend. */

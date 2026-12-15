@@ -21,13 +21,19 @@ export type PoliceStations =
   | { status: "failed" };
 
 /**
- * A station as the dropdown lists it: the backend names a station by its place alone
+ * A station as the dropdown shows it: the backend names a station by its place alone
  * ("SECTOR 17"), so "Police Station" is added, as the sandbox's names already carry it.
- * A name that already ends with it is left as it is.
+ * A name that already ends with it is left as it is. For display only: the filing saves
+ * the name as the backend gave it, the same as the pincode-based list will.
  */
 export function stationLabel(name: string): string {
   const trimmed = name.trim();
   return /police station$/i.test(trimmed) ? trimmed : `${trimmed} Police Station`;
+}
+
+/** The stations a field offers: the backend's names, trimmed, without blanks or repeats. */
+export function distinctStations(names: readonly string[]): string[] {
+  return [...new Set(names.map((name) => name.trim()).filter(Boolean))];
 }
 
 let cached: Promise<string[]> | null = null;
@@ -35,7 +41,7 @@ let cached: Promise<string[]> | null = null;
 function allStations(): Promise<string[]> {
   cached ??= getCaseFilingRepository()
     .listAllPoliceStations()
-    .then((names) => [...new Set(names.map(stationLabel))])
+    .then(distinctStations)
     .catch((error: unknown) => {
       cached = null;
       throw error;

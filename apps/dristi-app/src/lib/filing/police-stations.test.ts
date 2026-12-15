@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { policeStationsFor as courtSide } from "../employee/case-people";
 import { districtCodeOf, stationNames } from "./data/cases-api";
 import { policeStationsFor, policeStationsNear } from "./options";
-import { stationLabel } from "./use-police-stations";
+import { distinctStations, stationLabel } from "./use-police-stations";
 
 test("Panchkula is offered only to a Punjab and Haryana court", () => {
   for (const court of ["punjab-haryana"] as const) {
@@ -47,9 +47,16 @@ test("station names are trimmed, without blanks or repeats, in order", () => {
   );
 });
 
-test("a station is listed with 'Police Station', added once", () => {
+test("a station is shown with 'Police Station', added once", () => {
   assert.equal(stationLabel("SECTOR 17"), "SECTOR 17 Police Station");
   assert.equal(stationLabel(" Manimajra "), "Manimajra Police Station");
   assert.equal(stationLabel("Town East Police Station"), "Town East Police Station");
   assert.equal(stationLabel("CHANDIMANDIR POLICE STATION"), "CHANDIMANDIR POLICE STATION");
+});
+
+test("the stations offered keep the backend's names, so a pick saves the bare name", () => {
+  assert.deepEqual(distinctStations([" SECTOR 17 ", "", "Manimajra", "SECTOR 17"]), [
+    "SECTOR 17",
+    "Manimajra",
+  ]);
 });

@@ -4,7 +4,7 @@ import * as React from "react";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 
 import { blankAddressBlock, blankContact, blankRepresentative } from "@/lib/filing/blank";
-import { usePoliceStations } from "@/lib/filing/use-police-stations";
+import { stationLabel, usePoliceStations } from "@/lib/filing/use-police-stations";
 import type { AddressBlock, Contact, Representative } from "@/lib/filing/types";
 import { Button } from "@/components/ui/button";
 import { AddressFields } from "@/components/filing/address-fields";
@@ -153,6 +153,9 @@ export function PoliceStationCombo({
       value={value}
       onChange={onChange}
       items={stations.status === "ready" ? stations.stations : []}
+      // The list reads "SECTOR 17 Police Station"; picking it saves "SECTOR 17", the
+      // backend's name, so the filing holds one form whichever list it came from.
+      renderItem={(item) => stationLabel(String(item))}
       placeholder={t("repeatLists_searchStations")}
       emptyLabel={emptyLabel}
       ariaLabel={ariaLabel ?? t("repeatLists_policeStation")}

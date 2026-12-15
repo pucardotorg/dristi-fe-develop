@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 
+import { requireFlag } from "@/lib/flags/server";
 import "@/provakil/provakil.css";
 
 /**
@@ -29,6 +30,7 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
+  requireFlag("FF_PROVAKIL_DEMO");
   // `data-court-raw`: Provakil's words are its own, not the court's to re-voice.
   return (
     <div data-court-raw className={`provakil ${roboto.variable}`}>

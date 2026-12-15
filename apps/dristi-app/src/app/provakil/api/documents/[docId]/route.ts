@@ -1,9 +1,12 @@
 /** A matter's document, as DRISTI fetches it during a push. */
 
+import { getFlag } from "@/lib/flags/server";
 import { allMatters, formatDate, formatINR } from "@/provakil/lib/matters";
 import { simplePdf } from "@/provakil/lib/pdf";
 
 export async function GET(_req: Request, ctx: { params: Promise<{ docId: string }> }) {
+  // A layout does not reach route handlers, so each one checks the flag itself.
+  if (!getFlag("FF_PROVAKIL_DEMO")) return new Response("Not found", { status: 404 });
   const { docId } = await ctx.params;
   for (const m of allMatters()) {
     const doc = m.documents.find((d) => d.id === docId);

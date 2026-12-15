@@ -79,7 +79,8 @@ export const FLAGS = {
   },
   FF_PROVAKIL_DEMO: {
     source: "alpha-release",
-    description: "The Provakil (demo) section in Settings.",
+    description:
+      "The Provakil demo: its section in Settings, every /provakil screen and its /provakil/api routes.",
   },
 
   /* The court side. Kept on: All cases, Register cases, Scrutinise cases, Approve

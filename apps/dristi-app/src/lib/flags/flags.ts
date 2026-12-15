@@ -97,6 +97,11 @@ export const FLAGS = {
     description:
       "/feedback-kit, a live sample of every feedback piece, not a product screen. Nothing links to it.",
   },
+  FF_RAIL_PLATE_PICKER: {
+    source: "alpha-release",
+    description:
+      "The Rail plate experiment in the profile menu. Off, the rail also ignores a plate picked earlier and shows the default.",
+  },
 
   /* The court side. Kept on: All cases, Register cases, Scrutinise cases, Approve
      registrations — the screens connected to the backend. */

@@ -12,6 +12,7 @@ import { parseFieldRef } from "@/lib/filing/correction-targets";
 import {
   caseFilingErrorMessage,
   flushAllParties,
+  isCaseSubmitted,
   replaceFlaggedDocument,
   saveCorrectionField,
   type PartyRole,
@@ -89,6 +90,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
   const { profile } = useProfile();
   const [status, setStatus] = React.useState<Status>("loading");
   const [loaded, setLoaded] = React.useState<Loaded | null>(null);
+  const [settled, setSettled] = React.useState(false);
 
   /**
    * What has already been persisted, by defect number, as a signature of its resolution.
@@ -168,6 +170,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           setStatus("not-found");
           return;
         }
+        if (!corrections.open) setSettled(true);
         const draft = await ensureCorrectionDraft(caseId, profile ?? null, corrections);
         if (cancelled) return;
         const { defects, byN } = buildCorrectionDefects(corrections, draft, labels);
@@ -210,12 +213,15 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
     const { byN } = loaded;
     const committed = committedRef.current;
     const kept = keptRef.current;
-    const failed = (error: unknown) =>
-      // Show the backend's own reason (a validation or scope error the filer can fix, or a
-      // reachability message), not a blanket "couldn't save".
+    const failed = (error: unknown) => {
+      if (isCaseSubmitted(error)) {
+        setSettled(true);
+        return;
+      }
       notify.error(t("returnedCorrection_couldNotSaveTheCorrection"), {
         description: caseFilingErrorMessage(error),
       });
+    };
     const commitQueue = commitQueueRef;
     return {
       async commit(changes, draft, update) {
@@ -489,6 +495,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         backend={backend}
         openAll={loaded.openAll}
         comment={loaded.comment}
+        settled={settled}
       />
     </FilingProvider>
   );

@@ -215,6 +215,7 @@ export function CorrectionScreen({
   backend,
   openAll,
   comment,
+  settled,
 }: {
   task: Task;
   kase: Case;
@@ -223,6 +224,8 @@ export function CorrectionScreen({
   openAll?: boolean;
   /** The judge's overall comment for a registration send-back. */
   comment?: string;
+  /** True when the backend reports the case has already been submitted (E07001). */
+  settled?: boolean;
 }) {
   const tr = useTranslations();
   const courtText = useCourtText();
@@ -625,13 +628,14 @@ export function CorrectionScreen({
             commitSoon.current = true;
           }
         : undefined,
-    undo: defect.resolution
-      ? () => {
-          const target = defect.target;
-          if (target.kind === "field") {
-            update((d) => writeTarget(d, target, defect.valueAtReturn ?? ""));
-          } else {
-            /* The filed copy back if it was kept; otherwise the replacement comes off
+    undo:
+      defect.resolution && !isSent
+        ? () => {
+            const target = defect.target;
+            if (target.kind === "field") {
+              update((d) => writeTarget(d, target, defect.valueAtReturn ?? ""));
+            } else {
+              /* The filed copy back if it was kept; otherwise the replacement comes off
                and the card asks for a document again. Either way Undo visibly undoes.
                When a commit already replaced the document the backend soft-deleted the
                original, so restoring its case-document ref would cause a 404 on the next
@@ -639,25 +643,27 @@ export function CorrectionScreen({
                a new upload. Keep flaggedDocumentId on correctionReplacement (without
                fileId) so slotForFlaggedDocument can still locate this slot on a
                subsequent replace attempt after undo. */
-            const slot = intakeSlot(draft, target.slotKey);
-            const wasCommitted = !!slot?.correctionReplacement;
-            const flaggedDocumentId = slot?.correctionReplacement?.flaggedDocumentId;
-            const original = wasCommitted ? null : (originals.current.get(target.slotKey) ?? null);
-            update((d) => {
-              const s = intakeSlot(d, target.slotKey);
-              if (s) {
-                s.file = original;
-                if (wasCommitted) {
-                  s.correctionReplacement = flaggedDocumentId ? { flaggedDocumentId } : undefined;
+              const slot = intakeSlot(draft, target.slotKey);
+              const wasCommitted = !!slot?.correctionReplacement;
+              const flaggedDocumentId = slot?.correctionReplacement?.flaggedDocumentId;
+              const original = wasCommitted
+                ? null
+                : (originals.current.get(target.slotKey) ?? null);
+              update((d) => {
+                const s = intakeSlot(d, target.slotKey);
+                if (s) {
+                  s.file = original;
+                  if (wasCommitted) {
+                    s.correctionReplacement = flaggedDocumentId ? { flaggedDocumentId } : undefined;
+                  }
                 }
-              }
-            });
+              });
+            }
+            setKeep(defect.n, false);
+            setReasons((prev) => ({ ...prev, [defect.n]: "" }));
+            commitSoon.current = true;
           }
-          setKeep(defect.n, false);
-          setReasons((prev) => ({ ...prev, [defect.n]: "" }));
-          commitSoon.current = true;
-        }
-      : undefined,
+        : undefined,
     /* Looked up when pressed, not when the card renders: the picker belongs to the
        document's slot, which is only mounted while its section is on screen. Before,
        Replace did nothing from any other section (owner, 2026-10-12). */
@@ -953,7 +959,7 @@ export function CorrectionScreen({
 
   const reason = submitReason(resolved, total, online);
   /* Closing the window after the send leaves the advocate here; the screen says it went. */
-  const isSent = sent || task.status === "awaiting-court";
+  const isSent = sent || settled || task.status === "awaiting-court";
   const submitLabel = isSent ? (
     <>
       <CircleCheckIcon data-icon="inline-start" aria-hidden />

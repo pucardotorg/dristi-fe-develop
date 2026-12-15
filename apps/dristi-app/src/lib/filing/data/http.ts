@@ -27,6 +27,8 @@
  *                                                          → the pincode's district, then
  *                       GET    /locations?parent_code={district}&location_type=police_station
  *                                     &is_active=true&page_size=100 → its stations
+ *   listAllPoliceStations GET  /locations?location_type=police_station&is_active=true
+ *                                     &page_size=100 → every station, page by page
  *   getDocumentFile     GET    /cases/{id}/case-documents/{case_document_id}/stream
  *                                                          → the file, sent inline
 
@@ -45,6 +47,8 @@
  *   saveAffidavit       PUT    /cases/{id}/affidavit
  *   validateCase        POST   /cases/{id}/validate
  *   listCases           GET    /cases?created_by=me&status= → the caller's cases, paged
+ *                       GET    /cases?status=               → every case they are involved in,
+ *                                                            with their part, signatures, amount
  *   getCase             GET    /cases/{id}                  → participants, representations,
  *                                                            poa_mandates, evidence, details,
  *                                                            affidavit
@@ -70,6 +74,7 @@ import {
 } from "../signing-package";
 import type {
   BankBranch,
+  CaseListScope,
   CaseStatus,
   CaseSummary,
   DropDownLists,
@@ -531,6 +536,26 @@ export function createCaseFilingApi(client: ApiClient = api) {
       return stationNames(rows);
     },
 
+    /** Every active police station, whatever its district (for the demo, 2026-12-14). */
+    async listAllPoliceStations(signal?: AbortSignal): Promise<string[]> {
+      const rows: LocationBody[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        const body = await client.get<Page<LocationBody>>("locations", {
+          query: {
+            location_type: "police_station",
+            is_active: "true",
+            page_size: "100",
+            page: String(page),
+          },
+          signal,
+        });
+        if (!Array.isArray(body?.results)) throw unexpected("police stations");
+        rows.push(...body.results);
+        if (!body.next) break;
+      }
+      return stationNames(rows);
+    },
+
     /**
      * Each drop-down's entry in public configuration, asked for by its set and key (open to
      * anyone, signed in or not). One the backend does not list (404) is left out.
@@ -889,8 +914,13 @@ export function createCaseFilingApi(client: ApiClient = api) {
      * The caller's own cases in these statuses, every page. `created_by=me` is the only
      * filter the backend takes, so a party who did not start the case is not listed yet.
      */
-    async listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]> {
-      const query = new URLSearchParams({ created_by: "me" });
+    /** Without `created_by`, the backend lists every case the caller is involved in. */
+    async listCases(
+      statuses: readonly CaseStatus[],
+      signal?: AbortSignal,
+      scope: CaseListScope = "mine",
+    ): Promise<CaseSummary[]> {
+      const query = new URLSearchParams(scope === "mine" ? { created_by: "me" } : {});
       if (statuses.length) query.set("status", statuses.join(","));
       const cases: CaseSummary[] = [];
       for (let page = 1; page <= MAX_LIST_PAGES; page++) {

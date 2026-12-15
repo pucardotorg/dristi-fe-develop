@@ -18,6 +18,7 @@
 import type { EvidenceType } from "../evidence";
 import type {
   BankBranch,
+  CaseListScope,
   CaseStatus,
   CaseSummary,
   DropDownLists,
@@ -283,10 +284,17 @@ export interface CaseFilingRepository {
   /** The parties, advocates, mandates, evidence, details and affidavit on the case. */
   getCase(caseId: string): Promise<CaseRead>;
   /**
-   * The cases the signed-in person started that are in one of `statuses`, most recently
-   * changed first. Every page: a filer's list is short enough to read whole.
+   * The signed-in person's cases in one of `statuses`, most recently changed first. Every
+   * page: a filer's list is short enough to read whole. `scope` "mine" (the default) is
+   * the cases they started; "involved" adds every case they are on the complainant's side
+   * of: as a complainant or PoA holder (by account, or by the mobile number the filer
+   * entered for them, from the first draft), or as a complainant's advocate.
    */
-  listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]>;
+  listCases(
+    statuses: readonly CaseStatus[],
+    signal?: AbortSignal,
+    scope?: CaseListScope,
+  ): Promise<CaseSummary[]>;
 
   /**
    * The bank branch with this IFSC, to fill bank details, or `null` when none is known (the
@@ -301,6 +309,11 @@ export interface CaseFilingRepository {
    * suggestion: the filer may type a station that is not listed.
    */
   listPoliceStations(pincode: string, signal?: AbortSignal): Promise<string[]>;
+  /**
+   * The names of every active police station the backend lists, whatever the district, to
+   * suggest without a pincode (for the demo, 2026-12-14). Only a suggestion, as above.
+   */
+  listAllPoliceStations(signal?: AbortSignal): Promise<string[]>;
 
   /**
    * The options of the form's drop-downs, as the backend's configuration lists them. A

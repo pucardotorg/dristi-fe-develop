@@ -516,9 +516,10 @@ const RESPONSE_ANSWER: Record<string, ReturnAnswer> = {
  * Build the previous round's send-back info from the detail's `raised_last_round` and the
  * round history, so the Changes tab can show what the advocate corrected, kept or re-uploaded.
  *
- * Chain-marked flags (auto_marked_by set) and non-FIELD/DOCUMENT targets are skipped: the
- * officer's workbench has no row for them, and the backend counts them answered once their
- * source is — so they need no card and cannot be raised again from here.
+ * Non-FIELD/DOCUMENT targets are skipped. Chain-marked date flags (auto_marked_by set) are
+ * not errors the officer marked, so they go in `chained`, read-only: the backend counts them
+ * answered once their source is, so they cannot be raised again from here, but the officer
+ * still sees the dates the advocate changed.
  */
 function toReturnRound(
   raised: RaisedFlagBody[],
@@ -527,11 +528,13 @@ function toReturnRound(
   history: HistoryBody | null,
 ): ReturnRound | null {
   const items: ReturnedItem[] = [];
+  const chained: ReturnedItem[] = [];
+  const refOfFlag = new Map(raised.map((flag) => [text(flag.id), text(flag.target_ref)]));
   for (const flag of raised) {
-    // Chain-marked flags are answered automatically; they have no row in the workbench.
-    if (typeof flag.auto_marked_by === "string") continue;
+    const sourceId = typeof flag.auto_marked_by === "string" ? flag.auto_marked_by : "";
     const type = text(flag.target_type);
     if (type !== "FIELD" && type !== "DOCUMENT") continue;
+    if (sourceId && type !== "FIELD") continue;
     const ref = text(flag.target_ref);
     if (!ref) continue;
     const responses = Array.isArray(flag.responses) ? (flag.responses as FlagResponseBody[]) : [];
@@ -552,7 +555,8 @@ function toReturnRound(
     }
     const reasonText = text(lastResponse.note);
     const flagId = text(flag.id);
-    items.push({
+    const chainedFrom = sourceId ? refOfFlag.get(sourceId) : undefined;
+    (sourceId ? chained : items).push({
       fieldId,
       ...(flagId ? { flagId } : {}),
       note: text(flag.note),
@@ -562,6 +566,7 @@ function toReturnRound(
       answer,
       ...(reasonText && answer === "kept" ? { reason: reasonText } : {}),
       answered: isoToDate(lastResponse.responded_at),
+      ...(chainedFrom ? { chainedFrom } : {}),
     });
   }
   if (!items.length) return null;
@@ -591,6 +596,7 @@ function toReturnRound(
     resubmitted: isoToDate(resubmittedEntry?.at),
     resubmittedBy: advocate,
     items,
+    ...(chained.length ? { chained } : {}),
   };
 }
 

@@ -268,4 +268,8 @@ export class SandboxRegistrationRepository implements RegistrationRepository {
 
     return { sections, bundle };
   }
+
+  async openDocument(_caseId: string, _caseDocumentId: string): Promise<Blob> {
+    return new Blob([], { type: "application/octet-stream" });
+  }
 }

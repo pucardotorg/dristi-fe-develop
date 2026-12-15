@@ -3,7 +3,9 @@
 import * as React from "react";
 import { EyeIcon, FilesIcon, SearchXIcon } from "lucide-react";
 
-import { DocumentScroller } from "@/components/employee/document-scroller";
+import { DocumentScroller, type ScrollerDoc } from "@/components/employee/document-scroller";
+import { Spinner } from "@/components/ui/spinner";
+import { renderPdfFirstPage } from "@/lib/filing/files";
 import { zoneFor, type ZoneRect } from "@/lib/employee/document-zones";
 import { QueueSearchField } from "@/components/employee/queue-search-field";
 import { Button } from "@/components/ui/button";
@@ -67,7 +69,13 @@ import { translateText } from "@/i18n/translate-text";
  *   with the values read from it listed underneath, so a value is checked against its
  *   source without leaving the line you were on. Below 1280px the same panel is a sheet.
  */
-export function CaseFileView({ review }: { review: CaseReview }) {
+export function CaseFileView({
+  review,
+  fetchDocument,
+}: {
+  review: CaseReview;
+  fetchDocument?: (documentKey: string) => Promise<Blob>;
+}) {
   const t = useTranslations();
   const bundle = React.useMemo(() => caseBundleFor(review), [review]);
   const [query, setQuery] = React.useState("");
@@ -114,7 +122,14 @@ export function CaseFileView({ review }: { review: CaseReview }) {
     if (!wide) setSheetOpen(true);
   };
 
-  const panel = <DocumentPanel bundle={bundle} selected={selected} query={needle} />;
+  const panel = (
+    <DocumentPanel
+      bundle={bundle}
+      selected={selected}
+      query={needle}
+      fetchDocument={fetchDocument}
+    />
+  );
 
   const visibleGroups = groups.map((view) => view.group);
 
@@ -851,35 +866,139 @@ function ContentsRail({ groups }: { groups: CaseGroup[] }) {
  * The search narrows the stack to the documents whose title matches, the same box that
  * narrows the file beside it.
  */
+/**
+ * Fetches document blobs in the background and returns object URLs keyed by document key,
+ * plus whether any fetch is still in flight. Documents that fail to load are silently
+ * dropped — the panel only shows documents with real content.
+ */
+function useDocumentSources(
+  docs: CaseBundleDoc[],
+  fetchDocument?: (documentKey: string) => Promise<Blob>,
+): { sources: Map<string, string>; loading: boolean } {
+  const keys = docs
+    .map((doc) => doc.key)
+    .filter(Boolean)
+    .join(",");
+  const fetchRef = React.useRef(fetchDocument);
+  React.useEffect(() => {
+    fetchRef.current = fetchDocument;
+  });
+
+  const [state, setState] = React.useState<{
+    sources: Map<string, string>;
+    loading: boolean;
+  }>({ sources: new Map(), loading: !!fetchDocument && keys.length > 0 });
+
+  React.useEffect(() => {
+    const fetch = fetchRef.current;
+    if (!fetch || !keys) return;
+
+    const docKeys = keys.split(",");
+    let cancelled = false;
+    const objectUrls: string[] = [];
+    let remaining = docKeys.length;
+
+    const tick = () => {
+      remaining -= 1;
+      if (remaining <= 0 && !cancelled) {
+        setState((prev) => ({ ...prev, loading: false }));
+      }
+    };
+
+    for (const key of docKeys) {
+      (async () => {
+        try {
+          const blob = await fetch(key);
+          if (cancelled || blob.size === 0) return;
+
+          let url: string;
+          if (blob.type === "application/pdf") {
+            const rendered = await renderPdfFirstPage(blob, {
+              cacheId: `registration-doc:${key}`,
+            });
+            if (cancelled || !rendered?.dataUrl) return;
+            url = rendered.dataUrl;
+          } else {
+            url = URL.createObjectURL(blob);
+            objectUrls.push(url);
+          }
+
+          if (!cancelled) {
+            setState((prev) => ({
+              ...prev,
+              sources: new Map(prev.sources).set(key, url),
+            }));
+          }
+        } catch {
+          // Document unavailable — it won't appear in the panel.
+        } finally {
+          if (!cancelled) tick();
+        }
+      })();
+    }
+
+    return () => {
+      cancelled = true;
+      for (const url of objectUrls) URL.revokeObjectURL(url);
+    };
+  }, [keys]);
+
+  return state;
+}
+
 function DocumentPanel({
   bundle,
   selected,
   query,
+  fetchDocument,
 }: {
   bundle: CaseBundle;
   selected: { key: string; rowId?: string; zone?: ZoneRect | null } | null;
   query: string;
+  fetchDocument?: (documentKey: string) => Promise<Blob>;
 }) {
   const t = useTranslations();
   const docs = bundle.docs.filter((candidate) => !query || hit(candidate.title, query));
   const absent = bundle.absent.filter((candidate) => !query || hit(candidate.title, query));
+  const { sources, loading } = useDocumentSources(docs, fetchDocument);
+
+  /* When streaming is wired, only show documents whose content loaded successfully.
+     Documents that 404 or fail are silently dropped — no facsimiles. */
+  const streamedDocs: ScrollerDoc[] = React.useMemo(() => {
+    if (!fetchDocument) return docs;
+    return docs
+      .filter((doc) => sources.has(doc.key))
+      .map((doc) => ({ ...doc, src: sources.get(doc.key) }));
+  }, [docs, sources, fetchDocument]);
+
+  const loadedCount = fetchDocument ? streamedDocs.length : bundle.docs.length;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-hairline px-8 py-4">
         <h2 className="text-body font-semibold">{t("registerCaseFile_documents")}</h2>
         <span className="text-body-compact tabular-nums text-muted-foreground">
-          {t("registerCaseFile_lengthFiled", { length: String(bundle.docs.length) })}
+          {loading ? (
+            <Spinner className="inline size-3.5" />
+          ) : (
+            t("registerCaseFile_lengthFiled", { length: String(loadedCount) })
+          )}
         </span>
       </div>
-      {docs.length === 0 && absent.length === 0 ? (
-        <p className="px-8 py-4 text-body-compact text-muted-foreground">
-          {t("registerCaseFile_noDocumentMatches")}
-        </p>
+      {streamedDocs.length === 0 && absent.length === 0 ? (
+        loading ? (
+          <div className="flex flex-1 items-center justify-center py-12">
+            <Spinner className="size-5 text-muted-foreground" />
+          </div>
+        ) : fetchDocument ? null : (
+          <p className="px-8 py-4 text-body-compact text-muted-foreground">
+            {t("registerCaseFile_noDocumentMatches")}
+          </p>
+        )
       ) : (
         <DocumentScroller
-          docs={docs}
-          absent={absent}
+          docs={streamedDocs}
+          absent={fetchDocument ? [] : absent}
           active={selected ? { doc: selected.key, zone: selected.zone ?? null } : null}
         />
       )}

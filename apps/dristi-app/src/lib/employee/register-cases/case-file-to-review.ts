@@ -9,10 +9,9 @@
  * Fields `CaseFileView` does not read (`caseNumber`, `court`, `amount`, etc.) carry empty
  * placeholders — the view only consumes `sections` via `caseFileGroups` and `caseBundleFor`.
  *
- * Documents are deliberately left out: the backend provides document names but no file
- * URLs, and the design component draws facsimile pages for documents it finds — which
- * would show fake illustrations where there is no real content. The document panel will
- * be empty until the backend serves actual document files.
+ * Bundle documents are attached to the first group so `caseBundleFor` can find them and
+ * the document panel shows the real bundle. Each document carries the backend's
+ * `document_id` as its `key`, which `openDocument` uses to stream the file content.
  */
 
 import {
@@ -27,6 +26,7 @@ import {
 } from "lucide-react";
 
 import type {
+  CaseDocument,
   CaseFact,
   CaseGroup,
   CaseGroupId,
@@ -109,6 +109,16 @@ function resolveGroup(backendTitle: string): { id: CaseGroupId; icon: LucideIcon
 }
 
 export function registrationCaseFileToReview(caseFile: RegistrationCaseFile): CaseReview {
+  const bundleDocs: CaseDocument[] = caseFile.bundle
+    .filter((doc) => doc.id)
+    .map((doc) => ({
+      key: doc.id,
+      label: doc.name,
+      state: "filed" as const,
+      kind: "letter" as const,
+    }));
+
+  let docsPlaced = false;
   const sections: CaseSection[] = caseFile.sections.map((section) => ({
     id: section.id,
     title: section.title,
@@ -119,11 +129,15 @@ export function registrationCaseFileToReview(caseFile: RegistrationCaseFile): Ca
         value: field.value || undefined,
       }));
 
+      const documents = !docsPlaced && bundleDocs.length > 0 ? bundleDocs : undefined;
+      if (documents) docsPlaced = true;
+
       return {
         id: resolved.id,
         title: resolved.title,
         icon: resolved.icon,
         facts,
+        documents,
       };
     }),
   }));

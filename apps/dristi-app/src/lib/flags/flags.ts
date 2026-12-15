@@ -92,6 +92,11 @@ export const FLAGS = {
     description:
       "/summons, the demo summons, and the View the original summons button in the sign-in help that opens it.",
   },
+  FF_FEEDBACK_KIT: {
+    source: "alpha-release",
+    description:
+      "/feedback-kit, a live sample of every feedback piece, not a product screen. Nothing links to it.",
+  },
 
   /* The court side. Kept on: All cases, Register cases, Scrutinise cases, Approve
      registrations — the screens connected to the backend. */

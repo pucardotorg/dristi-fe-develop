@@ -216,6 +216,7 @@ export function CorrectionScreen({
   openAll,
   comment,
   settled,
+  autoUnlocked,
 }: {
   task: Task;
   kase: Case;
@@ -226,6 +227,8 @@ export function CorrectionScreen({
   comment?: string;
   /** True when the backend reports the case has already been submitted (E07001). */
   settled?: boolean;
+  /** Form keys of auto-marked chain dates the backend opened for editing (spec 0024 §3.3). */
+  autoUnlocked?: Set<string>;
 }) {
   const tr = useTranslations();
   const courtText = useCourtText();
@@ -523,6 +526,16 @@ export function CorrectionScreen({
     (id: StepId) => defects.filter((d) => d.target.step === id).length,
     [defects],
   );
+  const hasAutoUnlockedStep = React.useCallback(
+    (id: StepId) => {
+      if (!autoUnlocked?.size) return false;
+      for (const key of autoUnlocked) {
+        if (key.startsWith(`${id}:`)) return true;
+      }
+      return false;
+    },
+    [autoUnlocked],
+  );
 
   /* ── What the panel's card can do ────────────────────────────────── */
 
@@ -721,6 +734,9 @@ export function CorrectionScreen({
     instanceRequest,
     showAll: wholeStep,
     unlockAll: openAll,
+    isAutoUnlocked: autoUnlocked?.size
+      ? (s, instance, field) => autoUnlocked.has(`${s}:${instance}:${field}`)
+      : undefined,
     registerReplace,
     replaceFor,
   };
@@ -1201,6 +1217,7 @@ export function CorrectionScreen({
                 <SectionRail
                   step={step}
                   countFor={countFor}
+                  hasAutoUnlocked={hasAutoUnlockedStep}
                   onSelect={setStep}
                   onlyFlagged={!showAll}
                 />
@@ -1269,12 +1286,20 @@ export function CorrectionScreen({
                     wholeStep &&
                       !openAll &&
                       "[&_[data-slot=field]:has([data-defect])]:opacity-100!",
+                    wholeStep &&
+                      !openAll &&
+                      "[&_[data-auto-unlocked]_[data-slot=field]]:opacity-100!",
+                    wholeStep &&
+                      !openAll &&
+                      "[&_[data-slot=field]:has([data-auto-unlocked])]:opacity-100!",
                     /* Flagged-only mode: the fields hide themselves (`FormField` returns
                      null), and these rules retire what they leave behind — section cards
                      none of them are in, and group headings ("The parties") whose every
                      card just went. An empty white panel is not a shorter form. */
-                    !wholeStep && "[&_[data-slot=card]:not(:has([data-defect]))]:hidden",
-                    !wholeStep && "[&_section:not(:has([data-defect]))]:hidden",
+                    !wholeStep &&
+                      "[&_[data-slot=card]:not(:has([data-defect])):not(:has([data-auto-unlocked]))]:hidden",
+                    !wholeStep &&
+                      "[&_section:not(:has([data-defect])):not(:has([data-auto-unlocked]))]:hidden",
                     queueColumn && "px-4 pt-6 sm:px-6",
                   )}
                 >
@@ -1401,6 +1426,7 @@ export function CorrectionScreen({
               <SectionRail
                 step={step}
                 countFor={countFor}
+                hasAutoUnlocked={hasAutoUnlockedStep}
                 onlyFlagged={!showAll}
                 onSelect={(id) => {
                   setStep(id);

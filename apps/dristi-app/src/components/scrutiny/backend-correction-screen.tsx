@@ -52,6 +52,8 @@ type Loaded = {
   openAll: boolean;
   /** The judge's overall comment for a registration send-back, when present. */
   comment: string;
+  /** Form keys of auto-marked chain dates the backend opened for editing (spec 0024 §3.3). */
+  autoUnlocked: Set<string>;
 };
 type Status = "loading" | "ready" | "not-found" | "error" | "not-connected";
 
@@ -173,7 +175,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         if (!corrections.open) setSettled(true);
         const draft = await ensureCorrectionDraft(caseId, profile ?? null, corrections);
         if (cancelled) return;
-        const { defects, byN } = buildCorrectionDefects(corrections, draft, labels);
+        const { defects, byN, autoUnlocked } = buildCorrectionDefects(corrections, draft, labels);
         // What the backend already holds as answered, so a reload neither reopens it nor sends
         // it again: a keep's reason (needed to send it again after a party write overwrites it)
         // and the value a corrected field stands at.
@@ -189,6 +191,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           byN,
           openAll: corrections.mode === "ALL",
           comment: corrections.comment,
+          autoUnlocked,
         });
         setStatus("ready");
       } catch (error) {
@@ -497,6 +500,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         comment={loaded.comment}
         settled={settled}
       />
+      autoUnlocked={loaded.autoUnlocked}
     </FilingProvider>
   );
 }

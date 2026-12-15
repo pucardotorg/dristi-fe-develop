@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ClockIcon, FilesIcon } from "lucide-react";
+import { ClockIcon, FilesIcon, PencilIcon } from "lucide-react";
 
 import { useRoomInRem } from "@/hooks/use-min-width";
 import { nextFilingAfter } from "@/lib/employee/scrutiny/queue";
@@ -26,10 +26,11 @@ import { HistorySheet } from "@/components/employee/scrutiny/history-sheet";
 import { ReviewDialog, type Decision } from "@/components/employee/scrutiny/review-dialog";
 import { IndexRail, IndexSheet } from "@/components/employee/scrutiny/index-rail";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { useSidebar } from "@/components/ui/sidebar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useCourt, useCourtText } from "@/components/court/court-provider";
 import { scrutinyRegistersIn } from "@/lib/employee/court-role";
 import { notify, StatusLine } from "@/components/feedback";
@@ -144,6 +145,7 @@ export function CaseWorkbench({
   const [title, setTitle] = React.useState(
     () => `${courtText(party.complainant)} v. ${courtText(party.accused)}`,
   );
+  const [editingTitle, setEditingTitle] = React.useState(false);
 
   const goToDoc = React.useCallback((docId: string) => bundle.current?.goToDoc(docId), []);
 
@@ -294,7 +296,36 @@ export function CaseWorkbench({
                     })
                   : ` · ${translateText(tr, party.submitted)}`}
               </p>
-              <h1 className="text-title font-semibold">{title}</h1>
+              {editingTitle ? (
+                <TitleEditor
+                  value={title}
+                  onCancel={() => setEditingTitle(false)}
+                  onSave={(next) => {
+                    setTitle(next);
+                    setEditingTitle(false);
+                  }}
+                />
+              ) : (
+                /* `items-start` and a `shrink-0` button: on a long cause the title wraps to
+               two lines and a centred pencil floated in the middle of them. */
+                <div className="flex items-start gap-1">
+                  <h1 className="text-title font-semibold">{title}</h1>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0 text-muted-foreground"
+                        aria-label={tr("caseWorkbench_editCaseTitle")}
+                        onClick={() => setEditingTitle(true)}
+                      >
+                        <PencilIcon />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{tr("caseWorkbench_editCaseTitle")}</TooltipContent>
+                  </Tooltip>
+                </div>
+              )}
             </div>
             <div className="ms-auto flex shrink-0 flex-wrap items-center gap-3">
               {/* Below the room for three panes the two document surfaces share one slot,
@@ -496,5 +527,60 @@ export function CaseWorkbench({
         </div>
       </TooltipProvider>
     </ScrutinyCaseProvider>
+  );
+}
+
+/**
+ * Inline edit of the case title, as one line of text. Enter saves, Escape cancels, and
+ * the field is a plain DS input — no dialog for a one-line change.
+ */
+function TitleEditor({
+  value,
+  onSave,
+  onCancel,
+}: {
+  value: string;
+  onSave: (next: string) => void;
+  onCancel: () => void;
+}) {
+  const tr = useTranslations();
+  const [draft, setDraft] = React.useState(value);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+
+  function commit() {
+    const next = draft.trim();
+    if (!next) return onCancel();
+    onSave(next);
+  }
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commit();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      onCancel();
+    }
+  }
+
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2">
+      <Input
+        ref={inputRef}
+        aria-label={tr("caseWorkbench_caseTitle")}
+        className="min-w-0 flex-1 basis-80"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      <Button onClick={commit}>{tr("caseWorkbench_saveTitle")}</Button>
+      <Button variant="ghost" onClick={onCancel}>
+        {tr("common_cancel")}
+      </Button>
+    </div>
   );
 }

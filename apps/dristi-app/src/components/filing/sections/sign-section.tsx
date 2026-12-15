@@ -90,12 +90,8 @@ import {
 } from "@/lib/filing/options";
 import { useProfile } from "@/lib/filing/profile";
 import {
-  confirmationComplete,
-  confirmerSlot,
   feeBill,
   isOutstanding,
-  isYourConfirmation,
-  phoneConfirmers,
   processPlan,
   signatories,
   type AccusedPlan,
@@ -623,23 +619,12 @@ export function SignSection() {
   const yourOathOwed = oathsOwed.some((s) => s.you);
   /** Your oath follows your signature — one act, one CTA. */
   const yourOathAhead = yous.some((s) => s.oathTaken === false);
-  /**
-   * Other people with something still to do, by link. On paper that is the complainants
-   * still to confirm on their own device (with their oath), not the signature rows: the
-   * copy carries the signatures (`SIG-05`).
-   */
-  const paperOthers = React.useMemo(
-    () =>
-      onPaper && !allSigned
-        ? phoneConfirmers(draft).filter(
-            (p) => !isYourConfirmation(p, profile) && !confirmationComplete(draft, p),
-          )
-        : [],
-    [onPaper, allSigned, draft, profile],
-  );
+  /* Other people with something still to do, by link. On paper that is only an oath:
+     each OTP is read out and typed into the signing window, and the oath link goes out
+     with it (owner, 2026-12-10), so before the upload only those already sent count. */
   const othersOutstanding: Signatory[] =
     onPaper && !allSigned
-      ? complainants.filter((s) => paperOthers.some((p) => confirmerSlot(p.id) === s.id))
+      ? everyone.filter((s) => !s.you && s.oathTaken === false && !!sign.notified[s.id])
       : everyone.filter((s) => !s.you && isOutstanding(s));
   /*
    * Sandbox only: back signed from the stand-in C-DAC page on a draft with no backend case
@@ -946,18 +931,10 @@ export function SignSection() {
   const sandboxSignOthers = () => {
     const at = new Date().toISOString();
     update((d) => {
-      if (onPaper) {
-        // On paper the others confirm, and swear, on their own devices.
-        for (const p of paperOthers) {
-          d.sign.confirmed[p.id] = { mobileTail: p.mobile.replace(/\D/g, "").slice(-4), at };
-          const slot = confirmerSlot(p.id);
-          if (signingRules().oath && !d.sign.oaths[slot]) d.sign.oaths[slot] = { at, video: null };
-        }
-        return;
-      }
       for (const s of everyone) {
         if (s.you) continue;
-        if (!d.sign.signed[s.id]) d.sign.signed[s.id] = { at, with: "aadhaar" };
+        // On paper the signatures are the copy's; only the oaths are by link.
+        if (!onPaper && !d.sign.signed[s.id]) d.sign.signed[s.id] = { at, with: "aadhaar" };
         // No recording stands behind this one, and the roster says so.
         if (s.oathTaken === false) d.sign.oaths[s.id] = { at, video: null };
       }
@@ -1549,7 +1526,6 @@ export function SignSection() {
             setEsignOutcome(null);
           }
         }}
-        onDownload={pdf.download}
         justSigned={returnOutcome ? "aadhaar" : undefined}
         esignOutcome={esignOutcome ?? undefined}
         onCommit={commitToSigning}

@@ -758,6 +758,7 @@ describe("getCorrections", () => {
         note: "Wrong date",
         answer: null,
         answerKind: null,
+        answerDocumentId: null,
         autoMarked: false,
       },
     ]);
@@ -772,6 +773,7 @@ describe("getCorrections", () => {
         note: "",
         answer: null,
         answerKind: null,
+        answerDocumentId: null,
         autoMarked: false,
       },
     ]);

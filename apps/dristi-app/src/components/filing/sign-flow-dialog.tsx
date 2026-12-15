@@ -138,6 +138,7 @@ import {
   type EsignProblem,
 } from "@/components/esign/esign-messages";
 import { postProviderForm } from "@/components/esign/post-provider-form";
+import { useFlag } from "@/components/flags/flags-provider";
 import { Spinner } from "@/components/ui/spinner";
 import { useTranslations } from "next-intl";
 
@@ -467,6 +468,8 @@ function SignFlowBody({
     return c && c.type === "individual" && c.poa === "yes" ? c.name.trim() || undefined : undefined;
   })();
   const onPaperPath = start === "paper" || sign.mode === "upload";
+  /** Whether paper can be chosen here (`FF_SIGNED_COPY_UPLOAD`); a filing already on it stays. */
+  const paperOffered = useFlag("FF_SIGNED_COPY_UPLOAD");
   /** The two acts, named for an advocate before the first one starts. */
   const trail = (current: "sign" | "oath"): TrailStep[] => [
     {
@@ -1228,9 +1231,11 @@ function SignFlowBody({
         </>
       ) : (
         <>
-          <Button type="button" variant="outline" onClick={() => flow.go("fallback")}>
-            {t("esignOutcome_uploadASignedCopyInstead")}
-          </Button>
+          {paperOffered ? (
+            <Button type="button" variant="outline" onClick={() => flow.go("fallback")}>
+              {t("esignOutcome_uploadASignedCopyInstead")}
+            </Button>
+          ) : null}
           <Button
             type="button"
             disabled={esign.status === "opening" || reopen !== null}
@@ -1322,7 +1327,7 @@ function SignFlowBody({
               ) : null}
             </ChoiceCard>
 
-            <PaperFallbackLink onClick={() => flow.go("fallback")} />
+            {paperOffered ? <PaperFallbackLink onClick={() => flow.go("fallback")} /> : null}
           </StageColumn>
         ) : flow.stage === "fallback" ? (
           <StageColumn>

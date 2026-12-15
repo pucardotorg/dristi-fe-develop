@@ -110,6 +110,7 @@ import { useTasks } from "@/lib/tasks/store";
 import { refile } from "@/lib/tasks/transitions";
 import type { SignInstrument, Signatory } from "@/lib/filing/types";
 import { IS_SANDBOX } from "@/lib/data/source";
+import { useFlag } from "@/components/flags/flags-provider";
 import { cn } from "@/lib/utils";
 import {
   Accordion,
@@ -434,6 +435,8 @@ export function SignSection() {
    */
   const requested = sign.requestedAt !== null;
   const onPaper = sign.mode === "upload";
+  /** Whether paper can be chosen (`FF_SIGNED_COPY_UPLOAD`); a filing already on it stays. */
+  const paperOffered = useFlag("FF_SIGNED_COPY_UPLOAD");
 
   /*
    * A filing saved on the backend case is signed there. It arrives here as a checked draft;
@@ -1290,7 +1293,7 @@ export function SignSection() {
             {reminded ? tr("signSection_reminderSent") : tr("signSection_sendAReminder")}
           </Button>
         ) : null}
-        {!onPaper && !allSigned ? (
+        {paperOffered && !onPaper && !allSigned ? (
           <Button
             type="button"
             variant="ghost"

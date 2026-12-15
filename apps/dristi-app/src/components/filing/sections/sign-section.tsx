@@ -435,8 +435,14 @@ export function SignSection() {
    */
   const requested = sign.requestedAt !== null;
   const onPaper = sign.mode === "upload";
-  /** Whether paper can be chosen (`FF_SIGNED_COPY_UPLOAD`); a filing already on it stays. */
+  /**
+   * Whether paper signing is shown at all (`FF_SIGNED_COPY_UPLOAD`). Off, it can't be
+   * chosen, and a filing already on paper shows none of its acts: it stays unusable until
+   * the flag is on again (reviewer, 2026-12-15).
+   */
   const paperOffered = useFlag("FF_SIGNED_COPY_UPLOAD");
+  /** A filing left on paper while paper signing is off: none of its acts are shown. */
+  const paperShelved = onPaper && !paperOffered;
 
   /*
    * A filing saved on the backend case is signed there. It arrives here as a checked draft;
@@ -1155,7 +1161,7 @@ export function SignSection() {
    * their side, or everyone else can be marked done in one go.
    */
   const sandboxLinks =
-    IS_SANDBOX && othersOutstanding.length > 0 ? (
+    IS_SANDBOX && othersOutstanding.length > 0 && !paperShelved ? (
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1226,14 +1232,14 @@ export function SignSection() {
           ? tr("signSection_youCanSendTheCorrectionsTo")
           : tr("signSection_youCanPayTheCourtFee")}
       </SectionNotice>
-      {onPaper ? (
+      {onPaper && !paperShelved ? (
         <Button type="button" variant="ghost" className="w-full" onClick={() => openFlow("paper")}>
           <UploadIcon data-icon="inline-start" aria-hidden />
           {tr("signSection_replaceSignedCopy")}
         </Button>
       ) : null}
     </div>
-  ) : onPaper && !allSigned ? (
+  ) : paperShelved && !allSigned ? null : onPaper && !allSigned ? (
     /* ── A physical document ── */
     <div className="flex flex-col gap-3">
       <p className="text-body-compact text-muted-foreground">

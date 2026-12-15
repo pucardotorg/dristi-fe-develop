@@ -468,7 +468,7 @@ function SignFlowBody({
     return c && c.type === "individual" && c.poa === "yes" ? c.name.trim() || undefined : undefined;
   })();
   const onPaperPath = start === "paper" || sign.mode === "upload";
-  /** Whether paper can be chosen here (`FF_SIGNED_COPY_UPLOAD`); a filing already on it stays. */
+  /** Whether paper can be chosen here (`FF_SIGNED_COPY_UPLOAD`). */
   const paperOffered = useFlag("FF_SIGNED_COPY_UPLOAD");
   /** The two acts, named for an advocate before the first one starts. */
   const trail = (current: "sign" | "oath"): TrailStep[] => [

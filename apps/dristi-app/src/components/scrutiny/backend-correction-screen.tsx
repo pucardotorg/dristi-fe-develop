@@ -320,6 +320,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
                       fileId: replacement.fileId,
                     };
                   }),
+                flag.answerDocumentId,
               );
             } catch (error) {
               committed.delete(change.n);
@@ -499,8 +500,8 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         openAll={loaded.openAll}
         comment={loaded.comment}
         settled={settled}
+        autoUnlocked={loaded.autoUnlocked}
       />
-      autoUnlocked={loaded.autoUnlocked}
     </FilingProvider>
   );
 }

@@ -31,6 +31,9 @@ export const metadata: Metadata = {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   requireFlag("FF_PROVAKIL_DEMO");
+  // Provakil pushes through the bulk API (`provakil/lib/saras-link.ts`), which answers
+  // "not found" with bulk filing off, so the demo needs both.
+  requireFlag("FF_BULK_EFILING");
   // `data-court-raw`: Provakil's words are its own, not the court's to re-voice.
   return (
     <div data-court-raw className={`provakil ${roboto.variable}`}>

@@ -24,7 +24,8 @@ export type FlagDefinition = {
 export const FLAGS = {
   FF_BULK_EFILING: {
     source: "alpha-release",
-    description: "Bulk filing: the dashboard card and every /filings/bulk screen.",
+    description:
+      "Bulk filing: the dashboard card, every /filings/bulk screen and every /api/bulk route.",
   },
   FF_PSS_FILING: {
     source: "alpha-release",
@@ -80,7 +81,7 @@ export const FLAGS = {
   FF_PROVAKIL_DEMO: {
     source: "alpha-release",
     description:
-      "The Provakil demo: its section in Settings, every /provakil screen and its /provakil/api routes.",
+      "The Provakil demo: its section in Settings, every /provakil screen and its /provakil/api routes. Shown only with FF_BULK_EFILING on too: Provakil pushes through the bulk API.",
   },
   FF_BAIL_BOND_LINK: {
     source: "alpha-release",

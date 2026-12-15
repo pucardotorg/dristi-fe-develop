@@ -43,7 +43,7 @@ import { APPROVE_REGISTRATIONS_TITLE } from "./approve-registrations";
 import { registerCaseById, REGISTER_QUEUE_COUNT } from "./register-cases";
 import { readPendingOrders } from "./pending-orders";
 import { registerById, registerCrumb, REGISTERS_PAGE } from "./registers";
-import { findFiling, SCRUTINY_QUEUE_COUNT } from "./scrutiny/queue";
+import { findFiling, scrutinyFilingRecord, SCRUTINY_QUEUE_COUNT } from "./scrutiny/queue";
 import { SCHEDULING_QUEUE_COUNT } from "./schedule";
 import { A_DIARY_PENDING_COUNT } from "./sign-a-diary";
 import { SIGN_BAIL_BOND_QUEUE_COUNT } from "./sign-bail-bonds";
@@ -968,7 +968,8 @@ const NESTED_ROUTES: {
   {
     queue: "/employee/scrutiny",
     pattern: /^\/employee\/scrutiny\/([^/]+)\/?$/,
-    identify: scrutinyFilingNumber,
+    identify: (segment) => scrutinyFilingNumber(segment) ?? scrutinyFilingRecord(segment),
+    clientRecord: true,
   },
   {
     queue: "/employee/register-cases",

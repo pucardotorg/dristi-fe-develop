@@ -41,8 +41,6 @@ import {
   CheckIcon,
   CopyIcon,
   FlaskConicalIcon,
-  PrinterIcon,
-  DownloadIcon,
   SignatureIcon,
   UploadIcon,
   PenOffIcon,
@@ -60,6 +58,7 @@ import {
 } from "@/lib/filing/case-esign";
 import { parseEsignOutcome, type EsignOutcome } from "@/lib/filing/esign-outcome";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
+import { useComplaintPdfDownload } from "@/lib/filing/use-complaint-pdf-download";
 import { newCaseFileNumber, newPaymentRef } from "@/lib/filing/data";
 import {
   applySigningPackage,
@@ -92,7 +91,6 @@ import {
 import { FILINGS_HOME, neighbours } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { markDraftPaid, readCasePayment } from "@/lib/filing/case-payment";
-import { useComplaintDownload } from "@/lib/filing/use-complaint-download";
 import { PAYMENT_RESULT_PARAM } from "@/lib/payments/payment-flow";
 import type { Payment } from "@/lib/payments/types";
 import { useTasks } from "@/lib/tasks/store";
@@ -139,6 +137,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSourceDock } from "@/hooks/use-min-width";
 import { TOP_BAR_HEIGHT } from "@/components/filing/chrome";
 import { ConfirmDialog } from "@/components/filing/confirm-dialog";
+import { DownloadPdfButton } from "@/components/filing/download-pdf-button";
 import { CasePaymentDialog } from "@/components/filing/case-payment-dialog";
 import { FeeGroup } from "@/components/filing/fee-group";
 import { useBrowserBackGuard } from "@/components/filing/browser-back-guard";
@@ -798,18 +797,18 @@ export function SignSection() {
     if (filed) void flush();
   }, [filed, flush]);
 
-  const printFile = () => {
-    if (typeof window !== "undefined") window.print();
-  };
-  /* The complaint itself downloads as the backend renders it; a draft with no backend
-     case prints the page. A failure is a toast: this is the page, not a dialog. */
-  const complaint = useComplaintDownload(draft);
-  const getComplaint = async () => {
-    if (!complaint.download) return printFile();
-    const result = await complaint.download();
-    if (result.status === "not-connected") notify.neutral(tr("complaintPdf_notConnected"));
-    if (result.status === "failed") notify.error(tr("complaintPdf_couldNotLoad"));
-  };
+  /*
+   * The backend's own PDF, saved as a file: printing the page would bring the rail and the
+   * rest of the screen with it. Every place it is offered fetches it afresh, so it works
+   * where no PDF is on screen (the paper window, the filed record). A draft that never
+   * reached the backend, or a scrutiny correction (whose changes are in this browser, not
+   * in the backend's PDF), offers none.
+   */
+  const pdf = useComplaintPdfDownload(draft.scrutinyReturn ? undefined : draft.caseId, (error) =>
+    notify.error(tr("signSection_couldntDownloadThePdf"), {
+      description: caseFilingErrorMessage(error),
+    }),
+  );
 
   const closeModal = () => setModal(null);
 
@@ -1071,10 +1070,15 @@ export function SignSection() {
           <CopyIcon data-icon="inline-start" aria-hidden />
           {copied ? tr("signSection_copied") : tr("signSection_copyLink")}
         </Button>
-        <Button type="button" variant="ghost" onClick={printFile}>
-          <PrinterIcon data-icon="inline-start" aria-hidden />
-          {tr("signSection_printOrSaveAsPdf")}
-        </Button>
+        {pdf.download ? (
+          <DownloadPdfButton
+            variant="ghost"
+            onDownload={pdf.download}
+            downloading={pdf.downloading}
+          >
+            {tr("signSection_downloadPdf")}
+          </DownloadPdfButton>
+        ) : null}
       </div>
     </div>
   );
@@ -1325,29 +1329,18 @@ export function SignSection() {
           <CardContent>{railBody}</CardContent>
         </Card>
 
-        {/* Printing belongs to the document, not to the step: the footer carries the
+        {/* Downloading belongs to the document, not to the step: the footer carries the
             walk through the filing, and a control for the paper in the column was
             competing with it (owner, 2026-09-24). */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-body font-semibold text-foreground">
             {tr("signSection_theComplaint")}
           </h2>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={complaint.state.status === "preparing"}
-            onClick={() => void getComplaint()}
-          >
-            {complaint.download ? (
-              <DownloadIcon data-icon="inline-start" aria-hidden />
-            ) : (
-              <PrinterIcon data-icon="inline-start" aria-hidden />
-            )}
-            {complaint.download
-              ? tr("paperSigningStages_downloadComplaintPdf")
-              : tr("signSection_printOrSaveAsPdf")}
-          </Button>
+          {pdf.download ? (
+            <DownloadPdfButton size="sm" onDownload={pdf.download} downloading={pdf.downloading}>
+              {tr("signSection_downloadPdf")}
+            </DownloadPdfButton>
+          ) : null}
         </div>
 
         {/* The backend's PDF: for a case locked for signing, its copy, signatures and all,
@@ -1464,7 +1457,6 @@ export function SignSection() {
             setEsignOutcome(null);
           }
         }}
-        onPrint={printFile}
         justSigned={returnOutcome ? "aadhaar" : undefined}
         esignOutcome={esignOutcome ?? undefined}
         onCommit={commitToSigning}
@@ -1860,16 +1852,16 @@ export function SignSection() {
             <Button asChild variant="outline" size="lg" className="sm:flex-1">
               <Link href={FILINGS_HOME}>{tr("signSection_backToDashboard")}</Link>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="sm:flex-1"
-              onClick={printFile}
-            >
-              <PrinterIcon data-icon="inline-start" aria-hidden />
-              {tr("signSection_printOrSaveAsPdf")}
-            </Button>
+            {pdf.download ? (
+              <DownloadPdfButton
+                size="lg"
+                className="sm:flex-1"
+                onDownload={pdf.download}
+                downloading={pdf.downloading}
+              >
+                {tr("signSection_downloadPdf")}
+              </DownloadPdfButton>
+            ) : null}
           </footer>
         </ChromeDialogContent>
       </Dialog>

@@ -349,7 +349,6 @@ export function SignFlowDialog({
   open,
   start,
   onOpenChange,
-  onPrint,
   statusActions,
   completeNote,
   unlocks,
@@ -374,7 +373,6 @@ export function SignFlowDialog({
    */
   onSigned?: (instrument: SignInstrument) => Promise<void>;
   onOpenChange: (open: boolean) => void;
-  onPrint: () => void;
   /** The status stage's footer, in place of Done — a host's own controls (the scrutiny
    *  correction screen: reminder, sandbox, then the send). */
   statusActions?: React.ReactNode;
@@ -408,7 +406,6 @@ export function SignFlowDialog({
           key={`${opening}:${start}`}
           start={start}
           onClose={() => onOpenChange(false)}
-          onPrint={onPrint}
           statusActions={statusActions}
           completeNote={completeNote}
           unlocks={unlocks}
@@ -429,7 +426,6 @@ export type CommitMode = "digital" | "upload";
 function SignFlowBody({
   start,
   onClose,
-  onPrint,
   statusActions,
   completeNote,
   unlocks = "The court fee opens",
@@ -441,7 +437,6 @@ function SignFlowBody({
 }: {
   start: SignFlowStart;
   onClose: () => void;
-  onPrint: () => void;
   statusActions?: React.ReactNode;
   completeNote?: string;
   unlocks?: string;
@@ -464,7 +459,9 @@ function SignFlowBody({
     got: printed || complaint.state.status === "done",
     onGet: () => {
       if (complaint.download) return void complaint.download();
-      onPrint();
+      /* No backend case to render the complaint from (a scrutiny correction, or a draft
+         that never reached it): the page prints as the paper copy instead. */
+      if (typeof window !== "undefined") window.print();
       setPrinted(true);
     },
     printOnly: !complaint.download,

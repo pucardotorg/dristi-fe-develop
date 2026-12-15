@@ -7,6 +7,17 @@ export function countByBall(queue: Filing[], ball: Ball): number {
 }
 
 /**
+ * The three tabs the queue shows, in order: whose hands the filing is in. Static UI
+ * structure, not queue data — the rows and counts behind each tab come from the
+ * repository (`useScrutinyQueue`), so this carries no fixture.
+ */
+export const QUEUE_TABS: { id: Ball; label: string }[] = [
+  { id: "registry", label: "With registry" },
+  { id: "advocate", label: "With advocate" },
+  { id: "closed", label: "Closed" },
+];
+
+/**
  * What the rail's row counts: filings sitting with the registry, i.e. the officer's
  * actual inbox. Filings out with an advocate are not this desk's work and would make
  * the number lie.
@@ -80,8 +91,8 @@ export function findFiling(filingNo: string): Filing | undefined {
  * the next thing to do. The last row in the list returns `undefined`, which is the
  * caller's cue to offer the queue instead.
  */
-export function nextFilingAfter(filingNo: string): Filing | undefined {
-  const work = filterQueue(QUEUE, "registry", "anyone", "");
+export function nextFilingAfter(filingNo: string, queue: Filing[] = QUEUE): Filing | undefined {
+  const work = filterQueue(queue, "registry", "anyone", "");
   const at = work.findIndex((r) => r.no === filingNo);
   return at < 0 ? work[0] : work[at + 1];
 }

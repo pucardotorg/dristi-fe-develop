@@ -1,0 +1,56 @@
+"use client";
+
+import * as React from "react";
+
+import {
+  readCourtSession,
+  serverCourtSession,
+  subscribeToCourtSession,
+} from "@/lib/employee/session";
+
+import { getCourtRolesRepository } from "./data";
+import type { CourtActionCode } from "./types";
+
+const NONE: CourtActionCode[] = [];
+
+/**
+ * The signed-in court user's backend action codes, for the rail to gate its
+ * action-governed rows on (RLE-08) — `getCourtRolesRepository().currentActions()`.
+ *
+ * Not kept in the court session (a frozen demo store): it is live backend data, so it is
+ * read through the repository instead, cookie-based against the backend and from the
+ * current demo user in the sandbox. Empty until it loads, on any failure, and whenever
+ * nobody is signed in — the state the rail treats as "actions unknown", leaving the seat
+ * rules to decide the rows on their own.
+ *
+ * Re-read when the signed-in user changes (sign-in, sign-out, a seat the switcher picks
+ * does not change the user, so it does not refetch), since the court rail outlives a
+ * route change and would not otherwise.
+ */
+export function useCourtActions(): CourtActionCode[] {
+  const username = React.useSyncExternalStore(
+    subscribeToCourtSession,
+    () => readCourtSession().username,
+    () => serverCourtSession().username,
+  );
+  const [actions, setActions] = React.useState<CourtActionCode[]>(NONE);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const codes = await getCourtRolesRepository().currentActions();
+        if (!cancelled) setActions(codes);
+      } catch {
+        // No backend sign-in, or the read failed: leave the actions unknown so the seat
+        // rules stand, rather than hiding rows on a guess.
+        if (!cancelled) setActions(NONE);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [username]);
+
+  return actions;
+}

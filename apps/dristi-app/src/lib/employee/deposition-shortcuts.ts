@@ -6,8 +6,9 @@
  * place of what was typed. A `[…]` in the text is a blank the field selects on insert.
  *
  * The same shape and rules as `lib/employee/order-shortcuts.ts`, kept as its own list so
- * the questions do not turn up while an order is typed, nor orders in a deposition. Kept
- * in this browser (`localStorage`), per person and per device, as the order list is.
+ * the questions do not turn up while an order is typed, nor orders in a deposition. They
+ * are the person's statement templates (`lib/templates`), read through its store, so
+ * Settings › Templates and the statements' Templates window share one list.
  *
  * The samples are DRISTI 1.0's six question sets for the examination of an accused in a
  * cheque case — evidence, the cheque (Ext. P1), the dishonour (Ext. P2), the notice and
@@ -15,6 +16,10 @@
  * questions — and a handful of cross-examination questions. Sample wording, not the
  * court's: a court replaces it with its own.
  */
+
+import { readTemplates, subscribeToTemplates } from "@/lib/templates/store";
+import { templatesIn } from "@/lib/templates/templates";
+import type { Template } from "@/lib/templates/types";
 
 export type DepositionShortcut = {
   id: string;
@@ -24,8 +29,6 @@ export type DepositionShortcut = {
   /** The words as formatted: a question and its answer are paragraphs of their own. */
   html: string;
 };
-
-const KEY = "dristi.deposition-shortcuts";
 
 /**
  * A question and its answer are one paragraph, the answer on its own line: the field
@@ -153,86 +156,32 @@ export function shapeQuestions(html: string): string {
     .replace(/<\/p>\s*<p><strong>A:<\/strong>/g, "<br><strong>A:</strong>");
 }
 
-let shortcuts: readonly DepositionShortcut[] = SAMPLE_DEPOSITION_SHORTCUTS;
-let restored = false;
-const listeners = new Set<() => void>();
-
-function isShortcutList(value: unknown): value is DepositionShortcut[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (entry) =>
-        entry &&
-        typeof entry.id === "string" &&
-        typeof entry.name === "string" &&
-        typeof entry.text === "string" &&
-        typeof entry.html === "string",
-    )
-  );
-}
-
-function restore(): void {
-  if (restored || typeof window === "undefined") return;
-  restored = true;
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(KEY) ?? "null");
-    if (isShortcutList(stored)) shortcuts = stored;
-  } catch {
-    // Private mode, cleared storage or a damaged value. The samples stand.
-  }
-}
-
-function write(next: readonly DepositionShortcut[]): void {
-  shortcuts = next;
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      // Blocked storage loses persistence, not the change — listeners still fire.
-    }
-  }
-  for (const listener of listeners) listener();
-}
+const NONE: readonly DepositionShortcut[] = Object.freeze([]);
+let cachedFrom: readonly Template[] | null = null;
+let cached: readonly DepositionShortcut[] = NONE;
 
 export function subscribeToDepositionShortcuts(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return subscribeToTemplates(listener);
 }
 
+/** The person's statement templates, as shortcuts; the same array until one changes. */
 export function readDepositionShortcuts(): readonly DepositionShortcut[] {
-  restore();
-  return shortcuts;
+  const { templates } = readTemplates();
+  if (templates !== cachedFrom) {
+    cachedFrom = templates;
+    cached = templatesIn(templates, "statement").map(({ id, name, text, html }) => ({
+      id,
+      name,
+      text,
+      html,
+    }));
+  }
+  return cached;
 }
 
-/** What the server rendered, and what hydration must agree with. */
+/** What the server rendered, and what hydration must agree with: nothing until loaded. */
 export function serverDepositionShortcuts(): readonly DepositionShortcut[] {
-  return SAMPLE_DEPOSITION_SHORTCUTS;
-}
-
-export function addDepositionShortcut(name: string, html: string): void {
-  const id = `shortcut-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  const shaped = shapeQuestions(html.trim());
-  write([
-    ...readDepositionShortcuts(),
-    { id, name: name.trim(), text: plainText(shaped), html: shaped },
-  ]);
-}
-
-export function updateDepositionShortcut(id: string, name: string, html: string): void {
-  const shaped = shapeQuestions(html.trim());
-  write(
-    readDepositionShortcuts().map((entry) =>
-      entry.id === id
-        ? { ...entry, name: name.trim(), text: plainText(shaped), html: shaped }
-        : entry,
-    ),
-  );
-}
-
-export function removeDepositionShortcut(id: string): void {
-  write(readDepositionShortcuts().filter((entry) => entry.id !== id));
+  return NONE;
 }
 
 /** A name already taken by another shortcut, ignoring case — two would shadow each other. */

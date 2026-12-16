@@ -101,7 +101,7 @@ import {
   signatories,
   type AccusedPlan,
 } from "@/lib/filing/selectors";
-import { FILINGS_HOME, neighbours } from "@/lib/filing/steps";
+import { FILINGS_HOME, neighbours, PAY_INTENT_PARAM } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
 import { markDraftPaid, readCasePayment } from "@/lib/filing/case-payment";
 import { PAYMENT_RESULT_PARAM } from "@/lib/payments/payment-flow";
@@ -626,6 +626,33 @@ export function SignSection() {
   const complete = everyone.length > 0 && !everyone.some(isOutstanding);
   /* Already complete when the page opened: the notice stands still (skill `feedback-states`). */
   const [completeOnOpen] = React.useState(complete);
+
+  /*
+   * Arrived from "Pay court fee" (`?pay=1`): once the signatures have been read, the pay
+   * window opens if every one is in. Either way the intent is used up then, so a signature
+   * arriving later while the person is still here never opens payment unasked (over the
+   * signing window, say). A filing still waiting on someone, filed already, or returned by
+   * scrutiny just shows Sign. On the backend the signatures are settled once the package has
+   * been read and applied to the draft; a draft off the backend has them already.
+   */
+  const [payIntent, setPayIntent] = React.useState(
+    () => searchParams.get(PAY_INTENT_PARAM) === "1",
+  );
+  const signaturesSettled =
+    !caseEsign ||
+    ((packageState.status === "ready" || packageState.status === "failed") &&
+      !newlySignedKey &&
+      !voidedKey);
+  if (payIntent && signaturesSettled) {
+    // Adjusted while rendering, so the window opens in the same pass (react.dev,
+    // "adjusting some state when a prop changes").
+    setPayIntent(false);
+    if (complete && !filed && !returned) setModal("payment");
+  }
+  const payQuery = searchParams.get(PAY_INTENT_PARAM);
+  React.useEffect(() => {
+    if (!payIntent && payQuery) router.replace(pathname);
+  }, [payIntent, payQuery, router, pathname]);
   const anySigned = everyone.some((s) => s.status === "signed");
   const pending = everyone.filter((s) => s.status === "pending").length;
   /** Complainants who have signed and not yet sworn — advocates carry no oath (`OTH-3`). */

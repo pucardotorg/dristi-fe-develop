@@ -7,14 +7,16 @@ import { DscAgentError } from "@/lib/esign/dsc-agent";
 import type { EsignTransaction, SigningRequest } from "@/lib/esign/types";
 
 import {
+  draftForCase,
   lockForSigning,
   readyForSigning,
   signCaseWithDsc,
   type DscAttempt,
   type SigningCases,
 } from "./case-esign";
+import { createBlankDraft } from "./blank";
 import { lockForPaperSigning, paperProgress, type PaperSigningCases } from "./case-paper-signing";
-import type { SigningPackage } from "./types";
+import type { FilingDraft, SigningPackage } from "./types";
 import type { ValidationResult } from "./validation";
 
 const PACKAGE: SigningPackage = {
@@ -178,6 +180,44 @@ describe("signCaseWithDsc", () => {
     const { esign, cases, calls } = fakes({ agentError: failure });
     await assert.rejects(signCaseWithDsc(attempt, { esign, cases }), failure);
     assert.deepEqual(calls, ["agent:txn-1"]);
+  });
+});
+
+describe("draftForCase", () => {
+  /** A browser's drafts: `listDrafts` shows only the signed-in person's, `getDraft` any. */
+  function store(all: FilingDraft[], listed: FilingDraft[] = all) {
+    return {
+      getDraft: async (id: string) => all.find((d) => d.id === id) ?? null,
+      listDrafts: async () => listed,
+    };
+  }
+  function onCase(id: string, caseId: string): FilingDraft {
+    const d = createBlankDraft(id);
+    d.caseId = caseId;
+    return d;
+  }
+
+  it("finds the draft named by the case id that another person started in this browser", async () => {
+    // The filer started it; a co-complainant is signed in, so their list leaves it out.
+    const filers = onCase("case-1", "case-1");
+    const found = await draftForCase("case-1", store([filers], []));
+    assert.equal(found?.id, "case-1");
+  });
+
+  it("falls back to the signed-in person's drafts for one named otherwise", async () => {
+    const mine = onCase("local-7", "case-1");
+    const found = await draftForCase("case-1", store([mine]));
+    assert.equal(found?.id, "local-7");
+  });
+
+  it("does not take a draft that only shares the id but is on another case", async () => {
+    const other = onCase("case-1", "case-2");
+    assert.equal(await draftForCase("case-1", store([other], [])), null);
+  });
+
+  it("finds nothing without a case id, or with no draft for it", async () => {
+    assert.equal(await draftForCase("", store([onCase("x", "x")])), null);
+    assert.equal(await draftForCase("case-9", store([])), null);
   });
 });
 

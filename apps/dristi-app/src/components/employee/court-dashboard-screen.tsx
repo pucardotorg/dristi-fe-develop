@@ -24,6 +24,7 @@ import {
   useCaseList,
 } from "@/components/employee/court-dashboard-attention";
 import { Closures } from "@/components/employee/court-dashboard-closures";
+import { CourtDashboardFrame } from "@/components/employee/court-dashboard-frame";
 import { CountUp, TrickleDots, useGrowIn } from "@/components/employee/court-dashboard-motion";
 import { Trends } from "@/components/employee/court-dashboard-trends";
 import { DashboardDatePicker } from "@/components/employee/dashboard-date-picker";
@@ -195,7 +196,6 @@ type ListSpec = {
 /* ------------------------------------------------------------------ page */
 
 export function CourtDashboardScreen() {
-  const tr = useTranslations();
   const docket = useCourtDocket();
   const today = useCourtToday();
   const courtText = useCourtText();
@@ -208,16 +208,10 @@ export function CourtDashboardScreen() {
 
   return (
     <TooltipProvider>
-      <div className="flex min-w-0 flex-1 flex-col gap-8 p-6 md:p-8">
-        <header className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-title text-balance font-semibold">
-            {tr("courtDashboardScreen_dashboard")}
-          </h1>
-          <p className="text-body-compact text-muted-foreground">
-            {courtText(court)} · {formatCourtDay(today)}
-          </p>
-        </header>
-
+      <CourtDashboardFrame
+        tab="dashboard"
+        description={`${courtText(court)} · ${formatCourtDay(today)}`}
+      >
         <Overview
           docket={docket}
           reading={reading}
@@ -237,7 +231,7 @@ export function CourtDashboardScreen() {
         <NeedsAttention docket={docket} />
         <Trends docket={docket} />
         <ClosuresPanel docket={docket} />
-      </div>
+      </CourtDashboardFrame>
     </TooltipProvider>
   );
 }

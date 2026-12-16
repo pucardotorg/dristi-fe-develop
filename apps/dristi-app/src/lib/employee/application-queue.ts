@@ -145,6 +145,15 @@ export function countIn(
   return applicationsIn(apps, view, today).length;
 }
 
+/**
+ * The rail's count for Review applications (`navigation.md` `NAV-59`): the applications
+ * waiting for the court whose review is due today or overdue — the To onboard and To
+ * decide lists, the two the bench owes today.
+ */
+export function applicationWorkCount(apps: LifecycleApplication[], today: string): number {
+  return countIn(apps, "onboard", today) + countIn(apps, "decide", today);
+}
+
 /** All, cut into its bands. Empty bands are left out. */
 export function bandsOf(
   rows: LifecycleApplication[],

@@ -58,6 +58,16 @@ const TITLES = new Set([
   "Before",
   "In",
   "Item",
+  /* Words that open a line before a name on court paper ("To Sajeev Traders"): read as
+     a given name, the name after them became a surname and no longer matched the same
+     name standing alone beside it. */
+  "To",
+  "Dear",
+  "From",
+  "By",
+  "Against",
+  "And",
+  "Versus",
 ]);
 
 /**

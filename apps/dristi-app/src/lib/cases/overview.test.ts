@@ -2,7 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import { CASES, FIXTURE_TODAY } from "./fixtures";
-import { courtOverviewTasks } from "./overview";
+import { caseOverviewModel, courtOverviewTasks, withObjectionTasks } from "./overview";
+import { resolveApplicationViewer } from "./application-access";
+import { applicationsRegister, groupActions } from "./application-record";
+import { applicationsFile } from "./applications";
+import { findCaseRecord } from "./party-cases";
+import { isViewer } from "./viewer";
 
 const NOW = new Date(`${FIXTURE_TODAY}T23:59:59`).getTime();
 
@@ -35,5 +40,49 @@ describe("Court tasks on Overview", () => {
 
   it("are empty on a case with nothing waiting for the court", () => {
     assert.equal(courtOverviewTasks(caseById("c-1003"), NOW).length, 0);
+  });
+});
+
+describe("File objection tasks on Overview (ALC-12, APP-05)", () => {
+  const record = findCaseRecord("c-1001")!;
+  const now = Date.parse(`${FIXTURE_TODAY}T09:00:00Z`);
+  const viewer = resolveApplicationViewer({
+    file: applicationsFile(record),
+    profile: "advocate",
+    accountName: "Anjali Nair",
+    isSignedInAdvocate: isViewer,
+    fallbackSide: "complainant",
+  })!;
+  const { objectionTasks } = applicationsRegister(record, { viewer, today: FIXTURE_TODAY });
+  const tasks = withObjectionTasks(
+    caseOverviewModel(record, now).tasks,
+    objectionTasks,
+    record,
+    now,
+  );
+
+  it("leaves Needs attention to drafts, signing and paying", () => {
+    assert.ok(objectionTasks.length > 0, "the demo has one to move");
+    const { applications } = applicationsRegister(record, { viewer, today: FIXTURE_TODAY });
+    const target = objectionTasks[0].application.id;
+    const listed = groupActions(applications).flatMap((entry) =>
+      entry.kind === "group" ? entry.applications.map((item) => item.id) : [entry.application.id],
+    );
+    assert.ok(!listed.includes(target), "the application objected to is not in Needs attention");
+    assert.ok(
+      listed.every((id) => applications.find((item) => item.id === id)?.step),
+      "only rows with a step of the viewer's own",
+    );
+  });
+
+  it("puts each one on Take action, opening the objection form", () => {
+    const row = tasks.find((task) => task.id.startsWith("objection-"));
+    assert.equal(row?.title, "File objection to production of documents");
+    assert.equal(row?.objectTo, objectionTasks[0].application.id);
+  });
+
+  it("keeps the card in due-date order", () => {
+    const days = tasks.map((task) => task.dueOn ?? "9999-12-31");
+    assert.deepEqual(days, [...days].sort());
   });
 });

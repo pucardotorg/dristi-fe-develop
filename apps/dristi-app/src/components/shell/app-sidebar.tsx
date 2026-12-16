@@ -25,9 +25,6 @@ import {
 } from "lucide-react";
 
 import { TASKS_HOME } from "@/lib/tasks/routes";
-import { getAuthService, signOutCitizen } from "@/lib/auth";
-import { forgetHomeVisit } from "@/lib/advocate/home-visit";
-import { setNewAccountShell, setSignedInMobile } from "@/lib/filing/linked-complaints";
 import { summaryOf } from "@/lib/tasks/selectors";
 import { resetBulk } from "@/components/bulk/api";
 import { IS_SANDBOX } from "@/lib/data/source";
@@ -42,6 +39,7 @@ import type { FlagName } from "@/lib/flags/flags";
 import { shownBy } from "@/lib/flags/resolve";
 import { useChrome } from "@/components/shell/chrome";
 import { useProfile, type ProfileRole } from "@/components/shell/profile";
+import { useCitizenSignOut } from "@/components/shell/use-citizen-sign-out";
 import { VIEWER_CLERK_NAME } from "@/lib/cases/viewer";
 import { RAIL_THEMES, useRailTheme } from "@/components/shell/rail-theme";
 import { Button } from "@/components/ui/button";
@@ -489,8 +487,7 @@ const PROFILE_HOME: Record<ProfileRole, string> = {
 function ProfileFooter() {
   const tr = useTranslations();
   const { state, people, user, setUser, resetSandbox } = useTasks();
-  const { profileRole, advocateProfileAvailable, displayName, setProfileRole, signOut } =
-    useProfile();
+  const { profileRole, advocateProfileAvailable, displayName, setProfileRole } = useProfile();
   const router = useRouter();
   const showProvakil = useFlag("FF_PROVAKIL_DEMO");
   const roleLabel = PROFILE_LABEL[profileRole];
@@ -515,31 +512,9 @@ function ProfileFooter() {
     router.push(PROFILE_HOME[role]);
   }
 
-  // Back to the citizen sign-in, the door this account came in by. The ordered sequence
-  // — end the backend session while its cookie is still present, then clear local state
-  // and leave — is `signOutCitizen` (see its note); here we only wire the steps.
-  //
-  // The profile provider's `signOut` clears the `dristi-demo-*` hints (the sign-in hint
-  // the guard reads). The litigant's signed-in mobile and the fresh-shell flag are
-  // session-lite state set at login by the filing side (`linked-complaints.ts`), so they
-  // have to be cleared too — otherwise the previous person's number survives into the next
-  // sign-in on this browser and the home keeps listing complaints that name it.
-  async function onSignOut() {
-    await signOutCitizen({
-      endSession: () => getAuthService().signOut(),
-      /* The Home's in-memory visit (last Home loaded, motion already played) goes with the
-         profile, so the next sign-in in this tab starts fresh. */
-      clearProfile: () => {
-        signOut();
-        forgetHomeVisit();
-      },
-      clearFilingSession: () => {
-        setSignedInMobile(null);
-        setNewAccountShell(false);
-      },
-      leave: () => router.replace("/citizen"),
-    });
-  }
+  // Back to the citizen sign-in, the door this account came in by.
+  const signOutAndLeave = useCitizenSignOut();
+  const onSignOut = () => signOutAndLeave();
   const [confirmReset, setConfirmReset] = React.useState(false);
   const onResetSandbox = React.useCallback(() => setConfirmReset(true), []);
 

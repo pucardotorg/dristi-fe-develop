@@ -293,6 +293,116 @@ export type FilePreview =
       fileUrl: string | null;
     };
 
+/** Every page of a PDF as an image, up to `maxPages`, cached per file. */
+const pagesCache = new Map<string, Promise<string[]>>();
+
+export function renderPdfPageImages(
+  blob: Blob,
+  opts: { maxEdge?: number; cacheId?: string; maxPages?: number } = {},
+): Promise<string[]> {
+  const { maxEdge = 1600, cacheId, maxPages = 30 } = opts;
+  if (cacheId) {
+    const hit = pagesCache.get(cacheId);
+    if (hit) return hit;
+  }
+  const p = (async () => {
+    try {
+      const lib = await pdfjs();
+      const task = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) });
+      const doc = await task.promise;
+      const urls: string[] = [];
+      for (let n = 1; n <= Math.min(doc.numPages, maxPages); n += 1) {
+        const page = await doc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({
+          scale: Math.min(4, maxEdge / Math.max(base.width, base.height)),
+        });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) break;
+        await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+        urls.push(canvas.toDataURL("image/png"));
+      }
+      await task.destroy();
+      return urls;
+    } catch {
+      return [];
+    }
+  })();
+  if (cacheId) pagesCache.set(cacheId, p);
+  return p;
+}
+
+/**
+ * A stored file's pages as images: one for an image, every page for a PDF, none otherwise.
+ * Read like `useFilePreview`: inside a draft, a file saved on the case comes from the case,
+ * and a read that fails offers `retry` rather than reading as a missing file.
+ */
+export type FilePages =
+  | { status: "loading" | "missing" }
+  | { status: "failed"; retry: () => void }
+  | { status: "ready"; pages: string[]; fileUrl: string | null };
+
+export function useFilePages(ref: StoredFileRef | null | undefined): FilePages {
+  const id = ref?.id ?? null;
+  const type = ref?.type ?? "";
+  const ext = ref?.ext ?? "";
+  const draft = useOptionalFiling()?.draft ?? null;
+  const source = draft && id ? caseFileSource(draft, id) : null;
+  const sourceCaseId = source?.caseId ?? null;
+  const sourceDocumentId = source?.caseDocumentId ?? null;
+  const [result, setResult] = React.useState<{
+    id: string;
+    attempt: number;
+    pages: FilePages;
+  } | null>(null);
+  const [attempt, setAttempt] = React.useState(0);
+  const retry = React.useCallback(() => setAttempt((n) => n + 1), []);
+
+  React.useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    const onCase =
+      sourceCaseId && sourceDocumentId
+        ? { caseId: sourceCaseId, caseDocumentId: sourceDocumentId }
+        : null;
+    const key = onCase ? caseKey(onCase) : id;
+    const show = (pages: FilePages) => setResult({ id, attempt, pages });
+    (async () => {
+      let blob: Blob | null;
+      try {
+        blob = await readFile(id, onCase);
+      } catch {
+        if (!cancelled) show({ status: "failed", retry });
+        return;
+      }
+      if (cancelled) return;
+      if (!blob) {
+        show({ status: "missing" });
+        return;
+      }
+      const fileUrl = urlFor(key, blob);
+      const pages = type.startsWith("image/")
+        ? [fileUrl]
+        : type === "application/pdf" || ext === "PDF"
+          ? await renderPdfPageImages(blob, { cacheId: key })
+          : [];
+      if (cancelled) return;
+      show({ status: "ready", pages, fileUrl });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, type, ext, sourceCaseId, sourceDocumentId, attempt, retry]);
+
+  if (!id) return { status: "missing" };
+  return result && result.id === id && result.attempt === attempt
+    ? result.pages
+    : { status: "loading" };
+}
+
 /**
  * A displayable picture of a stored file: the image itself, page 1 of a PDF, or nothing
  * (unsupported type). `fileUrl` is the raw object URL for "open original". Inside a draft,

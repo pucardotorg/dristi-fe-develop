@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { isNotIntegratedError } from "@/lib/data/source";
 import { backendMessage } from "@/lib/employee/backend-message";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -1130,7 +1131,11 @@ function ActBody({
       }
       onSettle();
     } catch (err) {
-      setActionError(backendMessage(err) ?? t("registerCaseScreen_actionFailed"));
+      setActionError(
+        isNotIntegratedError(err)
+          ? t("registerCaseScreen_notConnectedYet")
+          : (backendMessage(err) ?? t("registerCaseScreen_actionFailed")),
+      );
       setPending(false);
     }
   }
@@ -1437,7 +1442,10 @@ function CaseFileTab({ caseId }: { caseId: string }) {
     return (documentKey: string) => {
       const repository = getRegistrationRepository();
       if (!generated.has(documentKey)) return repository.openDocument(caseId, documentKey);
-      complaint ??= repository.getComplaintPdf(caseId);
+      complaint ??= repository.getComplaintPdf(caseId).catch((error: unknown) => {
+        complaint = null; // so a retry asks again
+        throw error;
+      });
       return complaint;
     };
   }, [caseId, caseFile]);

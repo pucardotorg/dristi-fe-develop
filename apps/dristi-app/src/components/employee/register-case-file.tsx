@@ -30,7 +30,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { StatusLine } from "@/components/feedback";
 import { useMinWidth } from "@/hooks/use-min-width";
+import { isNotIntegratedError } from "@/lib/data/source";
 import {
   caseBundleFor,
   caseFileGroups,
@@ -86,7 +88,7 @@ export function CaseFileView({
   const [sheetOpen, setSheetOpen] = React.useState(false);
   /* Fetched once, here, from the whole bundle: both homes of the panel share the result,
      and searching never refetches. */
-  const { sources, loading } = useDocumentSources(bundle.docs, fetchDocument);
+  const streamed = useDocumentSources(bundle.docs, fetchDocument);
   const wide = useMinWidth(1280);
   const asideRef = React.useRef<HTMLElement>(null);
 
@@ -129,7 +131,7 @@ export function CaseFileView({
       bundle={bundle}
       selected={selected}
       query={needle}
-      streamed={fetchDocument ? { sources, loading } : undefined}
+      streamed={fetchDocument ? streamed : undefined}
     />
   );
 
@@ -879,7 +881,13 @@ type DocumentSource = {
   extension: string;
 };
 
-type Streamed = { sources: Map<string, DocumentSource>; loading: boolean };
+type Streamed = {
+  sources: Map<string, DocumentSource>;
+  loading: boolean;
+  /** Why each document that did not load failed. */
+  failures: unknown[];
+  retry: () => void;
+};
 
 const EXTENSIONS: Record<string, string> = {
   "application/pdf": "pdf",
@@ -889,15 +897,17 @@ const EXTENSIONS: Record<string, string> = {
 
 /**
  * Fetches document blobs in the background and returns what to show for each, keyed by
- * document key, plus whether any fetch is still in flight. Documents that fail to load are
- * silently dropped — the panel only shows documents with real content.
+ * document key, plus whether any fetch is still in flight and what failed. The panel shows
+ * only documents with real content, and says when some could not be loaded.
  */
 function useDocumentSources(
   docs: CaseBundleDoc[],
   fetchDocument?: (documentKey: string) => Promise<Blob>,
 ): Streamed {
-  /* A string, so the effect reruns only when the documents themselves change. */
-  const request = JSON.stringify(docs.map((doc) => [doc.key, doc.page ?? 1]));
+  const [attempt, setAttempt] = React.useState(0);
+  const retry = React.useCallback(() => setAttempt((count) => count + 1), []);
+  /* A string, so the effect reruns only when the documents change or a retry is asked. */
+  const request = JSON.stringify([attempt, docs.map((doc) => [doc.key, doc.page ?? 1])]);
   const fetchRef = React.useRef(fetchDocument);
   React.useEffect(() => {
     fetchRef.current = fetchDocument;
@@ -906,8 +916,9 @@ function useDocumentSources(
   const [state, setState] = React.useState<{
     request: string;
     sources: Map<string, DocumentSource>;
+    failures: unknown[];
     settled: number;
-  }>({ request: "", sources: new Map(), settled: 0 });
+  }>({ request: "", sources: new Map(), failures: [], settled: 0 });
 
   React.useEffect(() => {
     const fetch = fetchRef.current;
@@ -915,14 +926,17 @@ function useDocumentSources(
 
     let cancelled = false;
     const objectUrls: string[] = [];
-    const settle = (key: string, source: DocumentSource | null) => {
+    const settle = (key: string, source: DocumentSource | null, error?: unknown) => {
       if (cancelled) return;
       setState((prev) => {
         const current =
-          prev.request === request ? prev : { request, sources: new Map(), settled: 0 };
+          prev.request === request
+            ? prev
+            : { request, sources: new Map(), failures: [], settled: 0 };
         return {
           request,
           sources: source ? new Map(current.sources).set(key, source) : current.sources,
+          failures: source ? current.failures : [...current.failures, error],
           settled: current.settled + 1,
         };
       });
@@ -930,7 +944,8 @@ function useDocumentSources(
 
     const load = async (key: string, page: number): Promise<DocumentSource | null> => {
       const blob = await fetch(key);
-      if (cancelled || blob.size === 0) return null;
+      if (cancelled) return null;
+      if (blob.size === 0) throw new Error("The document file is empty.");
       const url = URL.createObjectURL(blob);
       objectUrls.push(url);
       const extension = EXTENSIONS[blob.type] ?? "";
@@ -939,13 +954,15 @@ function useDocumentSources(
       const fullSrc = `${url}#page=${page}&document.${extension}`;
       if (blob.type !== "application/pdf") return { src: url, fullSrc, extension };
       const rendered = await renderPdfFirstPage(blob, { page });
-      return rendered?.dataUrl ? { src: rendered.dataUrl, fullSrc, extension } : null;
+      if (!rendered?.dataUrl) throw new Error("The PDF could not be rendered.");
+      return { src: rendered.dataUrl, fullSrc, extension };
     };
 
-    for (const [key, page] of JSON.parse(request) as [string, number][]) {
+    const [, wanted] = JSON.parse(request) as [number, [string, number][]];
+    for (const [key, page] of wanted) {
       load(key, page).then(
         (source) => settle(key, source),
-        () => settle(key, null),
+        (error: unknown) => settle(key, null, error),
       );
     }
 
@@ -958,6 +975,8 @@ function useDocumentSources(
   const current = state.request === request;
   return {
     sources: current ? state.sources : new Map(),
+    failures: current ? state.failures : [],
+    retry,
     loading: !!fetchDocument && docs.length > 0 && (!current || state.settled < docs.length),
   };
 }
@@ -990,7 +1009,16 @@ function DocumentPanel({
   const absent = streamed
     ? []
     : bundle.absent.filter((candidate) => !query || hit(candidate.title, query));
-  const count = streamed ? shown.length : bundle.docs.length;
+  const failures = streamed?.failures ?? [];
+  /* "Not connected yet" is not a failure to retry. */
+  const notConnected = failures.length > 0 && failures.every(isNotIntegratedError);
+  const nothing = shown.length === 0 && absent.length === 0;
+  const emptyMessage =
+    query && docs.length === 0
+      ? t("registerCaseFile_noDocumentMatches")
+      : bundle.docs.length === 0
+        ? t("registerCaseFile_noDocumentsOnThisCase")
+        : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -1000,20 +1028,36 @@ function DocumentPanel({
           {loading ? (
             <Spinner className="inline size-3.5" />
           ) : (
-            t("registerCaseFile_lengthFiled", { length: String(count) })
+            t("registerCaseFile_lengthFiled", { length: String(bundle.docs.length) })
           )}
         </span>
       </div>
-      {shown.length === 0 && absent.length === 0 ? (
+      {!loading && failures.length > 0 ? (
+        <div className="shrink-0 px-6 pt-4">
+          {notConnected ? (
+            <StatusLine tone="neutral">{t("registerCaseScreen_notConnectedYet")}</StatusLine>
+          ) : (
+            <StatusLine
+              tone="error"
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={streamed?.retry}>
+                  {t("registerCaseScreen_tryAgain")}
+                </Button>
+              }
+            >
+              {t("registerCaseFile_documentsNotLoaded", { count: String(failures.length) })}
+            </StatusLine>
+          )}
+        </div>
+      ) : null}
+      {nothing ? (
         loading ? (
           <div className="flex flex-1 items-center justify-center py-12">
             <Spinner className="size-5 text-muted-foreground" />
           </div>
-        ) : streamed && !query ? null : (
-          <p className="px-8 py-4 text-body-compact text-muted-foreground">
-            {t("registerCaseFile_noDocumentMatches")}
-          </p>
-        )
+        ) : emptyMessage ? (
+          <p className="px-8 py-4 text-body-compact text-muted-foreground">{emptyMessage}</p>
+        ) : null
       ) : (
         <DocumentScroller
           docs={shown}

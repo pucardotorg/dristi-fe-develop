@@ -39,9 +39,19 @@ import type {
   SectionDef,
 } from "../types";
 import type { ScrutinyQueuePage, ScrutinyQueueParams, ScrutinyRepository } from "./repository";
-import { StaleVersionError } from "./repository";
+import { NoOpenRoundError, StaleVersionError } from "./repository";
 
 const DASH = "—";
+
+/** A claim or flag write, with the backend's "no open round" refusal as the contract's error. */
+async function inOpenRound<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    if (isApiError(error) && error.hasCode("E09001")) throw new NoOpenRoundError();
+    throw error;
+  }
+}
 const BALLS: Ball[] = ["registry", "advocate", "closed"];
 
 /**
@@ -767,7 +777,7 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
   }
 
   async startScrutiny(caseId: string): Promise<void> {
-    await this.client.post(`scrutiny/cases/${encodeURIComponent(caseId)}/start`);
+    await inOpenRound(this.client.post(`scrutiny/cases/${encodeURIComponent(caseId)}/start`));
   }
 
   async draftFlag(caseId: string, input: FlagDraft): Promise<SavedFlagMap> {
@@ -792,9 +802,8 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
                 }
               : null,
           };
-    const created = await this.client.post<FlagBody[]>(
-      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/`,
-      payload,
+    const created = await inOpenRound(
+      this.client.post<FlagBody[]>(`scrutiny/cases/${encodeURIComponent(caseId)}/flags/`, payload),
     );
     const list = Array.isArray(created) ? created : [];
     // Map each created document flag to its row by the same `d-<id>` convention as the
@@ -812,15 +821,19 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
     const body: Record<string, unknown> = {};
     if (input.note !== undefined) body.note = input.note;
     if (input.reason !== undefined) body.reason_code = reasonCode(input.reason);
-    await this.client.patch(
-      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
-      body,
+    await inOpenRound(
+      this.client.patch(
+        `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+        body,
+      ),
     );
   }
 
   async withdrawFlag(caseId: string, flagId: string): Promise<void> {
-    await this.client.delete(
-      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+    await inOpenRound(
+      this.client.delete(
+        `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+      ),
     );
   }
 
@@ -844,9 +857,11 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
   }
 
   async raiseAgain(caseId: string, flagId: string, note?: string): Promise<SavedFlagMap> {
-    const created = await this.client.post<FlagBody[]>(
-      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}/raise-again/`,
-      note ? { note } : {},
+    const created = await inOpenRound(
+      this.client.post<FlagBody[]>(
+        `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}/raise-again/`,
+        note ? { note } : {},
+      ),
     );
     const list = Array.isArray(created) ? created : [];
     const docRow: Record<string, string> = {};

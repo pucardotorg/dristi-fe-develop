@@ -2,10 +2,9 @@
 
 import * as React from "react";
 
-import { isApiError } from "@/lib/api";
 import { isNotIntegratedError } from "@/lib/data/source";
 import { backendMessage } from "@/lib/employee/backend-message";
-import { isStaleVersionError } from "./data/repository";
+import { isNoOpenRoundError, isStaleVersionError } from "./data/repository";
 import { getScrutinyRepository } from "@/lib/employee/scrutiny/data";
 import { canSaveDraft } from "@/lib/employee/scrutiny/field";
 import type {
@@ -346,7 +345,7 @@ export function planFlagWrites(field: FlatField, draft: Draft, prior: PriorFlag)
 /** A write failure as a token the screens translate: the "not connected yet" case apart. */
 export function errorToken(error: unknown): WriteError {
   if (isNotIntegratedError(error)) return "not-connected";
-  if (isApiError(error) && error.hasCode("E09001")) return "no-round";
+  if (isNoOpenRoundError(error)) return "no-round";
   return "generic";
 }
 
@@ -389,7 +388,7 @@ export function useScrutinyState(caseData: ScrutinyCase) {
         started.current = true;
       })
       .catch((error) => {
-        if (isApiError(error) && error.hasCode("E09001")) {
+        if (isNoOpenRoundError(error)) {
           setState((st) => ({ ...st, saveError: "no-round" }));
         }
       });

@@ -4,6 +4,7 @@ import "./hearings.css";
 
 import * as React from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
   ArrowRightIcon,
   BookmarkIcon,
@@ -53,6 +54,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import type { MessageKey } from "@/i18n/messages";
 import type { CourtHearings, HearingMine } from "@/lib/advocate/types";
 import {
   type TrackPart,
@@ -73,6 +75,7 @@ const SHOWN = 3;
 /** While a court sits, the card refreshes itself this often (owner, 2026-11-19). */
 const AUTO_REFRESH_MS = 2 * 60 * 1000;
 
+type Translate = ReturnType<typeof useTranslations>;
 type Day = "today" | "next";
 type Dates = {
   today: string;
@@ -94,6 +97,7 @@ export function HearingsTodayCard({
   nextCourts: CourtHearings[];
 }) {
   const { locale } = useLocale();
+  const t = useTranslations();
   const [all, setAll] = React.useState(false);
   /* The rings pop once, on arriving at Home. After that the card is settled: courts opened with
      "Show N more" and the other day's courts appear already in place (owner, 2026-11-19: popping
@@ -163,7 +167,7 @@ export function HearingsTodayCard({
             id="home-hearings"
             className="flex flex-wrap items-center gap-x-1 text-body font-semibold"
           >
-            Your hearings
+            {t("hearingsTodayCard_yourHearings")}
             <DayMenu
               day={day}
               setDay={(d) => {
@@ -215,12 +219,12 @@ export function HearingsTodayCard({
               still
               title={
                 day === "today"
-                  ? "No hearings today"
+                  ? t("hearingsTodayCard_noHearingsToday")
                   : dates.tomorrow
-                    ? "No hearings tomorrow"
-                    : `No hearings on ${dates.next}`
+                    ? t("hearingsTodayCard_noHearingsTomorrow")
+                    : t("hearingsTodayCard_noHearingsOnDate", { date: dates.next })
               }
-              body="None of your cases is listed in any court that day."
+              body={t("hearingsTodayCard_noHearingsBody")}
               /* Inside a card its page-size title (24px) would outshout the card's own 20px
                  heading, so it steps down to body size here. */
               className="py-0 [&_p:first-of-type]:text-body"
@@ -237,7 +241,11 @@ export function HearingsTodayCard({
             aria-expanded={all}
             onClick={() => setAll((v) => !v)}
           >
-            {all ? "Show fewer" : `Show ${hidden} more ${hidden === 1 ? "court" : "courts"}`}
+            {all
+              ? t("hearingsTodayCard_showFewer")
+              : hidden === 1
+                ? t("hearingsTodayCard_show1MoreCourt")
+                : t("hearingsTodayCard_showCountMoreCourts", { count: hidden })}
             <ChevronDownIcon
               data-icon="inline-end"
               aria-hidden="true"
@@ -249,7 +257,7 @@ export function HearingsTodayCard({
         )}
         <Button asChild variant="outline" size="sm" className="-mr-3">
           <Link href="/hearings">
-            Go to Hearings
+            {t("hearingsTodayCard_goToHearings")}
             <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
           </Link>
         </Button>
@@ -260,7 +268,9 @@ export function HearingsTodayCard({
 
 /** "14 hearings in 7 courts": your items across the day's courts. */
 function Stat({ courts, className }: { courts: CourtHearings[]; className?: string }) {
+  const t = useTranslations();
   const n = hearingCount(courts);
+  const m = courts.length;
   /* Nothing to count on an empty day: the empty state says it. The line keeps its space (hidden),
      so the card's height stays the same on phones, where the stat sits under the title. */
   if (!n)
@@ -271,8 +281,13 @@ function Stat({ courts, className }: { courts: CourtHearings[]; className?: stri
     );
   return (
     <p className={cn("text-caption font-medium text-muted-foreground tabular-nums", className)}>
-      {n} {n === 1 ? "hearing" : "hearings"} in {courts.length}{" "}
-      {courts.length === 1 ? "court" : "courts"}
+      {n === 1
+        ? m === 1
+          ? t("hearingsTodayCard_stat1Hearing1Court")
+          : t("hearingsTodayCard_stat1HearingCountCourts", { courts: m })
+        : m === 1
+          ? t("hearingsTodayCard_statCountHearings1Court", { count: n })
+          : t("hearingsTodayCard_statCountHearingsCountCourts", { count: n, courts: m })}
     </p>
   );
 }
@@ -284,26 +299,32 @@ function Stat({ courts, className }: { courts: CourtHearings[]; className?: stri
  * menu names each day with its date, the chosen one ticked (DS radio item, as in the court switch).
  */
 function DayMenu({ day, setDay, dates }: { day: Day; setDay: (d: Day) => void; dates: Dates }) {
-  const nextName = dates.tomorrow ? "Tomorrow" : "Next working day";
+  const t = useTranslations();
   /* Phones drop the weekday ("on 23 Nov") so the title stays on one line. */
   const label =
-    day === "today" ? (
-      "today"
-    ) : dates.tomorrow ? (
-      "tomorrow"
-    ) : (
-      <>
-        on <span className="max-sm:hidden">{dates.next}</span>
-        <span className="sm:hidden">{dates.next.replace(/^\w+, /, "")}</span>
-      </>
-    );
+    day === "today"
+      ? t("hearingsTodayCard_dayToday")
+      : dates.tomorrow
+        ? t("hearingsTodayCard_dayTomorrow")
+        : t.rich("hearingsTodayCard_dayOnDate", {
+            date: dates.next,
+            shortDate: dates.next.replace(/^\w+, /, ""),
+            full: (chunks) => <span className="max-sm:hidden">{chunks}</span>,
+            short: (chunks) => <span className="sm:hidden">{chunks}</span>,
+          });
+  const ariaLabel =
+    day === "today"
+      ? t("hearingsTodayCard_dayMenuLabelToday", { date: dates.today })
+      : dates.tomorrow
+        ? t("hearingsTodayCard_dayMenuLabelTomorrow", { date: dates.next })
+        : t("hearingsTodayCard_dayMenuLabelNextWorkingDay", { date: dates.next });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
-          aria-label={`${day === "today" ? `Today, ${dates.today}` : `${nextName}, ${dates.next}`}. Change day`}
+          aria-label={ariaLabel}
           className="-mx-1 h-auto gap-1.5 px-1 py-0 text-body font-semibold"
         >
           {label}
@@ -317,9 +338,13 @@ function DayMenu({ day, setDay, dates }: { day: Day; setDay: (d: Day) => void; d
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-56">
         <DropdownMenuRadioGroup value={day} onValueChange={(v) => setDay(v as Day)}>
-          <DropdownMenuRadioItem value="today">Today ({dates.today})</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="today">
+            {t("hearingsTodayCard_todayWithDate", { date: dates.today })}
+          </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="next">
-            {nextName} ({dates.next})
+            {dates.tomorrow
+              ? t("hearingsTodayCard_tomorrowWithDate", { date: dates.next })
+              : t("hearingsTodayCard_nextWorkingDayWithDate", { date: dates.next })}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
@@ -445,21 +470,33 @@ function useBudget() {
 const TAG_LOOK = "h-4.5 px-1.5 text-[11px] [&>svg]:size-2.5!";
 
 /** The tag after a court's name, and what its hover says. None for a court with your items to come. */
-const TAGS = {
-  notStarted: { label: "Not started", hint: "Not in session yet", tone: "court" },
+const TAGS: Record<
+  Exclude<ReturnType<typeof courtStatus>, "live">,
+  { label: MessageKey; hint: MessageKey; tone: "court" | "you" }
+> = {
+  notStarted: {
+    label: "hearingsTodayCard_tagNotStarted",
+    hint: "hearingsTodayCard_tagNotStartedHint",
+    tone: "court",
+  },
   /* About YOU, not the court (owner, 2026-11-19: "Done" read the same as "Finished"). Green with a
      tick, like a ready ring, so it can't be mistaken for the court's grey state tags. */
-  done: { label: "Your items heard", hint: "All your items in this court are heard", tone: "you" },
-  finished: { label: "Finished", hint: "This court has finished for the day", tone: "court" },
-} as const;
+  done: { label: "hearingsTodayCard_tagDone", hint: "hearingsTodayCard_tagDoneHint", tone: "you" },
+  finished: {
+    label: "hearingsTodayCard_tagFinished",
+    hint: "hearingsTodayCard_tagFinishedHint",
+    tone: "court",
+  },
+};
 
 function CourtRow({ court: c, today }: { court: CourtHearings; today: boolean }) {
+  const t = useTranslations();
   const [aheadRef, budget] = useBudget();
   const { heard, live, ahead, heardMine } = courtLine(c, budget ?? 18);
   /* Each heard stretch names the items of yours folded inside it. */
   const noteFor = (p: Extract<TrackPart, { kind: "bar" }>) => {
     const inside = heardMine.filter((i) => i >= p.span.from && i <= p.span.to);
-    return inside.length ? `includes your ${inside.join(", ")}` : undefined;
+    return inside.length ? inside : undefined;
   };
   const status = courtStatus(c);
   /* Not on the next working day: every court is not started then, so the tag would only repeat. */
@@ -481,16 +518,16 @@ function CourtRow({ court: c, today }: { court: CourtHearings; today: boolean })
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label={`${c.court}: details`}
+          aria-label={t("hearingsTodayCard_courtDetails", { court: c.court })}
           className="absolute -inset-x-2 -inset-y-2 z-10 rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-focus-ring active:bg-accent/40"
         />
       )}
       <div className="flex min-w-0 items-start gap-2">
-        <CourtName name={c.court} said={courtSaid(c, today)} />
+        <CourtName name={c.court} said={courtSaid(t, c, today)} />
         {/* A small neutral tag right after the name; it never shrinks, a long name wraps beside it.
             20px tall, -my-0.5 keeps it centred on the 16px name line. */}
         {tag ? (
-          <Hint text={tag.hint}>
+          <Hint text={t(tag.hint)}>
             <Badge
               variant={tag.tone === "you" ? "success" : "secondary"}
               className={cn("-my-px", TAG_LOOK)}
@@ -498,7 +535,7 @@ function CourtRow({ court: c, today }: { court: CourtHearings; today: boolean })
               {tag.tone === "you" ? (
                 <CheckIcon data-icon="inline-start" aria-hidden="true" />
               ) : null}
-              {tag.label}
+              {t(tag.label)}
             </Badge>
           </Hint>
         ) : null}
@@ -626,9 +663,14 @@ function More({
   part: Extract<TrackPart, { kind: "more" }>;
   court: CourtHearings;
 }) {
+  const t = useTranslations();
   const fine = useMediaQuery("(pointer: fine)");
   const pending = p.mine.some((m) => m.pending);
-  const label = `${p.mine.length} more of your items: ${p.mine.map((m) => m.item).join(", ")}`;
+  const label = t("hearingsTodayCard_moreLabel", {
+    count: p.mine.length,
+    items: p.mine.map((m) => m.item).join(", "),
+  });
+  const chip = t("hearingsTodayCard_moreChip", { count: p.mine.length });
   const look = cn(
     "relative flex h-5 shrink-0 items-center rounded-full px-1.5 text-caption font-semibold tabular-nums",
     pending ? "bg-destructive-muted text-destructive-ink" : "bg-success-muted text-success-ink",
@@ -646,7 +688,7 @@ function More({
     return (
       <>
         <span aria-hidden="true" className={look}>
-          +{p.mine.length}
+          {chip}
         </span>
         {line}
       </>
@@ -661,13 +703,15 @@ function More({
             aria-label={label}
             className={cn(look, "outline-none focus-visible:ring-3 focus-visible:ring-focus-ring")}
           >
-            +{p.mine.length}
+            {chip}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-72">
           <PopoverHeader>
-            <PopoverTitle>{p.mine.length} more of your items</PopoverTitle>
-            <PopoverDescription>{courtWhere(court)}</PopoverDescription>
+            <PopoverTitle>
+              {t("hearingsTodayCard_moreTitle", { count: p.mine.length })}
+            </PopoverTitle>
+            <PopoverDescription>{courtWhere(t, court)}</PopoverDescription>
           </PopoverHeader>
           <MineList mine={p.mine} court={court} />
         </PopoverContent>
@@ -678,12 +722,12 @@ function More({
 }
 
 /** "Sessions Court · on item 30 of 70" and the like. */
-function courtWhere(c: CourtHearings) {
+function courtWhere(t: Translate, c: CourtHearings) {
   return c.finished
-    ? `${c.court} · finished`
+    ? t("hearingsTodayCard_whereFinished", { court: c.court })
     : c.now
-      ? `${c.court} · on item ${c.now} of ${c.last}`
-      : `${c.court} · not started`;
+      ? t("hearingsTodayCard_whereOnItem", { court: c.court, now: c.now, last: c.last })
+      : t("hearingsTodayCard_whereNotStarted", { court: c.court });
 }
 
 /**
@@ -701,11 +745,15 @@ function CourtSheet({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
+  const t = useTranslations();
   const status = courtStatus(c);
   const tag = status === "live" || (status === "notStarted" && !today) ? null : TAGS[status];
   /* Owner, 2026-11-19: no summary line; the line itself says where the court is. The header
      counts only your hearings here. */
-  const yours = `Your ${c.mine.length} ${c.mine.length === 1 ? "hearing" : "hearings"}`;
+  const yours =
+    c.mine.length === 1
+      ? t("hearingsTodayCard_sheetYour1Hearing")
+      : t("hearingsTodayCard_sheetYourCountHearings", { count: c.mine.length });
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
       {/* Fixed at three quarters of the screen whatever the court (owner, 2026-11-19); the line
@@ -724,7 +772,7 @@ function CourtSheet({
                 {tag.tone === "you" ? (
                   <CheckIcon data-icon="inline-start" aria-hidden="true" />
                 ) : null}
-                {tag.label}
+                {t(tag.label)}
               </Badge>
             ) : null}
           </div>
@@ -738,7 +786,7 @@ function CourtSheet({
         <DrawerFooter>
           <Button asChild variant="outline">
             <Link href="/hearings">
-              Go to Hearings
+              {t("hearingsTodayCard_goToHearings")}
               <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
             </Link>
           </Button>
@@ -750,6 +798,7 @@ function CourtSheet({
 
 /** Your items as rows: the ring, the item, what it needs, and where it stands in the list. */
 function MineList({ mine, court: c }: { mine: HearingMine[]; court: CourtHearings }) {
+  const t = useTranslations();
   return (
     <ul className="flex flex-col divide-y divide-hairline">
       {mine.map((m) => {
@@ -758,21 +807,23 @@ function MineList({ mine, court: c }: { mine: HearingMine[]; court: CourtHearing
         /* Items still to be heard before yours: the live one counts as being heard already. */
         const away = c.now ? m.item - c.now - 1 : m.item - 1;
         const state = heard
-          ? "Heard"
+          ? t("hearingsTodayCard_heard")
           : live
-            ? "Happening now"
+            ? t("hearingsTodayCard_happeningNow")
             : m.pending
-              ? pendingText(m.pending)
-              : "Ready";
+              ? pendingText(t, m.pending)
+              : t("hearingsTodayCard_ready");
         const extra = [
-          live && m.pending ? pendingText(m.pending) : null,
-          m.bookmarked ? "Bookmarked case" : null,
+          live && m.pending ? pendingText(t, m.pending) : null,
+          m.bookmarked ? t("hearingsTodayCard_bookmarkedCase") : null,
         ];
         return (
           <li key={m.item} className="flex items-center gap-3 py-3">
             <Ring mine={m} fill={heard ? HEARD_FILL : UPCOMING_FILL} heard={heard} />
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-body-compact font-medium tabular-nums">Item {m.item}</span>
+              <span className="text-body-compact font-medium tabular-nums">
+                {t("hearingsTodayCard_itemNumber", { item: m.item })}
+              </span>
               <span
                 className={cn(
                   "text-caption",
@@ -790,10 +841,12 @@ function MineList({ mine, court: c }: { mine: HearingMine[]; court: CourtHearing
               {heard
                 ? ""
                 : live
-                  ? "Now"
+                  ? t("hearingsTodayCard_now")
                   : away === 0
-                    ? "Next"
-                    : `${away} ${away === 1 ? "item" : "items"} before it`}
+                    ? t("hearingsTodayCard_next")
+                    : away === 1
+                      ? t("hearingsTodayCard_1ItemBeforeIt")
+                      : t("hearingsTodayCard_countItemsBeforeIt", { count: away })}
             </span>
           </li>
         );
@@ -850,6 +903,7 @@ function pinPulse(el: HTMLElement | null) {
  * and, like your other items, is a focusable button that names it.
  */
 function Live({ item, mine }: { item: number; mine?: HearingMine }) {
+  const t = useTranslations();
   const ring = React.useRef<HTMLSpanElement>(null);
   /* On first load the pulse starts with the server-rendered page, before React can hear its
      start event, so sync once after mount too (next frame: the animation exists by then). */
@@ -887,7 +941,7 @@ function Live({ item, mine }: { item: number; mine?: HearingMine }) {
     </span>
   );
   if (mine) {
-    const text = describe(item, "now", mine);
+    const text = describe(t, item, "now", mine);
     return (
       <Tooltip>
         <TooltipTrigger asChild>
@@ -904,7 +958,7 @@ function Live({ item, mine }: { item: number; mine?: HearingMine }) {
     );
   }
   return (
-    <Hint text={`Happening now · Item ${item}`}>
+    <Hint text={t("hearingsTodayCard_liveHint", { item })}>
       <span className="relative flex shrink-0">{pill}</span>
     </Hint>
   );
@@ -936,6 +990,7 @@ function DottedLine({ vertical, className }: { vertical?: boolean; className?: s
  * heard and light to come; every gap says how many items it holds. Text sits beside each mark.
  */
 function CourtTimeline({ court: c }: { court: CourtHearings }) {
+  const t = useTranslations();
   const entries = courtTimeline(c);
   /* A rail segment is heard when the entry it leads into is heard (or is the live one). */
   const heardOf = (e?: TimelineEntry) =>
@@ -963,7 +1018,13 @@ function CourtTimeline({ court: c }: { court: CourtHearings }) {
             <li key={`g${e.from}`} className="flex min-h-8 grow gap-3">
               <p className={cn(LEFT, "self-center py-1 text-caption text-muted-foreground")}>
                 {/* "to come" read as if these were yours (owner, 2026-11-19): they are the others in between. */}
-                {n} {n === 1 ? "item" : "items"} {e.heard ? "heard" : "in between"}
+                {e.heard
+                  ? n === 1
+                    ? t("hearingsTodayCard_gap1ItemHeard")
+                    : t("hearingsTodayCard_gapCountItemsHeard", { count: n })
+                  : n === 1
+                    ? t("hearingsTodayCard_gap1ItemInBetween")
+                    : t("hearingsTodayCard_gapCountItemsInBetween", { count: n })}
               </p>
               <div aria-hidden="true" className="flex w-6 shrink-0 flex-col items-center">
                 {rail(e.heard)}
@@ -974,19 +1035,19 @@ function CourtTimeline({ court: c }: { court: CourtHearings }) {
         const yours = Boolean(e.mine);
         const live = e.role === "live";
         const title = live
-          ? "Happening now"
+          ? t("hearingsTodayCard_happeningNow")
           : yours
-            ? "Yours"
+            ? t("hearingsTodayCard_yours")
             : e.role === "first"
-              ? "First item"
-              : "Last item";
+              ? t("hearingsTodayCard_firstItem")
+              : t("hearingsTodayCard_lastItem");
         /* Only tasks pending is red; everything else in the caption stays grey. */
         const notes: { text: string; red?: boolean }[] = [];
-        if (e.heard && yours) notes.push({ text: "Heard" });
-        if (live && yours) notes.push({ text: "Yours" });
+        if (e.heard && yours) notes.push({ text: t("hearingsTodayCard_heard") });
+        if (live && yours) notes.push({ text: t("hearingsTodayCard_yours") });
         if (!e.heard && e.mine?.pending)
-          notes.push({ text: pendingText(e.mine.pending), red: true });
-        if (e.mine?.bookmarked) notes.push({ text: "Bookmarked case" });
+          notes.push({ text: pendingText(t, e.mine.pending), red: true });
+        if (e.mine?.bookmarked) notes.push({ text: t("hearingsTodayCard_bookmarkedCase") });
         const numberTone = live
           ? "text-success-ink"
           : yours && !e.heard
@@ -1086,14 +1147,20 @@ function Fold({
 }: {
   part: Extract<TrackPart, { kind: "bar" }>;
   squeeze?: boolean;
-  /** Added to the hover, e.g. "includes your 8, 12". */
-  note?: string;
+  /** Your items folded inside, added to the hover: "includes your 8, 12". */
+  note?: number[];
 }) {
+  const t = useTranslations();
   const heard = p.state === "heard";
+  const span = { from: p.span.from, to: p.span.to };
+  const text = note
+    ? t(heard ? "hearingsTodayCard_foldHeardIncludes" : "hearingsTodayCard_foldUpcomingIncludes", {
+        ...span,
+        items: note.join(", "),
+      })
+    : t(heard ? "hearingsTodayCard_foldHeard" : "hearingsTodayCard_foldUpcoming", span);
   return (
-    <Hint
-      text={`Items ${p.span.from} to ${p.span.to} · ${heard ? "Heard" : "Yet to be heard"}${note ? ` · ${note}` : ""}`}
-    >
+    <Hint text={text}>
       <span
         aria-hidden="true"
         className={cn(
@@ -1108,6 +1175,7 @@ function Fold({
 }
 
 function Dot({ part: p }: { part: Extract<TrackPart, { kind: "dot" }> }) {
+  const t = useTranslations();
   const fill = p.state === "heard" ? HEARD_FILL : UPCOMING_FILL;
   const mark = (
     <span
@@ -1150,7 +1218,7 @@ function Dot({ part: p }: { part: Extract<TrackPart, { kind: "dot" }> }) {
   );
 
   if (p.mine) {
-    const text = describe(p.item, p.state, p.mine);
+    const text = describe(t, p.item, p.state, p.mine);
     return (
       <Tooltip>
         <TooltipTrigger asChild>
@@ -1167,7 +1235,14 @@ function Dot({ part: p }: { part: Extract<TrackPart, { kind: "dot" }> }) {
     );
   }
   return (
-    <Hint text={`Item ${p.item} · ${p.state === "heard" ? "Heard" : "Yet to be heard"}`}>
+    <Hint
+      text={t(
+        p.state === "heard" ? "hearingsTodayCard_dotHeard" : "hearingsTodayCard_dotUpcoming",
+        {
+          item: p.item,
+        },
+      )}
+    >
       <span aria-hidden="true" className={cn("flex", p.label ? "shrink-0" : "min-w-2 shrink")}>
         {mark}
       </span>
@@ -1241,6 +1316,7 @@ function Ring({
  * with the full name on hover.
  */
 function CourtName({ name, said }: { name: string; said: string }) {
+  const t = useTranslations();
   const ref = React.useRef<HTMLParagraphElement>(null);
   const [cut, setCut] = React.useState(false);
   React.useLayoutEffect(() => {
@@ -1258,7 +1334,7 @@ function CourtName({ name, said }: { name: string; said: string }) {
       className="line-clamp-2 text-caption font-semibold break-words text-muted-foreground"
     >
       {name}
-      <span className="sr-only">. {said}</span>
+      <span className="sr-only">{t("hearingsTodayCard_srCourtSaid", { said })}</span>
     </p>
   );
   /* Always the same tree, so the measured element never remounts; the tooltip just stays shut when not cut. */
@@ -1271,37 +1347,53 @@ function CourtName({ name, said }: { name: string; said: string }) {
 }
 
 /** The whole row in one sentence, for screen readers. */
-function courtSaid(c: CourtHearings, today: boolean) {
+function courtSaid(t: Translate, c: CourtHearings, today: boolean) {
   const status = c.finished
-    ? `Finished for the day. All ${c.last} items heard.`
+    ? t("hearingsTodayCard_saidFinished", { count: c.last })
     : c.now
-      ? `Hearing item ${c.now} of ${c.last}.`
+      ? t("hearingsTodayCard_saidHearingItem", { now: c.now, last: c.last })
       : today
-        ? `Not in session yet. ${c.last} items listed.`
-        : `${c.last} items listed.`;
+        ? t("hearingsTodayCard_saidNotInSession", { count: c.last })
+        : t("hearingsTodayCard_saidItemsListed", { count: c.last });
   if (!c.mine.length) return status;
   const items = c.mine
-    .map((m) => {
-      const when =
-        c.now && m.item === c.now ? ", happening now" : c.now && m.item < c.now ? ", heard" : "";
-      return `${m.item}${when}${m.bookmarked ? ", bookmarked" : ""}${m.pending ? `, ${pendingText(m.pending)}` : ""}`;
-    })
+    .map((m) =>
+      [
+        String(m.item),
+        c.now && m.item === c.now
+          ? t("hearingsTodayCard_saidHappeningNow")
+          : c.now && m.item < c.now
+            ? t("hearingsTodayCard_saidHeard")
+            : null,
+        m.bookmarked ? t("hearingsTodayCard_saidBookmarked") : null,
+        m.pending ? pendingText(t, m.pending) : null,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    )
     .join("; ");
-  return `${status} Your items: ${items}.`;
+  return t("hearingsTodayCard_saidYourItems", { status, items });
 }
 
-function describe(item: number, state: "heard" | "now" | "upcoming", m: HearingMine) {
-  const when = state === "now" ? "Happening now" : state === "heard" ? "Heard" : null;
+function describe(t: Translate, item: number, state: "heard" | "now" | "upcoming", m: HearingMine) {
+  const when =
+    state === "now"
+      ? t("hearingsTodayCard_happeningNow")
+      : state === "heard"
+        ? t("hearingsTodayCard_heard")
+        : null;
   return [
-    `Your item ${item}`,
+    t("hearingsTodayCard_yourItem", { item }),
     when,
-    m.bookmarked ? "Bookmarked case" : null,
-    m.pending ? pendingText(m.pending) : null,
+    m.bookmarked ? t("hearingsTodayCard_bookmarkedCase") : null,
+    m.pending ? pendingText(t, m.pending) : null,
   ]
     .filter(Boolean)
     .join(" · ");
 }
 
-function pendingText(n: number) {
-  return `${n} ${n === 1 ? "task" : "tasks"} pending`;
+function pendingText(t: Translate, n: number) {
+  return n === 1
+    ? t("hearingsTodayCard_1TaskPending")
+    : t("hearingsTodayCard_countTasksPending", { count: n });
 }

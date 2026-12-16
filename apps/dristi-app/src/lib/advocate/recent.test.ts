@@ -60,9 +60,10 @@ describe("recentItems", () => {
 
 describe("recentWhen", () => {
   it("today, yesterday, then the date; the year only when it differs", () => {
-    assert.equal(recentWhen("2026-11-19", "2026-11-19"), "Today");
-    assert.equal(recentWhen("2026-11-18", "2026-11-19"), "Yesterday");
-    assert.match(recentWhen("2026-11-12", "2026-11-19"), /^12 Nov$/);
-    assert.match(recentWhen("2025-08-04", "2026-11-19"), /2025/);
+    assert.deepEqual(recentWhen("2026-11-19", "2026-11-19"), { key: "recent_today" });
+    assert.deepEqual(recentWhen("2026-11-18", "2026-11-19"), { key: "recent_yesterday" });
+    assert.deepEqual(recentWhen("2026-11-12", "2026-11-19"), { date: "12 Nov" });
+    const older = recentWhen("2025-08-04", "2026-11-19");
+    assert.ok("date" in older && /2025/.test(older.date));
   });
 });

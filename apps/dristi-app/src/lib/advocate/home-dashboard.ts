@@ -24,6 +24,7 @@ import {
   type CourtCalendar,
   type DayKey,
 } from "./prepared-ahead";
+import type { MessageKey } from "@/i18n/messages";
 import type { HomeDay, HomeTask } from "./types";
 
 export const HOME_CALENDAR: CourtCalendar = MON_TO_SAT;
@@ -51,7 +52,9 @@ const isOwed = (cal: CourtCalendar, t: HomeTask, today: DayKey) =>
 
 export type MustDoGroup = {
   key: "overdue" | "today" | "tomorrow";
-  label: string;
+  /** The heading's message key; `labelValues` fills it ("Due {day}"). */
+  label: MessageKey;
+  labelValues?: { day: string };
   tasks: HomeTask[];
 };
 
@@ -67,17 +70,19 @@ export function mustDo(cal: CourtCalendar, tasks: HomeTask[], today: DayKey): Mu
   return [
     {
       key: "overdue" as const,
-      label: "Overdue",
+      label: "homeDashboard_overdue",
       tasks: open.filter((t) => due(t) < today).sort(order),
     },
     {
       key: "today" as const,
-      label: "Due today",
+      label: "homeDashboard_dueToday",
       tasks: open.filter((t) => due(t) === today).sort(order),
     },
     {
       key: "tomorrow" as const,
-      label: next === addDays(today, 1) ? "Due tomorrow" : `Due ${shortDay(next)}`,
+      ...(next === addDays(today, 1)
+        ? { label: "homeDashboard_dueTomorrow" as const }
+        : { label: "homeDashboard_dueDay" as const, labelValues: { day: shortDay(next) } }),
       tasks: open.filter((t) => due(t) === next).sort(order),
     },
   ];
@@ -154,11 +159,16 @@ export function clock(iso: string): string {
     .replace(/\s?([ap])\.?m\.?/i, (_, x: string) => ` ${x.toLowerCase()}m`);
 }
 
-/** "Today, 9:20 am" · "Yesterday, 4:05 pm" · "Sat 14, 1:30 pm". */
-export function whenOf(iso: string, today: DayKey): string {
+/** "Today, 9:20 am" · "Yesterday, 4:05 pm" · "Sat 14, 1:30 pm", as a message key and its values. */
+export function whenOf(
+  iso: string,
+  today: DayKey,
+): { key: MessageKey; values: { time: string; day?: string } } {
   const day = dayOf(iso);
-  const lead = day === today ? "Today" : day === addDays(today, -1) ? "Yesterday" : shortDay(day);
-  return `${lead}, ${clock(iso)}`;
+  const time = clock(iso);
+  if (day === today) return { key: "homeDashboard_whenToday", values: { time } };
+  if (day === addDays(today, -1)) return { key: "homeDashboard_whenYesterday", values: { time } };
+  return { key: "homeDashboard_whenDay", values: { day: shortDay(day), time } };
 }
 
 /** Whole calendar days between two days. */

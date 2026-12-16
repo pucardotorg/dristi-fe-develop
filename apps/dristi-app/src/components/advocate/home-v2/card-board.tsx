@@ -3,6 +3,7 @@
 import "./board.css";
 
 import * as React from "react";
+import { useTranslations } from "next-intl";
 import {
   AutoScrollActivator,
   DndContext,
@@ -36,6 +37,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import type { MessageKey } from "@/i18n/messages";
 import { cn } from "@/lib/utils";
 
 /**
@@ -64,11 +66,11 @@ import { cn } from "@/lib/utils";
 
 export type SlotId = "hearings" | "todos" | "week" | "recent";
 
-export const SLOT_NAMES: Record<SlotId, string> = {
-  hearings: "Your hearings today",
-  todos: "Your to-dos",
-  week: "Your week ahead",
-  recent: "Recent cases",
+export const SLOT_NAMES: Record<SlotId, MessageKey> = {
+  hearings: "cardBoard_slotHearings",
+  todos: "cardBoard_slotTodos",
+  week: "cardBoard_slotWeek",
+  recent: "cardBoard_slotRecent",
 };
 
 /** A handle: where it sits across the item (its centre), and what it says. */
@@ -165,6 +167,7 @@ export function CardBoard({
   label: string;
   className?: string;
 }) {
+  const tr = useTranslations();
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [active, setActive] = React.useState<SlotId | null>(null);
   /* A picture of the card being carried: a copy of its drawn DOM, so the card itself never
@@ -201,7 +204,12 @@ export function CardBoard({
   );
 
   const announce = (text: string) => setMessage((m) => (m === text ? `${text} ` : text));
-  const place = (list: SlotId[], id: SlotId) => `${list.indexOf(id) + 1} of ${list.length}`;
+  /* The card's name and its place ("2 of 4"), the values every announcement fills. */
+  const place = (list: SlotId[], id: SlotId) => ({
+    name: tr(SLOT_NAMES[id]),
+    position: list.indexOf(id) + 1,
+    total: list.length,
+  });
 
   /* Everything that may slide: the items. */
   const movers = React.useCallback(() => new Map<string, HTMLElement>(nodes.current), []);
@@ -340,7 +348,7 @@ export function CardBoard({
     const moved = start.current.indexOf(id) !== list.indexOf(id);
     if (moved) {
       if (touchDrag.current) buzz(10);
-      announce(`${SLOT_NAMES[id]} moved to ${place(list, id)}.`);
+      announce(tr("cardBoard_movedTo", place(list, id)));
     }
   };
   const onDragCancel = () => {
@@ -357,7 +365,7 @@ export function CardBoard({
     const next = moveTo(list, from, to);
     if (focus) refocus.current = id;
     commit(next);
-    announce(`${SLOT_NAMES[id]} moved to ${place(next, id)}.`);
+    announce(tr("cardBoard_movedTo", place(next, id)));
   };
 
   /* Keyboard pick-up: Space lifts, arrows move, Space or Enter drops, Escape restores. */
@@ -366,13 +374,11 @@ export function CardBoard({
       e.preventDefault();
       if (grabbed === id) {
         setGrabbed(null);
-        announce(`${SLOT_NAMES[id]} dropped at ${place(idsRef.current, id)}.`);
+        announce(tr("cardBoard_droppedAt", place(idsRef.current, id)));
       } else {
         start.current = idsRef.current;
         setGrabbed(id);
-        announce(
-          `${SLOT_NAMES[id]} picked up, ${place(idsRef.current, id)}. Up and down arrows move it, Space drops it, Escape cancels.`,
-        );
+        announce(tr("cardBoard_pickedUp", place(idsRef.current, id)));
       }
       return;
     }
@@ -388,13 +394,13 @@ export function CardBoard({
     } else if (e.key === "Enter") {
       e.preventDefault();
       setGrabbed(null);
-      announce(`${SLOT_NAMES[id]} dropped at ${place(idsRef.current, id)}.`);
+      announce(tr("cardBoard_droppedAt", place(idsRef.current, id)));
     } else if (e.key === "Escape") {
       e.preventDefault();
       setGrabbed(null);
       refocus.current = id;
       commit(start.current);
-      announce(`Move cancelled. ${SLOT_NAMES[id]} is back at ${place(start.current, id)}.`);
+      announce(tr("cardBoard_moveCancelled", place(start.current, id)));
     }
   };
 
@@ -440,7 +446,7 @@ export function CardBoard({
             id={id}
             first={i === 0}
             last={i === ids.length - 1}
-            spots={[{ left: "50%", label: SLOT_NAMES[id] }]}
+            spots={[{ left: "50%", label: tr(SLOT_NAMES[id]) }]}
             lifted={active === id}
             grabbed={grabbed === id}
             dragging={active !== null}
@@ -666,6 +672,7 @@ function Handle({
   onHandleKey: (e: React.KeyboardEvent) => void;
   onHandleBlur: () => void;
 }) {
+  const tr = useTranslations();
   const [menu, setMenu] = React.useState(false);
   const handleProps = {
     ref: (el: HTMLButtonElement | null) => {
@@ -673,7 +680,7 @@ function Handle({
       handleRef?.(el);
     },
     type: "button" as const,
-    "aria-label": `Move ${spot.label}`,
+    "aria-label": tr("cardBoard_moveCard", { name: spot.label }),
     className: "board-handle",
     style: { left: spot.left },
     "data-open": menu || undefined,
@@ -694,13 +701,13 @@ function Handle({
   const grip = <GripHorizontalIcon aria-hidden="true" className="size-4" />;
   const actions: { label: string; icon: React.ReactNode; disabled?: boolean; run: () => void }[] = [
     {
-      label: "Move up",
+      label: tr("cardBoard_moveUp"),
       icon: <ArrowUpIcon data-icon="inline-start" aria-hidden="true" />,
       disabled: first,
       run: () => onStep(-1),
     },
     {
-      label: "Move down",
+      label: tr("cardBoard_moveDown"),
       icon: <ArrowDownIcon data-icon="inline-start" aria-hidden="true" />,
       disabled: last,
       run: () => onStep(1),
@@ -718,7 +725,7 @@ function Handle({
             <DrawerHeader className="text-left">
               <DrawerTitle className="text-left">{spot.label}</DrawerTitle>
               <DrawerDescription className="text-left">
-                Or press and hold the card, then drag.
+                {tr("cardBoard_holdToDrag")}
               </DrawerDescription>
             </DrawerHeader>
             <div className="flex flex-col gap-2 px-4">

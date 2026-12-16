@@ -58,6 +58,7 @@ import {
   type HomeDashboard,
   type HomeDashboardLoad,
 } from "@/lib/advocate/use-home-dashboard";
+import type { MessageKey } from "@/i18n/messages";
 import { cn } from "@/lib/utils";
 
 /**
@@ -77,29 +78,29 @@ import { cn } from "@/lib/utils";
  * (a refresh restores the day), so ②'s list and ⑤ move together.
  */
 
-const START: { label: string; hint: string; href: string; icon: LucideIcon }[] = [
+const START: { label: MessageKey; hint: MessageKey; href: string; icon: LucideIcon }[] = [
   {
-    label: "File a case",
-    hint: "New complaint",
+    label: "dashboardHome_fileACase",
+    hint: "dashboardHome_fileACaseHint",
     /* Straight into a new filing, not the filings list (owner, 2026-11-19). */
     href: "/filings/new",
     icon: FilePlusIcon,
   },
   {
-    label: "Raise application",
-    hint: "On a case you're on",
+    label: "dashboardHome_raiseApplication",
+    hint: "dashboardHome_raiseApplicationHint",
     href: "/raise-application",
     icon: FileTextIcon,
   },
   {
-    label: "Join a case",
-    hint: "With case number or code",
+    label: "dashboardHome_joinACase",
+    hint: "dashboardHome_joinACaseHint",
     href: "/cases?join=1",
     icon: UserPlusIcon,
   },
   {
-    label: "Vakalatnama",
-    hint: "Prepare, sign, share",
+    label: "dashboardHome_vakalatnama",
+    hint: "dashboardHome_vakalatnamaHint",
     href: "/vakalatnama",
     icon: ScrollTextIcon,
   },
@@ -136,10 +137,10 @@ function mergeInto(all: SlotId[], part: SlotId[]): SlotId[] {
   return all.map((id) => (inPart.has(id) ? part[i++] : id));
 }
 
-function greetingFor(hour: number): string {
-  if (hour < 12) return "Morning";
-  if (hour < 17) return "Afternoon";
-  return "Evening";
+function greetingFor(hour: number): MessageKey {
+  if (hour < 12) return "dashboardHome_greetingMorning";
+  if (hour < 17) return "dashboardHome_greetingAfternoon";
+  return "dashboardHome_greetingEvening";
 }
 
 export function DashboardHomeV2({ firstName }: { firstName: string }) {
@@ -205,6 +206,7 @@ function HomeLoadState({ load, onRetry }: { load: HomeDashboardLoad; onRetry: ()
 }
 
 function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard }) {
+  const tr = useTranslations();
   const base = data.day;
 
   /* Once the header (and its Quick actions) has scrolled under the top bar, the floating ones
@@ -254,7 +256,7 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
       ...prev,
       [task.id]: new Date(base.now).toISOString(),
     }));
-    notify.success(`${task.title}: done`);
+    notify.success(tr("dashboardHome_taskDone", { title: task.title }));
   };
 
   /* The cards' order, set by dragging. Kept on this device across visits (owner, 2026-11-20:
@@ -310,7 +312,7 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
             <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1">
                 <h1 className="text-title font-semibold tracking-tight text-balance break-words">
-                  {greetingFor(hour)}, {firstName}
+                  {tr(greetingFor(hour), { name: firstName })}
                 </h1>
                 <p className="text-body-compact text-muted-foreground lg:sr-only">
                   {longDay(base.today)}
@@ -358,7 +360,7 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
             </div>
             <StickyColumn className="min-w-0">
               <CardBoard
-                label="Cards beside your day"
+                label={tr("dashboardHome_cardsBesideYourDay")}
                 ids={order.filter((id) => SIDE.has(id))}
                 onReorder={(side) => setOrder(mergeInto(order, side as SlotId[]))}
                 render={renderCard}
@@ -368,7 +370,7 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
         ) : (
           /* Phones and iPads: one stack, so every card moves. */
           <CardBoard
-            label="Home cards"
+            label={tr("dashboardHome_homeCards")}
             ids={order}
             onReorder={(ids) => setOrder(ids as SlotId[])}
             render={renderCard}
@@ -403,6 +405,7 @@ function useNewVak() {
 
 /** The four actions as tiles: the desktop header's 2x2, and the rows of the phone drawer. */
 function ActionTiles() {
+  const t = useTranslations();
   const newVak = useNewVak();
   return START.map(({ label, href, icon: Icon }) => (
     <li key={label} className="flex min-w-0">
@@ -420,7 +423,7 @@ function ActionTiles() {
         >
           <Icon className="size-3.5" />
         </span>
-        <span className="line-clamp-2 min-w-0 flex-1 leading-tight">{label}</span>
+        <span className="line-clamp-2 min-w-0 flex-1 leading-tight">{t(label)}</span>
         {/* A straight arrow after the name (owner, 2026-11-19: not the corner ↗). */}
         <ArrowRightIcon
           aria-hidden="true"
@@ -433,6 +436,7 @@ function ActionTiles() {
 
 /** The bottom drawer the phone and iPad buttons open: the four actions as full-width rows. */
 function QuickActionsDrawer({ children }: { children: React.ReactNode }) {
+  const t = useTranslations();
   return (
     <Drawer>
       <DrawerTrigger asChild>{children}</DrawerTrigger>
@@ -440,8 +444,10 @@ function QuickActionsDrawer({ children }: { children: React.ReactNode }) {
         style={{ paddingBottom: "calc(var(--spacing) * 4 + env(safe-area-inset-bottom))" }}
       >
         <DrawerHeader className="text-left">
-          <DrawerTitle className="text-left">Quick actions</DrawerTitle>
-          <DrawerDescription className="sr-only">Start something new.</DrawerDescription>
+          <DrawerTitle className="text-left">{t("dashboardHome_quickActions")}</DrawerTitle>
+          <DrawerDescription className="sr-only">
+            {t("dashboardHome_startSomethingNew")}
+          </DrawerDescription>
         </DrawerHeader>
         <ul className="flex flex-col gap-2 px-4">
           <ActionTiles />
@@ -452,6 +458,7 @@ function QuickActionsDrawer({ children }: { children: React.ReactNode }) {
 }
 
 function QuickActions({ phone }: { phone?: boolean }) {
+  const t = useTranslations();
   /* Below 1280px (phones and iPads): one compact button beside the greeting; the four actions
      open in a bottom drawer, as the court timeline does (owner and lead
      designer, 2026-11-19: on a phone, in court, the day's hearings matter more than starting
@@ -462,7 +469,7 @@ function QuickActions({ phone }: { phone?: boolean }) {
         {/* The page's one primary button, sized to its words (owner, 2026-11-19: full width was
             too heavy). The chevron points down, the usual "opens a menu" mark. */}
         <Button className="shrink-0 xl:hidden">
-          Quick actions
+          {t("dashboardHome_quickActions")}
           <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
         </Button>
       </QuickActionsDrawer>
@@ -470,7 +477,7 @@ function QuickActions({ phone }: { phone?: boolean }) {
   /* Desktop (1280+, iPad Pro sideways too): the four tiles, two by two, beside the greeting where
      they cost no height. Two 56px rows and an 8px gap: 120px, the date component's height. */
   return (
-    <nav aria-label="Quick actions" className="min-w-0 max-xl:hidden">
+    <nav aria-label={t("dashboardHome_quickActions")} className="min-w-0 max-xl:hidden">
       <ul className="grid grid-cols-2 gap-2">
         <ActionTiles />
       </ul>
@@ -487,6 +494,7 @@ function QuickActions({ phone }: { phone?: boolean }) {
  * - Desktop: a floating pill near the top with the four actions as compact buttons.
  */
 function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
+  const tr = useTranslations();
   const newVak = useNewVak();
   /* Phones and tablets: wide with its words only the first time on a visit, then round 1.5s
      later; after that it just pops in as the "+" (owner, 2026-11-19: the full label every time was
@@ -541,7 +549,7 @@ function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
       >
         <QuickActionsDrawer>
           <Button
-            aria-label="Quick actions"
+            aria-label={tr("dashboardHome_quickActions")}
             className={cn(
               "h-11 rounded-full px-3 shadow-overlay transition-[gap] duration-300 ease-out motion-reduce:transition-none",
               wide ? "gap-1.5" : "gap-0",
@@ -555,7 +563,7 @@ function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
                 wide ? "max-w-32 opacity-100" : "max-w-0 opacity-0",
               )}
             >
-              Quick actions
+              {tr("dashboardHome_quickActions")}
             </span>
           </Button>
         </QuickActionsDrawer>
@@ -596,7 +604,7 @@ function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
             }}
           >
             <nav
-              aria-label="Quick actions"
+              aria-label={tr("dashboardHome_quickActions")}
               inert={!barOpen}
               className="flex items-center divide-x divide-primary-foreground/20 pr-1"
             >
@@ -611,7 +619,7 @@ function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
                   >
                     <Link href={href} onClick={href === "/vakalatnama" ? newVak : undefined}>
                       <Icon data-icon="inline-start" aria-hidden="true" className="opacity-80" />
-                      {label}
+                      {tr(label)}
                     </Link>
                   </Button>
                 </span>
@@ -620,7 +628,7 @@ function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
             {/* Hover or focus opens it; a tap toggles it for touch (iPad Pro sideways is this size). */}
             <Button
               size="icon"
-              aria-label="Quick actions"
+              aria-label={tr("dashboardHome_quickActions")}
               aria-expanded={barOpen}
               onClick={() => setTapped((t) => !t)}
               className="size-9 shrink-0 rounded-full bg-primary text-primary-foreground hover:bg-primary-foreground/20"
@@ -722,11 +730,15 @@ const DAY_STEP = 90;
 const NUM_AFTER = 700;
 
 function ComingUpCard({ day }: { day: HomeDay }) {
+  const t = useTranslations();
   const week = comingUp(HOME_CALENDAR, day);
   const max = Math.max(1, ...week.flatMap((d) => [d.hearings, d.tasks]));
   const hearings = week.reduce((n, d) => n + d.hearings, 0);
   const tasks = week.reduce((n, d) => n + d.tasks, 0);
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const hearingsText = (n: number) =>
+    n === 1 ? t("dashboardHome_1Hearing") : t("dashboardHome_countHearings", { count: n });
+  const tasksText = (n: number) =>
+    n === 1 ? t("dashboardHome_1Task") : t("dashboardHome_countTasks", { count: n });
   /* The bars grow in the first time the card is on screen (week.css). */
   const ref = React.useRef<HTMLDivElement>(null);
   const [play, setPlay] = React.useState(false);
@@ -760,21 +772,24 @@ function ComingUpCard({ day }: { day: HomeDay }) {
       <CardHeader>
         <CardTitle className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
           <h2 id="home-week" className="text-body font-semibold">
-            Your week ahead
+            {t("dashboardHome_weekTitle")}
           </h2>
           <span className="text-caption font-medium text-muted-foreground tabular-nums">
-            {plural(hearings, "hearing", "hearings")} · {plural(tasks, "task", "tasks")}
+            {t("dashboardHome_weekTotals", {
+              hearings: hearingsText(hearings),
+              tasks: tasksText(tasks),
+            })}
           </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {/* The bookmarked share is the base of each hearings bar, in full court colour, not a
             mark floating above it (owner, 2026-11-19). */}
-        <ul aria-label="Legend" className="flex flex-wrap gap-x-4 gap-y-1">
+        <ul aria-label={t("dashboardHome_legend")} className="flex flex-wrap gap-x-4 gap-y-1">
           {[
-            ["bg-chart-1/40", "Hearings"],
-            ["bg-chart-1", "On bookmarked cases"],
-            ["bg-muted-foreground/50", "Tasks due"],
+            ["bg-chart-1/40", t("dashboardHome_legendHearings")],
+            ["bg-chart-1", t("dashboardHome_legendBookmarked")],
+            ["bg-muted-foreground/50", t("dashboardHome_legendTasksDue")],
           ].map(([fill, text]) => (
             <li
               key={text}
@@ -790,17 +805,27 @@ function ComingUpCard({ day }: { day: HomeDay }) {
             </li>
           ))}
         </ul>
-        <ol aria-label="Today and the next six working days" className="grid h-40 grid-cols-7">
+        <ol aria-label={t("dashboardHome_weekDays")} className="grid h-40 grid-cols-7">
           {week.map((d, i) => {
             const today = i === 0;
-            const [weekday, date] = (
-              today ? `Today ${shortDay(d.day).split(" ")[1]}` : shortDay(d.day)
-            ).split(" ");
+            const [dayName, date] = shortDay(d.day).split(" ");
+            const weekday = today ? t("dashboardHome_today") : dayName;
             const plain = d.hearings - d.bookmarked;
             return (
               <li key={d.day} className="flex min-w-0 flex-col items-stretch">
                 <span className="sr-only">
-                  {`${today ? "Today" : longDay(d.day)}: ${plural(d.hearings, "hearing", "hearings")}${d.bookmarked ? `, ${d.bookmarked} on bookmarked cases` : ""}, ${plural(d.tasks, "task", "tasks")} due`}
+                  {d.bookmarked
+                    ? t("dashboardHome_daySummaryBookmarked", {
+                        day: today ? t("dashboardHome_today") : longDay(d.day),
+                        hearings: hearingsText(d.hearings),
+                        bookmarked: d.bookmarked,
+                        tasks: tasksText(d.tasks),
+                      })
+                    : t("dashboardHome_daySummary", {
+                        day: today ? t("dashboardHome_today") : longDay(d.day),
+                        hearings: hearingsText(d.hearings),
+                        tasks: tasksText(d.tasks),
+                      })}
                 </span>
                 {/* Bars stand on one hairline across the week. */}
                 <span
@@ -840,7 +865,11 @@ function ComingUpCard({ day }: { day: HomeDay }) {
                             />
                           </TooltipTrigger>
                           <TooltipContent side="right">
-                            {plural(d.bookmarked, "hearing", "hearings")} on bookmarked cases
+                            {d.bookmarked === 1
+                              ? t("dashboardHome_1HearingOnBookmarked")
+                              : t("dashboardHome_countHearingsOnBookmarked", {
+                                  count: d.bookmarked,
+                                })}
                           </TooltipContent>
                         </Tooltip>
                       ) : null}

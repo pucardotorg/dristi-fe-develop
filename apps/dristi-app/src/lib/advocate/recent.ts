@@ -10,6 +10,7 @@
  * Joined means you joined it through Join a case.
  */
 
+import type { MessageKey } from "@/i18n/messages";
 import type { QueueRow } from "@/lib/filing/queue";
 
 export type RecentKind = "scrutiny" | "returned" | "registered" | "joined";
@@ -31,11 +32,11 @@ export type RecentItem = {
 export const RECENT_ROWS = 6;
 
 /** The tag on each row, in the Filings page's own stage words. */
-export const RECENT_TAG: Record<RecentKind, string> = {
-  scrutiny: "Filed · Pending scrutiny",
-  returned: "Filed · Returned",
-  registered: "Filed · Registered",
-  joined: "Joined",
+export const RECENT_TAG: Record<RecentKind, MessageKey> = {
+  scrutiny: "recent_tagScrutiny",
+  returned: "recent_tagReturned",
+  registered: "recent_tagRegistered",
+  joined: "recent_tagJoined",
 };
 
 type Source = {
@@ -81,16 +82,21 @@ export function recentItems(src: Source): RecentItem[] {
   ].sort((a, b) => b.on.localeCompare(a.on) || a.id.localeCompare(b.id));
 }
 
+/** When a row happened: a word ("Today", "Yesterday") as a message key, or a date. */
+export type RecentWhen = { key: MessageKey } | { date: string };
+
 /** "Today" · "Yesterday" · "18 Nov" · "4 Aug 2025" (the year only when it isn't this year's). */
-export function recentWhen(on: string, today: string): string {
-  if (on === today) return "Today";
+export function recentWhen(on: string, today: string): RecentWhen {
+  if (on === today) return { key: "recent_today" };
   const d = new Date(`${on}T00:00:00Z`);
   const t = new Date(`${today}T00:00:00Z`);
-  if (t.getTime() - d.getTime() === 86_400_000) return "Yesterday";
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    ...(d.getUTCFullYear() === t.getUTCFullYear() ? {} : { year: "numeric" }),
-    timeZone: "UTC",
-  }).format(d);
+  if (t.getTime() - d.getTime() === 86_400_000) return { key: "recent_yesterday" };
+  return {
+    date: new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "short",
+      ...(d.getUTCFullYear() === t.getUTCFullYear() ? {} : { year: "numeric" }),
+      timeZone: "UTC",
+    }).format(d),
+  };
 }

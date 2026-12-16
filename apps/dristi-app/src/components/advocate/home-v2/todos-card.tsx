@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import {
   ArrowRightIcon,
   BookmarkIcon,
@@ -32,6 +33,7 @@ const PER_GROUP = 2;
 const TASKS_HREF = "/tasks";
 
 type Tab = "urgent" | "waiting";
+type Translate = ReturnType<typeof useTranslations>;
 
 /** Each group's heading ink. */
 const TONE: Record<MustDoGroup["key"], { ink: string }> = {
@@ -62,6 +64,7 @@ export function TodosCard({
   onAct: (t: HomeTask) => void;
   className?: string;
 }) {
+  const tr = useTranslations();
   const groups = React.useMemo(() => mustDo(HOME_CALENDAR, tasks, today), [tasks, today]);
   const waiting = React.useMemo(() => waitingOnYou(HOME_CALENDAR, tasks, today), [tasks, today]);
   const urgentCount = groups.reduce((n, g) => n + g.tasks.length, 0);
@@ -111,7 +114,7 @@ export function TodosCard({
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle>
           <h2 id="home-todos" className="text-body font-semibold">
-            Your to-dos
+            {tr("todosCard_title")}
           </h2>
         </CardTitle>
         <SegmentedControl
@@ -125,7 +128,7 @@ export function TodosCard({
             setTab(v as Tab);
             setOpen({});
           }}
-          aria-label="Which to-dos"
+          aria-label={tr("todosCard_whichTodos")}
           /* Compact (32px well) so it's slimmer than a form control, with each pill filling its
              half end to end; the DS compact pill hugs its label by default (owner, 2026-11-19). */
           size="compact"
@@ -134,10 +137,16 @@ export function TodosCard({
           className="w-full sm:w-1/2 sm:min-w-max [&>*]:min-w-max [&>*]:flex-1 [&>*>span]:w-full"
         >
           <SegmentedControlItem value="urgent">
-            Urgent <Count n={urgentCount} />
+            {tr.rich("todosCard_urgentCount", {
+              count: urgentCount,
+              n: (chunks) => <Count>{chunks}</Count>,
+            })}
           </SegmentedControlItem>
           <SegmentedControlItem value="waiting">
-            Waiting on you <Count n={waiting.length} />
+            {tr.rich("todosCard_waitingCount", {
+              count: waiting.length,
+              n: (chunks) => <Count>{chunks}</Count>,
+            })}
           </SegmentedControlItem>
         </SegmentedControl>
       </CardHeader>
@@ -171,7 +180,11 @@ export function TodosCard({
                       >
                         {/* Each group's full count rides its heading (owner, 2026-11-19: the legend row
                             above went, to give the rows its space). */}
-                        {g.label} · <span className="tabular-nums">{g.tasks.length}</span>
+                        {tr.rich("todosCard_groupHeading", {
+                          label: tr(g.label, g.labelValues),
+                          count: g.tasks.length,
+                          n: (chunks) => <span className="tabular-nums">{chunks}</span>,
+                        })}
                       </h3>
                       <ul className="flex flex-col">
                         {(open[g.key] ? g.tasks : g.tasks.slice(0, PER_GROUP)).map((t) => (
@@ -191,8 +204,8 @@ export function TodosCard({
           ) : (
             <Empty
               icon={CheckCheckIcon}
-              title="Nothing urgent"
-              body="Nothing is overdue or due before the next working day."
+              title={tr("todosCard_nothingUrgentTitle")}
+              body={tr("todosCard_nothingUrgentBody")}
             />
           )}
         </div>
@@ -215,8 +228,8 @@ export function TodosCard({
           ) : (
             <Empty
               icon={UserCheckIcon}
-              title="Nobody is waiting on you"
-              body="Nothing prepared for you or asked of you is open."
+              title={tr("todosCard_nobodyWaitingTitle")}
+              body={tr("todosCard_nobodyWaitingBody")}
             />
           )}
         </div>
@@ -233,7 +246,9 @@ export function TodosCard({
             aria-expanded={!!open.waiting}
             onClick={() => toggle("waiting")}
           >
-            {open.waiting ? "Show fewer" : `Show ${waitingMore} more`}
+            {open.waiting
+              ? tr("todosCard_showFewer")
+              : tr("todosCard_showMore", { count: waitingMore })}
             <ChevronDownIcon
               data-icon="inline-end"
               aria-hidden="true"
@@ -246,7 +261,7 @@ export function TodosCard({
         <Button asChild variant="outline" size="sm" className="-mr-3">
           <Link href={tab === "waiting" ? `${TASKS_HREF}?view=waiting` : TASKS_HREF}>
             {/* Named for what it opens, like Recent cases' "All cases" (owner, 2026-11-19). */}
-            All tasks
+            {tr("todosCard_allTasks")}
             <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
           </Link>
         </Button>
@@ -267,6 +282,7 @@ function MoreToggle({
   open: boolean;
   onToggle: () => void;
 }) {
+  const tr = useTranslations();
   if (total <= cap) return null;
   const more = total - cap;
   return (
@@ -278,7 +294,7 @@ function MoreToggle({
       aria-expanded={open}
       onClick={onToggle}
     >
-      {open ? "Show fewer" : `Show ${more} more`}
+      {open ? tr("todosCard_showFewer") : tr("todosCard_showMore", { count: more })}
       <ChevronDownIcon
         data-icon="inline-end"
         aria-hidden="true"
@@ -288,8 +304,8 @@ function MoreToggle({
   );
 }
 
-function Count({ n }: { n: number }) {
-  return <span className="ml-1.5 tabular-nums text-muted-foreground">{n}</span>;
+function Count({ children }: { children: React.ReactNode }) {
+  return <span className="ml-1.5 tabular-nums text-muted-foreground">{children}</span>;
 }
 
 function UrgentRow({
@@ -303,6 +319,7 @@ function UrgentRow({
   today: string;
   onAct: (t: HomeTask) => void;
 }) {
+  const tr = useTranslations();
   /* Only overdue rows say when: "Due today" and "Due tomorrow" rows sit under headings that
      already say it (owner, 2026-11-19). */
   const late = group.key === "overdue" ? daysBetween(t.dueOn!, today) : 0;
@@ -319,17 +336,23 @@ function UrgentRow({
           <Badge
             variant="warning"
             className="h-auto max-w-full py-0.5 whitespace-normal"
-            title={`Needed for item ${t.blocks.item} at ${t.blocks.court} today`}
+            title={tr("todosCard_neededForItemTitle", {
+              item: String(t.blocks.item),
+              court: t.blocks.court,
+            })}
           >
-            <span className="sr-only">Needed today </span>
-            For item {t.blocks.item} · {t.blocks.court}
+            {tr.rich("todosCard_neededForItem", {
+              item: String(t.blocks.item),
+              court: t.blocks.court,
+              sr: (chunks) => <span className="sr-only">{chunks}</span>,
+            })}
           </Badge>
         ) : null
       }
       when={
         group.key === "overdue" ? (
           <span className="font-semibold text-destructive-ink">
-            {late} {late === 1 ? "day" : "days"} late
+            {late === 1 ? tr("todosCard_1DayLate") : tr("todosCard_countDaysLate", { count: late })}
           </span>
         ) : null
       }
@@ -338,24 +361,26 @@ function UrgentRow({
 }
 
 /** "Today" · "5D" (under a month) · "2M" (30 days and more). */
-export function waitAge(days: number): string {
-  if (days <= 0) return "Today";
-  if (days < 30) return `${days}D`;
-  return `${Math.floor(days / 30)}M`;
-}
-function waitWords(days: number): string {
-  if (days < 30) return `${days} ${days === 1 ? "day" : "days"}`;
-  const m = Math.floor(days / 30);
-  return `${m} ${m === 1 ? "month" : "months"}`;
+export function waitAge(tr: Translate, days: number): string {
+  if (days <= 0) return tr("todosCard_waitToday");
+  if (days < 30) return tr("todosCard_waitDays", { count: days });
+  return tr("todosCard_waitMonths", { count: Math.floor(days / 30) });
 }
 
 /** "Waiting for 5 days, since 14 Nov" · "Waiting since today". */
-function waitLine(days: number, since: string): string {
-  if (days <= 0) return "Waiting since today";
-  const on = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(
+function waitLine(tr: Translate, days: number, since: string): string {
+  if (days <= 0) return tr("todosCard_waitingSinceToday");
+  const date = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(
     new Date(since),
   );
-  return `Waiting for ${waitWords(days)}, since ${on}`;
+  if (days < 30)
+    return days === 1
+      ? tr("todosCard_waitingFor1Day", { date })
+      : tr("todosCard_waitingForCountDays", { count: days, date });
+  const m = Math.floor(days / 30);
+  return m === 1
+    ? tr("todosCard_waitingFor1Month", { date })
+    : tr("todosCard_waitingForCountMonths", { count: m, date });
 }
 
 function WaitingRow({
@@ -367,6 +392,7 @@ function WaitingRow({
   today: string;
   onAct: (t: HomeTask) => void;
 }) {
+  const tr = useTranslations();
   const days = daysBetween(t.waiting!.since.slice(0, 10), today);
   return (
     <Row
@@ -376,8 +402,13 @@ function WaitingRow({
         /* Bookmark, then the case, then who (owner, 2026-11-19), as the Urgent rows lead with
            the case. */
         <span className="truncate">
-          {t.caseTitle} · {t.waiting!.how === "prepared" ? "Prepared by" : "Raised by"}{" "}
-          {t.waiting!.by}
+          {tr(
+            t.waiting!.how === "prepared" ? "todosCard_casePreparedBy" : "todosCard_caseRaisedBy",
+            {
+              caseTitle: t.caseTitle,
+              name: t.waiting!.by,
+            },
+          )}
         </span>
       }
       when={
@@ -389,11 +420,11 @@ function WaitingRow({
             <span className="inline-flex items-center justify-end gap-1">
               {/* The clock from a case's header (its history button), Dristi's "time since" mark. */}
               <RotateCcwClockIcon aria-hidden="true" className="size-3.5 shrink-0" />
-              <span aria-hidden="true">{waitAge(days)}</span>
-              <span className="sr-only">{waitLine(days, t.waiting!.since)}</span>
+              <span aria-hidden="true">{waitAge(tr, days)}</span>
+              <span className="sr-only">{waitLine(tr, days, t.waiting!.since)}</span>
             </span>
           </TooltipTrigger>
-          <TooltipContent>{waitLine(days, t.waiting!.since)}</TooltipContent>
+          <TooltipContent>{waitLine(tr, days, t.waiting!.since)}</TooltipContent>
         </Tooltip>
       }
     />
@@ -417,6 +448,7 @@ function Row({
   when?: React.ReactNode;
   onAct: (t: HomeTask) => void;
 }) {
+  const tr = useTranslations();
   return (
     <li className="flex items-center gap-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
@@ -427,7 +459,7 @@ function Row({
           {t.bookmarked ? (
             <>
               <BookmarkIcon aria-hidden="true" className="size-3.5 shrink-0 fill-current" />
-              <span className="sr-only">Bookmarked case. </span>
+              <span className="sr-only">{tr("todosCard_bookmarkedCase")}</span>
             </>
           ) : null}
           {detail}
@@ -445,8 +477,11 @@ function Row({
         className="w-16 shrink-0 pointer-coarse:h-10 pointer-coarse:px-4"
         onClick={() => onAct(t)}
       >
-        {t.verb}
-        <span className="sr-only">: {t.title}</span>
+        {tr.rich("todosCard_actOn", {
+          verb: t.verb,
+          title: t.title,
+          sr: (chunks) => <span className="sr-only">{chunks}</span>,
+        })}
       </Button>
     </li>
   );

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { ArrowRightIcon, BookmarkIcon, FolderOpenIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import {
   RECENT_ROWS,
   RECENT_TAG,
   type RecentKind,
+  type RecentWhen,
   recentItems,
   recentWhen,
 } from "@/lib/advocate/recent";
@@ -47,6 +49,7 @@ export function RecentCasesCard({
   joined: Record<string, string>;
   className?: string;
 }) {
+  const t = useTranslations();
   const { tasks, cases: taskCases } = useTasks();
   const items = React.useMemo(
     () =>
@@ -61,6 +64,7 @@ export function RecentCasesCard({
     [today, tasks, taskCases, cases, joined],
   );
   const shown = items.slice(0, RECENT_ROWS);
+  const whenText = (w: RecentWhen) => ("key" in w ? t(w.key) : w.date);
 
   return (
     <Card
@@ -72,7 +76,7 @@ export function RecentCasesCard({
       <CardHeader>
         <CardTitle>
           <h2 id="home-recent" className="text-body font-semibold">
-            Recent cases
+            {t("recentCard_title")}
           </h2>
         </CardTitle>
       </CardHeader>
@@ -95,7 +99,7 @@ export function RecentCasesCard({
                       {it.parties}
                     </span>
                     <Badge variant={TAG_VARIANT[it.kind]} className={cn("shrink-0", TAG_LOOK)}>
-                      {RECENT_TAG[it.kind]}
+                      {t(RECENT_TAG[it.kind])}
                     </Badge>
                   </span>
                   <span className="flex min-w-0 items-center justify-between gap-3">
@@ -106,13 +110,13 @@ export function RecentCasesCard({
                             aria-hidden="true"
                             className="size-3 shrink-0 fill-current text-brand-muted-foreground"
                           />
-                          <span className="sr-only">Bookmarked case. </span>
+                          <span className="sr-only">{t("recentCard_bookmarkedCase")}</span>
                         </>
                       ) : null}
-                      <span className="truncate">{it.ref || "No case number yet"}</span>
+                      <span className="truncate">{it.ref || t("recentCard_noCaseNumber")}</span>
                     </span>
                     <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
-                      {recentWhen(it.on, today)}
+                      {whenText(recentWhen(it.on, today))}
                     </span>
                   </span>
                 </Link>
@@ -126,8 +130,8 @@ export function RecentCasesCard({
               icon={FolderOpenIcon}
               as="p"
               still
-              title="Nothing filed or joined yet"
-              body="Cases you file or join will show here."
+              title={t("recentCard_emptyTitle")}
+              body={t("recentCard_emptyBody")}
               className="py-0 [&_p:first-of-type]:text-body"
             />
           </div>
@@ -136,7 +140,7 @@ export function RecentCasesCard({
       <CardFooter className="justify-end py-3">
         <Button asChild variant="outline" size="sm" className="-mr-3">
           <Link href="/cases">
-            All cases
+            {t("recentCard_allCases")}
             <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
           </Link>
         </Button>

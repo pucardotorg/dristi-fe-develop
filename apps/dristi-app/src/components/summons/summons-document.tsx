@@ -25,15 +25,19 @@ import { ArrowRightIcon } from "lucide-react";
 
 import { localizeCourtText } from "@/lib/court/localize";
 import type { CourtId } from "@/lib/court/profiles";
-import { SUMMONS_COURT, SUMMONS_FACTS } from "@/lib/summons/content";
+import { SUMMONS_COURT, type SummonsFacts } from "@/lib/summons/content";
 import { useTranslations } from "next-intl";
 
-type Props = { court: CourtId };
+type Props = {
+  court: CourtId;
+  /** The case as this summons states it, from the summons repository. */
+  facts: SummonsFacts;
+};
 
-export function SummonsDocument({ court }: Props) {
+export function SummonsDocument({ court, facts }: Props) {
   const tr = useTranslations();
   const t = (text: string) => localizeCourtText(text, court);
-  const f = SUMMONS_FACTS;
+  const f = facts;
   const local = SUMMONS_COURT[court];
 
   /** An address on the portal, written in full. A placeholder is not a link. */

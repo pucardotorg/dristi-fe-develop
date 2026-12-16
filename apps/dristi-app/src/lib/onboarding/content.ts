@@ -71,6 +71,12 @@ export const ui = {
     "ഈ കേസിൽ ചേരരുത്. 0000 000000 എന്ന നമ്പറിൽ കോടതിയെ വിളിച്ച് സമൻസ് തെറ്റായ ആൾക്ക് എത്തിയെന്ന് അറിയിക്കുക.",
   ),
   missingCase: t("onboarding_weCouldNotLoadYourCase", "കേസ് കാണാൻ കഴിഞ്ഞില്ല"),
+  /* The backend does not answer the summons case yet: a known state, not a failure.
+     Malayalam drafted, needs review. */
+  caseNotConnected: t(
+    "onboarding_caseDetailsArentConnectedYet",
+    "കേസ് വിവരങ്ങൾ ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല",
+  ),
   missingCaseBody: t(
     "onboarding_yourCaseNumberAndHearingDate",
     "കേസ് നമ്പറും ഹിയറിംഗ് തീയതിയും സമൻസിൽ ഉണ്ട്.",

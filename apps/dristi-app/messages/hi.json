@@ -7277,6 +7277,8 @@
   "homeDashboard_whenToday": "Today, {time}",
   "homeDashboard_whenYesterday": "Yesterday, {time}",
   "homeDashboard_whenDay": "{day}, {time}",
+  "homeGreeting_backToTodayDate": "Back to today, {date}",
+  "homeGreeting_backToTodayT": "Back to today <kbd>T</kbd>",
   "recent_tagScrutiny": "Filed · Pending scrutiny",
   "recent_tagReturned": "Filed · Returned",
   "recent_tagRegistered": "Filed · Registered",

@@ -438,6 +438,29 @@ function HomeBody({
     setWeekAnchor(new Date(`${key}T12:00:00`).getTime());
   }
 
+  /* T brings the board back to today, as on the court's Hearings (Google Calendar's key for it).
+     Not while typing, nor while a pop-up has the keyboard. */
+  const backToToday = React.useEffectEvent(() => {
+    if (selectedDay !== todayKey) selectDay(todayKey);
+  });
+  React.useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "t" && event.key !== "T") return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          "input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [role=listbox]",
+        )
+      ) {
+        return;
+      }
+      backToToday();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   /** Open the shared case peek for any matter in the world, via the bridge. */
   const openCase = React.useCallback(
     (caseId: string) => {

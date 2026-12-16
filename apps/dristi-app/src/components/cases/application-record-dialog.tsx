@@ -21,6 +21,7 @@ import {
 } from "@/components/cases/pdf-viewer";
 import { ReplaceFileButton } from "@/components/cases/uploaded-doc-field";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
+import { OrderRecordView, useOrderStep } from "@/components/cases/order-record-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -30,7 +31,7 @@ import {
   type ApplicationRecord,
   type LinkedApplication,
 } from "@/lib/cases/application-record";
-import { orderHref } from "@/lib/cases/sections";
+import { findPublishedOrder } from "@/lib/cases/orders";
 import {
   isSubmittedToCourt,
   objectionHref,
@@ -81,28 +82,70 @@ export function ApplicationRecordDialog({
 }) {
   /* What was open stays drawn while the dialog animates out (to a signing
      or payment step, or closed); emptied, it flashed a blank panel. */
+  const t = useTranslations();
   const [shown, setShown] = useState(application);
-  if (application && application !== shown) setShown(application);
+  /* The linked order, read as this dialog's second step (owner, Dec 2): it
+     used to move the reader to the Orders tab, losing the application. */
+  const orderStep = useOrderStep();
+  if (application && application !== shown) {
+    setShown(application);
+    orderStep.reset();
+  }
+  const linkedOrder = useMemo(
+    () =>
+      orderStep.open && shown?.linkedOrder
+        ? findPublishedOrder(record, shown.linkedOrder.id)
+        : null,
+    [orderStep.open, shown, record],
+  );
   return (
-    <Dialog open={application !== null} onOpenChange={onOpenChange}>
+    <Dialog
+      open={application !== null}
+      onOpenChange={(next) => {
+        /* Close, Escape and a click outside step back from the order first,
+           as the hearings pop-up steps back from a hearing. */
+        if (!next && linkedOrder) {
+          orderStep.back();
+          return;
+        }
+        onOpenChange(next);
+      }}
+    >
       <FlowDialogContent
         outsideCloses
         showCloseButton={false}
         className="flex h-[calc(100dvh---spacing(12))] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+        onEscapeKeyDown={(event) => {
+          if (!linkedOrder) return;
+          event.preventDefault();
+          orderStep.back();
+        }}
       >
-        {shown ? (
-          <RecordBody
-            /* A replaced file is a new record to read: start on it. */
-            key={`${shown.id}${shown.documents[0]?.src ?? ""}`}
-            caseId={caseId}
-            record={record}
-            application={shown}
-            onOpenLinked={onOpenLinked}
-            onAct={onAct}
-            onEdit={onEdit}
-            onReplaceFile={onReplaceFile}
-            onObject={onObject}
+        {linkedOrder ? (
+          <OrderRecordView
+            order={linkedOrder}
+            onBack={orderStep.back}
+            backLabel={t("applicationRecordDialog_backToTheApplication")}
           />
+        ) : null}
+        {/* Kept mounted under the order, so the reader comes back to the
+            document and the place they left. */}
+        {shown ? (
+          <div className={cn("flex min-h-0 flex-1 flex-col", linkedOrder && "hidden")}>
+            <RecordBody
+              onViewOrder={orderStep.show}
+              /* A replaced file is a new record to read: start on it. */
+              key={`${shown.id}${shown.documents[0]?.src ?? ""}`}
+              caseId={caseId}
+              record={record}
+              application={shown}
+              onOpenLinked={onOpenLinked}
+              onAct={onAct}
+              onEdit={onEdit}
+              onReplaceFile={onReplaceFile}
+              onObject={onObject}
+            />
+          </div>
         ) : null}
       </FlowDialogContent>
     </Dialog>
@@ -113,6 +156,7 @@ function RecordBody({
   caseId,
   record,
   application,
+  onViewOrder,
   onOpenLinked,
   onAct,
   onEdit,
@@ -122,6 +166,8 @@ function RecordBody({
   caseId: string;
   record: CaseRecord;
   application: ApplicationRecord;
+  /** Read the linked order as the dialog's next step. */
+  onViewOrder: () => void;
   onOpenLinked?: (id: string) => void;
   onAct?: (application: ApplicationRecord) => void;
   onEdit?: (application: ApplicationRecord) => void;
@@ -217,10 +263,13 @@ function RecordBody({
                       <span aria-hidden className="text-muted-foreground">
                         {" · "}
                       </span>
-                      <Button variant="link" asChild className="h-auto px-0">
-                        <Link href={orderHref(caseId, application.linkedOrder.id)}>
-                          {t("applicationRecordDialog_viewOrder")}
-                        </Link>
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto px-0"
+                        onClick={onViewOrder}
+                      >
+                        {t("applicationRecordDialog_viewOrder")}
                       </Button>
                     </>
                   ) : null}
@@ -341,13 +390,12 @@ function RecordBody({
                 <Fact label={t("applicationRecordDialog_linkedOrder")}>
                   {application.linkedOrder ? (
                     <Button
+                      type="button"
                       variant="link"
-                      asChild
                       className="h-auto justify-start px-0 text-left whitespace-normal"
+                      onClick={onViewOrder}
                     >
-                      <Link href={orderHref(caseId, application.linkedOrder.id)}>
-                        {application.linkedOrder.label}
-                      </Link>
+                      {application.linkedOrder.label}
                     </Button>
                   ) : (
                     <Muted>

@@ -98,7 +98,7 @@ export function OverviewRow({
 
 /**
  * One pending task, the same row whoever supplies it (the task list, the bond
- * lifecycle, a removal request). Every task answers to the one verb, Respond
+ * lifecycle, a removal request). Every task answers to the one verb, Act
  * (OVW-14), and can be archived (OVW-15); an archived task moves to the
  * Archive tab of the Pending tasks page.
  */
@@ -119,7 +119,7 @@ export function PendingTaskRow({
   return (
     <>
       {/* Under a finger held upright: the register tray card, as on every other
-          list of the case. Respond and Archive wait in the tray; a full-width
+          list of the case. Act and Archive wait in the tray; a full-width
           button on every row made the block a column of buttons (owner,
           Sept 21). */}
       <div role="listitem" className={cn("py-1", REGISTER_CARDS_ONLY)}>

@@ -23,3 +23,10 @@ describe("registration types", () => {
     );
   });
 });
+
+describe("case file download (CFL-15)", () => {
+  it("lets a court leave out the one-PDF download", () => {
+    assert.equal(COURT_PROFILES.kerala.caseFileSinglePdf, true);
+    assert.equal(COURT_PROFILES["punjab-haryana"].caseFileSinglePdf, false);
+  });
+});

@@ -45,6 +45,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { BotdText } from "@/components/cases/botd-text";
 
+import { AccessCodeValue, useVisibleAccessCode } from "./access-code-value";
 import { CaseFlags } from "./case-identity";
 import { CASE_PEEK_ID, useCasePeek } from "./use-case-peek";
 import { Identifier } from "@/components/chrome/identifier";
@@ -84,9 +85,13 @@ export function CasePeekPushRegion({
   children,
   className,
   pushWhen = "(min-width: 640px)",
+  pushNow,
 }: {
   children: ReactNode;
   className?: string;
+  /** Decides it outright where a media query cannot say: the Cases page pushes only
+   *  while its table shows, which also weighs the list's own width. */
+  pushNow?: boolean;
   /** Where the docked panel makes room for itself. Elsewhere it lies over the
    *  page and nothing behind it moves. Defaults to `sm`, the panel's own width rule. */
   pushWhen?: string;
@@ -94,7 +99,8 @@ export function CasePeekPushRegion({
   const { record, closing } = useCasePeek();
   // Make room only while the panel is actually there. As soon as a close is asked for,
   // `closing` flips and the chrome eases back in step with the panel sliding out.
-  const pushes = useMediaQuery(pushWhen);
+  const mediaPushes = useMediaQuery(pushWhen);
+  const pushes = pushNow ?? mediaPushes;
   return (
     <>
       <SidePanelRegion
@@ -277,6 +283,7 @@ function CasePeekOverview({
   );
   const complainantCounsel = counselFor(record, "complainant");
   const accusedCounsel = counselFor(record, "accused");
+  const accessCode = useVisibleAccessCode(record);
 
   return (
     <div className="flex flex-col gap-6 pt-6">
@@ -302,6 +309,13 @@ function CasePeekOverview({
           counsel={accusedCounsel}
           appearing={extras.appearingFor === "accused"}
         />
+        {/* Under the sides, as the case page puts it beside the advocates (lead
+            designer, Dec 7): the same people see it, the same way. */}
+        {accessCode ? (
+          <PeekRow term={t("casePeek_accessCode")}>
+            <AccessCodeValue code={accessCode} />
+          </PeekRow>
+        ) : null}
         {extras.chequeAmount ? (
           <PeekRow term={t("casePeek_chequeAmount")}>
             {formatChequeAmount(extras.chequeAmount)}

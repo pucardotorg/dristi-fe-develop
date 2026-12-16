@@ -679,7 +679,7 @@ export const joinOfficeCopy = {
 };
 
 export const accessShell = {
-  navPeople: t("access_people", "ആളുകൾ"),
+  navPeople: t("access_people", "അഭിഭാഷകന്റെ ഓഫീസ്"),
 };
 
 export const shareCopy = {
@@ -739,7 +739,8 @@ export const listCopy = {
 };
 
 export const peopleCopy = {
-  title: t("access_people", "ആളുകൾ"),
+  /* "People" reads as the advocate's office (field feedback row 167). Malayalam drafted. */
+  title: t("access_people", "അഭിഭാഷകന്റെ ഓഫീസ്"),
   subtitle: t(
     "access_yourOfficeTheAdvocatesAndClerks",
     "നിങ്ങളുടെ ഓഫീസ്: നിങ്ങളുടെ കേസുകളിലേക്ക് ആക്‌സസ് നൽകിയ അഭിഭാഷകരും ക്ലർക്കുമാരും. ഒരാളുടെ ആക്‌സസ് നിയന്ത്രിക്കാൻ അവരെ തുറക്കുക.",

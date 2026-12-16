@@ -11,6 +11,7 @@
  */
 
 import { isApiError } from "@/lib/api";
+import { isSessionEndedResponse } from "@/lib/auth/session-ended";
 
 import { sameMobile } from "./selectors";
 import type {
@@ -291,14 +292,17 @@ export type SigningFailure =
  * E03005 (not permitted to sign: not a signer, already signed, wrong file, or someone else
  * is signing; the backend does not say which), E03011 and E07039 (a signing is in progress),
  * E07038 (signed an older copy), E03026 / E03008 / E03028 (e-sign is switched off, not set
- * up, or the method is not enabled), and the DSC completion's E03032 (certificate not
+ * up, or the method is not enabled), the DSC completion's E03032 (certificate not
  * permitted), E03029-E03031 (signature missing, invalid, or not over this document) and
- * E03014 (arrived too late).
+ * E03014 (arrived too late), and E00102 / E00103 or a 401 (the sign-in has ended, whatever
+ * the status).
  */
 export function signingFailure(error: unknown): SigningFailure {
   if (!isApiError(error)) return "other";
   if (error.kind === "network" || error.kind === "timeout") return "unreachable";
   if (error.kind !== "http") return "other";
+  // Before any 403 reading: E00102 has arrived as a 403 (dristi-fe-develop#102).
+  if (isSessionEndedResponse(error)) return "session-ended";
   if (error.hasCode("E03011") || error.hasCode("E07039")) return "in-progress";
   if (error.hasCode("E07038")) return "stale-copy";
   if (error.hasCode("E03026") || error.hasCode("E03008") || error.hasCode("E03028")) {
@@ -310,7 +314,6 @@ export function signingFailure(error: unknown): SigningFailure {
   }
   if (error.hasCode("E03014")) return "too-late";
   if (error.hasCode("E03005")) return "not-permitted";
-  if (error.status === 401) return "session-ended";
   if (error.status === 403) return "not-permitted";
   return "other";
 }

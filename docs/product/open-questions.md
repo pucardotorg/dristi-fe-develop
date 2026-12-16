@@ -93,6 +93,12 @@ in orientation docs until PUCAR confirms them.
   calls it failed; whether the filer can edit or delete the draft while it is pending;
   whether the payment-pending notification (batch 17) also covers this case; and the
   copy, which needs PM sign-off.
+- Sessions and inactivity: should a signed-in session end after a period of inactivity,
+  and after how long, per role (citizen, court staff)? The backend sets no idle limit
+  today, so a session lasts as long as its cookie. The app shows "Your session has ended"
+  only once the backend refuses a call. A warning before expiry ("Still there?", the DS
+  `SessionTimeout`) needs that limit and a way to extend the session, neither of which
+  exists yet.
 - Filing drafts, where the filer is: the step they were last on, the steps they have
   opened and the notices they have dismissed are kept in this browser's localStorage, one
   key per draft (issue #79). Discarding a draft in this browser removes its key; nothing

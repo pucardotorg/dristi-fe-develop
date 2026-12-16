@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 
+import { useFlags } from "@/components/flags/flags-provider";
 import type { ShellNotification } from "@/components/shell/notifications";
 import { pick, type Locale } from "@/lib/onboarding/content";
 import {
@@ -367,9 +368,16 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
 
   /* Drafts are the advocate's own cases still being drafted, from the backend case
      list. Read on every page change, so a draft created since reaches everyone on All
-     cases (OFC-25) and the case picker (OFC-25a). */
+     cases (OFC-25) and the case picker (OFC-25a).
+
+     Only People, Cases and Join a case read what this fills (office access, sharing).
+     With all three switched off (`lib/flags/flags.ts`) nothing shows it, so the list is
+     not read at all: no call on every page change for screens that are hidden. */
   const pathname = usePathname();
+  const flags = useFlags();
+  const draftsShown = flags.FF_PEOPLE || flags.FF_CASES || flags.FF_JOIN_CASE;
   React.useEffect(() => {
+    if (!draftsShown) return;
     let cancelled = false;
     (async () => {
       try {
@@ -395,7 +403,7 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [pathname, casesAdded]);
+  }, [pathname, casesAdded, draftsShown]);
 
   const shareableCases = React.useMemo(
     () => ACCESS_CASES.filter((c) => viewerHoldsVakalat(c.id)),

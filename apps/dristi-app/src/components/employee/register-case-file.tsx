@@ -38,7 +38,6 @@ import {
   type CaseBundle,
   type CaseBundleDoc,
   type CaseFact,
-  type CaseFactTerm,
   type CaseGroup,
   type CaseRecord,
   type CaseReview,
@@ -85,6 +84,9 @@ export function CaseFileView({
     zone?: ZoneRect | null;
   } | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
+  /* Fetched once, here, from the whole bundle: both homes of the panel share the result,
+     and searching never refetches. */
+  const { sources, loading } = useDocumentSources(bundle.docs, fetchDocument);
   const wide = useMinWidth(1280);
   const asideRef = React.useRef<HTMLElement>(null);
 
@@ -127,7 +129,7 @@ export function CaseFileView({
       bundle={bundle}
       selected={selected}
       query={needle}
-      fetchDocument={fetchDocument}
+      streamed={fetchDocument ? { sources, loading } : undefined}
     />
   );
 
@@ -202,7 +204,7 @@ export function CaseFileView({
           <div className="flex flex-col gap-6">
             {groups.map((view) => (
               <GroupCard
-                key={view.group.id}
+                key={view.group.key ?? view.group.id}
                 view={view}
                 needle={needle}
                 bundle={bundle}
@@ -288,7 +290,7 @@ function groupView(group: CaseGroup, needle: string): GroupView | null {
       return {
         record,
         facts: record.facts
-          .map((fact, index) => ({ id: `${group.id}-${record.id}-${index}`, fact }))
+          .map((fact, index) => ({ id: `${group.key ?? group.id}-${record.id}-${index}`, fact }))
           .filter((item) => keepFact(item.fact, all)),
         all,
       };
@@ -296,7 +298,7 @@ function groupView(group: CaseGroup, needle: string): GroupView | null {
     .filter((view) => view.all || view.facts.length > 0);
 
   const facts = (group.facts ?? [])
-    .map((fact, index) => ({ id: `${group.id}-${index}`, fact }))
+    .map((fact, index) => ({ id: `${group.key ?? group.id}-${index}`, fact }))
     .filter((item) => keepFact(item.fact, whole));
 
   if (!whole && records.length === 0 && facts.length === 0) return null;
@@ -379,7 +381,7 @@ function GroupCard({
     <Card
       variant="raised"
       size="sm"
-      id={`file-group-${group.id}`}
+      id={`file-group-${group.key ?? group.id}`}
       className="@container scroll-mt-32 gap-0 py-0"
     >
       {/* A heading band, not a first row: the card's name on the sunken fill the rest of
@@ -391,7 +393,10 @@ function GroupCard({
           No rule under it: the fill change is the separation, and a hairline on top of it
           read as a drop shadow (owner, 2026-09-12). */}
       <div className="flex items-center justify-between gap-4 bg-surface-sunken px-6 py-4 md:px-8">
-        <h2 id={`file-group-${group.id}-title`} className="min-w-0 text-body font-semibold">
+        <h2
+          id={`file-group-${group.key ?? group.id}-title`}
+          className="min-w-0 text-body font-semibold"
+        >
           <Marked text={group.title} needle={needle} />
         </h2>
         <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-hairline bg-card text-muted-foreground">
@@ -459,8 +464,8 @@ function GroupCard({
 }
 
 /** The terms a group's records carry, in the order the first one states them. */
-function recordColumns(records: RecordView[]): CaseFactTerm[] {
-  const terms: CaseFactTerm[] = [];
+function recordColumns(records: RecordView[]): CaseFact["term"][] {
+  const terms: CaseFact["term"][] = [];
   for (const record of records) {
     for (const item of record.facts) {
       if (!terms.includes(item.fact.term)) terms.push(item.fact.term);
@@ -758,20 +763,20 @@ function MatrixCell({
  */
 function ContentsRail({ groups }: { groups: CaseGroup[] }) {
   const t = useTranslations();
-  const [active, setActive] = React.useState(groups[0]?.id ?? "");
+  const [active, setActive] = React.useState<string>(groups[0]?.key ?? groups[0]?.id ?? "");
 
   React.useEffect(() => {
     let frame = 0;
     const sync = () => {
       frame = 0;
       /* The group whose heading has passed under the sticky tab row. */
-      let current = groups[0]?.id ?? "";
+      let current: string = groups[0]?.key ?? groups[0]?.id ?? "";
       for (const group of groups) {
-        const el = document.getElementById(`file-group-${group.id}`);
-        if (el && el.getBoundingClientRect().top <= 160) current = group.id;
+        const el = document.getElementById(`file-group-${group.key ?? group.id}`);
+        if (el && el.getBoundingClientRect().top <= 160) current = group.key ?? group.id;
       }
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
-        current = groups[groups.length - 1]?.id ?? current;
+        current = groups[groups.length - 1]?.key ?? groups[groups.length - 1]?.id ?? current;
       }
       setActive(current);
     };
@@ -796,10 +801,10 @@ function ContentsRail({ groups }: { groups: CaseGroup[] }) {
       <div aria-hidden className="flex flex-col items-end gap-3 py-2">
         {groups.map((group) => (
           <span
-            key={group.id}
+            key={group.key ?? group.id}
             className={cn(
               "h-0.5 w-4 rounded-full transition-colors",
-              active === group.id ? "bg-foreground" : "bg-border",
+              active === (group.key ?? group.id) ? "bg-foreground" : "bg-border",
             )}
           />
         ))}
@@ -813,18 +818,18 @@ function ContentsRail({ groups }: { groups: CaseGroup[] }) {
         )}
       >
         {groups.map((group) => (
-          <li key={group.id}>
+          <li key={group.key ?? group.id}>
             <button
               type="button"
-              aria-current={active === group.id ? "true" : undefined}
+              aria-current={active === (group.key ?? group.id) ? "true" : undefined}
               onClick={() =>
                 document
-                  .getElementById(`file-group-${group.id}`)
+                  .getElementById(`file-group-${group.key ?? group.id}`)
                   ?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
               className={cn(
                 "w-full rounded-lg px-3 py-1.5 text-start text-body-compact transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                active === group.id
+                active === (group.key ?? group.id)
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground",
               )}
@@ -866,112 +871,126 @@ function ContentsRail({ groups }: { groups: CaseGroup[] }) {
  * The search narrows the stack to the documents whose title matches, the same box that
  * narrows the file beside it.
  */
+type DocumentSource = {
+  /** The picture the panel shows: the image itself, or the PDF page rendered. */
+  src: string;
+  /** The whole file, for Full view and Download. */
+  fullSrc: string;
+  extension: string;
+};
+
+type Streamed = { sources: Map<string, DocumentSource>; loading: boolean };
+
+const EXTENSIONS: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+};
+
 /**
- * Fetches document blobs in the background and returns object URLs keyed by document key,
- * plus whether any fetch is still in flight. Documents that fail to load are silently
- * dropped — the panel only shows documents with real content.
+ * Fetches document blobs in the background and returns what to show for each, keyed by
+ * document key, plus whether any fetch is still in flight. Documents that fail to load are
+ * silently dropped — the panel only shows documents with real content.
  */
 function useDocumentSources(
   docs: CaseBundleDoc[],
   fetchDocument?: (documentKey: string) => Promise<Blob>,
-): { sources: Map<string, string>; loading: boolean } {
-  const keys = docs
-    .map((doc) => doc.key)
-    .filter(Boolean)
-    .join(",");
+): Streamed {
+  /* A string, so the effect reruns only when the documents themselves change. */
+  const request = JSON.stringify(docs.map((doc) => [doc.key, doc.page ?? 1]));
   const fetchRef = React.useRef(fetchDocument);
   React.useEffect(() => {
     fetchRef.current = fetchDocument;
   });
 
   const [state, setState] = React.useState<{
-    sources: Map<string, string>;
-    loading: boolean;
-  }>({ sources: new Map(), loading: !!fetchDocument && keys.length > 0 });
+    request: string;
+    sources: Map<string, DocumentSource>;
+    settled: number;
+  }>({ request: "", sources: new Map(), settled: 0 });
 
   React.useEffect(() => {
     const fetch = fetchRef.current;
-    if (!fetch || !keys) return;
+    if (!fetch) return;
 
-    const docKeys = keys.split(",");
     let cancelled = false;
     const objectUrls: string[] = [];
-    let remaining = docKeys.length;
-
-    const tick = () => {
-      remaining -= 1;
-      if (remaining <= 0 && !cancelled) {
-        setState((prev) => ({ ...prev, loading: false }));
-      }
+    const settle = (key: string, source: DocumentSource | null) => {
+      if (cancelled) return;
+      setState((prev) => {
+        const current =
+          prev.request === request ? prev : { request, sources: new Map(), settled: 0 };
+        return {
+          request,
+          sources: source ? new Map(current.sources).set(key, source) : current.sources,
+          settled: current.settled + 1,
+        };
+      });
     };
 
-    for (const key of docKeys) {
-      (async () => {
-        try {
-          const blob = await fetch(key);
-          if (cancelled || blob.size === 0) return;
+    const load = async (key: string, page: number): Promise<DocumentSource | null> => {
+      const blob = await fetch(key);
+      if (cancelled || blob.size === 0) return null;
+      const url = URL.createObjectURL(blob);
+      objectUrls.push(url);
+      const extension = EXTENSIONS[blob.type] ?? "";
+      /* The viewers tell a PDF from a picture by the end of the src, which an object URL
+         does not have, so it goes after the hash (as `localFileSrc` does). */
+      const fullSrc = `${url}#page=${page}&document.${extension}`;
+      if (blob.type !== "application/pdf") return { src: url, fullSrc, extension };
+      const rendered = await renderPdfFirstPage(blob, { page });
+      return rendered?.dataUrl ? { src: rendered.dataUrl, fullSrc, extension } : null;
+    };
 
-          let url: string;
-          if (blob.type === "application/pdf") {
-            const rendered = await renderPdfFirstPage(blob, {
-              cacheId: `registration-doc:${key}`,
-            });
-            if (cancelled || !rendered?.dataUrl) return;
-            url = rendered.dataUrl;
-          } else {
-            url = URL.createObjectURL(blob);
-            objectUrls.push(url);
-          }
-
-          if (!cancelled) {
-            setState((prev) => ({
-              ...prev,
-              sources: new Map(prev.sources).set(key, url),
-            }));
-          }
-        } catch {
-          // Document unavailable — it won't appear in the panel.
-        } finally {
-          if (!cancelled) tick();
-        }
-      })();
+    for (const [key, page] of JSON.parse(request) as [string, number][]) {
+      load(key, page).then(
+        (source) => settle(key, source),
+        () => settle(key, null),
+      );
     }
 
     return () => {
       cancelled = true;
       for (const url of objectUrls) URL.revokeObjectURL(url);
     };
-  }, [keys]);
+  }, [request]);
 
-  return state;
+  const current = state.request === request;
+  return {
+    sources: current ? state.sources : new Map(),
+    loading: !!fetchDocument && docs.length > 0 && (!current || state.settled < docs.length),
+  };
 }
 
 function DocumentPanel({
   bundle,
   selected,
   query,
-  fetchDocument,
+  streamed,
 }: {
   bundle: CaseBundle;
   selected: { key: string; rowId?: string; zone?: ZoneRect | null } | null;
   query: string;
-  fetchDocument?: (documentKey: string) => Promise<Blob>;
+  /** The fetched files, when the bundle streams; absent, the pages are drawn. */
+  streamed?: Streamed;
 }) {
   const t = useTranslations();
+  const loading = streamed?.loading ?? false;
   const docs = bundle.docs.filter((candidate) => !query || hit(candidate.title, query));
-  const absent = bundle.absent.filter((candidate) => !query || hit(candidate.title, query));
-  const { sources, loading } = useDocumentSources(docs, fetchDocument);
-
-  /* When streaming is wired, only show documents whose content loaded successfully.
-     Documents that 404 or fail are silently dropped — no facsimiles. */
-  const streamedDocs: ScrollerDoc[] = React.useMemo(() => {
-    if (!fetchDocument) return docs;
-    return docs
-      .filter((doc) => sources.has(doc.key))
-      .map((doc) => ({ ...doc, src: sources.get(doc.key) }));
-  }, [docs, sources, fetchDocument]);
-
-  const loadedCount = fetchDocument ? streamedDocs.length : bundle.docs.length;
+  /* A streamed bundle shows only documents whose content loaded — no facsimiles. */
+  const shown: ScrollerDoc[] = streamed
+    ? docs.flatMap((doc) => {
+        const source = streamed.sources.get(doc.key);
+        if (!source) return [];
+        const { src, fullSrc, extension } = source;
+        const fileName = extension ? `${doc.title}.${extension}` : doc.title;
+        return [{ ...doc, src, fullSrc, fileName }];
+      })
+    : docs;
+  const absent = streamed
+    ? []
+    : bundle.absent.filter((candidate) => !query || hit(candidate.title, query));
+  const count = streamed ? shown.length : bundle.docs.length;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -981,24 +1000,24 @@ function DocumentPanel({
           {loading ? (
             <Spinner className="inline size-3.5" />
           ) : (
-            t("registerCaseFile_lengthFiled", { length: String(loadedCount) })
+            t("registerCaseFile_lengthFiled", { length: String(count) })
           )}
         </span>
       </div>
-      {streamedDocs.length === 0 && absent.length === 0 ? (
+      {shown.length === 0 && absent.length === 0 ? (
         loading ? (
           <div className="flex flex-1 items-center justify-center py-12">
             <Spinner className="size-5 text-muted-foreground" />
           </div>
-        ) : fetchDocument ? null : (
+        ) : streamed && !query ? null : (
           <p className="px-8 py-4 text-body-compact text-muted-foreground">
             {t("registerCaseFile_noDocumentMatches")}
           </p>
         )
       ) : (
         <DocumentScroller
-          docs={streamedDocs}
-          absent={fetchDocument ? [] : absent}
+          docs={shown}
+          absent={absent}
           active={selected ? { doc: selected.key, zone: selected.zone ?? null } : null}
         />
       )}

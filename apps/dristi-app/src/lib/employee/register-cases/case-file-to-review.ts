@@ -10,8 +10,9 @@
  * placeholders — the view only consumes `sections` via `caseFileGroups` and `caseBundleFor`.
  *
  * Bundle documents are attached to the first group so `caseBundleFor` can find them and
- * the document panel shows the real bundle. Each document carries the backend's
- * document id as its `key`, which `openDocument` uses to stream the file content.
+ * the document panel shows the real bundle. An upload's `key` is the backend's document
+ * id, which `openDocument` streams; the generated complaint and affidavit are pages of the
+ * one PDF `getComplaintPdf` returns.
  */
 
 import {
@@ -34,89 +35,92 @@ import type {
   CaseSection,
 } from "@/lib/employee/case-review";
 
-import type { RegistrationCaseFile } from "./types";
+import type { RegistrationCaseFile, RegistrationFileDoc, RegistrationFileSection } from "./types";
 
 /**
  * Maps a backend group title to the design's `CaseGroupId` and icon.
  *
- * The backend titles vary — "Complainant 1", "Cheque Details", "Legal Demand Notice" —
- * so we match on lowercase keywords. A group that doesn't match any known pattern keeps
- * its backend title and gets a generic icon.
+ * The backend titles a group after its section ("Prayer", "Jurisdiction and limitation")
+ * or its numbered record ("Complainant 1", "Notice 2"), so we match on lowercase keywords.
+ * The id decides where the group sorts and how its rows are chunked; several groups can
+ * share one, so each also carries the backend's own id as its `key`.
  */
-type GroupMapping = { id: CaseGroupId; icon: LucideIcon; title: string };
+type GroupMapping = { id: CaseGroupId; icon: LucideIcon };
 
-const GROUP_PATTERNS: { test: (lower: string) => boolean; mapping: GroupMapping }[] = [
+/** First match wins. */
+const GROUP_PATTERNS: { words: string[]; mapping: GroupMapping }[] = [
+  { words: ["complainant"], mapping: { id: "complainant", icon: UsersRoundIcon } },
+  { words: ["accused"], mapping: { id: "accused", icon: UsersRoundIcon } },
+  { words: ["advocate"], mapping: { id: "advocates", icon: ScaleIcon } },
+  { words: ["cheque", "check"], mapping: { id: "cheque", icon: BanknoteIcon } },
+  { words: ["debt", "liability"], mapping: { id: "debt", icon: ReceiptIndianRupeeIcon } },
+  { words: ["notice"], mapping: { id: "demand-notice", icon: ScrollTextIcon } },
   {
-    test: (s) => s.includes("complainant"),
-    mapping: { id: "complainant", icon: UsersRoundIcon, title: "Complainant details" },
+    words: ["delay", "condonation", "limitation", "jurisdiction"],
+    mapping: { id: "delay-condonation", icon: ScaleIcon },
+  },
+  { words: ["witness"], mapping: { id: "witnesses", icon: UserRoundCheckIcon } },
+  {
+    words: ["prayer", "relief", "complaint", "affidavit"],
+    mapping: { id: "complaint", icon: FileTextIcon },
   },
   {
-    test: (s) => s.includes("accused"),
-    mapping: { id: "accused", icon: UsersRoundIcon, title: "Accused details" },
-  },
-  {
-    test: (s) => s.includes("advocate"),
-    mapping: { id: "advocates", icon: ScaleIcon, title: "Advocate details" },
-  },
-  {
-    test: (s) => s.includes("cheque") || s.includes("check"),
-    mapping: { id: "cheque", icon: BanknoteIcon, title: "Cheque details" },
-  },
-  {
-    test: (s) => s.includes("debt") || s.includes("liability"),
-    mapping: { id: "debt", icon: ReceiptIndianRupeeIcon, title: "Debt or liability details" },
-  },
-  {
-    test: (s) => s.includes("demand notice") || s.includes("demand-notice"),
-    mapping: { id: "demand-notice", icon: ScrollTextIcon, title: "Legal demand notice" },
-  },
-  {
-    test: (s) => s.includes("delay") || s.includes("condonation"),
-    mapping: {
-      id: "delay-condonation",
-      icon: ScaleIcon,
-      title: "Delay condonation application",
-    },
-  },
-  {
-    test: (s) => s.includes("witness"),
-    mapping: { id: "witnesses", icon: UserRoundCheckIcon, title: "Witness details" },
-  },
-  {
-    test: (s) => s.includes("prayer") || s.includes("relief"),
-    mapping: { id: "complaint", icon: FileTextIcon, title: "Prayer and relief" },
-  },
-  {
-    test: (s) => s.includes("complaint") && !s.includes("complainant"),
-    mapping: { id: "complaint", icon: FileTextIcon, title: "Complaint" },
-  },
-  {
-    test: (s) => s.includes("payment") || s.includes("fee") || s.includes("receipt"),
-    mapping: { id: "payment", icon: ReceiptIndianRupeeIcon, title: "Payment receipt" },
-  },
-  {
-    test: (s) => s.includes("affidavit"),
-    mapping: { id: "complaint", icon: FileTextIcon, title: "Affidavit" },
+    words: ["payment", "fee", "receipt"],
+    mapping: { id: "payment", icon: ReceiptIndianRupeeIcon },
   },
 ];
 
-function resolveGroup(backendTitle: string): { id: CaseGroupId; icon: LucideIcon; title: string } {
+/** A title nothing matches sorts with the complaint's other details. */
+const OTHER_GROUP: GroupMapping = { id: "complaint", icon: FileTextIcon };
+
+function resolveGroup(backendTitle: string): GroupMapping {
   const lower = backendTitle.toLowerCase();
-  for (const pattern of GROUP_PATTERNS) {
-    if (pattern.test(lower)) return { ...pattern.mapping, title: backendTitle };
+  const match = GROUP_PATTERNS.find(({ words }) => words.some((word) => lower.includes(word)));
+  return match?.mapping ?? OTHER_GROUP;
+}
+
+/** A generated document has no case document id, so its bundle number names it. */
+export function registrationDocumentKey(doc: RegistrationFileDoc): string {
+  return doc.id || `generated-${doc.no}`;
+}
+
+/**
+ * Each document's name, told apart where the bundle holds two of the same ("Identity
+ * proof"): by the group whose fields were read from it, and by a number where that does
+ * not settle it. Done here because every document sits in the first group, so the case
+ * file's own suffix would name that group for all of them.
+ */
+function documentLabels(docs: RegistrationFileDoc[], sections: RegistrationFileSection[]) {
+  const citedBy = new Map<string, string>();
+  for (const group of sections.flatMap((section) => section.groups)) {
+    for (const { sourceDocumentId } of group.fields) {
+      if (sourceDocumentId && !citedBy.has(sourceDocumentId)) {
+        citedBy.set(sourceDocumentId, group.title);
+      }
+    }
   }
-  return { id: backendTitle as CaseGroupId, icon: FileTextIcon, title: backendTitle };
+
+  const named = docs.map((doc) => {
+    const owner = citedBy.get(doc.id);
+    const shared = docs.filter((other) => other.name === doc.name).length > 1;
+    return shared && owner ? `${doc.name} — ${owner}` : doc.name;
+  });
+  return named.map((label, index) => {
+    if (named.indexOf(label) === named.lastIndexOf(label)) return label;
+    return `${label} (${named.slice(0, index + 1).filter((other) => other === label).length})`;
+  });
 }
 
 export function registrationCaseFileToReview(caseFile: RegistrationCaseFile): CaseReview {
-  const bundleDocs: CaseDocument[] = caseFile.bundle
-    .filter((doc) => doc.id)
-    .map((doc) => ({
-      key: doc.id,
-      label: doc.name,
-      state: "filed" as const,
-      kind: "letter" as const,
-    }));
+  const shown = caseFile.bundle.filter((doc) => doc.id || doc.generated);
+  const labels = documentLabels(shown, caseFile.sections);
+  const bundleDocs: CaseDocument[] = shown.map((doc, index) => ({
+    key: registrationDocumentKey(doc),
+    page: doc.page,
+    label: labels[index],
+    state: "filed" as const,
+    kind: "letter" as const,
+  }));
 
   let docsPlaced = false;
   const sections: CaseSection[] = caseFile.sections.map((section) => ({
@@ -125,7 +129,7 @@ export function registrationCaseFileToReview(caseFile: RegistrationCaseFile): Ca
     groups: section.groups.map((group): CaseGroup => {
       const resolved = resolveGroup(group.title);
       const facts: CaseFact[] = group.fields.map((field) => ({
-        term: field.label as CaseFact["term"],
+        term: field.label,
         value: field.value || undefined,
       }));
 
@@ -134,7 +138,8 @@ export function registrationCaseFileToReview(caseFile: RegistrationCaseFile): Ca
 
       return {
         id: resolved.id,
-        title: resolved.title,
+        key: group.id,
+        title: group.title,
         icon: resolved.icon,
         facts,
         documents,

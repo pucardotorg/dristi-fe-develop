@@ -51,7 +51,10 @@ import { CaseFileView } from "@/components/employee/register-case-file";
 import { CASE_REVIEW_STATUS, SUMMARY_TERMS, SYNOPSIS_FIELDS } from "@/lib/employee/case-review";
 import { causeTitle, formatListingDate } from "@/lib/employee/hearings";
 import type { RegisterCase } from "@/lib/employee/register-cases";
-import { registrationCaseFileToReview } from "@/lib/employee/register-cases/case-file-to-review";
+import {
+  registrationCaseFileToReview,
+  registrationDocumentKey,
+} from "@/lib/employee/register-cases/case-file-to-review";
 import { getRegistrationRepository } from "@/lib/employee/register-cases/data";
 import { useRegistrationCase } from "@/lib/employee/register-cases/use-registration-case";
 import { useRegistrationCaseFile } from "@/lib/employee/register-cases/use-registration-case-file";
@@ -1425,6 +1428,19 @@ function CaseStatusMessage({
 function CaseFileTab({ caseId }: { caseId: string }) {
   const { caseFile, status, reload } = useRegistrationCaseFile(caseId);
   const t = useTranslations();
+  const fetchDocument = React.useMemo(() => {
+    const generated = new Set(
+      caseFile?.bundle.filter((doc) => doc.generated).map(registrationDocumentKey),
+    );
+    /* The complaint and affidavit are pages of one file: fetch it once for both. */
+    let complaint: Promise<Blob> | null = null;
+    return (documentKey: string) => {
+      const repository = getRegistrationRepository();
+      if (!generated.has(documentKey)) return repository.openDocument(caseId, documentKey);
+      complaint ??= repository.getComplaintPdf(caseId);
+      return complaint;
+    };
+  }, [caseId, caseFile]);
 
   if (status === "loading") {
     return (
@@ -1449,10 +1465,7 @@ function CaseFileTab({ caseId }: { caseId: string }) {
   if (!caseFile) return <TabNotConnected />;
 
   return (
-    <CaseFileView
-      review={registrationCaseFileToReview(caseFile)}
-      fetchDocument={(documentKey) => getRegistrationRepository().openDocument(caseId, documentKey)}
-    />
+    <CaseFileView review={registrationCaseFileToReview(caseFile)} fetchDocument={fetchDocument} />
   );
 }
 

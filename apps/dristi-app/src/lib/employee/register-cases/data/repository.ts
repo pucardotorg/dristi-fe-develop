@@ -62,4 +62,10 @@ export interface RegistrationRepository {
    * (`GET /cases/{case_id}/case-documents/{document_id}/stream/`).
    */
   openDocument(caseId: string, caseDocumentId: string): Promise<Blob>;
+
+  /**
+   * The complaint and its affidavit as one PDF, which the generated bundle documents are
+   * pages of (`GET /cases/{case_id}/complaint-pdf/`).
+   */
+  getComplaintPdf(caseId: string): Promise<Blob>;
 }

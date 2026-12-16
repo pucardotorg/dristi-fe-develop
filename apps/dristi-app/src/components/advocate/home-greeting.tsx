@@ -55,9 +55,10 @@ function dayNote(cell: WeekCell, locale: Locale): string {
 /**
  * The way back to today on a desktop: a small Today under the calendar button (owner,
  * 2026-12-16, in place of the court side's double chevrons, which moved the title when they
- * appeared past the calendar), with the calendar's light stroke. Shown only away from today;
- * on today it is drawn invisible, keeping its size, so the calendar centred over it never
- * moves. The tooltip names the T shortcut the Hearings board listens for
+ * appeared past the calendar), with the calendar's light stroke. Shown only away from today,
+ * where it pops in under the calendar as the calendar rises to make room (owner, 2026-12-16);
+ * on today it is invisible but keeps its size, so the pair stays centred on each other.
+ * Transitions, not keyframes, so a quick back-and-forth between days reverses smoothly. The tooltip names the T shortcut the Hearings board listens for
  * (`AdvocateHome`).
  */
 function DeskToday({
@@ -72,31 +73,38 @@ function DeskToday({
   onJump: (animate: boolean) => void;
 }) {
   const t = useTranslations();
-  /* Drawn 24px tall, under the 32px calendar; the ::after widens the hit area. `invisible`
-     also takes it out of the tab order and the accessibility tree. */
-  const button = (
-    <Button
-      variant="outline"
-      size="xs"
-      aria-label={t("homeGreeting_backToTodayDate", { date: todayLabel })}
-      aria-keyshortcuts="T"
-      className={cn(
-        "relative h-6 border-hairline px-2 after:absolute after:-inset-1",
-        !shown && "invisible",
-      )}
-      onClick={(event) => onJump(event.detail > 0)}
-    >
-      {label}
-    </Button>
-  );
-  if (!shown) return button;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="bottom" align="start">
-        {t.rich("homeGreeting_backToTodayT", { kbd: (chunks) => <Kbd>{chunks}</Kbd> })}
-      </TooltipContent>
-    </Tooltip>
+    /* The pop: in from 90% and transparent with a strong ease-out, a beat after the calendar
+       starts to rise; out faster, at once. Grows from its top, the side the calendar leaves.
+       Hidden, `invisible` also takes it out of the tab order and the accessibility tree; the
+       visibility waits for the fade. Reduced motion keeps only the fade. */
+    <span
+      className={cn(
+        "inline-flex origin-top ease-[cubic-bezier(0.23,1,0.32,1)] transition-[opacity,scale,visibility] motion-reduce:scale-100",
+        shown
+          ? "visible scale-100 opacity-100 delay-60 duration-220"
+          : "invisible scale-90 opacity-0 duration-150",
+      )}
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* Drawn 24px tall, under the 32px calendar; the ::after widens the hit area. */}
+          <Button
+            variant="outline"
+            size="xs"
+            aria-label={t("homeGreeting_backToTodayDate", { date: todayLabel })}
+            aria-keyshortcuts="T"
+            className="relative h-6 border-hairline px-2 after:absolute after:-inset-1"
+            onClick={(event) => onJump(event.detail > 0)}
+          >
+            {label}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="start">
+          {t.rich("homeGreeting_backToTodayT", { kbd: (chunks) => <Kbd>{chunks}</Kbd> })}
+        </TooltipContent>
+      </Tooltip>
+    </span>
   );
 }
 
@@ -281,16 +289,24 @@ export function HomeGreeting({
             >
               <ChevronRight aria-hidden="true" className="size-5" />
             </Button>
-            {/* The calendar and, under it, Today, centred on each other: the calendar's top
-                level with the date box's top, Today's bottom with its bottom, the space between
-                them (owner, 2026-12-16). The calendar is drawn at 32px; the ::after keeps the
-                40px hit area. */}
-            <div className="absolute inset-y-0 left-full ml-2 flex flex-col items-center justify-between">
-              {picker(
-                "desk",
-                "relative size-8 border border-hairline text-muted-foreground after:absolute after:-inset-1",
-                "size-4",
-              )}
+            {/* The calendar and, under it, Today: a pair centred on each other and on the date box,
+                8px apart (owner, 2026-12-16). On today the calendar sits 16px lower, at the box's
+                middle, as it did alone; leaving today it rises with a soft ease-in-out while Today
+                pops in, and settles back a beat after Today fades on the way home. The calendar
+                is drawn at 32px; the ::after keeps the 40px hit area. */}
+            <div className="absolute top-1/2 left-full ml-2 flex -translate-y-1/2 flex-col items-center gap-2">
+              <span
+                className={cn(
+                  "flex duration-280 ease-[cubic-bezier(0.65,0,0.35,1)] transition-[translate] motion-reduce:transition-none",
+                  viewingToday ? "translate-y-4 delay-60" : "translate-y-0",
+                )}
+              >
+                {picker(
+                  "desk",
+                  "relative size-8 border border-hairline text-muted-foreground after:absolute after:-inset-1",
+                  "size-4",
+                )}
+              </span>
               <DeskToday
                 shown={!viewingToday}
                 label={pick(advHome.today, locale)}

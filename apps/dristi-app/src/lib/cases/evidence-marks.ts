@@ -6,7 +6,7 @@
  * the prosecution (the complainant's side) or D for the defence (the
  * accused's), and the document takes that side's next number in the case:
  * P1, P2… and, separately, D1, D2…. The court has no series of its own. The
- * number is shown in place of the document's DOC-n, which it keeps (DSB-15).
+ * number is shown in place of the document number, which it keeps (DOC-15).
  */
 
 import { readSessionValue, writeSessionValue } from "./demo-session";

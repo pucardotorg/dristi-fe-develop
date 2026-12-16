@@ -148,6 +148,7 @@ const HEARINGS: NavItem = {
   label: "appSidebar_hearings",
   icon: CalendarClockIcon,
   href: "/hearings",
+  flag: "FF_HEARINGS",
 };
 
 const START: NavItem[] = [

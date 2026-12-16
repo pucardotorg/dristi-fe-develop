@@ -16,17 +16,18 @@ the archived design repo's `feature/advocate-dashboard-home`) in two parts.
 
 ## Decisions
 
-| Date       | Decision and reason                                                                                                                                      | Source                | Status   |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | -------- |
-| 2026-11-13 | Today's Home becomes its own Hearings page; the new dashboard becomes the advocate Home. Reason not recorded here.                                       | Owner                 | Decided  |
-| 2026-12-07 | The rail item is called "Hearings" for now; may be renamed later.                                                                                        | Owner                 | Decided  |
-| 2026-12-07 | The Hearings page stands in for the calendar, so it gains week and month views.                                                                          | Owner                 | Decided  |
-| 2026-12-07 | The new Home leaves out "Updates on your cases" entirely: no card, no data. Reason not recorded.                                                         | Owner                 | Decided  |
-| 2026-12-07 | The sandbox gets demo holidays. A weekly off day (Sunday) and a declared holiday look different.                                                         | Owner                 | Decided  |
-| 2026-12-07 | Hearings takes the Calendar slot rather than adding a row, since it is the calendar's stand-in; litigants keep Calendar, as the board is the advocate's. | Implementation choice | Replaced |
-| 2026-12-16 | Litigants also see Hearings instead of Calendar. Their page will be less populated (rarely several courts a day); its design comes later.                | Owner                 | Built    |
-| 2026-12-07 | No greeting on the Hearings page: it is a place to work, not a landing. The desktop title moves down to stay centred on the date box.                    | Implementation choice | Built    |
-| 2026-12-07 | Hearings rail icon is the calendar with a clock: the app already uses it for hearings; a gavel read as "court", a plain clock means waiting.             | Owner (my proposal)   | Built    |
+| Date       | Decision and reason                                                                                                                                                      | Source                | Status   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- | -------- |
+| 2026-11-13 | Today's Home becomes its own Hearings page; the new dashboard becomes the advocate Home. Reason not recorded here.                                                       | Owner                 | Decided  |
+| 2026-12-07 | The rail item is called "Hearings" for now; may be renamed later.                                                                                                        | Owner                 | Decided  |
+| 2026-12-07 | The Hearings page stands in for the calendar, so it gains week and month views.                                                                                          | Owner                 | Decided  |
+| 2026-12-07 | The new Home leaves out "Updates on your cases" entirely: no card, no data. Reason not recorded.                                                                         | Owner                 | Decided  |
+| 2026-12-07 | The sandbox gets demo holidays. A weekly off day (Sunday) and a declared holiday look different.                                                                         | Owner                 | Decided  |
+| 2026-12-07 | Hearings takes the Calendar slot rather than adding a row, since it is the calendar's stand-in; litigants keep Calendar, as the board is the advocate's.                 | Implementation choice | Replaced |
+| 2026-12-16 | Litigants also see Hearings instead of Calendar. Their page will be less populated (rarely several courts a day); its design comes later.                                | Owner                 | Built    |
+| 2026-12-16 | Hearings has its own feature flag, `FF_HEARINGS` (rail row and `/hearings`), as the flags file asks one per feature. `FF_CALENDAR` stays but no role draws Calendar now. | Implementation choice | Built    |
+| 2026-12-07 | No greeting on the Hearings page: it is a place to work, not a landing. The desktop title moves down to stay centred on the date box.                                    | Implementation choice | Built    |
+| 2026-12-07 | Hearings rail icon is the calendar with a clock: the app already uses it for hearings; a gavel read as "court", a plain clock means waiting.                             | Owner (my proposal)   | Built    |
 
 ## Verification and open work
 

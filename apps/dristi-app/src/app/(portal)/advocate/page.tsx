@@ -3,8 +3,8 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { AdvocateHome } from "@/components/advocate/advocate-home";
 import { AdvocateShellHome } from "@/components/advocate/advocate-shell-home";
+import { DashboardHomeV2 } from "@/components/advocate/home-v2/dashboard-home-v2";
 import { useLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { NEW_ADVOCATE_SHELL_KEY, setNewAdvocateShell } from "@/lib/advocate/new-account";
 import { AdvocateJoinCaseDialog } from "@/components/advocate/join-case-dialog";
@@ -12,7 +12,6 @@ import { useFlag } from "@/components/flags/flags-provider";
 import { useLocale } from "@/components/shell/locale";
 import { useProfile } from "@/components/shell/profile";
 import { ADVOCATE_JOIN_CASE } from "@/lib/advocate/content";
-import { homeConfigFor } from "@/lib/advocate/config";
 import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
 import { useJoinResume } from "@/lib/join/use-join-resume";
 
@@ -24,8 +23,10 @@ import { useJoinResume } from "@/lib/join/use-join-resume";
  * "Join a case" dialog opens on its own, on the served case — mirroring the litigant
  * `/home`. Everywhere else the modal stays one tap away from the Join-a-case rail; the
  * token only decides whether it opens unprompted. `nocase=1` is the served-but-not-in-CIS
- * path: token present, no case behind it, so nothing auto-opens. `slots=2` or `slots=3`
- * previews a day split into sittings (demo only).
+ * path: token present, no case behind it, so nothing auto-opens.
+ *
+ * The full home is the dashboard (draft 2, owner 2026-12-07): the day's hearings board it
+ * replaced lives on `/hearings`.
  */
 function AdvocatePage() {
   const { locale } = useLocale();
@@ -75,14 +76,7 @@ function AdvocatePage() {
       {newAccount ? (
         <AdvocateShellHome locale={locale} />
       ) : (
-        <AdvocateHome
-          locale={locale}
-          profileFirstName={firstName}
-          config={homeConfigFor(searchParams.get("slots"))}
-          // Demo only: `?filter=a` shows the scope switch beside a names menu; the
-          // default is the single People menu.
-          filterVariant={searchParams.get("filter") === "a" ? "switch" : "menu"}
-        />
+        <DashboardHomeV2 firstName={firstName} />
       )}
       {summonsCase && joinCase ? (
         <AdvocateJoinCaseDialog

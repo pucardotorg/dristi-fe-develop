@@ -166,7 +166,8 @@ function useStoredFilters(todayKey: string): [SlotFilter, (next: SlotFilter) => 
  */
 export function AdvocateHome(props: {
   locale: Locale;
-  profileFirstName: string;
+  /** Greets by name on Home; the Hearings page leaves it out. */
+  profileFirstName?: string;
   /** Which sittings and surfaces the board shows; the launch config unless a demo asks. */
   config?: AdvocateHomeConfig;
   /** Demo: the people filter as one menu (default) or a scope switch plus names. */
@@ -191,7 +192,7 @@ function HomeBody({
   filterVariant = "menu",
 }: {
   locale: Locale;
-  profileFirstName: string;
+  profileFirstName?: string;
   now: number;
   config?: AdvocateHomeConfig;
   filterVariant?: FilterVariant;
@@ -436,6 +437,29 @@ function HomeBody({
     // Selecting a day in another week re-anchors the strip to it.
     setWeekAnchor(new Date(`${key}T12:00:00`).getTime());
   }
+
+  /* T brings the board back to today, as on the court's Hearings (Google Calendar's key for it).
+     Not while typing, nor while a pop-up has the keyboard. */
+  const backToToday = React.useEffectEvent(() => {
+    if (selectedDay !== todayKey) selectDay(todayKey);
+  });
+  React.useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "t" && event.key !== "T") return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          "input, textarea, select, [contenteditable=true], [role=dialog], [role=menu], [role=listbox]",
+        )
+      ) {
+        return;
+      }
+      backToToday();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   /** Open the shared case peek for any matter in the world, via the bridge. */
   const openCase = React.useCallback(

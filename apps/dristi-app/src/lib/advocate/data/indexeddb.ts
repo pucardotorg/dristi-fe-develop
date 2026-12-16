@@ -3,12 +3,15 @@
  * owns this file.
  *
  * Behave like a server: every method is async, checks its input the way the backend
- * will, and can fail. Data saved here survives a page reload; if this sandbox should
- * reseed or reset on reload instead, say so here (see `lib/tasks/data/indexeddb.ts`).
+ * will, and can fail. Home's reads answer from the demo day (`../home-demo.ts`), worked
+ * out afresh on each call and never stored, so a reload always shows the same day. No
+ * stores yet: the database is opened only by `clear()`.
  */
 
 import { deleteDB, openDB, type IDBPDatabase } from "idb";
 
+import { busyDay, DEMO_COURTS, DEMO_JOINED, DEMO_NEXT_COURTS, homeDay } from "../home-demo";
+import type { HearingsToday, HomeDay } from "../types";
 import type { AdvocateRepository } from "./repository";
 
 const DB_NAME = "dristi-advocate";
@@ -55,6 +58,20 @@ function db(): Promise<IDBPDatabase> {
 }
 
 export class IndexedDbAdvocateRepository implements AdvocateRepository {
+  /** The heavy demo day (8 overdue, 7 due today, 5 due tomorrow, 16 waiting): it shows how
+      Home holds up at scale (owner, 2026-11-19). */
+  async getHomeDay(): Promise<HomeDay> {
+    return busyDay(homeDay());
+  }
+
+  async getHearingsToday(): Promise<HearingsToday> {
+    return { courts: DEMO_COURTS, nextCourts: DEMO_NEXT_COURTS };
+  }
+
+  async listJoinedCases(): Promise<Record<string, string>> {
+    return { ...DEMO_JOINED };
+  }
+
   async clear(): Promise<void> {
     const database = await db();
     const stores = [...database.objectStoreNames];

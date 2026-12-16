@@ -50,7 +50,9 @@ function state(over: Partial<ScrutinyState> = {}): ScrutinyState {
     pendingFocus: null,
     saving: null,
     saveError: null,
+    saveDetail: null,
     actionError: null,
+    actionDetail: null,
     ...over,
   };
 }

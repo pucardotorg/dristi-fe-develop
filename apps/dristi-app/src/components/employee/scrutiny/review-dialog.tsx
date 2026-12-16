@@ -139,6 +139,8 @@ export function ReviewDialog({
      up with the reason). Reset whenever a new decision opens the overlay. */
   const [submitting, setSubmitting] = React.useState(false);
   const [sendError, setSendError] = React.useState<SendBackError | null>(null);
+  /* The backend's own reason for the refusal, when it gave one. */
+  const [sendDetail, setSendDetail] = React.useState<string | null>(null);
   /* The registration type (`SCR-13`), by its index in the state's list. Nothing is
      pre-selected: a wrong default would classify the case without anyone deciding it. */
   const [typeIndex, setTypeIndex] = React.useState<string>("");
@@ -168,6 +170,7 @@ export function ReviewDialog({
       setCourtroomIndex(prefillIndex);
       setSubmitting(false);
       setSendError(null);
+      setSendDetail(null);
     },
   });
 
@@ -176,6 +179,7 @@ export function ReviewDialog({
   function confirm() {
     setSubmitting(true);
     setSendError(null);
+    setSendDetail(null);
     const call =
       decision === "forward"
         ? onForward(chosen?.code ?? "", chosenCourtroom?.id ?? null)
@@ -185,7 +189,10 @@ export function ReviewDialog({
     call
       .then((result) => {
         if (result.ok) flow.go("done");
-        else setSendError(result.error);
+        else {
+          setSendError(result.error);
+          setSendDetail(result.detail);
+        }
       })
       .finally(() => setSubmitting(false));
   }
@@ -411,7 +418,7 @@ export function ReviewDialog({
                     ? t("reviewDialog_notConnectedToTheBackendYet")
                     : sendError === "stale"
                       ? t("reviewDialog_theCaseChangedReloadAndTry")
-                      : t("reviewDialog_couldNotSendBackTryAgain")}
+                      : (sendDetail ?? t("reviewDialog_couldNotSendBackTryAgain"))}
                 </p>
               ) : null}
               {/* The gate on the primary, beside the button it gates. It had its own

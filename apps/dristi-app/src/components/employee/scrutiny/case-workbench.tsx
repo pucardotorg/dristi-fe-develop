@@ -229,16 +229,16 @@ export function CaseWorkbench({
 
   /* A background write failed (a withdrawal that could not reach the backend, so the flag
      was put back). Say it once as a toast, then clear it. */
-  const { actionError, clearActionError } = controller;
+  const { actionError, actionDetail, clearActionError } = controller;
   React.useEffect(() => {
     if (!actionError) return;
     notify.error(
       actionError === "not-connected"
         ? tr("caseWorkbench_notConnectedToTheBackendYet")
-        : tr("caseWorkbench_couldNotRemoveTheFlagTryAgain"),
+        : (actionDetail ?? tr("caseWorkbench_couldNotRemoveTheFlagTryAgain")),
     );
     clearActionError();
-  }, [actionError, clearActionError, tr]);
+  }, [actionError, actionDetail, clearActionError, tr]);
 
   const raised = allFields.filter((f) => controller.flags[f.id]).length;
 

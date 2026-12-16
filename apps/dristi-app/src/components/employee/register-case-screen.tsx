@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { backendMessage } from "@/lib/employee/backend-message";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDownIcon,
@@ -1126,7 +1127,7 @@ function ActBody({
       }
       onSettle();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : t("registerCaseScreen_actionFailed"));
+      setActionError(backendMessage(err) ?? t("registerCaseScreen_actionFailed"));
       setPending(false);
     }
   }

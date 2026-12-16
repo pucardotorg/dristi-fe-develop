@@ -31,6 +31,7 @@ import { noticeToShell, normalizePhone, useAccess } from "@/components/access/ac
 import { registeredUserByName } from "@/lib/access/content";
 import { VIEWER_CLERK_NAME } from "@/lib/cases/viewer";
 import { NotificationsBell, type ShellNotification } from "@/components/shell/notifications";
+import { useFlag } from "@/components/flags/flags-provider";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { pick, ui } from "@/lib/onboarding/content";
 import { fallbackLanguages, languagePair } from "@/lib/languages/languages";
@@ -446,6 +447,7 @@ function LanguageToggle() {
 }
 
 export function TopBar() {
+  const showBell = useFlag("FF_NOTIFICATIONS");
   const notifications = useTaskNotifications();
   const { profileRole } = useProfile();
   const { locale } = useLocale();
@@ -488,14 +490,17 @@ export function TopBar() {
         {/* The person is named once, at the foot of the rail. A second avatar here said
           the same thing twice and put two account controls on one screen. What stays is
           the one thing this bar owes you that the rail cannot give: what changed. */}
-        <NotificationsBell
-          notifications={items}
-          onRead={() => {
-            notifications.markAllRead();
-            if (profileRole === "clerk" && clerkPhone) markNoticesRead(clerkPhone);
-          }}
-          onClearAll={notifications.clearStale}
-        />
+        {/* Its items open Take action's tasks: off with `FF_NOTIFICATIONS`. */}
+        {showBell ? (
+          <NotificationsBell
+            notifications={items}
+            onRead={() => {
+              notifications.markAllRead();
+              if (profileRole === "clerk" && clerkPhone) markNoticesRead(clerkPhone);
+            }}
+            onClearAll={notifications.clearStale}
+          />
+        ) : null}
       </div>
       <Collapsible open={trailOpen}>
         <CollapsibleContent id={TRAIL_ROW_ID} className={COLLAPSE_MOTION}>

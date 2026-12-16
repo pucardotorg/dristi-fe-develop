@@ -53,6 +53,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { comingUp, HOME_CALENDAR, longDay, shortDay } from "@/lib/advocate/home-dashboard";
 import type { HomeDay, HomeTask } from "@/lib/advocate/types";
+import { homeMomentDue, homeVisitDay, markHomeMoment } from "@/lib/advocate/home-visit";
 import {
   useHomeDashboard,
   type HomeDashboard,
@@ -209,6 +210,14 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
   const tr = useTranslations();
   const base = data.day;
 
+  /* The cards' entrance (hearing rings, the week's bars) plays on the first Home of the day in
+     this tab: after a refresh, a sign-in or a new day. Coming back from another page, everything
+     is already in place (owner, 2026-12-16: replaying it on every return was jarring). Decided
+     once, when the board mounts. */
+  const [visitDay] = React.useState(() => homeVisitDay());
+  const [entrance] = React.useState(() => homeMomentDue("entrance", visitDay));
+  React.useEffect(() => markHomeMoment("entrance", visitDay), [visitDay]);
+
   /* Once the header (and its Quick actions) has scrolled under the top bar, the floating ones
      show; back in view, they leave. */
   const headerRef = React.useRef<HTMLElement>(null);
@@ -274,12 +283,16 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
     switch (id) {
       case "hearings":
         return (
-          <HearingsTodayCard courts={data.hearings.courts} nextCourts={data.hearings.nextCourts} />
+          <HearingsTodayCard
+            courts={data.hearings.courts}
+            nextCourts={data.hearings.nextCourts}
+            entrance={entrance}
+          />
         );
       case "todos":
         return <TodosCard tasks={day.tasks} today={day.today} onAct={act} />;
       case "week":
-        return <ComingUpCard day={day} />;
+        return <ComingUpCard day={day} entrance={entrance} />;
       case "recent":
         return <RecentCasesCard today={day.today} cases={data.cases} joined={data.joined} />;
     }
@@ -496,15 +509,16 @@ function QuickActions({ phone }: { phone?: boolean }) {
 function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
   const tr = useTranslations();
   const newVak = useNewVak();
-  /* Phones and tablets: wide with its words only the first time on a visit, then round 1.5s
-     later; after that it just pops in as the "+" (owner, 2026-11-19: the full label every time was
-     irritating). "idle" until first shown, so nothing animates on load; "in" / "out" drive the
+  /* Phones and tablets: wide with its words only the first time it shows that day in this tab,
+     then round 1.5s later; after that it just pops in as the "+" (owner, 2026-11-19: the full
+     label every time was irritating). "idle" until first shown, so nothing animates on load; "in" / "out" drive the
      motion (quick.css). */
-  const [wide, setWide] = React.useState(true);
+  const [wide, setWide] = React.useState(() => homeMomentDue("quickIntro", homeVisitDay()));
   const [shown, setShown] = React.useState(show);
   const [state, setState] = React.useState<"idle" | "in" | "out">(show ? "in" : "idle");
   const [hover, setHover] = React.useState(false);
   const [tapped, setTapped] = React.useState(false);
+  const [intro, setIntro] = React.useState(false);
   if (shown !== show) {
     setShown(show);
     setState(show ? "in" : "out");
@@ -513,6 +527,13 @@ function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
        and stayed open until it left again (owner, 2026-11-20). */
     setHover(false);
     setTapped(false);
+    /* Leaving mid-introduction folds it too: the bar shuts as it slides away and the phone button
+       drops its words, and both come back as the plain "+". Left open, the bar slid out only a
+       circle's width before vanishing, and came back open for good (owner, 2026-12-16). */
+    if (!show) {
+      setIntro(false);
+      setWide(false);
+    }
   }
   React.useEffect(() => {
     if (!show) return;
@@ -520,17 +541,21 @@ function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
     return () => window.clearTimeout(id);
   }, [show]);
 
-  /* Desktop: the "+" slides in from the right edge. The first time on this visit it then opens
-     leftward into the bar, holds a second, and folds back; after that it stays a "+" and opens
-     only on hover, focus or a tap (owner, 2026-11-19). A new visit to Home shows it again. */
-  const [intro, setIntro] = React.useState(false);
-  const introDone = React.useRef(false);
+  /* Desktop: the "+" slides in from the right edge. The first time it shows that day in this tab
+     it then opens leftward into the bar, holds a second, and folds back; after that it stays a "+"
+     and opens only on hover, focus or a tap (owner, 2026-11-19). Counted as played once the bar
+     has opened, so a scroll back up before then lets it try again next time; and only from the
+     timer, so React's double run of effects in development can't use it up unplayed. */
   React.useEffect(() => {
-    if (!show || introDone.current) return;
-    introDone.current = true;
+    if (!show) return;
+    const day = homeVisitDay();
+    if (!homeMomentDue("quickIntro", day)) return;
     /* The "+" rolls in and settles (520ms), a beat, then the bar springs open (460ms), holds about
        a second, and folds back (owner, 2026-11-19: each step should land before the next). */
-    const open = window.setTimeout(() => setIntro(true), 820);
+    const open = window.setTimeout(() => {
+      markHomeMoment("quickIntro", day);
+      setIntro(true);
+    }, 820);
     const close = window.setTimeout(() => setIntro(false), 820 + 460 + 1000);
     return () => {
       window.clearTimeout(open);
@@ -729,7 +754,7 @@ function TodayBox({ now }: { now: Date }) {
 const DAY_STEP = 90;
 const NUM_AFTER = 700;
 
-function ComingUpCard({ day }: { day: HomeDay }) {
+function ComingUpCard({ day, entrance }: { day: HomeDay; entrance: boolean }) {
   const t = useTranslations();
   const week = comingUp(HOME_CALENDAR, day);
   const max = Math.max(1, ...week.flatMap((d) => [d.hearings, d.tasks]));
@@ -739,12 +764,13 @@ function ComingUpCard({ day }: { day: HomeDay }) {
     n === 1 ? t("dashboardHome_1Hearing") : t("dashboardHome_countHearings", { count: n });
   const tasksText = (n: number) =>
     n === 1 ? t("dashboardHome_1Task") : t("dashboardHome_countTasks", { count: n });
-  /* The bars grow in the first time the card is on screen (week.css). */
+  /* The bars grow in the first time the card is on screen (week.css), on the visit that plays the
+     entrance; otherwise they are drawn in place (data-still). */
   const ref = React.useRef<HTMLDivElement>(null);
   const [play, setPlay] = React.useState(false);
   React.useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !entrance) return;
     const io = new IntersectionObserver(
       ([e]) => {
         if (e.isIntersecting) {
@@ -756,11 +782,12 @@ function ComingUpCard({ day }: { day: HomeDay }) {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [entrance]);
   return (
     <Card
       ref={ref}
       data-play={play}
+      data-still={!entrance}
       variant="raised"
       role="region"
       aria-labelledby="home-week"

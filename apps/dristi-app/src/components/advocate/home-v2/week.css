@@ -47,3 +47,10 @@
     animation: none;
   }
 }
+
+/* Coming back to Home from another page the same day, the week is drawn in place: no growing,
+   no rising (owner, 2026-12-16; lib/advocate/home-visit.ts). */
+[data-still="true"] .week-bar,
+[data-still="true"] .week-num {
+  animation: none;
+}

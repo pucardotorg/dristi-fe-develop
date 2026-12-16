@@ -92,21 +92,25 @@ type Dates = {
 export function HearingsTodayCard({
   courts: today,
   nextCourts,
+  entrance,
 }: {
   courts: CourtHearings[];
   nextCourts: CourtHearings[];
+  /** Pop the rings on arriving: the first Home of the day in this tab. Otherwise drawn settled. */
+  entrance: boolean;
 }) {
   const { locale } = useLocale();
   const t = useTranslations();
   const [all, setAll] = React.useState(false);
   /* The rings pop once, on arriving at Home. After that the card is settled: courts opened with
      "Show N more" and the other day's courts appear already in place (owner, 2026-11-19: popping
-     again on every switch was irritating). A new visit to Home pops them again. */
+     again on every switch was irritating). Only the first Home of the day in this tab pops them;
+     coming back from another page they are already in place (owner, 2026-12-16). */
   /* The pop starts once the page is live (the frame after mount), not at the first server-drawn
      paint: on a slow load that paint can come and go before anyone is looking, which is why the
      rings seemed not to pop on a refresh while the week's bars did (owner, 2026-11-19). */
   const [arrive, setArrive] = React.useState(false);
-  const [settled, setSettled] = React.useState(false);
+  const [settled, setSettled] = React.useState(!entrance);
   /* Plays the arrival: on coming to Home, and again when the refresh button is pressed (owner,
      2026-11-19), never on the quiet auto-refresh. Unsettling puts the pops back at their first
      frame, held; two frames later they run; after the last beat (dots turning into bookmarks,
@@ -128,13 +132,13 @@ export function HearingsTodayCard({
     start();
   }, [start]);
   React.useEffect(() => {
-    start();
+    if (entrance) start();
     const a = arrival.current;
     return () => {
       a.frames.forEach(cancelAnimationFrame);
       window.clearTimeout(a.timer);
     };
-  }, [start]);
+  }, [start, entrance]);
   /* The title's day menu: today, or the next working day. That is called "Tomorrow" when it is
      tomorrow, and "Next working day" only when a weekend or holiday falls between. */
   const [day, setDay] = React.useState<Day>("today");

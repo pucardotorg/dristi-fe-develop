@@ -9,7 +9,11 @@ import {
   leavingSignAsks,
   mySignatories,
   nextSignature,
+  clearEarlierRound,
+  markFiledFromCase,
+  recordSigningRound,
   signedSlots,
+  signsAgain,
   signingFailure,
   signsOnBackend,
   slotFor,
@@ -343,5 +347,175 @@ describe("signingFailure", () => {
     assert.equal(signingFailure(http(403)), "not-permitted");
     assert.equal(signingFailure(new ApiError({ kind: "network", message: "x" })), "unreachable");
     assert.equal(signingFailure(new Error("x")), "other");
+  });
+});
+
+describe("signing again after scrutiny", () => {
+  const RESIGN = { status: "PENDING_SIGN", filed_at: "2026-12-01T10:00:00Z" };
+
+  /** A draft whose earlier round is complete here: both signed, Asha's oath in. */
+  function signedEarlier(): FilingDraft {
+    const d = draft();
+    d.sign.requestedAt = "2026-11-30T10:00:00Z";
+    d.sign.signed = {
+      "sig-c-c1": { at: "2026-11-30T11:00:00Z", with: "aadhaar" },
+      "sig-c-c2": { at: "2026-11-30T12:00:00Z", with: "paper" },
+    };
+    d.sign.oaths = { "sig-c-c1": { at: "2026-11-30T11:05:00Z", video: null } };
+    return d;
+  }
+
+  /** The same draft, paid and filed in this browser. */
+  function filedHere(): FilingDraft {
+    const d = signedEarlier();
+    d.status = "filed";
+    d.filedAt = "2026-12-01T10:00:00Z";
+    d.sign.paid = true;
+    d.sign.paidAt = "2026-12-01T10:00:00Z";
+    d.sign.paidAmount = 1200;
+    d.sign.paymentRef = "GRN1";
+    return d;
+  }
+
+  it("is a case back in signing or payment that keeps its filing date", () => {
+    assert.equal(signsAgain(RESIGN), true);
+    assert.equal(signsAgain({ status: "PENDING_PAYMENT", filed_at: RESIGN.filed_at }), true);
+    assert.equal(signsAgain({ status: "PENDING_PAYMENT", filed_at: null }), false);
+    assert.equal(signsAgain({ status: "PENDING_SIGN", filed_at: null }), false);
+    assert.equal(signsAgain({ status: "PENDING_SIGN" }), false);
+    assert.equal(signsAgain({ status: "UNDER_SCRUTINY", filed_at: RESIGN.filed_at }), false);
+  });
+
+  it("reopens a draft filed here when the case has no package yet", () => {
+    const d = filedHere();
+    assert.equal(clearEarlierRound(d, null), true);
+    assert.equal(d.status, "draft");
+    assert.equal(d.filedAt, null);
+    assert.deepEqual(d.sign.signed, {});
+    assert.equal(d.sign.requestedAt, null);
+    // The first round's court fee still counts, and its receipt shows once filed again.
+    assert.equal(d.sign.paid, true);
+    assert.equal(d.sign.paymentRef, "GRN1");
+    assert.deepEqual(Object.keys(d.sign.oaths), ["sig-c-c1"]);
+    assert.equal(signsOnBackend({ ...d, caseId: "case-1" }), true);
+  });
+
+  it("clears signatures from an earlier round paid in another browser", () => {
+    const d = signedEarlier();
+    assert.equal(clearEarlierRound(d, null), true);
+    assert.deepEqual(d.sign.signed, {});
+  });
+
+  it("clears a signed copy and confirmations left with no package", () => {
+    const d = draft();
+    d.sign.mode = "upload";
+    d.sign.confirmed = { "sig-c-c1": { mobileTail: "3210", at: "2026-11-30T11:00:00Z" } };
+    assert.equal(clearEarlierRound(d, null), true);
+    assert.deepEqual(d.sign.confirmed, {});
+    assert.equal(d.sign.mode, "digital");
+  });
+
+  it("leaves a draft with nothing from an earlier round, so a choice made now stays", () => {
+    const d = draft();
+    d.sign.mode = "upload";
+    assert.equal(clearEarlierRound(d, null), false);
+    assert.equal(d.sign.mode, "upload");
+  });
+
+  /** Round 2's package: the round after the correction. */
+  const round2 = (signed: string[] = []): SigningPackage => ({ ...pkg(signed), signingRound: 2 });
+
+  it("with a new round's package, clears everything the earlier round left", () => {
+    // Round 1 on paper, sent, with a copy, confirmations and an advocate's mark (a slot
+    // the package does not cover).
+    const d = filedHere();
+    d.sign.mode = "upload";
+    d.sign.signedCopy = {
+      id: "copy-1",
+      name: "signed.pdf",
+      size: 1,
+      type: "application/pdf",
+      ext: "PDF",
+    };
+    d.sign.confirmed = { "sig-c-c1": { mobileTail: "3210", at: "2026-11-30T11:00:00Z" } };
+    d.sign.signed["sig-a-adv1"] = { at: "2026-11-30T12:30:00Z", with: "aadhaar" };
+    d.sign.signingRound = 1;
+    assert.equal(clearEarlierRound(d, round2()), true);
+    assert.deepEqual(d.sign.signed, {});
+    assert.equal(d.sign.requestedAt, null);
+    assert.equal(d.sign.mode, "digital");
+    assert.equal(d.sign.signedCopy, null);
+    assert.deepEqual(d.sign.confirmed, {});
+    assert.equal(d.status, "draft");
+    assert.equal(d.sign.signingRound, 2);
+    assert.equal(d.sign.paid, true, "the first round's fee still counts");
+  });
+
+  it("treats a draft that never noted a round as an earlier one", () => {
+    const d = signedEarlier();
+    assert.equal(clearEarlierRound(d, round2(["p-asha"])), true);
+    assert.deepEqual(d.sign.signed, {});
+    assert.equal(d.sign.requestedAt, null);
+    // The package's own signatures come back once it is applied.
+    applySigningPackage(d, round2(["p-asha"]), "2026-12-10T10:00:00Z");
+    assert.deepEqual(Object.keys(d.sign.signed), ["sig-c-c1"]);
+  });
+
+  it("keeps the choices made in this round once the round is noted", () => {
+    const d = draft();
+    d.sign.mode = "upload";
+    d.sign.requestedAt = "2026-12-10T09:00:00Z";
+    assert.equal(recordSigningRound(d, round2()), true);
+    assert.equal(recordSigningRound(d, round2()), false);
+    assert.equal(clearEarlierRound(d, round2()), false);
+    assert.equal(d.sign.mode, "upload");
+    assert.equal(d.sign.requestedAt, "2026-12-10T09:00:00Z");
+  });
+
+  it("reopens a draft noted for a round when the case has no package any more", () => {
+    const d = draft();
+    d.sign.signingRound = 2;
+    assert.equal(clearEarlierRound(d, null), true);
+    assert.equal(d.sign.signingRound, undefined);
+  });
+
+  it("lets a stale filed draft pay a fee the correction raised", () => {
+    // The last signature moved the case to PENDING_PAYMENT; this browser never saw round 2.
+    const owing = { status: "PENDING_PAYMENT", filed_at: RESIGN.filed_at };
+    assert.equal(signsAgain(owing), true);
+    const d = filedHere();
+    const everyoneSigned = round2(["p-asha", "p-ravi", "p-suresh"]);
+    assert.equal(clearEarlierRound(d, everyoneSigned), true);
+    applySigningPackage(d, everyoneSigned, "2026-12-10T10:00:00Z");
+    assert.equal(d.status, "draft", "not filed, so Sign offers the fee");
+    assert.deepEqual(Object.keys(d.sign.signed).sort(), ["sig-c-c1", "sig-c-c2"]);
+    assert.equal(markFiledFromCase(d, owing), false);
+  });
+
+  it("marks the draft filed once the backend has filed the case, with no payment here", () => {
+    const d = signedEarlier();
+    assert.equal(
+      markFiledFromCase(d, { status: "UNDER_SCRUTINY", filed_at: RESIGN.filed_at }),
+      true,
+    );
+    assert.equal(d.status, "filed");
+    assert.equal(d.filedAt, RESIGN.filed_at);
+    assert.equal(
+      markFiledFromCase(d, { status: "UNDER_SCRUTINY", filed_at: RESIGN.filed_at }),
+      false,
+    );
+  });
+
+  it("does not mark filed while the case is still being signed, paid or corrected", () => {
+    for (const status of [
+      "PENDING_SIGN",
+      "PENDING_PAYMENT",
+      "PENDING_CORRECTION",
+      "DRAFT_IN_PROGRESS",
+    ]) {
+      const d = signedEarlier();
+      assert.equal(markFiledFromCase(d, { status, filed_at: RESIGN.filed_at }), false, status);
+      assert.equal(d.status, "draft");
+    }
   });
 });

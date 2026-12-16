@@ -13,7 +13,7 @@ export function countByBall(queue: Filing[], ball: Ball): number {
  */
 export const QUEUE_TABS: { id: Ball; label: string }[] = [
   { id: "registry", label: "With registry" },
-  { id: "advocate", label: "With advocate" },
+  { id: "advocate", label: "With filer" },
   { id: "closed", label: "Closed" },
 ];
 

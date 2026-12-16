@@ -40,10 +40,10 @@ import { findCaseRecord } from "../cases/party-cases";
 import { courtProfile, type CourtId } from "../court/profiles";
 import { scrutinyRegistersIn } from "./court-role";
 import { APPROVE_REGISTRATIONS_TITLE } from "./approve-registrations";
-import { registerCaseById, registerCaseRecord, REGISTER_QUEUE_COUNT } from "./register-cases";
+import { registerCaseById, registerCaseRecord } from "./register-cases";
 import { readPendingOrders } from "./pending-orders";
 import { registerById, registerCrumb, REGISTERS_PAGE } from "./registers";
-import { findFiling, scrutinyFilingRecord, SCRUTINY_QUEUE_COUNT } from "./scrutiny/queue";
+import { findFiling, scrutinyFilingRecord } from "./scrutiny/queue";
 import { SCHEDULING_QUEUE_COUNT } from "./schedule";
 import { A_DIARY_PENDING_COUNT } from "./sign-a-diary";
 import { SIGN_BAIL_BOND_QUEUE_COUNT } from "./sign-bail-bonds";
@@ -313,21 +313,19 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
     items: [
       /* Scrutiny comes first because it comes first: a complaint an advocate files
          lands here, and only what survives scrutiny reaches the register below it.
-         The row's count is the registry's own half of the queue — see
-         `lib/employee/scrutiny/queue.ts`. */
+         Neither row carries a count of its own: the rail reads each queue's real size
+         (`employee-nav.tsx`), and shows none until it has loaded. */
       {
         id: "scrutiny",
         label: "Scrutinise submitted cases",
         icon: ScanIcon,
         href: "/employee/scrutiny",
-        count: SCRUTINY_QUEUE_COUNT,
       },
       {
         id: "register-cases",
         label: "Register cases",
         icon: FilePlusIcon,
         href: "/employee/register-cases",
-        count: REGISTER_QUEUE_COUNT,
       },
       /* Straight after the register, because that is the order a complaint meets them:
          the registry numbers it, and hours later the magistrate decides whether the case

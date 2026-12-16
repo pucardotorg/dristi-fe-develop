@@ -242,8 +242,6 @@ export function CaseWorkbench({
 
   const raised = allFields.filter((f) => controller.flags[f.id]).length;
 
-  const tally = raised ? [`${raised} flag${raised > 1 ? "s" : ""}`] : [];
-
   /* There is no per-item answer to wait for: a returned item the officer does not raise
      again is accepted by being left alone, so nothing is gated (owner, 2026-10-28: no
      Accept on the change cards). */
@@ -444,29 +442,15 @@ export function CaseWorkbench({
           {!readOnly ? (
             <div className="flex shrink-0 items-center gap-4 border-t border-hairline bg-card px-6 py-3 md:px-8 md:py-4">
               {/*
-               * The one place the raised count lives (the section tabs no longer carry
-               * numbers). Red because it is the officer's own error tally, and it has to
-               * be findable from anywhere on the screen.
+               * A returned filing says how many of its errors are marked. The officer's own
+               * flag count ("2 flags for …") is not shown: the advocate's name it ended on
+               * is not in the backend's case, and the count alone said little.
                */}
               <span id="decision-tally" className="text-body-compact text-muted-foreground">
                 {returned ? (
-                  <>
-                    <b className="font-semibold text-foreground tabular-nums">
-                      {`${returnedTotal} ${returnedTotal === 1 ? "error" : "errors"} marked`}
-                    </b>
-                    {tally.length > 0 ? " · " : null}
-                  </>
-                ) : null}
-                {tally.length > 0 ? (
-                  <>
-                    {tally.map((t, i) => (
-                      <React.Fragment key={t}>
-                        {i > 0 ? " · " : null}
-                        <b className="font-semibold text-destructive-ink">{t}</b>
-                      </React.Fragment>
-                    ))}
-                    {tr("caseWorkbench_forAdvocate", { advocate: party.advocate })}
-                  </>
+                  <b className="font-semibold text-foreground tabular-nums">
+                    {`${returnedTotal} ${returnedTotal === 1 ? "error" : "errors"} marked`}
+                  </b>
                 ) : null}
               </span>
               <span className="flex-1" />

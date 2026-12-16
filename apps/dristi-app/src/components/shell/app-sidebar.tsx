@@ -25,6 +25,7 @@ import {
 
 import { TASKS_HOME } from "@/lib/tasks/routes";
 import { getAuthService, signOutCitizen } from "@/lib/auth";
+import { forgetHomeVisit } from "@/lib/advocate/home-visit";
 import { setNewAccountShell, setSignedInMobile } from "@/lib/filing/linked-complaints";
 import { summaryOf } from "@/lib/tasks/selectors";
 import { resetBulk } from "@/components/bulk/api";
@@ -515,7 +516,12 @@ function ProfileFooter() {
   async function onSignOut() {
     await signOutCitizen({
       endSession: () => getAuthService().signOut(),
-      clearProfile: signOut,
+      /* The Home's in-memory visit (last Home loaded, motion already played) goes with the
+         profile, so the next sign-in in this tab starts fresh. */
+      clearProfile: () => {
+        signOut();
+        forgetHomeVisit();
+      },
       clearFilingSession: () => {
         setSignedInMobile(null);
         setNewAccountShell(false);

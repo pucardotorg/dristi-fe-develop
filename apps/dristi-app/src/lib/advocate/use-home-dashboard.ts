@@ -7,6 +7,7 @@ import type { CaseRecord } from "@/lib/cases/types";
 import { isNotIntegratedError } from "@/lib/data/source";
 
 import { getRepository } from "./data";
+import { homeVisitDay, lastHomeDashboard, rememberHomeDashboard } from "./home-visit";
 import type { HearingsToday, HomeDay } from "./types";
 
 /**
@@ -17,6 +18,10 @@ import type { HearingsToday, HomeDay } from "./types";
  *
  * One screen reads it, so this is a hook rather than a store. Other tabs needn't see this
  * tab's state: the Home only reads, and acting on a task holds for this visit only.
+ *
+ * Coming back to Home in the same tab on the same day starts from the Home last loaded
+ * (`home-visit.ts`) while a fresh copy loads quietly behind it, so the cards don't flash
+ * through the loading placeholder on every return.
  */
 export type HomeDashboard = {
   day: HomeDay;
@@ -32,7 +37,10 @@ export type HomeDashboardLoad =
   | { state: "failed"; error: unknown };
 
 export function useHomeDashboard(): { load: HomeDashboardLoad; reload: () => void } {
-  const [load, setLoad] = React.useState<HomeDashboardLoad>({ state: "loading" });
+  const [load, setLoad] = React.useState<HomeDashboardLoad>(() => {
+    const last = lastHomeDashboard(homeVisitDay());
+    return last ? { state: "ready", data: last } : { state: "loading" };
+  });
   const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
@@ -48,7 +56,10 @@ export function useHomeDashboard(): { load: HomeDashboardLoad; reload: () => voi
         ]);
       })
       .then(([day, hearings, joined, cases]) => {
-        if (live) setLoad({ state: "ready", data: { day, hearings, joined, cases } });
+        if (!live) return;
+        const data = { day, hearings, joined, cases };
+        rememberHomeDashboard(homeVisitDay(), data);
+        setLoad({ state: "ready", data });
       })
       .catch((error: unknown) => {
         if (!live) return;

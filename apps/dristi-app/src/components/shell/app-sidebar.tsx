@@ -786,14 +786,14 @@ export function AppSidebar() {
   }, [state, isMobile, setOpen]);
 
   // Home is role-aware: the advocate's home and the litigant's home are different
-  // screens on the same shell. The rest of the nav is shared, except that an advocate's
-  // or clerk's Calendar slot is Hearings: the hearings page stands in for the calendar
-  // until one is built (owner, 2026-12-07). A litigant keeps the unbuilt Calendar.
+  // screens on the same shell. The rest of the nav is shared, except that the Calendar
+  // slot is Hearings for everyone: the hearings page stands in for the calendar until one
+  // is built (owner, 2026-12-07; litigants too, owner, 2026-12-16).
   const mainItems = GO.map((item) => {
     if (item.id === "home") {
       return { ...item, href: profileRole === "litigant" ? "/home" : "/advocate" };
     }
-    if (item.id === "calendar" && profileRole !== "litigant") return HEARINGS;
+    if (item.id === "calendar") return HEARINGS;
     return item;
   });
   // Rows for features switched off (`lib/flags/flags.ts`) are left out; a group left with

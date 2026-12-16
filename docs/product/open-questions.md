@@ -30,6 +30,10 @@ in orientation docs until PUCAR confirms them.
   is down, and the email OTP while SMS is down, assuming sign-in sends the OTP both ways:
   is that true? e-Payment and iCoPS name no other way. Is there one the banner should name
   (paying at the court counter, serving summons on paper)?
+- SMS and email updates (Settings → Preferences): turning one off now asks first and says
+  "Hearing and court updates will no longer be sent by SMS" (stakeholder review, 9 Dec
+  2026). Which messages actually stop? Summons, notices and OTPs may have to go out
+  regardless; if so, the warning should name only what stops. Draft copy until answered.
 - Filing Preview on an incomplete filing: the e-filing PRD (§5 Gating, §16) opens Preview
   only once every mandatory field is filled, so the complaint PDF is never rendered from
   incomplete data. The app keeps Preview open (owner, 2026-11-30): its summary is drawn

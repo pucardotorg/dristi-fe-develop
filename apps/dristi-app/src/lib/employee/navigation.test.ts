@@ -649,3 +649,10 @@ describe("the rail's groups", () => {
     assert.equal(rows.find((item) => item.id === "sign-process")?.label, "Process management");
   });
 });
+
+describe("court Settings trail", () => {
+  it("names Settings in the bar, since the page shows no title of its own", () => {
+    assert.deepEqual(courtTrail("/employee/settings"), [{ label: "Settings" }]);
+    assert.deepEqual(courtTrail("/employee/settingsx"), []);
+  });
+});

@@ -10,6 +10,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useCourt } from "@/components/court/court-provider";
+import { useFlag } from "@/components/flags/flags-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,7 @@ export function PapersStep({ locale, caseSummary }: StepProps) {
   const [notMeOpen, setNotMeOpen] = React.useState(false);
   // The summons the person was sent, as their state's court wrote it (`/summons`).
   const { court } = useCourt();
+  const showSummons = useFlag("FF_SUMMONS");
   const hasCase = Boolean(caseSummary && Object.keys(caseSummary).length > 0);
 
   return (
@@ -64,14 +66,16 @@ export function PapersStep({ locale, caseSummary }: StepProps) {
             {pick(papers.reassurance, locale)}
           </p>
         </div>
-        <div className="flex flex-col items-start lg:items-end">
-          <Button asChild variant="outline">
-            <a href={`/summons?court=${court}`} target="_blank" rel="noreferrer">
-              {pick(papers.originalSummons, locale)}
-              <ExternalLinkIcon data-icon="inline-end" aria-hidden />
-            </a>
-          </Button>
-        </div>
+        {showSummons ? (
+          <div className="flex flex-col items-start lg:items-end">
+            <Button asChild variant="outline">
+              <a href={`/summons?court=${court}`} target="_blank" rel="noreferrer">
+                {pick(papers.originalSummons, locale)}
+                <ExternalLinkIcon data-icon="inline-end" aria-hidden />
+              </a>
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-4">

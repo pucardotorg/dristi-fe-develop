@@ -15,22 +15,27 @@ import {
 import { useCourtAccount } from "@/components/employee/use-court-account";
 import { useCourtAccountSettings } from "@/components/employee/use-court-account-settings";
 import { approveRequests, hasPendingRequests } from "@/lib/employee/court-account-settings";
-import { todayIsoDay } from "@/lib/employee/sign-process";
+import { todayIsoDay } from "@/lib/employee/sign-orders";
 import { useCourtRole, useCourtSession } from "@/components/employee/use-court-role";
 import { courtRoleLabel, type CourtRole } from "@/lib/employee/content";
 import { setCourtRole } from "@/lib/employee/court-role";
 import { clearCourtSession } from "@/lib/employee/session";
+import { useProcessWorkCount } from "@/lib/process/use-process-work-count";
 import { seatsIn } from "@/lib/employee/seat-roles";
 import {
   COURT_NAV_LINKS,
-  COURT_NAV_TRAILING,
+  COURT_CONFIGURATIONS,
+  courtNavGroupsShown,
+  courtNavItemsShown,
   courtNavRowsFor,
   courtNavGroupsFor,
   courtNavGroupsForCourt,
   courtNavGroupsForSeat,
   courtNavItemsForSeat,
+  seatHasConfigurations,
   seatHasNarrowRail,
   isCourtNavActive,
+  isCourtNavItemActive,
   isCourtNavCombinedActive,
   isCourtNavCombinedRow,
   type CourtNavGroup,
@@ -39,9 +44,6 @@ import {
 import { useCognizanceLayout } from "@/components/employee/use-cognizance-layout";
 import type { CognizanceLayout } from "@/lib/employee/cognizance-layout";
 import { useCourtNavLayout } from "@/components/employee/use-court-nav-layout";
-import { useCourtNavShown } from "@/components/employee/use-court-nav-shown";
-import { courtNavRowShown } from "@/lib/employee/nav-shown";
-import { RailTabsMenu } from "@/components/employee/rail-tabs-menu";
 import { useNextHearingEntry } from "@/components/employee/use-next-hearing-entry";
 import { useOrderSigning } from "@/components/employee/use-order-signing";
 import { usePendingOrders } from "@/components/employee/use-pending-orders";
@@ -58,6 +60,9 @@ import {
 import type { CourtNavLayout } from "@/lib/employee/nav-layout";
 import { BrandGlyph } from "@/components/brand-lockup";
 import { useCourtSearch } from "@/components/employee/court-search";
+import { useFlag, useFlags } from "@/components/flags/flags-provider";
+import { today, useApplicationsReady, useLifecycleApplications } from "@/lib/applications/store";
+import { applicationWorkCount } from "@/lib/employee/application-queue";
 import {
   CHROME_FOLD_TRIGGER,
   ChromeRail,
@@ -93,6 +98,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
 import {
   Select,
   SelectContent,
@@ -290,7 +296,7 @@ function CourtNavRow({
   const collapsed = useRailCollapsed();
 
   if (item.href) {
-    const isActive = active ?? isCourtNavActive(pathname, item.href);
+    const isActive = active ?? isCourtNavItemActive(pathname, item);
     return (
       <SidebarMenuItem>
         <SidebarMenuButton asChild isActive={isActive} tooltip={item.label} className={RAIL_ROW}>
@@ -1050,18 +1056,6 @@ function DemoSettingsDialog({
                   </Select>
                 </div>
               ))}
-              {/* Which optional rail tabs show (owner, 2026-10-21): every Sign row and
-                  the three at the rail's foot. Many can be on at once, so a checkbox
-                  menu rather than a select. */}
-              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-3">
-                <Label
-                  htmlFor="settings-tabs-shown"
-                  className="text-caption font-normal text-muted-foreground"
-                >
-                  {t("employeeNav_tabsToShow")}
-                </Label>
-                <RailTabsMenu id="settings-tabs-shown" className="w-full" />
-              </div>
               {/* Stands in for the court approving this login's Settings requests: a
                   staff record is changed by the establishment, never by the person.
                   Sandbox only, like every demo control (AGENTS.md, Data). */}
@@ -1156,8 +1150,10 @@ function DemoSettingsDialog({
 function CourtIdentityFooter() {
   const t = useTranslations();
   const router = useRouter();
+  const role = useCourtRole();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [demoOpen, setDemoOpen] = React.useState(false);
+  const showConfigurations = useFlag("FF_COURT_CONFIGURATIONS");
   /* The username alone (owner, 2026-10-14) — the live seat's, so switching the seat
      in settings changes it too. In P&H it is the seat's own name ("reader"). */
   const { username } = useCourtAccount();
@@ -1206,7 +1202,26 @@ function CourtIdentityFooter() {
               </span>
             </SidebarMenuButton>
           </PopoverTrigger>
-          <PopoverContent side="top" align="start" collisionPadding={16} className="w-56 p-2">
+          <PopoverContent
+            side="top"
+            align="start"
+            collisionPadding={16}
+            className="flex w-56 flex-col gap-1 p-2"
+          >
+            {/* Not a rail row: it is not somewhere the bench works. The PRD's Account item
+                has only name, courtroom and sign out (`NAV-65`), so it shows only where its
+                flag is on. */}
+            {showConfigurations && seatHasConfigurations(role) && COURT_CONFIGURATIONS.href ? (
+              <>
+                <Button asChild variant="ghost" className="w-full justify-start">
+                  <Link href={COURT_CONFIGURATIONS.href}>
+                    <SettingsIcon aria-hidden />
+                    <span className="flex-1 text-left">{t("employeeNav_configurations")}</span>
+                  </Link>
+                </Button>
+                <Separator className="bg-hairline" />
+              </>
+            ) : null}
             {/* The demo's switchboard (seat, state, sample data), moved off the gear when
               the gear became Settings (owner, 2026-11-20). */}
             <Button
@@ -1250,16 +1265,19 @@ function withPendingCount(groups: CourtNavGroup[], count: number | undefined): C
 }
 
 /**
- * Groups, less the optional rows Court settings has hidden (`nav-shown.ts`) — and less
- * any group left empty.
+ * A row's live count, set on it: for rows whose work lives in this browser's data rather
+ * than the rail's own (Process management reads its line through a repository, Review
+ * applications its store).
  */
-function withShownRows(groups: CourtNavGroup[], shown: readonly string[]): CourtNavGroup[] {
-  return groups
-    .map((group) => ({
-      ...group,
-      items: group.items.filter((item) => courtNavRowShown(item.id, shown)),
-    }))
-    .filter((group) => group.items.length > 0);
+function withRowCount(
+  groups: CourtNavGroup[],
+  id: string,
+  count: number | undefined,
+): CourtNavGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => (item.id === id ? { ...item, count } : item)),
+  }));
 }
 
 export function EmployeeNav() {
@@ -1269,25 +1287,36 @@ export function EmployeeNav() {
   const { court } = useCourt();
   /* The split rows are the delay split's; a case-type deployment keeps its tabs. */
   const pendingCount = pendingOrderCountFor(seat, usePendingOrders(), useOrderSigning(), court);
-  const [shown] = useCourtNavShown();
-  const groups = withShownRows(
-    withPendingCount(
-      courtNavGroupsForSeat(
-        courtNavGroupsForCourt(
-          courtNavGroupsFor(
-            courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+  const processCount = useProcessWorkCount(seat, court);
+  const applicationsReady = useApplicationsReady();
+  const applications = useLifecycleApplications();
+  const applicationCount = applicationsReady
+    ? applicationWorkCount(applications, today())
+    : undefined;
+  const flags = useFlags();
+  const groups = courtNavGroupsShown(
+    withRowCount(
+      withRowCount(
+        withPendingCount(
+          courtNavGroupsForSeat(
+            courtNavGroupsForCourt(
+              courtNavGroupsFor(
+                courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+              ),
+              court,
+            ),
+            seat,
+            court,
           ),
-          court,
+          pendingCount,
         ),
-        seat,
-        court,
+        "sign-process",
+        processCount,
       ),
-      pendingCount,
+      "applications",
+      applicationCount,
     ),
-    shown,
-  );
-  const trailing = courtNavItemsForSeat(COURT_NAV_TRAILING, seat).filter((item) =>
-    courtNavRowShown(item.id, shown),
+    flags,
   );
   const { openId, setOpenId, currentId } = useCourtNavDisclosure(groups);
   const [savedLayout] = useCourtNavLayout();
@@ -1311,10 +1340,12 @@ export function EmployeeNav() {
             same vertical rhythm instead of each section padding itself. */}
         <SidebarGroup className="gap-1">
           <SidebarMenu className={RAIL_MENU}>
-            <CourtSearchRow />
-            {courtNavItemsForSeat(COURT_NAV_LINKS, seat).map((item) => (
-              <CourtNavRow key={item.id} item={item} />
-            ))}
+            {flags.FF_SEARCH ? <CourtSearchRow /> : null}
+            {courtNavItemsShown(courtNavItemsForSeat(COURT_NAV_LINKS, seat, court), flags).map(
+              (item) => (
+                <CourtNavRow key={item.id} item={item} />
+              ),
+            )}
           </SidebarMenu>
           {layout === "open" ? (
             groups.map((group) => <CourtNavOpenSection key={group.id} group={group} />)
@@ -1339,9 +1370,12 @@ export function EmployeeNav() {
                links above already use. */
             <SidebarMenu className={RAIL_MENU}>
               {courtNavRowsFor(layout, court, seat)
-                .filter((item) => courtNavRowShown(item.id, shown))
                 .map((item) =>
-                  item.id === "pending-orders" ? { ...item, count: pendingCount } : item,
+                  item.id === "pending-orders"
+                    ? { ...item, count: pendingCount }
+                    : item.id === "sign-process"
+                      ? { ...item, count: processCount }
+                      : item,
                 )
                 .map((item) => (
                   <CourtNavRow
@@ -1356,20 +1390,6 @@ export function EmployeeNav() {
                 ))}
             </SidebarMenu>
           )}
-          {/* Configurations, last under every layout — it is the one row here that is
-              not somewhere the bench works, so it closes the rail rather than heading
-              it (owner, 2026-09-23). The seam is what says it is a different species
-              from the queues above it; without one it reads as a fifth kind of work. */}
-          {trailing.length > 0 ? (
-            <>
-              <CourtNavBreak />
-              <SidebarMenu className={RAIL_MENU}>
-                {trailing.map((item) => (
-                  <CourtNavRow key={item.id} item={item} />
-                ))}
-              </SidebarMenu>
-            </>
-          ) : null}
         </SidebarGroup>
       </ChromeRail>
     </TooltipProvider>

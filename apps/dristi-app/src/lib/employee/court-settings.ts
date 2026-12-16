@@ -103,11 +103,23 @@ export const STAFF_ROLE_LABEL: Record<StaffRole, MessageKey> = {
   "evidence-marker": "courtSettings_roleEvidenceMarker",
   "a-diary-editor": "courtSettings_roleADiaryEditor",
   "a-diary-signer": "courtSettings_roleADiarySigner",
+  "document-submitter": "courtSettings_roleDocumentSubmitter",
+  "dashboard-viewer": "courtSettings_roleDashboardViewer",
+  "register-viewer": "courtSettings_roleRegisterViewer",
+  "case-viewer": "courtSettings_roleCaseViewer",
+  "bulk-rescheduler": "courtSettings_roleBulkRescheduler",
 };
 
 /** The part of a court's work a role belongs to, so a long role list reads in groups. */
 export type RoleArea =
-  "registrations" | "cases" | "hearings" | "orders" | "applications" | "process" | "a-diary";
+  | "registrations"
+  | "cases"
+  | "hearings"
+  | "orders"
+  | "applications"
+  | "process"
+  | "a-diary"
+  | "dashboard";
 
 const ROLE_AREA: Record<StaffRole, RoleArea> = {
   "account-approver": "registrations",
@@ -126,6 +138,11 @@ const ROLE_AREA: Record<StaffRole, RoleArea> = {
   "process-reporter": "process",
   "a-diary-editor": "a-diary",
   "a-diary-signer": "a-diary",
+  "document-submitter": "cases",
+  "case-viewer": "cases",
+  "bulk-rescheduler": "hearings",
+  "dashboard-viewer": "dashboard",
+  "register-viewer": "dashboard",
 };
 
 /* The order work moves through a court: a filing is registered, heard, ordered on, then
@@ -138,6 +155,9 @@ const AREA_ORDER: readonly RoleArea[] = [
   "applications",
   "process",
   "a-diary",
+  /* Seeing the dashboard and registers is not a step in that order; every seat but the
+     Post officer holds it (court-roles §3), so it closes the list. */
+  "dashboard",
 ];
 
 export const ROLE_AREA_LABEL: Record<RoleArea, MessageKey> = {
@@ -148,6 +168,7 @@ export const ROLE_AREA_LABEL: Record<RoleArea, MessageKey> = {
   applications: "courtSettings_areaApplications",
   process: "courtSettings_areaProcess",
   "a-diary": "courtSettings_areaADiary",
+  dashboard: "courtSettings_areaDashboard",
 };
 
 export type RolesInArea = { area: RoleArea; roles: StaffRole[] };

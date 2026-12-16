@@ -92,3 +92,20 @@ test("a login's roles read in areas of work, in the order work moves", () => {
   );
   assert.deepEqual(rolesByArea([]), []);
 });
+
+test("the viewer roles and Bulk rescheduler (court-roles v10.18–v10.19) have a group", () => {
+  assert.deepEqual(
+    rolesByArea([
+      "dashboard-viewer",
+      "case-viewer",
+      "bulk-rescheduler",
+      "document-submitter",
+      "register-viewer",
+    ]),
+    [
+      { area: "cases", roles: ["case-viewer", "document-submitter"] },
+      { area: "hearings", roles: ["bulk-rescheduler"] },
+      { area: "dashboard", roles: ["dashboard-viewer", "register-viewer"] },
+    ],
+  );
+});

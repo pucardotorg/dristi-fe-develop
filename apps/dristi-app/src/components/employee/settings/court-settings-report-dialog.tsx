@@ -30,7 +30,7 @@ import {
   type ProblemTopic,
 } from "@/lib/employee/court-account-settings";
 import { PROBLEM_TOPIC_LABEL } from "@/lib/employee/court-settings";
-import { todayIsoDay } from "@/lib/employee/sign-process";
+import { todayIsoDay } from "@/lib/employee/sign-orders";
 
 type CourtSettingsReportDialogProps = {
   open: boolean;

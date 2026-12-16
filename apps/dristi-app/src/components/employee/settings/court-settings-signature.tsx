@@ -8,7 +8,7 @@ import { SettingsRow } from "@/components/settings/settings-row";
 import { Badge } from "@/components/ui/badge";
 import { dscExpired } from "@/lib/employee/court-account-settings";
 import { formatListingDate } from "@/lib/employee/hearings";
-import { todayIsoDay } from "@/lib/employee/sign-process";
+import { todayIsoDay } from "@/lib/employee/sign-orders";
 import { CourtSettingsSignatureAction } from "./court-settings-signature-action";
 
 /**

@@ -31,7 +31,7 @@ import {
   passwordProblems,
   type PasswordProblem,
 } from "@/lib/employee/court-account-settings";
-import { todayIsoDay } from "@/lib/employee/sign-process";
+import { todayIsoDay } from "@/lib/employee/sign-orders";
 import { cn } from "@/lib/utils";
 
 type CourtSettingsPasswordDialogProps = {

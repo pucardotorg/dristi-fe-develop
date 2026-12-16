@@ -17,7 +17,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { sendRequest, type SettingsRequestKind } from "@/lib/employee/court-account-settings";
-import { todayIsoDay } from "@/lib/employee/sign-process";
+import { todayIsoDay } from "@/lib/employee/sign-orders";
 
 import { focusCourtSettingsHeading } from "./court-settings-heading";
 

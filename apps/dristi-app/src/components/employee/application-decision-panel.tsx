@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Identifier } from "@/components/chrome/identifier";
 import {
   ApplicationQuickOrder,
+  type QuickOrderHandle,
   type QuickOrderRequest,
 } from "@/components/employee/application-quick-order";
 import { ListingDateField } from "@/components/employee/listing-date-field";
@@ -49,6 +50,7 @@ import {
   pendingOrderStageLabel,
 } from "@/lib/employee/pending-orders";
 import { StatusLine, notify } from "@/components/feedback";
+import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -98,8 +100,9 @@ function dateOfDay(day: string | undefined): Date | undefined {
  * The right-hand panel: one question for this application, answered here.
  *
  * **One pattern for every open state** (owner, 2026-10-15): the heading, one segmented
- * control of what can be done, the chosen option's fields under it, and one primary at
- * the foot naming the date or the act. Changing your mind is picking another segment —
+ * control of what can be done, the chosen option's fields under it, and — once the answer
+ * is complete — its order right there, its words and its Sign or Send (owner, 2026-11-30:
+ * the act beside the choice, not a primary at the foot opening a pop-up). Changing your mind is picking another segment —
  * there is no Back and no banner link — and what was entered under each stays.
  *
  * - **Pending review** — Onboard · Defer review · Dismiss, Onboard chosen (owner,
@@ -129,10 +132,13 @@ export function ApplicationDecisionPanel({
   app,
   on,
   view,
+  lead,
   onDone,
 }: {
   app: LifecycleApplication;
   on: string;
+  /** Shown above the action, in the same scroll: the facts the bench checks first. */
+  lead?: React.ReactNode;
   /** The list being worked, carried to the order screen for the way back. */
   view: string;
   /** An order passed from the quick order: say so, and move on to the next. */
@@ -156,7 +162,6 @@ export function ApplicationDecisionPanel({
     relist: dateOfDay(suggestion),
   }));
   const [error, setError] = React.useState<string | null>(null);
-  const [quick, setQuick] = React.useState<QuickOrderRequest | null>(null);
   const record = caseOf(app);
   const other = app.side === "complainant" ? "accused" : "complainant";
   const named = t("applicationDecisionPanel_theApplicationForToLowerCase", {
@@ -199,13 +204,36 @@ export function ApplicationDecisionPanel({
   }
 
   /**
-   * The quick order for a panel answer (owner, 2026-10-22): the court's words in a
-   * pop-up, signed or sent from there, the full order screen a button away. Without a case
-   * to frame the order, the order screen.
+   * The order for the panel's answer, right under the choice (owner, 2026-11-30): the
+   * court's words, signed or sent from there, the full order screen a link away
+   * (`ApplicationQuickOrder`). Shown once the answer is complete (a date picked where one
+   * is needed). Without a case to frame the order, a button to the order screen that
+   * carries the answers there; the footer then has none, so the panel never shows two
+   * buttons of that name doing different things (review on PR #93).
    */
-  function order(request: QuickOrderRequest) {
-    if (record) setQuick(request);
-    else toOrder(request.answers);
+  function act(complete: boolean, request: QuickOrderRequest): React.ReactNode {
+    if (!complete) return null;
+    if (!record) {
+      return (
+        <Button type="button" className="w-full" onClick={() => toOrder(request.answers)}>
+          {t("applicationQuickOrder_openInOrderScreen")}
+        </Button>
+      );
+    }
+    return (
+      <ApplicationQuickOrder
+        ref={quickRef}
+        /* A new answer or date starts again from the court's standard words. */
+        key={`${request.title}|${request.text}`}
+        application={app}
+        record={record}
+        request={request}
+        on={on}
+        hearing={hearing}
+        view={view}
+        onDone={onDone}
+      />
+    );
   }
 
   /** The standard words for a listing, and the objection called for. */
@@ -231,13 +259,23 @@ export function ApplicationDecisionPanel({
     router.push(applicationOrderHref(app.id, undefined, view));
   }
 
-  /* `ALC-18`: the order screen, for something else entirely. The application stays as
-     it is. Last in the footer, under the one primary. */
-  const differentOrder = mayDraft ? (
-    <Button type="button" variant="ghost" className="w-full" onClick={() => openOrder()}>
-      {t("applicationDecisionPanel_passADifferentOrderInstead")}
-    </Button>
-  ) : null;
+  /* The one way to the order screen (`ALC-18`), last in the footer. With an order drafted
+     under the choice, it takes those words and answers there as a draft; with none, the
+     order screen opens for something else entirely and the application stays as it is.
+     (Owner, 2026-11-30: one button where "Open in order screen" and "Pass a different
+     order instead" both went to the same place.) */
+  const quickRef = React.useRef<QuickOrderHandle>(null);
+  const differentOrder =
+    mayDraft && record ? (
+      <Button
+        type="button"
+        variant="ghost"
+        className="w-full"
+        onClick={() => (quickRef.current ? quickRef.current.openInOrderScreen() : openOrder())}
+      >
+        {t("applicationQuickOrder_openInOrderScreen")}
+      </Button>
+    ) : null;
 
   let body: React.ReactNode = null;
   let footer: React.ReactNode = null;
@@ -326,7 +364,7 @@ export function ApplicationDecisionPanel({
     const choice = panel.choice && choices.includes(panel.choice) ? panel.choice : null;
     body = (
       <>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           <PanelHeading
             title={t("applicationDecisionPanel_actionOnTheApplication")}
             lead={later ? `Review deferred to ${formatCaseDate(app.review.dueOn)}.` : undefined}
@@ -405,86 +443,50 @@ export function ApplicationDecisionPanel({
     if (choice === "onboard") {
       const listedOn = dayOfDate(panel.date);
       const valid = panel.when === "now" || (listedOn && listedOn > on);
-      primary = (
-        <Button
-          type="button"
-          className="w-full"
-          disabled={!valid}
-          onClick={() =>
-            /* Taken up today, the decision is the order's: the order screen. */
-            panel.when === "now"
-              ? toOrder({ onboard: "yes" })
-              : order({
-                  title: t("applicationDecisionPanel_onboardAndList"),
-                  text: listingWords(
-                    listedOn,
-                    panel.invite,
-                    t("applicationDecisionPanel_namedIsTakenOnFile", { named }),
-                  ),
-                  answers: { onboard: "yes", ...listed(listedOn, panel.invite) },
-                })
-          }
-        >
-          {panel.when === "now"
-            ? t("applicationDecisionPanel_onboardAndDecideNow")
-            : listedOn
-              ? t("applicationDecisionPanel_onboardAndListOnShortDate", {
-                  shortDate: shortDate(listedOn),
-                })
-              : t("applicationDecisionPanel_onboard")}
-        </Button>
-      );
+      primary =
+        /* Taken up today, the decision is the order's: the order screen. */
+        panel.when === "now" ? (
+          <Button type="button" className="w-full" onClick={() => toOrder({ onboard: "yes" })}>
+            {t("applicationDecisionPanel_onboardAndDecideNow")}
+          </Button>
+        ) : (
+          act(Boolean(valid), {
+            title: t("applicationDecisionPanel_onboardAndList"),
+            text: listingWords(
+              listedOn,
+              panel.invite,
+              t("applicationDecisionPanel_namedIsTakenOnFile", { named }),
+            ),
+            answers: { onboard: "yes", ...listed(listedOn, panel.invite) },
+          })
+        );
     } else if (choice === "defer") {
       const deferOn = dayOfDate(panel.defer);
-      primary = (
-        <Button
-          type="button"
-          className="w-full"
-          disabled={!deferOn || deferOn <= on}
-          onClick={() =>
-            order({
-              title: t("applicationDecisionPanel_deferReview"),
-              text: `Review of ${named.charAt(0).toLowerCase()}${named.slice(1)} is deferred to ${formatCaseDate(deferOn)}.`,
-              answers: {
-                onboard: "no",
-                decided: "no",
-                responseNeeded: "no",
-                bringForwardOn: deferOn,
-              },
-            })
-          }
-        >
-          {deferOn
-            ? t("applicationDecisionPanel_deferReviewToShortDate", {
-                shortDate: shortDate(deferOn),
-              })
-            : t("applicationDecisionPanel_deferReview")}
-        </Button>
-      );
+      primary = act(Boolean(deferOn) && deferOn > on, {
+        title: t("applicationDecisionPanel_deferReview"),
+        text: `Review of ${named.charAt(0).toLowerCase()}${named.slice(1)} is deferred to ${formatCaseDate(deferOn)}.`,
+        answers: {
+          onboard: "no",
+          decided: "no",
+          responseNeeded: "no",
+          bringForwardOn: deferOn,
+        },
+      });
     } else if (choice === "dismiss") {
-      primary = (
-        <Button
-          type="button"
-          className="w-full"
-          onClick={() =>
-            order({
-              title: t("applicationDecisionPanel_dismissApplication"),
-              text: dismissalText(app, formatCaseDate(app.submittedOn ?? app.createdOn)),
-              /* [DERIVED] Disposed: the decision list has no Dismissed. */
-              answers: { onboard: "no", decided: "yes", decision: "disposed" },
-            })
-          }
-        >
-          {t("applicationDecisionPanel_draftDismissalOrder")}
-        </Button>
-      );
+      primary = act(true, {
+        title: t("applicationDecisionPanel_dismissApplication"),
+        text: dismissalText(app, formatCaseDate(app.submittedOn ?? app.createdOn)),
+        /* [DERIVED] Disposed: the decision list has no Dismissed. */
+        answers: { onboard: "no", decided: "yes", decision: "disposed" },
+      });
     }
-    footer = (
+    body = (
       <>
+        {body}
         {primary}
-        {differentOrder}
       </>
     );
+    footer = differentOrder;
   } else if (app.status === "pending-decision" && app.decide) {
     const later = app.decide.dueOn > on;
     const takenNow = mayAct && app.decide.mode === "now" && app.onboardedOn === on;
@@ -518,28 +520,23 @@ export function ApplicationDecisionPanel({
           ) : null}
         </>
       );
-      footer = mayAct ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          disabled={!relistOn || relistOn <= on}
-          onClick={() =>
-            order({
+      if (mayAct) {
+        body = (
+          <>
+            {body}
+            {act(Boolean(relistOn) && relistOn > on, {
               title: t("applicationDecisionPanel_relist"),
               text: `${named} is relisted on ${formatCaseDate(relistOn)}.`,
               answers: { decided: "no", responseNeeded: "no", bringForwardOn: relistOn },
-            })
-          }
-        >
-          {relistOn
-            ? t("applicationDecisionPanel_relistOnShortDate", { shortDate: shortDate(relistOn) })
-            : t("applicationDecisionPanel_relist")}
-        </Button>
-      ) : null;
+            })}
+          </>
+        );
+      }
+      footer = differentOrder;
     } else {
       /* A judgment, so nothing is chosen in advance, and there is no primary until it is
-         (owner, 2026-10-14). */
+         (owner, 2026-10-14; kept 2026-11-30). Unchosen, the options are drawn in full so
+         the control reads as a question, not as disabled (`Choices`). */
       const choices: Choice[] = [
         ...(mayDraft ? (["accept", "reject"] as const) : []),
         ...(mayAct ? [takenNow ? ("list" as const) : ("move" as const)] : []),
@@ -547,7 +544,7 @@ export function ApplicationDecisionPanel({
       const choice = panel.choice && choices.includes(panel.choice) ? panel.choice : null;
       body = (
         <>
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
             <PanelHeading
               title={t("applicationDecisionPanel_actionOnTheApplication")}
               lead={
@@ -605,82 +602,45 @@ export function ApplicationDecisionPanel({
 
       let primary: React.ReactNode = null;
       if (choice === "accept" || choice === "reject") {
-        primary = (
-          <Button
-            type="button"
-            className="w-full"
-            onClick={() =>
-              order({
-                title:
-                  choice === "accept"
-                    ? t("applicationDecisionPanel_acceptApplication")
-                    : t("applicationDecisionPanel_rejectApplication"),
-                text: decisionText(app, choice),
-                answers: {
-                  decided: "yes",
-                  decision: choice === "accept" ? "allowed" : "disallowed",
-                  workflowTriggered: choice === "accept" ? "yes" : "no",
-                },
-                needsHearingDate: choice === "accept" && acceptanceNeedsHearingDate(app.type),
-              })
-            }
-          >
-            {choice === "accept"
-              ? t("applicationDecisionPanel_draftAcceptanceOrder")
-              : t("applicationDecisionPanel_draftRejectionOrder")}
-          </Button>
-        );
+        primary = act(true, {
+          title:
+            choice === "accept"
+              ? t("applicationDecisionPanel_acceptApplication")
+              : t("applicationDecisionPanel_rejectApplication"),
+          text: decisionText(app, choice),
+          answers: {
+            decided: "yes",
+            decision: choice === "accept" ? "allowed" : "disallowed",
+            workflowTriggered: choice === "accept" ? "yes" : "no",
+          },
+          needsHearingDate: choice === "accept" && acceptanceNeedsHearingDate(app.type),
+        });
       } else if (choice === "move") {
         const moveOn = dayOfDate(panel.relist);
-        primary = (
-          <Button
-            type="button"
-            className="w-full"
-            disabled={!moveOn || moveOn <= on}
-            onClick={() =>
-              order({
-                title: t("applicationDecisionPanel_moveTheDate"),
-                text: `${named} is to be decided on ${formatCaseDate(moveOn)}.`,
-                answers: { decided: "no", responseNeeded: "no", bringForwardOn: moveOn },
-              })
-            }
-          >
-            {moveOn
-              ? t("applicationDecisionPanel_moveToShortDate", { shortDate: shortDate(moveOn) })
-              : t("applicationDecisionPanel_moveTheDate")}
-          </Button>
-        );
+        primary = act(Boolean(moveOn) && moveOn > on, {
+          title: t("applicationDecisionPanel_moveTheDate"),
+          text: `${named} is to be decided on ${formatCaseDate(moveOn)}.`,
+          answers: { decided: "no", responseNeeded: "no", bringForwardOn: moveOn },
+        });
       } else if (choice === "list") {
         const listedOn = dayOfDate(panel.date);
-        primary = (
-          <Button
-            type="button"
-            className="w-full"
-            disabled={!listedOn || listedOn <= on}
-            onClick={() =>
-              order({
-                title: t("applicationDecisionPanel_listForADate"),
-                text: listingWords(
-                  listedOn,
-                  panel.invite,
-                  t("applicationDecisionPanel_namedIsNotTakenUpToday", { named }),
-                ),
-                answers: listed(listedOn, panel.invite),
-              })
-            }
-          >
-            {listedOn
-              ? t("applicationDecisionPanel_listOnShortDate", { shortDate: shortDate(listedOn) })
-              : t("applicationDecisionPanel_listForADate")}
-          </Button>
-        );
+        primary = act(Boolean(listedOn) && listedOn > on, {
+          title: t("applicationDecisionPanel_listForADate"),
+          text: listingWords(
+            listedOn,
+            panel.invite,
+            t("applicationDecisionPanel_namedIsNotTakenUpToday", { named }),
+          ),
+          answers: listed(listedOn, panel.invite),
+        });
       }
-      footer = (
+      body = (
         <>
+          {body}
           {primary}
-          {differentOrder}
         </>
       );
+      footer = differentOrder;
     }
   }
 
@@ -689,32 +649,19 @@ export function ApplicationDecisionPanel({
       aria-label={t("applicationDecisionPanel_actionOnTheApplication")}
       className="flex min-h-0 flex-col border-t border-hairline bg-card lg:border-t-0 lg:border-l"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
-        {body}
-        {error ? <StatusLine tone="error">{error}</StatusLine> : null}
+      {/* One flat column, no boxes: what the bench checks first, then, under a rule, what
+          to do. White against the viewer's warm well is what parts the two. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5">
+        {lead}
+        <div className={cn("flex flex-col gap-4 py-5", lead && "border-t border-hairline")}>
+          {body}
+          {error ? <StatusLine tone="error">{error}</StatusLine> : null}
+        </div>
       </div>
       {footer ? (
-        <div className="flex shrink-0 flex-col gap-2 border-t border-hairline px-6 py-4">
+        <div className="flex shrink-0 flex-col gap-1 border-t border-hairline px-5 py-3">
           {footer}
         </div>
-      ) : null}
-      {record ? (
-        <ApplicationQuickOrder
-          application={app}
-          record={record}
-          request={quick}
-          canSign={canSignOrder(seat)}
-          on={on}
-          hearing={hearing}
-          view={view}
-          onOpenChange={(open) => {
-            if (!open) setQuick(null);
-          }}
-          onDone={(message) => {
-            setQuick(null);
-            onDone(message);
-          }}
-        />
       ) : null}
     </aside>
   );
@@ -743,7 +690,13 @@ function Choices({
       className="w-full [&>*]:flex-1 [&>*>span]:w-full"
     >
       {choices.map((choice) => (
-        <SegmentedControlItem key={choice} value={choice} className="flex-1">
+        <SegmentedControlItem
+          key={choice}
+          value={choice}
+          /* Nothing chosen yet: every option in full ink, so an open question never reads
+             as a disabled control (the DS mutes unselected segments beside a selected one). */
+          className={cn("flex-1", !value && "text-foreground")}
+        >
           {translateText(t, CHOICE_LABEL[choice])}
         </SegmentedControlItem>
       ))}
@@ -754,9 +707,7 @@ function Choices({
 function PanelHeading({ title, lead }: { title: string; lead?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      {/* A 40px band, so the panel's first line sits level with the title and the back
-          link in the columns beside it. */}
-      <h2 className="flex min-h-10 items-center text-body font-semibold">{title}</h2>
+      <h2 className="text-body font-semibold">{title}</h2>
       {lead ? <p className="text-body-compact text-muted-foreground">{lead}</p> : null}
     </div>
   );

@@ -59,7 +59,7 @@ Two build-time settings, read in `apps/dristi-app/src/lib/data/source.ts`:
 | `npm run dev:sandbox` (design work, demos)                                                   | sandbox | sandbox |
 | `npm run dev` (engineering default, set in `.env.development`)                               | sandbox | api     |
 | `npm run dev` with `NEXT_PUBLIC_DATA_SOURCE=api` in `apps/dristi-app/.env.development.local` | api     | api     |
-| The published Docker image (staging)                                                         | sandbox | api     |
+| The published Docker image (staging)                                                         | api     | api     |
 | `npm run build`, CI or Docker with nothing set                                               | api     | api     |
 | Netlify design previews                                                                      | sandbox | sandbox |
 

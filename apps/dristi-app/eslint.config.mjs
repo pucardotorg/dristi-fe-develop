@@ -78,7 +78,6 @@ const LIB_STILL_USE_STORAGE = [
   "src/lib/employee/cognizance-layout.ts",
   "src/lib/employee/demo-seed.ts",
   "src/lib/employee/nav-layout.ts",
-  "src/lib/employee/nav-shown.ts",
   "src/lib/employee/next-hearing-entry.ts",
   "src/lib/employee/session.ts",
   "src/lib/filing/details-formats.ts",

@@ -7,6 +7,7 @@ import { ArrowLeftRightIcon, ChevronRightIcon, CreditCardIcon, FilePlusIcon } fr
 import { CASE_TYPE, PSS_CASE_TYPE } from "@/lib/filing/options";
 import { NEW_FILING, NEW_PSS_FILING } from "@/lib/filing/steps";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useFlag } from "@/components/flags/flags-provider";
 import { useTranslations } from "next-intl";
 
 /**
@@ -54,6 +55,7 @@ function CaseTypeRow({
 export function StartFilingCard() {
   const t = useTranslations();
   const titleId = React.useId();
+  const pssFiling = useFlag("FF_PSS_FILING");
   return (
     <Card variant="raised" className="gap-0">
       <CardHeader className="flex flex-row items-start gap-3">
@@ -81,12 +83,14 @@ export function StartFilingCard() {
             title={CASE_TYPE.title}
             caption={t("startFilingCard_dishonouredChequesAbout40Minutes")}
           />
-          <CaseTypeRow
-            href={NEW_PSS_FILING}
-            icon={ArrowLeftRightIcon}
-            title={PSS_CASE_TYPE.title}
-            caption={t("startFilingCard_comingSoon")}
-          />
+          {pssFiling ? (
+            <CaseTypeRow
+              href={NEW_PSS_FILING}
+              icon={ArrowLeftRightIcon}
+              title={PSS_CASE_TYPE.title}
+              caption={t("startFilingCard_comingSoon")}
+            />
+          ) : null}
         </ul>
       </CardContent>
     </Card>

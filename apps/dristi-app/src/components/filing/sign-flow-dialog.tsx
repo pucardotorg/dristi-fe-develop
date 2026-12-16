@@ -50,13 +50,29 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { CheckIcon, FileTextIcon, SignatureIcon, UploadIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ClockIcon,
+  FileTextIcon,
+  FlaskConicalIcon,
+  SignatureIcon,
+  UploadIcon,
+} from "lucide-react";
 
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { StagedOverlay, useStagedFlow } from "@/components/chrome/staged-overlay";
-import { IS_SANDBOX } from "@/lib/data/source";
+import { IS_SANDBOX, isNotIntegratedError } from "@/lib/data/source";
 import { AADHAAR_SIGNING_METHOD, DSC_SIGNING_METHOD, type SigningMethod } from "@/lib/esign/types";
-import { beginCaseEsign, listSigningMethods, signCaseWithDsc } from "@/lib/filing/case-esign";
+import {
+  beginCaseEsign,
+  beginSandboxEsign,
+  listSigningMethods,
+  readEsignAttempt,
+  retryCaseEsign,
+  signCaseWithDsc,
+} from "@/lib/filing/case-esign";
+import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { signingRules } from "@/lib/filing/config";
 import { storeUpload } from "@/lib/filing/data";
 import { discardStoredFile, formatBytes } from "@/lib/filing/files";
@@ -79,6 +95,7 @@ import type {
   SignInstrument,
   StoredFileRef,
 } from "@/lib/filing/types";
+import { OutcomeHeader } from "@/components/feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -113,10 +130,21 @@ import { Spinner } from "@/components/ui/spinner";
 import { useTranslations } from "next-intl";
 
 /** Where the window opens, decided by what has happened to the complaint so far. */
-export type SignFlowStart = "choose" | "sign" | "fallback" | "paper" | "oath" | "status";
+export type SignFlowStart =
+  "choose" | "sign" | "fallback" | "paper" | "oath" | "status" | "attempt";
 
 type Stage =
-  "choose" | "sign" | "otp" | "dsc" | "done" | "fallback" | "paper" | "uploaded" | "oath" | "sworn";
+  | "choose"
+  | "sign"
+  | "otp"
+  | "dsc"
+  | "done"
+  | "fallback"
+  | "paper"
+  | "uploaded"
+  | "oath"
+  | "sworn"
+  | "attempt";
 
 /**
  * Every stage, in the order the act moves through them — read by `useStagedFlow` for the
@@ -167,6 +195,20 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
   ],
   paper: ["paper", "uploaded", "oath", "sworn", "choose", "sign", "otp", "dsc", "done", "fallback"],
   oath: ["oath", "sworn", "choose", "sign", "otp", "dsc", "done", "fallback", "paper", "uploaded"],
+  /* Back from Aadhaar e-sign without a signature: the outcome first, then the way on. */
+  attempt: [
+    "attempt",
+    "sign",
+    "otp",
+    "dsc",
+    "done",
+    "oath",
+    "sworn",
+    "fallback",
+    "paper",
+    "uploaded",
+    "choose",
+  ],
 };
 
 /**
@@ -185,6 +227,42 @@ const SCENES: Record<Stage, string> = {
   uploaded: "paper",
   oath: "oath",
   sworn: "oath",
+  attempt: "attempt",
+};
+
+/** What the window says about an attempt that came back without a signature. */
+function attemptCopy(
+  t: ReturnType<typeof useTranslations>,
+  outcome: EsignOutcome,
+): { title: string; body: string } {
+  switch (outcome) {
+    case "unfinished":
+      return { title: t("esignOutcome_unfinishedTitle"), body: t("esignOutcome_unfinishedBody") };
+    case "failed":
+      return { title: t("esignOutcome_failedTitle"), body: t("esignOutcome_failedBody") };
+    case "expired":
+      return { title: t("esignOutcome_expiredTitle"), body: t("esignOutcome_expiredBody") };
+    case "pending":
+      return { title: t("esignOutcome_pendingTitle"), body: t("esignOutcome_pendingBody") };
+    case "not-recorded":
+      return {
+        title: t("esignOutcome_notRecordedTitle"),
+        body: t("esignOutcome_notRecordedBody"),
+      };
+  }
+}
+
+/**
+ * Nothing was signed in any of them, but only two are failures. Leaving C-DAC's page is
+ * the person's own choice and a lapsed request is nothing wrong: both neutral. Not heard
+ * back yet is sent, not decided: info.
+ */
+const ATTEMPT_TONE: Record<EsignOutcome, "error" | "neutral" | "info"> = {
+  unfinished: "neutral",
+  failed: "error",
+  expired: "neutral",
+  pending: "info",
+  "not-recorded": "error",
 };
 
 /** How a signature names what made it — the whole line, not a fragment. */
@@ -205,6 +283,7 @@ export function SignFlowDialog({
   unlocks,
   outcome,
   justSigned,
+  esignOutcome,
   onCommit,
   onSigned,
 }: {
@@ -238,6 +317,8 @@ export function SignFlowDialog({
   outcome?: { title: string; headline: string; footnote: string };
   /** Opened on the outcome of a signature just made elsewhere (back from Aadhaar e-sign). */
   justSigned?: SignInstrument;
+  /** Opened on an Aadhaar e-sign attempt that came back without a signature (`attempt`). */
+  esignOutcome?: EsignOutcome;
 }) {
   /* A fresh opening is a fresh act: the body remounts so it starts on the stage the
      complaint is actually at, with nothing typed into it from last time. */
@@ -261,6 +342,7 @@ export function SignFlowDialog({
           unlocks={unlocks}
           outcome={outcome}
           justSigned={justSigned}
+          esignOutcome={esignOutcome}
           onCommit={onCommit}
           onSigned={onSigned}
         />
@@ -281,6 +363,7 @@ function SignFlowBody({
   unlocks = "The court fee opens",
   outcome,
   justSigned,
+  esignOutcome,
   onCommit,
   onSigned,
 }: {
@@ -292,11 +375,12 @@ function SignFlowBody({
   unlocks?: string;
   outcome?: { title: string; headline: string; footnote: string };
   justSigned?: SignInstrument;
+  esignOutcome?: EsignOutcome;
   onCommit?: (mode: CommitMode) => Promise<string | null>;
   onSigned?: (instrument: SignInstrument) => Promise<void>;
 }) {
   const t = useTranslations();
-  const { draft, update, hrefFor } = useFiling();
+  const { draft, update, hrefFor, flush } = useFiling();
   const { profile } = useProfile();
   const router = useRouter();
   const { pick, input } = useFilePicker();
@@ -547,24 +631,176 @@ function SignFlowBody({
   const offers = (method: string) =>
     methods.status === "ready" && methods.offered.some((m) => m.method === method);
 
+  /** A new attempt on the signed-in person's next box, and off to C-DAC with it. */
+  const openNewAttempt = async (caseId: string) => {
+    const started = await beginCaseEsign(caseId, draft, profile, AADHAAR_SIGNING_METHOD);
+    if (started.kind !== "redirect") {
+      // An Aadhaar attempt the backend answers with DSC fields can't be posted to C-DAC.
+      const problem = started.kind === "client-signature" ? "bad-provider" : started.kind;
+      setEsign({ status: "blocked", problem, instrument: "aadhaar" });
+      return;
+    }
+    // Remembered before the page leaves: C-DAC opens in this tab, and a person who comes
+    // back without finishing (the browser's Back) returns to a Sign step that would not
+    // otherwise know an attempt is open.
+    update((d) => {
+      d.sign.esignAttempt = {
+        transactionId: started.transactionId,
+        startedAt: new Date().toISOString(),
+        expiresAt: started.expiresAt,
+      };
+    });
+    await flush();
+    // Kept "opening" while the browser leaves for the provider.
+    postProviderForm(started.form);
+  };
+
+  /** Sandbox only: the same trip for a draft with no backend case (`beginSandboxEsign`). */
+  const openSandboxAttempt = async () => {
+    const started = await beginSandboxEsign(draft.id);
+    if (!started) {
+      setEsign({ status: "blocked", problem: "bad-provider", instrument: "aadhaar" });
+      return;
+    }
+    update((d) => {
+      d.sign.esignAttempt = {
+        transactionId: started.transactionId,
+        startedAt: new Date().toISOString(),
+        expiresAt: started.expiresAt,
+      };
+    });
+    await flush();
+    postProviderForm(started.form);
+  };
+
+  /** A new attempt: on the backend case, or the sandbox's stand-in for a sample draft. */
+  const openAttempt = async () => {
+    if (draft.caseId) await openNewAttempt(draft.caseId);
+    else if (IS_SANDBOX) await openSandboxAttempt();
+  };
+
+  /** Sandbox only: Aadhaar e-sign through the stand-in C-DAC page, from any draft. */
+  const trySandboxAttempt = async () => {
+    if (esignBusy) return;
+    setEsign({ status: "opening" });
+    try {
+      await openSandboxAttempt();
+    } catch (error) {
+      blockedBy(error);
+    }
+  };
+
+  const blockedBy = (error: unknown) =>
+    setEsign({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
+
   const startAadhaar = async () => {
     const caseId = draft.caseId;
     if (!caseId || esignBusy) return;
     setEsign({ status: "opening" });
     try {
-      const started = await beginCaseEsign(caseId, draft, profile, AADHAAR_SIGNING_METHOD);
-      if (started.kind !== "redirect") {
-        // An Aadhaar attempt the backend answers with DSC fields can't be posted to C-DAC.
-        const problem = started.kind === "client-signature" ? "bad-provider" : started.kind;
-        setEsign({ status: "blocked", problem, instrument: "aadhaar" });
-        return;
-      }
-      // Kept "opening" while the browser leaves for the provider.
-      postProviderForm(started.form);
+      await openNewAttempt(caseId);
     } catch (error) {
-      setEsign({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
+      blockedBy(error);
     }
   };
+
+  /*
+   * "Try again" on an attempt C-DAC closed without a signature: the same transaction, sent
+   * to C-DAC again through the backend's retry, so the backend keeps one attempt per
+   * signature rather than a new one each time (backend team, 2026-12-02). Signed at C-DAC
+   * but not added to the case: only the recording is tried again. An attempt left by the
+   * browser's Back (still PENDING, which the retry refuses), a lapsed one, or a backend
+   * without the retry connected yet starts a new attempt (`retriesSameAttempt`).
+   */
+  const tryAgain = async () => {
+    const id = sign.esignAttempt?.transactionId;
+    if ((!draft.caseId && !IS_SANDBOX) || esignBusy) return;
+    if (attemptOutcome === "not-recorded" && id) {
+      router.replace(`${ESIGN_RETURN_PATH}?transaction_id=${encodeURIComponent(id)}`);
+      return;
+    }
+    setEsign({ status: "opening" });
+    try {
+      if (!id || !attemptOutcome || !retriesSameAttempt(attemptOutcome)) {
+        await openAttempt();
+        return;
+      }
+      let form: Awaited<ReturnType<typeof retryCaseEsign>>;
+      try {
+        form = await retryCaseEsign(id);
+      } catch (error) {
+        if (!isNotIntegratedError(error)) throw error;
+        await openAttempt();
+        return;
+      }
+      if (!form) {
+        setEsign({ status: "blocked", problem: "bad-provider", instrument: "aadhaar" });
+        return;
+      }
+      // The attempt on the draft is still this one; kept "opening" while the page leaves.
+      postProviderForm(form);
+    } catch (error) {
+      blockedBy(error);
+    }
+  };
+
+  /*
+   * An attempt that came back without a signature. "Try again" sends it to C-DAC again
+   * (`tryAgain`); the paper path stays one press away. Closing the window is how the person stops: there is no
+   * separate "Stop signing", because the open attempt is the backend's to let go of.
+   */
+  const [attemptOutcome, setAttemptOutcome] = React.useState<EsignOutcome | null>(
+    esignOutcome ?? null,
+  );
+  const [checking, setChecking] = React.useState(false);
+  /** C-DAC has not reported yet: ask the backend again, on the person's word. */
+  const checkAgain = async () => {
+    const id = sign.esignAttempt?.transactionId;
+    if (!id || checking) return;
+    setChecking(true);
+    try {
+      const now = await readEsignAttempt(id);
+      if (now === "finish") {
+        // Signed: the landing route records it and comes back here on "Signature added".
+        router.replace(`${ESIGN_RETURN_PATH}?transaction_id=${encodeURIComponent(id)}`);
+        return;
+      }
+      // Still open: C-DAC has not reported, so the window keeps saying so.
+      if (now !== "unfinished") setAttemptOutcome(now);
+    } catch (error) {
+      setEsign({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  /*
+   * Left by the browser's Back: the attempt stays open at the backend, which refuses a new
+   * one for the same signer until it expires (backend, 2026-12-11). Until then the window
+   * says when Aadhaar e-sign reopens; at that time it reads the attempt again, which by
+   * then has usually lapsed ("expired", with its own Try again).
+   */
+  const [now, setNow] = React.useState(() => new Date());
+  const reopen = attemptOutcome ? reopensAt(attemptOutcome, sign.esignAttempt, now) : null;
+  const reopenTime = reopen?.getTime() ?? null;
+  const openAttemptId = sign.esignAttempt?.transactionId ?? null;
+  React.useEffect(() => {
+    if (reopenTime === null || !openAttemptId) return;
+    const timer = window.setTimeout(
+      () => {
+        setNow(new Date());
+        readEsignAttempt(openAttemptId).then(
+          (then) => {
+            if (then !== "unfinished" && then !== "finish") setAttemptOutcome(then);
+          },
+          // Unread: the button is back either way, and the backend answers the press.
+          () => undefined,
+        );
+      },
+      Math.max(0, reopenTime - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [reopenTime, openAttemptId]);
 
   const startDsc = async () => {
     const caseId = draft.caseId;
@@ -719,12 +955,16 @@ function SignFlowBody({
     uploaded: t("signFlowDialog_signedCopyAccepted"),
     oath: t("signFlowDialog_takeYourOath"),
     sworn: t("signFlowDialog_oathRecorded"),
+    attempt: attemptOutcome ? attemptCopy(t, attemptOutcome).title : "",
   }[flow.stage];
   /* Once the host has acted (sent to scrutiny), the roster stages say so. */
   const settledStage = flow.stage === "done" || flow.stage === "sworn";
   const title = outcome && settledStage ? outcome.title : baseTitle;
   const settledOrUploaded =
-    flow.stage === "done" || flow.stage === "uploaded" || flow.stage === "sworn";
+    flow.stage === "done" ||
+    flow.stage === "uploaded" ||
+    flow.stage === "sworn" ||
+    flow.stage === "attempt";
   /* How many have signed, on the roster's label row now that the header steps aside. */
   const signedCount = (
     <Badge variant="success">
@@ -752,6 +992,7 @@ function SignFlowBody({
     uploaded: null,
     oath: t("signFlowDialog_recordYourselfReadingTheOathIt"),
     sworn: null,
+    attempt: null,
   }[flow.stage];
 
   const footer = {
@@ -803,7 +1044,9 @@ function SignFlowBody({
         <Button
           type="button"
           variant="outline"
-          onClick={() => (start === "fallback" ? onClose() : flow.go("choose"))}
+          onClick={() =>
+            start === "fallback" ? onClose() : flow.go(start === "attempt" ? "attempt" : "choose")
+          }
         >
           {t("signFlowDialog_keepESigning")}
         </Button>
@@ -851,6 +1094,34 @@ function SignFlowBody({
         {t("signFlowDialog_done")}
       </Button>
     ),
+    attempt:
+      attemptOutcome === "pending" ? (
+        <>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {t("signFlowDialog_illSignLater")}
+          </Button>
+          <Button type="button" disabled={checking} onClick={() => void checkAgain()}>
+            {checking ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+            {t("esignOutcome_checkAgain")}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button type="button" variant="outline" onClick={() => flow.go("fallback")}>
+            {t("esignOutcome_uploadASignedCopyInstead")}
+          </Button>
+          <Button
+            type="button"
+            disabled={esign.status === "opening" || reopen !== null}
+            onClick={() => void tryAgain()}
+          >
+            {esign.status === "opening" ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+            {attemptOutcome === "unfinished"
+              ? t("esignOutcome_continueWithAadhaarESign")
+              : t("esignOutcome_tryAgain")}
+          </Button>
+        </>
+      ),
   }[flow.stage];
 
   /** Said on the stage the choice was made on, while the host locks the case or after it failed. */
@@ -883,7 +1154,35 @@ function SignFlowBody({
         motion={flow.motion}
         footer={footer}
       >
-        {flow.stage === "choose" ? (
+        {flow.stage === "attempt" && attemptOutcome ? (
+          <>
+            <OutcomeHeader
+              tone={ATTEMPT_TONE[attemptOutcome]}
+              icon={attemptOutcome === "expired" ? ClockIcon : SignatureIcon}
+              titleFrom="dialog"
+              focusTitle
+              title={title}
+              body={
+                reopen
+                  ? t("esignOutcome_unfinishedWaitBody", {
+                      time: new Intl.DateTimeFormat("en-IN", { timeStyle: "short" }).format(reopen),
+                    })
+                  : attemptCopy(t, attemptOutcome).body
+              }
+              surface="card"
+            />
+            {esign.status === "blocked" ? (
+              <div className="mx-auto w-full max-w-xl px-4 pb-4 sm:px-6 sm:pb-6">
+                <SectionNotice variant="warning" announce="polite" still={false}>
+                  {esignProblemMessage(t, esign.problem, {
+                    instrument: esign.instrument,
+                    detail: esign.detail,
+                  })}
+                </SectionNotice>
+              </div>
+            ) : null}
+          </>
+        ) : flow.stage === "choose" ? (
           <StageColumn>
             {commitStatus}
             <ChoiceCard
@@ -1003,6 +1302,21 @@ function SignFlowBody({
                 }}
               />
             )}
+
+            {/* A sample draft has no backend case, so Aadhaar OTP above is the pretend OTP.
+                This takes it through the stand-in C-DAC page instead, where success,
+                failure, a cancel and the browser's Back can each be tried. */}
+            {IS_SANDBOX && !caseEsign && esign.status !== "opening" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="self-start text-muted-foreground"
+                onClick={() => void trySandboxAttempt()}
+              >
+                <FlaskConicalIcon data-icon="inline-start" aria-hidden />
+                {t("signFlowDialog_sandboxTryCDacsPage")}
+              </Button>
+            ) : null}
           </StageColumn>
         ) : flow.stage === "otp" ? (
           <StageColumn>

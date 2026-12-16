@@ -3,10 +3,7 @@
 import * as React from "react";
 import { CheckCircle2Icon, HourglassIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
-import {
-  DepositionShortcutsPanel,
-  useDepositionSuggestion,
-} from "@/components/employee/deposition-shortcuts-panel";
+import { useDepositionSuggestion } from "@/components/employee/deposition-shortcuts-panel";
 import {
   RichTextField,
   RichTextValueView,
@@ -14,6 +11,7 @@ import {
 } from "@/components/cases/rich-text-field";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
+import { OrderTemplatesDialog } from "@/components/employee/order-shortcuts-dialog";
 import { FormRow } from "@/components/filing/form-card";
 import { FormField, RequiredMark } from "@/components/filing/form-field";
 import { PrefixInput, TextField } from "@/components/filing/inputs";
@@ -30,13 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Empty,
   EmptyContent,
@@ -723,32 +715,20 @@ function EvidenceRecordEditor({
         </div>
       ) : null}
 
-      <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
-        {/* Side by side from md, each pane scrolling on its own; stacked below, the
-            window scrolls. */}
-        <DialogContent className="flex max-h-[90svh] flex-col gap-6 overflow-y-auto sm:max-w-3xl md:max-w-5xl md:overflow-hidden">
-          <DialogHeader>
-            <DialogTitle>{t("evidenceView_shortcuts")}</DialogTitle>
-            <DialogDescription>
-              {t.rich("evidenceView_inTheToLowerCaseType", {
-                toLowerCase: statementTypeLabel(type).toLowerCase(),
-                kbd: (chunks) => <kbd className="font-mono">{chunks}</kbd>,
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DepositionShortcutsPanel
-            kind={record.kind}
-            onInsert={(entry) => {
-              updateEvidence(record.id, {
-                html: `${record.html}${entry.html}`,
-                text: `${record.text} ${entry.text}`.trim(),
-              });
-              setVersion((value) => value + 1);
-              setShortcutsOpen(false);
-            }}
-          />
-        </DialogContent>
-      </Dialog>
+      {/* The same Templates window as the order screen, on its Statements tab. */}
+      <OrderTemplatesDialog
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
+        initialPlace="statement"
+        onInsert={(entry) => {
+          updateEvidence(record.id, {
+            html: `${record.html}${entry.html}`,
+            text: `${record.text} ${entry.text}`.trim(),
+          });
+          setVersion((value) => value + 1);
+          setShortcutsOpen(false);
+        }}
+      />
 
       {subject ? (
         <EvidenceSignDialog

@@ -29,6 +29,7 @@ import {
 import { ordersFile } from "./orders";
 import { nextWorkingDay } from "../applications/lifecycle";
 import { taskHref } from "../tasks/routes";
+import type { TaskKind } from "../tasks/types";
 import { buildTasks } from "../tasks/sandbox";
 import {
   applicationStatusLabel,
@@ -111,6 +112,10 @@ export type OverviewDateTile = {
 export type OverviewTask = {
   id: string;
   title: string;
+  /** What the task asks for (sign, pay, file …): picks its icon, from the one
+   *  table the Pending tasks page uses. Set where the task is made, never
+   *  guessed from its words. */
+  kind?: TaskKind;
   /** Who holds the task, or the standing direction. Absent when neither is
    *  known — see `taskDetail`. */
   detail?: string;
@@ -270,6 +275,7 @@ function overviewTasks(record: CaseRecord, extras: CasePeekExtras, now: number):
     .map((task) => ({
       id: task.id,
       title: task.title,
+      kind: task.kind,
       detail: taskDetail(task),
       /* Anchored to the same date the section caption names, so the rung and
          the caption cannot disagree about which sitting the work is owed
@@ -303,6 +309,7 @@ function pendingPageTasks(record: CaseRecord, now: number): OverviewTask[] {
     .map((task) => ({
       id: task.id,
       title: task.title,
+      kind: task.kind,
       detail: task.why.event,
       due: task.dueAt ? dueStatusView(task.dueAt, record.nextHearing?.on, now) : undefined,
       href: taskHref(task.id),
@@ -616,6 +623,9 @@ export function courtOverviewTasks(record: CaseRecord, now: number): OverviewTas
       : submission.decisionOn;
     const task: OverviewTask = {
       id: `court-${review ? "review" : "decide"}-${submission.id}`,
+      /* Reviewing and deciding an application are both the court weighing
+         what was asked. */
+      kind: "review",
       title: review ? "caseOverview_reviewApplication" : "caseOverview_decideApplication",
       detail: submission.title,
       href: applicationHref(record.id, submission.id),
@@ -628,6 +638,7 @@ export function courtOverviewTasks(record: CaseRecord, now: number): OverviewTas
     if (order.status !== "pending-signature") continue;
     undated.push({
       id: `court-sign-${order.id}`,
+      kind: "sign",
       title: "caseOverview_signTheOrder",
       detail: order.title,
       /* That order's own page, where it is signed (ORD-06). */
@@ -661,6 +672,7 @@ export function withObjectionTasks(
   const rows: OverviewTask[] = objections.map((task) => ({
     id: `objection-${task.application.id}`,
     title: objectionTaskTitle(task),
+    kind: "file",
     detail: objectionTaskLine(task),
     due: dueStatusView(task.dueOn, record.nextHearing?.on, now),
     dueOn: task.dueOn,

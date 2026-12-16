@@ -582,6 +582,7 @@ function PendingTasksBlock({
                 ) : null}
                 <PendingTaskRow
                   title={translateText(t, task.title)}
+                  kind={task.kind}
                   respond={respondFor(task, onObject)}
                   onArchive={() => onArchive(task.id, translateText(t, task.title))}
                 >

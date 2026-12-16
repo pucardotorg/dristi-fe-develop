@@ -15,9 +15,8 @@ import {
   type SigningCases,
 } from "./case-esign";
 import { createBlankDraft } from "./blank";
-import type { FilingDraft, SigningPackage } from "./types";
 import { lockForPaperSigning, paperProgress, type PaperSigningCases } from "./case-paper-signing";
-import type { SigningPackage } from "./types";
+import type { FilingDraft, SigningPackage } from "./types";
 import type { ValidationResult } from "./validation";
 
 const PACKAGE: SigningPackage = {
@@ -219,6 +218,9 @@ describe("draftForCase", () => {
   it("finds nothing without a case id, or with no draft for it", async () => {
     assert.equal(await draftForCase("", store([onCase("x", "x")])), null);
     assert.equal(await draftForCase("case-9", store([])), null);
+  });
+});
+
 describe("lockForPaperSigning", () => {
   const ON_PAPER: SigningPackage = { ...PACKAGE, signingOption: "PHYSICAL", paperUpload: null };
 

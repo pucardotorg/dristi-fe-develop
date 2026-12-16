@@ -65,6 +65,7 @@ import {
   returnCaseToDraft as reopenCaseOnBackend,
 } from "@/lib/filing/case-esign";
 import { parseEsignOutcome, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import { lockForPaperSigning } from "@/lib/filing/case-paper-signing";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { useComplaintPdfDownload } from "@/lib/filing/use-complaint-pdf-download";
 import { newCaseFileNumber, newPaymentRef } from "@/lib/filing/data";
@@ -109,6 +110,7 @@ import { useTasks } from "@/lib/tasks/store";
 import { refile } from "@/lib/tasks/transitions";
 import type { SignInstrument, Signatory } from "@/lib/filing/types";
 import { IS_SANDBOX } from "@/lib/data/source";
+import { useFlag } from "@/components/flags/flags-provider";
 import { cn } from "@/lib/utils";
 import {
   Accordion,
@@ -433,6 +435,14 @@ export function SignSection() {
    */
   const requested = sign.requestedAt !== null;
   const onPaper = sign.mode === "upload";
+  /**
+   * Whether paper signing is shown at all (`FF_SIGNED_COPY_UPLOAD`). Off, it can't be
+   * chosen, and a filing already on paper shows none of its acts: it stays unusable until
+   * the flag is on again (reviewer, 2026-12-15).
+   */
+  const paperOffered = useFlag("FF_SIGNED_COPY_UPLOAD");
+  /** A filing left on paper while paper signing is off: none of its acts are shown. */
+  const paperShelved = onPaper && !paperOffered;
 
   /*
    * A filing saved on the backend case is signed there. It arrives here as a checked draft;
@@ -760,9 +770,9 @@ export function SignSection() {
   /**
    * A way to sign was chosen in the window: lock the case and create the copy everyone
    * signs, before the window goes on. Turning to paper on a case locked for e-signing takes
-   * it back to draft first and locks it again, so the backend holds a copy for the way
-   * actually chosen (it will record that way once `submit-for-signing` takes one). Answers
-   * what to say when it could not, so the window stays on the choice.
+   * it back to draft first and locks it again, then switches the round to paper
+   * (`lockForPaperSigning`), so the backend holds a copy for the way actually chosen.
+   * Answers what to say when it could not, so the window stays on the choice.
    */
   const commitToSigning = async (mode: CommitMode): Promise<string | null> => {
     const caseId = draft.caseId;
@@ -777,7 +787,9 @@ export function SignSection() {
         }
         clearPackage();
       }
-      adoptPackage(await lockForSigning(caseId));
+      adoptPackage(
+        await (mode === "upload" ? lockForPaperSigning(caseId) : lockForSigning(caseId)),
+      );
       return null;
     } catch (error) {
       return caseFilingErrorMessage(error);
@@ -1149,7 +1161,7 @@ export function SignSection() {
    * their side, or everyone else can be marked done in one go.
    */
   const sandboxLinks =
-    IS_SANDBOX && othersOutstanding.length > 0 ? (
+    IS_SANDBOX && othersOutstanding.length > 0 && !paperShelved ? (
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1220,14 +1232,14 @@ export function SignSection() {
           ? tr("signSection_youCanSendTheCorrectionsTo")
           : tr("signSection_youCanPayTheCourtFee")}
       </SectionNotice>
-      {onPaper ? (
+      {onPaper && !paperShelved ? (
         <Button type="button" variant="ghost" className="w-full" onClick={() => openFlow("paper")}>
           <UploadIcon data-icon="inline-start" aria-hidden />
           {tr("signSection_replaceSignedCopy")}
         </Button>
       ) : null}
     </div>
-  ) : onPaper && !allSigned ? (
+  ) : paperShelved && !allSigned ? null : onPaper && !allSigned ? (
     /* ── A physical document ── */
     <div className="flex flex-col gap-3">
       <p className="text-body-compact text-muted-foreground">
@@ -1287,7 +1299,7 @@ export function SignSection() {
             {reminded ? tr("signSection_reminderSent") : tr("signSection_sendAReminder")}
           </Button>
         ) : null}
-        {!onPaper && !allSigned ? (
+        {paperOffered && !onPaper && !allSigned ? (
           <Button
             type="button"
             variant="ghost"
@@ -1554,6 +1566,9 @@ export function SignSection() {
         esignOutcome={esignOutcome ?? undefined}
         onCommit={commitToSigning}
         onSigned={afterSignature}
+        signingPackage={caseEsign ? signingPackage : null}
+        onSigningPackage={adoptPackage}
+        onRefreshPackage={refreshPackage}
       />
 
       {/* ── Choose process & address ── */}

@@ -24,6 +24,7 @@ import type {
   DropDownLists,
   FilingDraft,
   FilingSettings,
+  PaperFallbackReason,
   SigningPackage,
   StoredFileRef,
 } from "../types";
@@ -344,4 +345,33 @@ export interface CaseFilingRepository {
   recordSignature(caseId: string, caseParticipantId: string, signedFileId: string): Promise<void>;
   /** Unfreeze the case for editing: every signature is cleared and the package is dropped. */
   returnToDraft(caseId: string, reason: string): Promise<void>;
+
+  /*
+   * Signing on paper (dristi-be `physical_sign`, efiling SIG-04, SIG-05, SIG-10): everyone
+   * signs the printed copy, the filer uploads it, and each signatory confirms it from the
+   * link and code the backend texts to their own phone. The last confirmation marks every
+   * signatory signed, and the case moves on to payment.
+   */
+
+  /** Sign this frozen case on paper instead (no-op if it is already); refused once anyone has e-signed. */
+  switchToPaperSigning(caseId: string): Promise<void>;
+  /**
+   * Upload the copy everyone signed by hand (a PDF), with what stopped e-signing (`note`
+   * is required for "other"). Each signatory is texted a link and code to confirm it; a
+   * new copy replaces the last and every confirmation starts over. Returns the package.
+   */
+  uploadPaperSignedCopy(
+    caseId: string,
+    file: Blob,
+    fileName: string,
+    reason: PaperFallbackReason,
+    note?: string,
+  ): Promise<SigningPackage>;
+  /** Text a signatory who has not confirmed their link and a new code again. */
+  resendPaperConfirmation(caseId: string, caseParticipantId: string): Promise<void>;
+  /**
+   * A signatory confirms the uploaded copy with the code texted to them, from their link
+   * (`token` names them; no sign-in needed). Refused when the code is wrong or expired.
+   */
+  confirmPaperSignature(caseId: string, token: string, otp: string): Promise<void>;
 }

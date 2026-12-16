@@ -180,6 +180,17 @@ describe("objections (ALC-11 to ALC-13, ALC-24)", () => {
 });
 
 describe("the register", () => {
+  it("lists applications newest created first (APP-08)", () => {
+    const record = findCaseRecord("c-1001")!;
+    const { applications } = applicationsRegister(record, {
+      viewer: viewerFor("c-1001", "advocate"),
+      today: FIXTURE_TODAY,
+    });
+    const created = applications.map((item) => item.createdOn);
+    assert.ok(created.length > 2);
+    assert.deepEqual(created, [...created].sort().reverse());
+  });
+
   it("submits a paid application for review and allots a temporary ID", () => {
     const record = findCaseRecord("c-1001")!;
     const register = applicationsRegister(record, {

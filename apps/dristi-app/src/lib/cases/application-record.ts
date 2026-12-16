@@ -285,7 +285,11 @@ export function applicationsRegister(
     .filter((source) => canSeeApplication(viewer, source, file))
     .map(toRecord)
     .sort((a, b) => (b.submittedOn ?? b.createdOn).localeCompare(a.submittedOn ?? a.createdOn));
-  const applications = visible.filter((item) => item.source.kind === "application");
+  /* Applications go newest created first (view-case APP-08: "By default the list is
+     ordered by date created, newest first"). Documents keep the submitted-date order. */
+  const applications = visible
+    .filter((item) => item.source.kind === "application")
+    .sort((a, b) => b.createdOn.localeCompare(a.createdOn));
   const documents = visible.filter((item) => item.source.kind === "document");
 
   const seen = new Set(visible.map((item) => item.filedById));

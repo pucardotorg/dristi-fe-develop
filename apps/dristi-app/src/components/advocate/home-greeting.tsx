@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
@@ -53,44 +53,41 @@ function dayNote(cell: WeekCell, locale: Locale): string {
 }
 
 /**
- * The way back to today, as the court's Hearings date has it (owner, 2026-12-16: "just like
- * the court side"; `components/employee/cause-list-date.tsx`). A double chevron pointing at
- * today: before the back arrow on a day ahead, past the calendar on a day gone. Brand ink,
- * the colour this control spends on today. The words are in its name and tooltip, with the
- * T shortcut the Hearings board listens for (`AdvocateHome`).
+ * The way back to today on a desktop: a small Today under the calendar button (owner,
+ * 2026-12-16, in place of the court side's double chevrons, which moved the title when they
+ * appeared past the calendar). Shown only away from today; its slot is kept on today, so the
+ * calendar never moves. The tooltip names the T shortcut the Hearings board listens for
+ * (`AdvocateHome`).
  */
-function JumpToToday({
-  direction,
+function DeskToday({
+  shown,
+  label,
   todayLabel,
   onJump,
-  className,
 }: {
-  direction: "back" | "forward";
+  shown: boolean;
+  label: string;
   todayLabel: string;
   onJump: (animate: boolean) => void;
-  className?: string;
 }) {
   const t = useTranslations();
-  const Icon = direction === "back" ? ChevronsLeft : ChevronsRight;
+  if (!shown) return <span aria-hidden="true" className="invisible h-6" />;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {/* Drawn at 24px like the day arrows; the ::after keeps the 40px hit area. */}
+        {/* Drawn 24px tall, under the 32px calendar; the ::after widens the hit area. */}
         <Button
-          variant="ghost"
-          size="icon"
+          variant="outline"
+          size="xs"
           aria-label={t("homeGreeting_backToTodayDate", { date: todayLabel })}
           aria-keyshortcuts="T"
-          className={cn(
-            "relative size-6 shrink-0 text-brand-muted-foreground after:absolute after:-inset-2 hover:text-brand-muted-foreground",
-            className,
-          )}
+          className="relative h-6 px-2 after:absolute after:-inset-1"
           onClick={(event) => onJump(event.detail > 0)}
         >
-          <Icon aria-hidden="true" className="size-5" />
+          {label}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="bottom" align={direction === "back" ? "start" : "end"}>
+      <TooltipContent side="bottom" align="start">
         {t.rich("homeGreeting_backToTodayT", { kbd: (chunks) => <Kbd>{chunks}</Kbd> })}
       </TooltipContent>
     </Tooltip>
@@ -230,10 +227,7 @@ export function HomeGreeting({
       {/* Desktop: the selected day as a big date in a white box, stepped a day
           at a time by the arrows either side of it, with a hairline parting it
           from the greeting. It replaces the week strip on a desktop. */}
-      {/* The left padding keeps the back jump's place (its 24px and the 6px before the arrow, the same gap as between
-          the arrow and the date; owner, 2026-12-16: 12px read too far apart) whether
-          or not it shows, so the arrows never move when you leave today. */}
-      <div className="hidden items-center lg:flex lg:pl-7.5">
+      <div className="hidden items-center lg:flex">
         <div className="date-scrubber-column flex min-w-0 flex-1 flex-col items-center">
           {/* ds-typography-allow: owner asked for the month a step under caption (11px). */}
           <p
@@ -245,14 +239,6 @@ export function HomeGreeting({
             {monthYear}
           </p>
           <div className="relative mt-2 flex items-center gap-1.5">
-            {selectedDay > todayKey ? (
-              <JumpToToday
-                direction="back"
-                todayLabel={todayLabel}
-                onJump={jumpToToday}
-                className="absolute right-full mr-1.5"
-              />
-            ) : null}
             <Button
               variant="ghost"
               size="icon"
@@ -289,21 +275,22 @@ export function HomeGreeting({
             >
               <ChevronRight aria-hidden="true" className="size-5" />
             </Button>
-            {/* Drawn at 32px; the ::after keeps the 40px hit area. */}
-            {picker(
-              "desk",
-              "absolute left-full ml-2 size-8 border border-hairline text-muted-foreground after:absolute after:-inset-1",
-              "size-4",
-            )}
-            {/* Past the calendar (8px after its 32px), with the same 6px gap as the back jump. */}
-            {selectedDay < todayKey ? (
-              <JumpToToday
-                direction="forward"
+            {/* The calendar and, under it, Today: a pair centred on the date box, the calendar
+                raised to make room (owner, 2026-12-16). The calendar is drawn at 32px; the
+                ::after keeps the 40px hit area. */}
+            <div className="absolute top-1/2 left-full ml-2 flex -translate-y-1/2 flex-col items-start gap-1">
+              {picker(
+                "desk",
+                "relative size-8 border border-hairline text-muted-foreground after:absolute after:-inset-1",
+                "size-4",
+              )}
+              <DeskToday
+                shown={!viewingToday}
+                label={pick(advHome.today, locale)}
                 todayLabel={todayLabel}
                 onJump={jumpToToday}
-                className="absolute left-full ml-11.5"
               />
-            ) : null}
+            </div>
           </div>
           {/* Keep the weekday's space reserved while its label fades away. */}
           <div className="relative mt-1 flex h-8 w-full items-center justify-center">
@@ -323,15 +310,8 @@ export function HomeGreeting({
             </span>
           </div>
         </div>
-        {/* Level with the white box (it sits 24px under the column's top). */}
-        {/* 24px clear of the calendar, or of the forward jump when it shows past it. */}
-        <span
-          aria-hidden="true"
-          className={cn(
-            "mt-6 h-18 w-px self-start bg-hairline",
-            selectedDay < todayKey ? "ml-23.5" : "ml-16",
-          )}
-        />
+        {/* Level with the white box (it sits 24px under the column's top), 22px clear of Today. */}
+        <span aria-hidden="true" className="mt-6 ml-20 h-18 w-px self-start bg-hairline" />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-6">

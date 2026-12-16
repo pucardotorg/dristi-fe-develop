@@ -119,7 +119,7 @@ function forViewersParty(submission: Submission, viewer: ApplicationViewer): boo
  * everyone on the case, on both sides, "from submission" (lifecycle v38 took
  * away the old wait for onboarding). One exception, held until the PM
  * answers: the other side does not see an application the court dismissed
- * (ALC-17 does not mention dismissal; PM notes question 8). The viewer's own
+ * (ALC-17 does not mention dismissal; asked in the PM notes). The viewer's own
  * side sees everything the court has; before that, only the office that is
  * preparing it (and a litigant, only what waits on their payment).
  */

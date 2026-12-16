@@ -321,10 +321,11 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
           <div className="flex min-w-0 items-center gap-6 xl:pl-6">
             <TodayBox now={nowDate} />
             <span aria-hidden="true" className="hidden h-18 w-px shrink-0 bg-hairline lg:block" />
-            {/* On a phone the Quick actions button sits at the greeting's right, centred on the
+            {/* On an iPad the Quick actions button sits at the greeting's right, centred on the
                 greeting and date together (owner, 2026-11-19: level with the first line it sat too
-                high); a long first name wraps under itself instead of pushing the button off. */}
-            <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                high). On a phone it goes under them, full width (owner, 2026-12-16: the full
+                greeting wraps to two lines beside it on many phones). */}
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-4">
               <div className="flex min-w-0 flex-col gap-1">
                 <h1 className="text-title font-semibold tracking-tight text-balance break-words">
                   {tr(greetingFor(hour), { name: firstName })}
@@ -481,9 +482,10 @@ function QuickActions({ phone }: { phone?: boolean }) {
   if (phone)
     return (
       <QuickActionsDrawer>
-        {/* The page's one primary button, sized to its words (owner, 2026-11-19: full width was
-            too heavy). The chevron points down, the usual "opens a menu" mark. */}
-        <Button className="shrink-0 xl:hidden">
+        {/* The page's one primary button: sized to its words on an iPad (owner, 2026-11-19: full
+            width was too heavy there), full width under the greeting on a phone (owner,
+            2026-12-16). The chevron points down, the usual "opens a menu" mark. */}
+        <Button className="shrink-0 max-sm:w-full xl:hidden">
           {t("dashboardHome_quickActions")}
           <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
         </Button>

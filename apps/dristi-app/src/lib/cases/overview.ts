@@ -493,7 +493,8 @@ function collectRegisterUpdates(
       kind: "order",
       on: dayStamp(order.issuedOn),
       title: order.title,
-      href: orderHref(record.id, order.id),
+      /* Opens over Overview, so closing it leaves the reader there (Nov 30). */
+      href: orderHref(record.id, order.id, "overview"),
     });
   }
 

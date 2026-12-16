@@ -14,6 +14,10 @@ import {
   RestingCard,
   TaskNote,
 } from "@/components/cases/case-overview-card";
+import { CaseAdvocates } from "@/components/cases/case-advocates";
+import { CaseNumberLine, CaseStageBadges } from "@/components/cases/case-header-parts";
+import { CaseStage } from "@/components/cases/case-identity";
+import { caseNumberHistory, secondaryStageLabel, secondaryStages } from "@/lib/cases/header";
 import { BondTaskRow, useBondTaskVisible } from "@/components/cases/case-bail-flow";
 import { useRemovalConsentTask } from "@/components/cases/removal-consent-task";
 import { GroupedCaseHistory } from "@/components/employee/grouped-case-history";
@@ -32,7 +36,7 @@ import {
   type OverviewUpdate,
 } from "@/lib/cases/overview";
 import { caseSectionHref } from "@/lib/cases/sections";
-import { type CaseRecord } from "@/lib/cases/types";
+import { counselFor, formatCaseDate, type CaseRecord } from "@/lib/cases/types";
 import { CAUSE_LIST } from "@/lib/employee/hearings";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
@@ -97,36 +101,42 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
 
   return (
     <TooltipProvider>
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <RestingCard className="gap-4">
-          <CardContent>
-            <NextHearingBlock record={record} next={model.nextHearing} court={court} />
-          </CardContent>
-          {model.updates.length > 0 ? (
-            <>
-              <Separator className="bg-hairline" />
-              <CardContent>
-                <CaseUpdatesBlock record={record} updates={model.updates} court={court} />
-              </CardContent>
-            </>
-          ) : null}
-        </RestingCard>
-        <RestingCard>
-          <CardContent>
-            <PendingTasksBlock
-              tasks={tasks}
-              caption={court ? null : model.tasksCaption}
-              bondTask={bondTask}
-              consentTask={consentTask}
-              onArchive={archive}
-            />
-          </CardContent>
-        </RestingCard>
+      <div className="flex min-w-0 flex-col gap-4">
+        {/* Case details run as one flat strip above the cards (owner, Dec 2):
+            as a card of their own they got lost among the others. */}
+        <CaseDetailsStrip record={record} />
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
+          <RestingCard className="gap-4">
+            <CardContent>
+              <NextHearingBlock record={record} next={model.nextHearing} court={court} />
+            </CardContent>
+            {model.updates.length > 0 ? (
+              <>
+                <Separator className="bg-hairline" />
+                <CardContent>
+                  <CaseUpdatesBlock record={record} updates={model.updates} court={court} />
+                </CardContent>
+              </>
+            ) : null}
+          </RestingCard>
+          <RestingCard>
+            <CardContent>
+              <PendingTasksBlock
+                tasks={tasks}
+                caption={court ? null : model.tasksCaption}
+                bondTask={bondTask}
+                consentTask={consentTask}
+                onArchive={archive}
+              />
+            </CardContent>
+          </RestingCard>
+        </div>
       </div>
     </TooltipProvider>
   );
 }
 
+const CASE_DETAILS_HEADING = "overview-case-details";
 const NEXT_HEARING_HEADING = "overview-next-hearing";
 const PENDING_TASKS_HEADING = "overview-pending-tasks";
 const CASE_UPDATES_HEADING = "overview-case-updates";
@@ -156,6 +166,111 @@ function BlockHeader({
         )}
       </div>
       {action}
+    </div>
+  );
+}
+
+/**
+ * Where the case stands and who is on record: the facts that sat in a row under
+ * the page title until Nov 30, when the owner and lead designer moved them out
+ * so the header could shrink to the name and number and stay in view. Same
+ * facts, same wording, nothing added.
+ *
+ * The page's white fill without the cards' lift, and no title, since every
+ * fact names itself and the whole page is the case's details (owner, Dec 2).
+ * The heading stays for screen readers, naming the region. On a phone or an
+ * iPad mini upright the facts are rows in one card, label left and value
+ * right, ruled off from each other (owner, Sept 21). Wider (`DETAILS_WIDE`)
+ * each fact is a card of its own, label over value, in equal columns: one
+ * strip parted by hairlines never looked evenly divided, since the facts are
+ * shorter than their columns (owner, Dec 7).
+ *
+ * A case with no parties yet is titled by its number, so the number and its
+ * history read here instead of under a party name.
+ */
+function CaseDetailsStrip({ record }: { record: CaseRecord }) {
+  const t = useTranslations();
+  const hasParties = record.parties.complainant.length > 0 && record.parties.accused.length > 0;
+  const complainantCounsel = counselFor(record, "complainant");
+  const accusedCounsel = counselFor(record, "accused");
+
+  return (
+    <section
+      aria-labelledby={CASE_DETAILS_HEADING}
+      className="min-w-0 rounded-xl bg-card px-6 py-2 md:pointer-fine:bg-transparent md:pointer-fine:p-0 lg:bg-transparent lg:p-0"
+    >
+      <h2 id={CASE_DETAILS_HEADING} className="sr-only">
+        {t("caseOverview_caseDetails")}
+      </h2>
+      <dl className="flex min-w-0 flex-col divide-y divide-hairline md:pointer-fine:grid md:pointer-fine:grid-flow-col md:pointer-fine:auto-cols-fr md:pointer-fine:gap-4 md:pointer-fine:divide-y-0 lg:grid lg:grid-flow-col lg:auto-cols-fr lg:gap-4 lg:divide-y-0">
+        {hasParties ? null : (
+          <DetailsFact label={t("caseHeader_caseNumber")}>
+            <CaseNumberLine
+              caseNumber={record.caseNumber}
+              history={caseNumberHistory(record)}
+              className="text-foreground"
+            />
+          </DetailsFact>
+        )}
+        <DetailsFact label={t("caseHeader_stage")}>
+          <CaseStageBadges
+            stage={<CaseStage record={record} detail={false} />}
+            subStages={secondaryStages(record).map(secondaryStageLabel)}
+          />
+        </DetailsFact>
+        {/* A live case has its date in Next hearing below; a disposed one has
+            no date left, and the day it ended is part of what it is. */}
+        {record.disposal ? (
+          <DetailsFact label={t("caseHeader_disposed")}>
+            <span className="tabular-nums">{formatCaseDate(record.disposal.on)}</span>
+          </DetailsFact>
+        ) : null}
+        {/* A side with no advocate still gets its row (owner, Sept 24): the
+            complaint is the complainant's own filing, so no advocate there means
+            they appear in person; the accused may simply not have appeared yet. */}
+        <DetailsFact label={t("caseOverview_complainantAdvocates")}>
+          {complainantCounsel.length > 0 ? (
+            <CaseAdvocates record={record} side="complainant" more="text" />
+          ) : (
+            <span className="font-normal text-muted-foreground">
+              {t("caseHeader_partyInPerson")}
+            </span>
+          )}
+        </DetailsFact>
+        <DetailsFact label={t("caseOverview_accusedAdvocates")}>
+          {accusedCounsel.length > 0 ? (
+            <CaseAdvocates record={record} side="accused" more="text" />
+          ) : (
+            <span className="font-normal text-muted-foreground">
+              {t("caseHeader_noneOnRecord")}
+            </span>
+          )}
+        </DetailsFact>
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * Where each fact is a card of its own (`CaseDetailsStrip`): a mouse at `md`
+ * and up, and anything 1024px wide or more (iPad Pro upright, either iPad on
+ * its side, desktop). Narrower under a finger (phones, iPad mini upright)
+ * they stay rows. Tailwind has no "or", so each rule is written for both.
+ */
+const DETAILS_WIDE =
+  "md:pointer-fine:flex-col md:pointer-fine:items-stretch md:pointer-fine:justify-start md:pointer-fine:gap-2 md:pointer-fine:rounded-xl md:pointer-fine:bg-card md:pointer-fine:px-6 md:pointer-fine:py-4 " +
+  "lg:flex-col lg:items-stretch lg:justify-start lg:gap-2 lg:rounded-xl lg:bg-card lg:px-6 lg:py-4";
+
+/** One fact: its own card, label over value, when wide; a row beside it otherwise. */
+function DetailsFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className={cn("flex min-w-0 items-center justify-between gap-4 py-2", DETAILS_WIDE)}>
+      <dt className="shrink-0 text-caption font-medium text-muted-foreground">{label}</dt>
+      {/* min-h-6 keeps every value on one baseline; the counsel +N chip
+          reaches its 40px target through its own `after:` inset. */}
+      <dd className="flex min-h-6 min-w-0 items-center justify-end gap-1 text-body-compact font-medium text-foreground md:pointer-fine:justify-start lg:justify-start">
+        {children}
+      </dd>
     </div>
   );
 }

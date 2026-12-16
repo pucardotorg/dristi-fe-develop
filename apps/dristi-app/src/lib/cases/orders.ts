@@ -796,3 +796,20 @@ export function orderPageWindow(page: number, pageCount: number): (number | "gap
     index > 0 && entry - visible[index - 1] > 1 ? ["gap" as const, entry] : [entry],
   );
 }
+
+/**
+ * One published order of the case, for a link that names it (`orderHref`). A
+ * party sees published orders only (ORD-04), so a draft's id finds nothing, as
+ * does an id the file cannot be read for.
+ */
+export function findPublishedOrder(record: CaseRecord, orderId: string): OrderRecord | null {
+  try {
+    return (
+      ordersFile(record).orders.find(
+        (order) => order.id === orderId && order.status === "published",
+      ) ?? null
+    );
+  } catch {
+    return null;
+  }
+}

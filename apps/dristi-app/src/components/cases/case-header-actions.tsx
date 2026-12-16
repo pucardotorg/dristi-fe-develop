@@ -44,12 +44,14 @@ const SHARE_ACCESS_ENABLED = true;
  */
 /**
  * On a tablet held upright the actions row is wide, and Make filings beside two
- * 40px icons stretched into a slab (owner, Sept 21). There the two icon actions
- * take their words and the three share the row. A phone keeps the icons (no
- * room); the desk layout keeps them too (the row is packed at the far end).
+ * 40px icons stretched into a slab (owner, Sept 21). There Download takes its
+ * word, at its own width: sharing the row with Make filings it stretched into
+ * a slab itself once Share access stopped sharing (owner, Dec 7). A phone keeps
+ * the icon (no room); the desk layout keeps it too (the row is packed at the
+ * far end).
  */
 const WORDED_ON_TABLET =
-  "sm:w-auto sm:flex-1 sm:gap-2 sm:px-4 " +
+  "sm:w-auto sm:gap-2 sm:px-4 " +
   "md:pointer-fine:w-10 md:pointer-fine:flex-none md:pointer-fine:px-0 " +
   "md:landscape:w-10 md:landscape:flex-none md:landscape:px-0";
 /** The primary's place in the row — Make filings' own, so Generate order lands there too. */
@@ -94,32 +96,34 @@ export function CaseHeaderActions({
   const court = useCaseReader() === "court";
   const courtSession = useCourtSession();
   const { court: courtId } = useCourt();
+  /* What Make filings opens, in its order: sizes the button on the desk. */
+  const filingLabels = [
+    t("caseHeaderActions_raiseApplication"),
+    t("caseHeaderActions_submitDocuments"),
+    ...(disposed ? [] : [t("caseHeaderActions_generateBailBond")]),
+  ];
 
   return (
     <TooltipProvider>
       {/* On a phone or a tablet held upright the row spans the header: the primary leads and takes the
           width, the two icon actions close the line. Left-packed at three
           different widths they read as loose parts (owner, Sept 21). */}
-      <div className="flex w-full shrink-0 items-center gap-2 md:pointer-fine:w-auto md:landscape:w-auto">
+      {/* Wraps rather than overflows on the narrowest phones, now that Share
+          access carries its words. */}
+      <div className="flex w-full shrink-0 flex-wrap items-center gap-2 md:pointer-fine:w-auto md:landscape:w-auto">
+        {/* Worded everywhere (owner and lead designer, Nov 30): the share icon
+            alone was not read as "give someone access" by most people who
+            tried it. Download stays an icon; its glyph says what it does. */}
         {SHARE_ACCESS_ENABLED && !court ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className={WORDED_ON_TABLET}
-                aria-label={t("caseHeaderActions_shareAccessToThisCase")}
-                onClick={() => setShareOpen(true)}
-              >
-                <Share2Icon aria-hidden />
-                <span className={TABLET_WORD}>{t("caseHeaderActions_shareAccess")}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              {t("caseHeaderActions_shareAccessToThisCase")}
-            </TooltipContent>
-          </Tooltip>
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-none"
+            onClick={() => setShareOpen(true)}
+          >
+            <Share2Icon data-icon="inline-start" aria-hidden />
+            {t("caseHeaderActions_shareAccess")}
+          </Button>
         ) : null}
 
         <Tooltip>
@@ -180,13 +184,31 @@ export function CaseHeaderActions({
                 type="button"
                 className="order-first flex-1 md:pointer-fine:order-none md:pointer-fine:flex-none md:landscape:order-none md:landscape:flex-none"
               >
-                {t("caseHeaderActions_makeFilings")}
-                <ChevronDownIcon data-icon="inline-end" aria-hidden />
+                {/* On the desk the button is as wide as its menu (owner, Dec 7):
+                    the menu's labels sit invisibly in the same cell, so the
+                    widest of them sizes it, in any language. `px-0.5` makes up
+                    the difference between the menu's padding and item padding
+                    (6 + 10 a side) and the button's (16 + 12). */}
+                <span className="grid">
+                  <span className="col-start-1 row-start-1 inline-flex items-center justify-center gap-1.5">
+                    {t("caseHeaderActions_makeFilings")}
+                    <ChevronDownIcon data-icon="inline-end" aria-hidden />
+                  </span>
+                  {filingLabels.map((label) => (
+                    <span
+                      key={label}
+                      aria-hidden
+                      className="invisible col-start-1 row-start-1 hidden px-0.5 font-normal md:pointer-fine:block md:landscape:block"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              className="w-max min-w-(--radix-dropdown-menu-trigger-width) whitespace-nowrap"
+              className="w-max min-w-(--radix-dropdown-menu-trigger-width) whitespace-nowrap md:pointer-fine:w-(--radix-dropdown-menu-trigger-width) md:landscape:w-(--radix-dropdown-menu-trigger-width)"
             >
               <DropdownMenuItem asChild>
                 <Link href={`/cases/${caseId}/filings/application`}>

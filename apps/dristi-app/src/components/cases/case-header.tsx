@@ -1,51 +1,34 @@
-import type { ReactNode } from "react";
-
 import { PAGE_BACK_ROW } from "@/components/shell/page-back-button";
 import { derivedAccessPeople } from "@/lib/access/derived";
-import { caseNumberHistory, secondaryStageLabel, secondaryStages } from "@/lib/cases/header";
+import { caseNumberHistory } from "@/lib/cases/header";
 import { viewerAccess } from "@/lib/cases/viewer";
-import {
-  counselFor,
-  formatCaseDate,
-  partiesLabel,
-  type CaseRecord,
-  type CounselSide,
-} from "@/lib/cases/types";
+import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 
-import { CaseAdvocates } from "./case-advocates";
 import { CaseHeaderActions } from "./case-header-actions";
-import { CaseFlags, CaseStage } from "./case-identity";
-import { CaseBackButton, CaseNumberLine, CaseStageBadges } from "./case-header-parts";
+import { CaseFlags } from "./case-identity";
+import { CaseBackButton, CaseNumberLine } from "./case-header-parts";
 import { useTranslations } from "next-intl";
 
-const COUNSEL_LABEL: Record<CounselSide, string> = {
-  complainant: "Complainant advocates",
-  accused: "Accused advocates",
-};
-
 /**
- * Page chrome for a case file — shared by every tab once those exist.
- * Identity and status sit here so Overview does not repeat them. Pipes
- * and unlabeled numbers are the thing this replaces.
+ * Page chrome for a case file, shared by every tab: which case this is, and
+ * what can be done to it. Nothing else.
  *
- * Not a Card. These facts are intrinsically narrow, so a full-width
- * panel is a box they can never fill — and its edge lands directly on
- * top of the card edges the tab content already draws. Unbordered, and
- * with the actions holding the far end, the row spans the width because
- * something sits at both edges; the tab list's own rule closes it.
+ * Stage and counsel used to sit here in a row of facts under the title. They
+ * moved to Overview (owner and lead designer, Nov 30): the row took the top
+ * of every tab, so the Case File viewer and long registers scrolled inside a
+ * short window, and on Overview, the tab those facts belong to, it repeated
+ * what the page was already about.
  *
- * Which case this is, where it stands, and who is on record. Counsel
- * stays here: the header is the only chrome that survives a tab change,
- * and Parties is three clicks from Orders or Documents.
+ * It scrolls away with the page; only the section tabs under it stay pinned
+ * (lead designer, Dec 7), so a long register or the Case File viewer gets the
+ * header's height back once the reader is into the case.
  *
- * The next posting is deliberately not here. It reads as one fact with
- * the sitting it came out of — the court heard evidence, went part-heard,
- * and listed it again for cross — so Overview's Hearings card holds both
- * halves rather than the strip holding a date with no cause.
+ * Not a Card. Unbordered, with the actions holding the far end, the row
+ * spans the width because something sits at both edges; the tab list's own
+ * rule closes it.
  *
- * The case number reads above the party name. It used to sit in the strip
- * below as one of six facts at identical weight, which gave that row no
- * focal point and sent the eye to the party name instead.
+ * The next posting is deliberately not here. It reads as one fact with the
+ * sitting it came out of, so Overview's Hearings card holds both halves.
  */
 export function CaseHeader({
   record,
@@ -64,8 +47,6 @@ export function CaseHeader({
   const numberHistory = caseNumberHistory(record);
   const hasParties = record.parties.complainant.length > 0 && record.parties.accused.length > 0;
   const title = hasParties ? partiesLabel(record) : record.caseNumber;
-  const complainantCounsel = counselFor(record, "complainant");
-  const accusedCounsel = counselFor(record, "accused");
 
   return (
     <header className="flex flex-col gap-4">
@@ -112,75 +93,6 @@ export function CaseHeader({
           orderHref={orderHref}
         />
       </div>
-
-      {/* The phone layout holds on a tablet held upright too (owner, Sept 21):
-          with the rail open an iPad Air leaves this column a phone's width, and
-          the desk layout crushed it. The desk layout is for `md` with a mouse,
-          or a tablet on its side; Tailwind has no "or", so each rule is said
-          twice. Fixed 16rem columns there. Packed at 2rem apart the facts read
-          as crammed; as equal thirds of the row they drifted apart. This is
-          the owner's middle ground (Sept 18). */}
-      <dl className="flex min-w-0 flex-col divide-y divide-hairline border-y border-hairline md:pointer-fine:divide-y-0 md:landscape:divide-y-0 md:pointer-fine:border-y-0 md:landscape:border-y-0 md:pointer-fine:gap-x-8 md:landscape:gap-x-8 md:pointer-fine:grid md:landscape:grid md:pointer-fine:auto-cols-[minmax(0,16rem)] md:landscape:auto-cols-[minmax(0,16rem)] md:pointer-fine:grid-flow-col md:landscape:grid-flow-col md:pointer-fine:justify-start md:landscape:justify-start">
-        {hasParties ? null : (
-          <HeaderFact label={t("caseHeader_caseNumber")}>
-            <CaseNumberLine
-              caseNumber={record.caseNumber}
-              history={numberHistory}
-              className="text-foreground"
-            />
-          </HeaderFact>
-        )}
-        <HeaderFact label={t("caseHeader_stage")}>
-          <CaseStageBadges
-            stage={<CaseStage record={record} detail={false} />}
-            subStages={secondaryStages(record).map(secondaryStageLabel)}
-          />
-        </HeaderFact>
-        {/* A live case has its date on Overview; a disposed one has no
-            date left, and the day it ended is identity. */}
-        {record.disposal ? (
-          <HeaderFact label={t("caseHeader_disposed")}>
-            <span className="tabular-nums">{formatCaseDate(record.disposal.on)}</span>
-          </HeaderFact>
-        ) : null}
-        {/* A side with no advocate still gets its row (owner, Sept 24): with the
-            complainant's row simply missing, a party in person read their own
-            case as having only an accused side. The complaint is the
-            complainant's own filing, so no advocate there means they appear in
-            person; the accused may simply not have appeared yet, so theirs
-            says only that none is on record. */}
-        <HeaderFact label={COUNSEL_LABEL.complainant}>
-          {complainantCounsel.length > 0 ? (
-            <CaseAdvocates record={record} side="complainant" more="text" className="font-medium" />
-          ) : (
-            <span className="text-muted-foreground">{t("caseHeader_partyInPerson")}</span>
-          )}
-        </HeaderFact>
-        <HeaderFact label={COUNSEL_LABEL.accused}>
-          {accusedCounsel.length > 0 ? (
-            <CaseAdvocates record={record} side="accused" more="text" className="font-medium" />
-          ) : (
-            <span className="text-muted-foreground">{t("caseHeader_noneOnRecord")}</span>
-          )}
-        </HeaderFact>
-      </dl>
     </header>
-  );
-}
-
-/** Caption label over a compact value, the app's dense key-value pair. */
-function HeaderFact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    /* Below `md`: a row, label left and value right, ruled off from its
-       neighbours. Wrapped as loose label-over-value pairs, two landed on one
-       line and the third alone, and the block read as jumbled (owner, Sept 21). */
-    <div className="flex min-w-0 items-center justify-between gap-4 py-2 md:pointer-fine:flex-col md:landscape:flex-col md:pointer-fine:items-stretch md:landscape:items-stretch md:pointer-fine:justify-start md:landscape:justify-start md:pointer-fine:gap-1 md:landscape:gap-1 md:pointer-fine:py-0 md:landscape:py-0">
-      <dt className="shrink-0 text-caption font-medium text-muted-foreground">{label}</dt>
-      {/* min-h-6 keeps every value on one baseline; the counsel +N chip
-          reaches its 40px target through its own `after:` inset. */}
-      <dd className="flex min-h-6 min-w-0 items-center gap-1 text-body-compact font-medium text-foreground justify-end md:pointer-fine:justify-start md:landscape:justify-start">
-        {children}
-      </dd>
-    </div>
   );
 }

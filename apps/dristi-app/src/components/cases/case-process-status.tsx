@@ -248,7 +248,10 @@ function Round({
                   <span className="tabular-nums">{round.order.on}</span>
                   {/* The order opens from its own fact (owner, Oct 6). */}
                   {round.order.id ? (
-                    <Link href={orderHref(caseId, round.order.id)} className={FACT_LINK}>
+                    <Link
+                      href={orderHref(caseId, round.order.id, "notice-process-status")}
+                      className={FACT_LINK}
+                    >
                       {t("caseProcessStatus_viewOrder")}
                     </Link>
                   ) : null}

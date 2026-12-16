@@ -8,6 +8,7 @@ import { AdvocateShellHome } from "@/components/advocate/advocate-shell-home";
 import { useLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { NEW_ADVOCATE_SHELL_KEY, setNewAdvocateShell } from "@/lib/advocate/new-account";
 import { AdvocateJoinCaseDialog } from "@/components/advocate/join-case-dialog";
+import { useFlag } from "@/components/flags/flags-provider";
 import { useLocale } from "@/components/shell/locale";
 import { useProfile } from "@/components/shell/profile";
 import { ADVOCATE_JOIN_CASE } from "@/lib/advocate/content";
@@ -45,7 +46,11 @@ function AdvocatePage() {
     if (shellParam === "full") setNewAdvocateShell(false);
   }, [shellParam]);
   const storedNew = useLocalStorageValue(NEW_ADVOCATE_SHELL_KEY) === "1";
-  const newAccount = shellParam === "new" || (shellParam !== "full" && storedNew);
+  // The full home (hearings and the rest) is sandbox data: hidden with `FF_HOME_CASES`,
+  // which leaves every advocate the shell home.
+  const fullHome = useFlag("FF_HOME_CASES");
+  const joinCase = useFlag("FF_JOIN_CASE");
+  const newAccount = !fullHome || shellParam === "new" || (shellParam !== "full" && storedNew);
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [autoOpened, setAutoOpened] = React.useState(false);
@@ -74,7 +79,7 @@ function AdvocatePage() {
           filterVariant={searchParams.get("filter") === "a" ? "switch" : "menu"}
         />
       )}
-      {summonsCase ? (
+      {summonsCase && joinCase ? (
         <AdvocateJoinCaseDialog
           open={dialogOpen}
           onOpenChange={setDialogOpen}

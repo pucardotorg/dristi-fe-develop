@@ -17,6 +17,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { PageOutcome } from "@/components/ui/outcome";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TaskKindIcon } from "@/components/tasks/task-kind-icon";
 import type { HomeTask } from "@/lib/advocate/types";
 import {
   HOME_CALENDAR,
@@ -451,6 +452,10 @@ function Row({
   const tr = useTranslations();
   return (
     <li className="flex items-center gap-4 py-3">
+      {/* The task's type, from its kind, as the Hearings side panel and a case's Take action card
+          show it (lead designer, 2026-12-16). Hidden on phones, where it squeezed the title onto two
+          lines (owner, 2026-12-16). */}
+      <TaskKindIcon kind={t.kind} className="max-sm:hidden" />
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <p className="line-clamp-2 w-full text-body-compact font-medium" title={t.title}>
           {t.title}

@@ -474,8 +474,9 @@ function Row({
             </span>
           </div>
         </div>
-        {/* Starts under the title: the icon's width (size-9) and its gap (gap-4). */}
-        {flag ? <div className="min-w-0 sm:pl-13">{flag}</div> : null}
+        {/* Starts under the title: the icon's width (size-9) and its gap (gap-4). 8px above it, not
+            4px, so it doesn't crowd the case line (owner, 2026-12-16). */}
+        {flag ? <div className="mt-1 min-w-0 sm:pl-13">{flag}</div> : null}
       </div>
       {when ? (
         <span className="w-20 shrink-0 text-right text-caption text-muted-foreground tabular-nums max-sm:w-auto">

@@ -27,6 +27,7 @@ import {
   type QueueRow,
 } from "./queue";
 import { signatories } from "./selectors";
+import { stepHref } from "./steps";
 import type { CaseSummary, FilingDraft } from "./types";
 
 // These cases include advocates who sign; `FF_ADVOCATE_SIGNING` is off by default.
@@ -303,6 +304,9 @@ describe("pendingSignatureRows and pendingPaymentRows — where a draft goes onc
     const [row] = pendingPaymentRows([draft], null);
     assert.ok(row, "expected a pending-payment row");
     assert.ok((row.amount ?? 0) > 0);
+    // "Pay court fee" opens the pay window on the draft's Sign step, not just the step.
+    assert.equal(row.action?.label, "Pay court fee");
+    assert.equal(row.action?.href, `${stepHref(draft.id, "sign")}?pay=1`);
 
     draft.sign.paid = true;
     assert.equal(pendingPaymentRows([draft], null).length, 0);
@@ -535,12 +539,15 @@ describe("Pending signature and payment from the backend's involved list", () =>
     assert.equal(mine.amount, 1250);
     assert.equal(mine.payable, true);
     assert.equal(mine.action?.label, "Pay court fee");
+    // Straight to the pay window on the case's Sign step, not just the step.
+    assert.equal(mine.action?.href, `${stepHref(paying.id, "sign")}?pay=1`);
 
     const [theirs] = casePendingPaymentRows([{ ...paying, filingSide: false }]);
     assert.equal(theirs.payable, false);
     assert.equal(theirs.amount, undefined);
     assert.equal(theirs.info.sub, "To be paid by the filer");
     assert.equal(theirs.action?.label, "View filing");
+    assert.equal(theirs.action?.href, stepHref(paying.id, "sign"));
   });
 
   it("says so when the bill is not raised yet", () => {

@@ -415,8 +415,10 @@ function NavGroup({
  * ordinary light-scope DS; only the swatches carry the plates.
  */
 function RailThemePicker() {
+  const shown = useFlag("FF_RAIL_PLATE_PICKER");
   const tr = useTranslations();
   const { theme, setThemeId } = useRailTheme();
+  if (!shown) return null;
   return (
     <div className="mt-1 border-t border-hairline pt-1">
       <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">

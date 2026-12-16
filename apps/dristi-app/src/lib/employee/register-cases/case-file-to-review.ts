@@ -11,7 +11,7 @@
  *
  * Bundle documents are attached to the first group so `caseBundleFor` can find them and
  * the document panel shows the real bundle. Each document carries the backend's
- * `document_id` as its `key`, which `openDocument` uses to stream the file content.
+ * document id as its `key`, which `openDocument` uses to stream the file content.
  */
 
 import {

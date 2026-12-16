@@ -29,7 +29,15 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { notify, OutcomeAmount, OutcomeHeader, OutcomeSummary } from "@/components/feedback";
+import {
+  notify,
+  OutcomeAmount,
+  OutcomeHeader,
+  OutcomeSummary,
+  StatusLine,
+} from "@/components/feedback";
+import { MissingDetailsDialog } from "@/components/filing/missing-details-dialog";
+import { signingAllowed, useSigningReadiness } from "@/lib/filing/use-signing-readiness";
 import {
   DescriptionDetails,
   DescriptionList,
@@ -41,7 +49,6 @@ import {
   CheckIcon,
   CopyIcon,
   FlaskConicalIcon,
-  PrinterIcon,
   SignatureIcon,
   UploadIcon,
   PenOffIcon,
@@ -59,6 +66,7 @@ import {
 } from "@/lib/filing/case-esign";
 import { parseEsignOutcome, type EsignOutcome } from "@/lib/filing/esign-outcome";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
+import { useComplaintPdfDownload } from "@/lib/filing/use-complaint-pdf-download";
 import { newCaseFileNumber, newPaymentRef } from "@/lib/filing/data";
 import {
   applySigningPackage,
@@ -141,6 +149,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useSourceDock } from "@/hooks/use-min-width";
 import { TOP_BAR_HEIGHT } from "@/components/filing/chrome";
 import { ConfirmDialog } from "@/components/filing/confirm-dialog";
+import { DownloadPdfButton } from "@/components/filing/download-pdf-button";
 import { CasePaymentDialog } from "@/components/filing/case-payment-dialog";
 import { FeeGroup } from "@/components/filing/fee-group";
 import { useBrowserBackGuard } from "@/components/filing/browser-back-guard";
@@ -685,6 +694,20 @@ export function SignSection() {
    * person stays. Until the package has been read, the case counts as locked.
    */
   const frozenOnBackend = caseEsign && !(packageState.status === "ready" && !packageState.pkg);
+
+  /*
+   * A backend draft not yet locked is checked as the step opens, as "Continue to sign" and
+   * the rail check it: the step is also reached without them (a draft resumes on the step
+   * this browser last showed). Until the backend finds nothing missing, no way to sign is
+   * offered; what is missing is listed with a way to each step that fixes it.
+   */
+  const unlockedOnBackend = caseEsign && packageState.status === "ready" && !packageState.pkg;
+  const { state: readiness, retry: recheckReadiness } = useSigningReadiness(
+    unlockedOnBackend && !filed ? draft.caseId : undefined,
+  );
+  const mayChooseSigning = signingAllowed(readiness);
+  /** The list of what is missing opens on arrival; closed, the rail keeps a way back to it. */
+  const [missingClosed, setMissingClosed] = React.useState(false);
   const returnCaseToDraft = React.useCallback(async (): Promise<boolean> => {
     const caseId = draft.caseId;
     if (!frozenOnBackend || !caseId) return true;
@@ -811,9 +834,18 @@ export function SignSection() {
     if (filed) void flush();
   }, [filed, flush]);
 
-  const printFile = () => {
-    if (typeof window !== "undefined") window.print();
-  };
+  /*
+   * The backend's own PDF, saved as a file: printing the page would bring the rail and the
+   * rest of the screen with it. Every place it is offered fetches it afresh, so it works
+   * where no PDF is on screen (the paper window, the filed record). A draft that never
+   * reached the backend, or a scrutiny correction (whose changes are in this browser, not
+   * in the backend's PDF), offers none.
+   */
+  const pdf = useComplaintPdfDownload(draft.scrutinyReturn ? undefined : draft.caseId, (error) =>
+    notify.error(tr("signSection_couldntDownloadThePdf"), {
+      description: caseFilingErrorMessage(error),
+    }),
+  );
 
   const closeModal = () => setModal(null);
 
@@ -823,6 +855,10 @@ export function SignSection() {
    * (one from before the question existed) opens on the question first.
    */
   const openFlow = (at: SignFlowStart) => {
+    if (!mayChooseSigning) {
+      if (readiness.status === "incomplete") setMissingClosed(false);
+      return;
+    }
     setFlowStart(at === "paper" && !sign.paperFallback ? "fallback" : at);
     setFlowOpen(true);
   };
@@ -857,6 +893,7 @@ export function SignSection() {
     everyone.length > 0 &&
     !allSigned &&
     !frozenOnBackend &&
+    mayChooseSigning &&
     !lockedHere;
   /** Asked already on this visit — a close is not undone by a re-render. */
   const askedThisVisit = React.useRef(false);
@@ -1083,10 +1120,15 @@ export function SignSection() {
           <CopyIcon data-icon="inline-start" aria-hidden />
           {copied ? tr("signSection_copied") : tr("signSection_copyLink")}
         </Button>
-        <Button type="button" variant="ghost" onClick={printFile}>
-          <PrinterIcon data-icon="inline-start" aria-hidden />
-          {tr("signSection_printOrSaveAsPdf")}
-        </Button>
+        {pdf.download ? (
+          <DownloadPdfButton
+            variant="ghost"
+            onDownload={pdf.download}
+            downloading={pdf.downloading}
+          >
+            {tr("signSection_downloadPdf")}
+          </DownloadPdfButton>
+        ) : null}
       </div>
     </div>
   );
@@ -1262,6 +1304,38 @@ export function SignSection() {
     </div>
   );
 
+  /** In place of the acts while the backend's check holds signing back (`readiness`). */
+  const readinessLine =
+    readiness.status === "incomplete" ? (
+      <StatusLine
+        tone="neutral"
+        still
+        action={
+          <Button type="button" variant="outline" size="sm" onClick={() => setMissingClosed(false)}>
+            {tr("signSection_seeWhatsMissing")}
+          </Button>
+        }
+      >
+        {tr("signSection_detailsStillNeededBeforeSigning")}
+      </StatusLine>
+    ) : readiness.status === "failed" ? (
+      <StatusLine
+        tone="error"
+        action={
+          <Button type="button" variant="outline" size="sm" onClick={recheckReadiness}>
+            {tr("signSection_tryAgain")}
+          </Button>
+        }
+      >
+        {tr("signSection_couldntCheckTheFiling")}
+      </StatusLine>
+    ) : (
+      <p role="status" className="flex items-center gap-3 text-body-compact text-muted-foreground">
+        <Spinner className="size-5" />
+        {tr("signSection_checkingTheFilingIsComplete")}
+      </p>
+    );
+
   /**
    * The rail is the record: who must sign, and where each of them has got to. It used to
    * carry the acts as well, and that is what made the one consequential decision of the
@@ -1278,7 +1352,7 @@ export function SignSection() {
         onPaper={onPaper}
         action={sandboxLinks}
       />
-      {signActions}
+      {mayChooseSigning ? signActions : readinessLine}
     </section>
   );
 
@@ -1337,17 +1411,18 @@ export function SignSection() {
           <CardContent>{railBody}</CardContent>
         </Card>
 
-        {/* Printing belongs to the document, not to the step: the footer carries the
+        {/* Downloading belongs to the document, not to the step: the footer carries the
             walk through the filing, and a control for the paper in the column was
             competing with it (owner, 2026-09-24). */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-body font-semibold text-foreground">
             {tr("signSection_theComplaint")}
           </h2>
-          <Button type="button" variant="outline" size="sm" onClick={printFile}>
-            <PrinterIcon data-icon="inline-start" aria-hidden />
-            {tr("signSection_printOrSaveAsPdf")}
-          </Button>
+          {pdf.download ? (
+            <DownloadPdfButton size="sm" onDownload={pdf.download} downloading={pdf.downloading}>
+              {tr("signSection_downloadPdf")}
+            </DownloadPdfButton>
+          ) : null}
         </div>
 
         {/* The backend's PDF: for a case locked for signing, its copy, signatures and all,
@@ -1442,6 +1517,16 @@ export function SignSection() {
         />
       )}
 
+      <MissingDetailsDialog
+        problems={readiness.status === "incomplete" && !missingClosed ? readiness.problems : null}
+        draft={draft}
+        onClose={() => setMissingClosed(true)}
+        onGoTo={(step) => {
+          const href = hrefFor(step);
+          if (!guardLeaving(href)) router.push(href);
+        }}
+      />
+
       {/*
         ── Signing itself ──
         One window with stages: the decision that sends this out, the filer's own
@@ -1464,7 +1549,7 @@ export function SignSection() {
             setEsignOutcome(null);
           }
         }}
-        onPrint={printFile}
+        onDownload={pdf.download}
         justSigned={returnOutcome ? "aadhaar" : undefined}
         esignOutcome={esignOutcome ?? undefined}
         onCommit={commitToSigning}
@@ -1860,16 +1945,16 @@ export function SignSection() {
             <Button asChild variant="outline" size="lg" className="sm:flex-1">
               <Link href={FILINGS_HOME}>{tr("signSection_backToDashboard")}</Link>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="sm:flex-1"
-              onClick={printFile}
-            >
-              <PrinterIcon data-icon="inline-start" aria-hidden />
-              {tr("signSection_printOrSaveAsPdf")}
-            </Button>
+            {pdf.download ? (
+              <DownloadPdfButton
+                size="lg"
+                className="sm:flex-1"
+                onDownload={pdf.download}
+                downloading={pdf.downloading}
+              >
+                {tr("signSection_downloadPdf")}
+              </DownloadPdfButton>
+            ) : null}
           </footer>
         </ChromeDialogContent>
       </Dialog>

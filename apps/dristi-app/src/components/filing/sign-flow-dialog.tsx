@@ -277,7 +277,7 @@ export function SignFlowDialog({
   open,
   start,
   onOpenChange,
-  onPrint,
+  onDownload,
   statusActions,
   completeNote,
   unlocks,
@@ -302,7 +302,8 @@ export function SignFlowDialog({
    */
   onSigned?: (instrument: SignInstrument) => Promise<void>;
   onOpenChange: (open: boolean) => void;
-  onPrint: () => void;
+  /** Save the backend's complaint PDF, for signing on paper; without it there is none to save. */
+  onDownload?: () => void;
   /** The status stage's footer, in place of Done — a host's own controls (the scrutiny
    *  correction screen: reminder, sandbox, then the send). */
   statusActions?: React.ReactNode;
@@ -336,7 +337,7 @@ export function SignFlowDialog({
           key={`${opening}:${start}`}
           start={start}
           onClose={() => onOpenChange(false)}
-          onPrint={onPrint}
+          onDownload={onDownload}
           statusActions={statusActions}
           completeNote={completeNote}
           unlocks={unlocks}
@@ -357,7 +358,7 @@ export type CommitMode = "digital" | "upload";
 function SignFlowBody({
   start,
   onClose,
-  onPrint,
+  onDownload,
   statusActions,
   completeNote,
   unlocks = "The court fee opens",
@@ -369,7 +370,7 @@ function SignFlowBody({
 }: {
   start: SignFlowStart;
   onClose: () => void;
-  onPrint: () => void;
+  onDownload?: () => void;
   statusActions?: React.ReactNode;
   completeNote?: string;
   unlocks?: string;
@@ -967,8 +968,8 @@ function SignFlowBody({
     flow.stage === "attempt";
   /* How many have signed, on the roster's label row now that the header steps aside. */
   const signedCount = (
-    <Badge variant="success">
-      <CheckIcon aria-hidden />
+    <Badge variant={pending === 0 ? "success" : "secondary"}>
+      {pending === 0 ? <CheckIcon aria-hidden /> : null}
       {t("signFlowDialog_valueOfLengthSigned", {
         value: String(everyone.length - pending),
         length: String(everyone.length),
@@ -1392,7 +1393,7 @@ function SignFlowBody({
               onClose();
               router.push(hrefFor("complainant"));
             }}
-            onPrint={onPrint}
+            onDownload={onDownload}
           />
         ) : flow.stage === "uploaded" ? (
           <SettledCard
@@ -1460,7 +1461,7 @@ function PaperStage({
   onResendRow,
   onConfirmRow,
   onAddNumber,
-  onPrint,
+  onDownload,
 }: {
   file: StoredFileRef | null;
   error: string | null;
@@ -1485,7 +1486,7 @@ function PaperStage({
   onResendRow: (id: string) => void;
   onConfirmRow: (person: PhoneConfirmer) => void;
   onAddNumber: () => void;
-  onPrint: () => void;
+  onDownload?: () => void;
 }) {
   const t = useTranslations();
   return (
@@ -1590,15 +1591,22 @@ function PaperStage({
         </ul>
       </div>
 
-      <p className="flex flex-wrap items-center gap-1 text-body-compact">
-        {t.rich("signFlowDialog_needTheUnsignedDocumentToSign", {
-          button: (chunks) => (
-            <Button type="button" variant="link" className="h-auto p-0 underline" onClick={onPrint}>
-              {chunks}
-            </Button>
-          ),
-        })}
-      </p>
+      {onDownload ? (
+        <p className="flex flex-wrap items-center gap-1 text-body-compact">
+          {t.rich("signFlowDialog_needTheUnsignedDocumentToSign", {
+            button: (chunks) => (
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0 underline"
+                onClick={onDownload}
+              >
+                {chunks}
+              </Button>
+            ),
+          })}
+        </p>
+      ) : null}
     </div>
   );
 }

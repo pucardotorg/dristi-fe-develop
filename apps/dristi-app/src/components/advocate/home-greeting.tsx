@@ -55,8 +55,9 @@ function dayNote(cell: WeekCell, locale: Locale): string {
 /**
  * The way back to today on a desktop: a small Today under the calendar button (owner,
  * 2026-12-16, in place of the court side's double chevrons, which moved the title when they
- * appeared past the calendar). Shown only away from today; its slot is kept on today, so the
- * calendar never moves. The tooltip names the T shortcut the Hearings board listens for
+ * appeared past the calendar), with the calendar's light stroke. Shown only away from today;
+ * on today it is drawn invisible, keeping its size, so the calendar centred over it never
+ * moves. The tooltip names the T shortcut the Hearings board listens for
  * (`AdvocateHome`).
  */
 function DeskToday({
@@ -71,22 +72,27 @@ function DeskToday({
   onJump: (animate: boolean) => void;
 }) {
   const t = useTranslations();
-  if (!shown) return <span aria-hidden="true" className="invisible h-6" />;
+  /* Drawn 24px tall, under the 32px calendar; the ::after widens the hit area. `invisible`
+     also takes it out of the tab order and the accessibility tree. */
+  const button = (
+    <Button
+      variant="outline"
+      size="xs"
+      aria-label={t("homeGreeting_backToTodayDate", { date: todayLabel })}
+      aria-keyshortcuts="T"
+      className={cn(
+        "relative h-6 border-hairline px-2 after:absolute after:-inset-1",
+        !shown && "invisible",
+      )}
+      onClick={(event) => onJump(event.detail > 0)}
+    >
+      {label}
+    </Button>
+  );
+  if (!shown) return button;
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        {/* Drawn 24px tall, under the 32px calendar; the ::after widens the hit area. */}
-        <Button
-          variant="outline"
-          size="xs"
-          aria-label={t("homeGreeting_backToTodayDate", { date: todayLabel })}
-          aria-keyshortcuts="T"
-          className="relative h-6 px-2 after:absolute after:-inset-1"
-          onClick={(event) => onJump(event.detail > 0)}
-        >
-          {label}
-        </Button>
-      </TooltipTrigger>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
       <TooltipContent side="bottom" align="start">
         {t.rich("homeGreeting_backToTodayT", { kbd: (chunks) => <Kbd>{chunks}</Kbd> })}
       </TooltipContent>
@@ -275,10 +281,11 @@ export function HomeGreeting({
             >
               <ChevronRight aria-hidden="true" className="size-5" />
             </Button>
-            {/* The calendar and, under it, Today: a pair centred on the date box, the calendar
-                raised to make room (owner, 2026-12-16). The calendar is drawn at 32px; the
-                ::after keeps the 40px hit area. */}
-            <div className="absolute top-1/2 left-full ml-2 flex -translate-y-1/2 flex-col items-start gap-1">
+            {/* The calendar and, under it, Today, centred on each other: the calendar's top
+                level with the date box's top, Today's bottom with its bottom, the space between
+                them (owner, 2026-12-16). The calendar is drawn at 32px; the ::after keeps the
+                40px hit area. */}
+            <div className="absolute inset-y-0 left-full ml-2 flex flex-col items-center justify-between">
               {picker(
                 "desk",
                 "relative size-8 border border-hairline text-muted-foreground after:absolute after:-inset-1",

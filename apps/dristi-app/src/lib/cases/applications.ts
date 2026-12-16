@@ -149,9 +149,8 @@ export function isSubmittedToCourt(status: FilingStatus): boolean {
 }
 
 /**
- * Onboarded: the court has allotted the application number (ALC-04). Only
- * from here can the other side see it (ALC-17). Dismissed never gets here,
- * so a dismissed application stays invisible to the other side for good.
+ * Onboarded: the court has allotted the application number (ALC-04).
+ * Dismissed never gets here.
  */
 export function isOnboardedStatus(status: FilingStatus): boolean {
   return status === "pending-decision" || status === "accepted" || status === "rejected";

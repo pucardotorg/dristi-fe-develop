@@ -79,14 +79,14 @@ describe("who the viewer is", () => {
 });
 
 describe("visibility (ALC-17, Users and actions)", () => {
-  it("hides the other side's application until the court onboards it", () => {
+  it("shows the other side's application from submission (ALC-17)", () => {
     const seen = visibleIds("c-1001", "advocate");
-    assert.ok(!seen.has("sub-1001-accused-review"), "pending review");
+    assert.ok(seen.has("sub-1001-accused-review"), "pending review");
     assert.ok(seen.has("sub-1001-accused-advance"), "pending decision");
     assert.ok(seen.has("sub-1001-bail"), "accepted");
   });
 
-  it("never shows the other side a dismissed application", () => {
+  it("keeps a dismissed application from the other side until the PM answers", () => {
     assert.ok(!visibleIds("c-1001", "advocate").has("sub-1001-accused-dismissed"));
   });
 
@@ -107,7 +107,7 @@ describe("visibility (ALC-17, Users and actions)", () => {
     assert.ok(!seen.has("sub-lt-2202-draft"));
     assert.ok(!seen.has("sub-lt-2202-sign"));
     assert.ok(seen.has("sub-lt-2202-review"), "submitted on their side");
-    assert.ok(!seen.has("sub-lt-2202-complainant-review"), "other side, not onboarded");
+    assert.ok(seen.has("sub-lt-2202-complainant-review"), "other side, from submission");
   });
 });
 

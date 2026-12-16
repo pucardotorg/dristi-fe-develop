@@ -451,7 +451,8 @@ function waitingFor(
   return signer ? `Waiting for ${displayName(signer.name)} to sign` : undefined;
 }
 
-function shortDate(iso: string): string {
+/** "24 Jul 2026": the record's short date. */
+export function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",

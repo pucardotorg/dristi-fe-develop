@@ -62,7 +62,16 @@
       "onboardedOn": "2026-07-29",
       "request": null,
       "courtResult": "Allowed for the day.",
-      "linkedOrder": null,
+      "linkedOrder": {
+        "id": "KL-DUMMY-001386-2026-OR20",
+        "label": "Application action"
+      },
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR20",
+          "effect": "onboarded-accepted"
+        }
+      ],
       "defects": [],
       "documents": [
         {
@@ -91,6 +100,17 @@
         "id": "KL-DUMMY-001386-2026-OR14",
         "label": "Summons to PW-2"
       },
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR19",
+          "effect": "onboarded",
+          "date": "2026-07-24"
+        },
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR14",
+          "effect": "accepted"
+        }
+      ],
       "defects": [],
       "documents": [
         {
@@ -245,6 +265,18 @@
       "request": "Advance the hearing listed for 19 August 2026 to an earlier date; PW-2 can attend court only until the middle of August.",
       "courtResult": null,
       "linkedOrder": null,
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR21",
+          "effect": "onboarded",
+          "date": "2026-08-12"
+        },
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR23",
+          "effect": "moved",
+          "date": "2026-08-19"
+        }
+      ],
       "defects": [],
       "documents": [
         {
@@ -286,7 +318,16 @@
       "submittedOn": "2026-07-15",
       "request": "Permit the complainant to withdraw the application for production of the cheque return memo; the memo is already on record with the complaint.",
       "courtResult": "Dismissed. The return memo is already on record with the complaint, so there is nothing to withdraw.",
-      "linkedOrder": null,
+      "linkedOrder": {
+        "id": "KL-DUMMY-001386-2026-OR18",
+        "label": "Application action"
+      },
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR18",
+          "effect": "dismissed"
+        }
+      ],
       "defects": [],
       "documents": [
         {
@@ -311,7 +352,21 @@
       "objectionsInvited": false,
       "request": "Direct Kerala Mercantile Bank, Market Branch to produce the original cheque return memo dated 17 April 2025 and the related dishonour records.",
       "courtResult": "Rejected. The original return memo is already on record with the complaint.",
-      "linkedOrder": null,
+      "linkedOrder": {
+        "id": "KL-DUMMY-001386-2026-OR17",
+        "label": "Application action"
+      },
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR16",
+          "effect": "onboarded",
+          "date": "2026-07-14"
+        },
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR17",
+          "effect": "rejected"
+        }
+      ],
       "defects": [],
       "documents": [
         {
@@ -378,6 +433,17 @@
         "id": "KL-DUMMY-001386-2025-OR4",
         "label": "Bail order"
       },
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2025-OR15",
+          "effect": "onboarded",
+          "date": "2025-08-04"
+        },
+        {
+          "orderId": "KL-DUMMY-001386-2025-OR4",
+          "effect": "accepted"
+        }
+      ],
       "defects": [],
       "documents": [
         {
@@ -438,6 +504,13 @@
       "request": "Advance the hearing listed for 19 August 2026; counsel for the accused is engaged before the High Court that week.",
       "courtResult": null,
       "linkedOrder": null,
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR22",
+          "effect": "onboarded",
+          "date": "2026-08-19"
+        }
+      ],
       "defects": [],
       "documents": [
         {
@@ -462,6 +535,13 @@
       "request": "Direct the complainant to produce his GST returns for 2024-25 to test the debt claimed.",
       "courtResult": null,
       "linkedOrder": null,
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR24",
+          "effect": "onboarded",
+          "date": "2026-08-13"
+        }
+      ],
       "defects": [],
       "documents": [
         {
@@ -486,6 +566,13 @@
       "request": "Permit counsel for the accused to cross-examine PW-1 over video link on the next date.",
       "courtResult": null,
       "linkedOrder": null,
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR24",
+          "effect": "onboarded",
+          "date": "2026-08-11"
+        }
+      ],
       "defects": [],
       "documents": [
         {
@@ -526,7 +613,16 @@
       "submittedOn": "2026-07-20",
       "request": null,
       "courtResult": "Dismissed. No cheque book was seized in this case.",
-      "linkedOrder": null,
+      "linkedOrder": {
+        "id": "KL-DUMMY-001386-2026-OR19",
+        "label": "Application action"
+      },
+      "orders": [
+        {
+          "orderId": "KL-DUMMY-001386-2026-OR19",
+          "effect": "dismissed"
+        }
+      ],
       "defects": [],
       "documents": [
         {

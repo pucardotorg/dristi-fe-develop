@@ -8,11 +8,17 @@ Status: in progress
 - `/hearings` shows the day's hearings board (`components/advocate/advocate-home.tsx`)
   without Home's greeting. It takes the rail's unbuilt Calendar slot as "Hearings", for
   every role. Breadcrumb: Hearings.
-- Home (`/advocate`) is unchanged for now.
+- Home (`/advocate`) is the draft 2 dashboard (`components/advocate/home-v2/`), brought over
+  file for file from the archived design repo's `feature/advocate-dashboard-home` @
+  658b5e06: Your hearings today, Your to-dos, Your week ahead, Recent cases, Quick actions,
+  drag-to-reorder. Updates on your cases is left out. Its demo day comes through
+  `lib/advocate/data/` (sandbox only; `http.ts` empty).
+- All of this is one branch, `feature/advocate-hearings-and-home`, cut from the devs'
+  weekly branch `weekly/2026-51` (owner, 2026-12-16), to merge into the current weekly
+  branch when done.
 
-Planned, in this order, each its own PR: week and month views on the Hearings page with
-closed-day states; a data layer for the new Home; the new Home (draft 2 dashboard, from
-the archived design repo's `feature/advocate-dashboard-home`) in two parts.
+Next: week and month views on the Hearings page with closed-day states, designed with the
+owner first.
 
 ## Decisions
 
@@ -28,11 +34,17 @@ the archived design repo's `feature/advocate-dashboard-home`) in two parts.
 | 2026-12-16 | Hearings has its own feature flag, `FF_HEARINGS` (rail row and `/hearings`), as the flags file asks one per feature. `FF_CALENDAR` stays but no role draws Calendar now. | Implementation choice | Built    |
 | 2026-12-07 | No greeting on the Hearings page: it is a place to work, not a landing. The desktop title moves down to stay centred on the date box.                                    | Implementation choice | Built    |
 | 2026-12-07 | Hearings rail icon is the calendar with a clock: the app already uses it for hearings; a gavel read as "court", a plain clock means waiting.                             | Owner (my proposal)   | Built    |
+| 2026-12-16 | The new Home is copied from draft 2, not redrawn, so it stays pixel-identical; only what sits under it changes (data through the repository, text in the catalogs).      | Owner                 | Built    |
+| 2026-12-16 | With Updates gone, Your week ahead takes the iPad's full width (it sat beside Updates there).                                                                            | Owner                 | Built    |
+| 2026-12-16 | The design-time `?card=` single-card view and the lighter `?busy=0` demo day are dropped; the heavy demo day stays (owner, 2026-11-19).                                  | Implementation choice | Built    |
 
 ## Verification and open work
 
 - 2026-12-07: `/hearings` checked in the sandbox at desktop, 768 and 375px as an advocate;
   Home unchanged; litigant rail still shows Calendar. Lint, typecheck, `test:app` and
   build pass.
+- 2026-12-16: new Home measured against draft 2 (preview of the design repo, 5100) at
+  1440px: every card's position, size and font, and every card's text, identical (the
+  right column moves up by Updates' height). Repeated after each step.
 - Open: courts sit Monday to Saturday (support page); whether some Saturdays are off is
   undecided. No court holiday list exists on `main`.

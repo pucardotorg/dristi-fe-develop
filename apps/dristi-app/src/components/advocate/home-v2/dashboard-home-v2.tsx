@@ -107,8 +107,8 @@ const START: { label: MessageKey; hint: MessageKey; href: string; icon: LucideIc
   },
 ];
 
-/* "Morning, Anjali": shorter than "Good morning" so a phone fits the greeting beside its Quick
-   actions button (owner, 2026-11-19). */
+/* "Good morning, Anjali": the full greeting (owner, 2026-12-16; it was "Morning, Anjali" so a
+   phone fit it beside its Quick actions button). A long name wraps under itself. */
 const DEFAULT_ORDER: SlotId[] = ["hearings", "todos", "week", "recent"];
 /** The desktop right column's cards: the only ones that move there. */
 const SIDE: ReadonlySet<SlotId> = new Set(["week", "recent"]);
@@ -316,7 +316,9 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
           ref={headerRef}
           className="flex min-w-0 flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] xl:items-center xl:gap-6"
         >
-          <div className="flex min-w-0 items-center gap-6">
+          {/* On a desktop the date and greeting start at the cards' content edge, not their border
+              (owner, 2026-12-16). */}
+          <div className="flex min-w-0 items-center gap-6 xl:pl-6">
             <TodayBox now={nowDate} />
             <span aria-hidden="true" className="hidden h-18 w-px shrink-0 bg-hairline lg:block" />
             {/* On a phone the Quick actions button sits at the greeting's right, centred on the

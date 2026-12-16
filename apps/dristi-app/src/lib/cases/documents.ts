@@ -669,9 +669,3 @@ export function withProvisionalIds(documents: CaseDocument[]): CaseDocument[] {
         : null,
   }));
 }
-
-/** The Evidence number column: the evidence number once marked, the
- *  Document number in its place until then. */
-export function evidenceNumberShown(document: CaseDocument): string | null {
-  return document.evidenceNumber ?? document.provisionalId;
-}

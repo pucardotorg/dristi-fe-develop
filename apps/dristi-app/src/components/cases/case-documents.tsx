@@ -70,7 +70,6 @@ import {
   documentsFromCourt,
   documentNotSubmitted,
   documentPeopleFromFilings,
-  evidenceNumberShown,
   isDocumentKind,
   isDocumentsPageSize,
   personIdentity,
@@ -83,6 +82,9 @@ import {
   type DocumentsFile,
   type DocumentsPageSize,
 } from "@/lib/cases/documents";
+import { caseFileDocIdForRegister } from "@/lib/cases/case-file-digital";
+import { sampleExhibit } from "@/lib/cases/case-file-format";
+import { useCourt } from "@/components/court/court-provider";
 import { formatCaseDate, partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { cn } from "@/lib/utils";
 import { RegisterTrayCard, useOneOpen } from "@/components/cases/register-card";
@@ -256,6 +258,7 @@ function DocumentsReady({
   fromCourt: { documents: CaseDocument[]; people: DocumentPerson[] };
 }) {
   const t = useTranslations();
+  const { court: state } = useCourt();
   const [kind, setKind] = useState<DocumentKind>("documents");
   const [typeIds, setTypeIds] = useState<string[]>([]);
   const [sourceIds, setSourceIds] = useState<string[]>([]);
@@ -298,10 +301,20 @@ function DocumentsReady({
       ...file.documents,
     ])
       .filter((document) => !documentNotSubmitted(document))
-      .map((document) =>
-        marks[document.id] ? { ...document, evidenceNumber: marks[document.id] } : document,
-      );
-  }, [filings, applications, fromCourt.documents, file.documents, marksRaw]);
+      .map((document) => {
+        /* One exhibit number per paper (DOC-18, CFL-31): a paper that is also in
+           the case file shows the number it has there. */
+        const caseFileId = caseFileDocIdForRegister(document);
+        const evidenceNumber =
+          marks[document.id] ??
+          (caseFileId ? sampleExhibit(state, caseFileId) : undefined) ??
+          document.evidenceNumber;
+        return evidenceNumber === document.evidenceNumber
+          ? document
+          : { ...document, evidenceNumber };
+      });
+  }, [filings, applications, fromCourt.documents, file.documents, marksRaw, state]);
+
   /* Marking is the court's, for a seat with the Evidence marker role
      (DSB-12, DSB-20). */
   /* The bond's own row under Bail bonds, opening its status (owner, Oct 29:
@@ -647,13 +660,8 @@ function DocumentsReady({
         )}
       </DocumentsPanel>
       <MarkEvidenceDialog
-        caseId={record.id}
+        record={record}
         documents={marking ? [marking] : null}
-        /* Every number given in the case, a case file item's included. */
-        taken={[
-          ...documents.map((document) => document.evidenceNumber),
-          ...Object.values(parseEvidenceMarks(marksRaw)),
-        ]}
         onOpenChange={(open) => {
           if (!open) setMarking(null);
         }}
@@ -1102,11 +1110,11 @@ function DocumentsItemList({
               <p className="text-caption text-muted-foreground">
                 <SubmittedByCell document={document} peopleById={peopleById} />
               </p>
-              {/* The Evidence number column, as the card's last fact. */}
-              {evidenceNumberShown(document) ? (
+              {/* The Exhibit number column, as the card's last fact, once marked. */}
+              {document.evidenceNumber ? (
                 <p className="mt-1.5 flex items-center gap-1.5 text-caption text-muted-foreground">
                   {t("casesCaseDocuments_evidenceNumber")}
-                  <EvidenceNumber document={document} copyable={false} />
+                  <EvidenceNumber document={document} />
                 </p>
               ) : null}
             </div>
@@ -1118,17 +1126,12 @@ function DocumentsItemList({
 }
 
 /**
- * The Document number until the court marks it; the evidence number in its
- * place after (DSB-10). A mark is the court's act on the document, so it
- * reads as a badge; the Document number is only an identifier.
+ * The exhibit number, once the document has been marked; blank until then
+ * (view-case DOC-18). The document number is an attribute of its own (DOC-15),
+ * read in the document's record. A mark is the court's act on the document,
+ * so it reads as a badge.
  */
-function EvidenceNumber({
-  document,
-  copyable = true,
-}: {
-  document: CaseDocument;
-  copyable?: boolean;
-}) {
+function EvidenceNumber({ document }: { document: CaseDocument }) {
   const t = useTranslations();
   if (document.evidenceNumber) {
     return (
@@ -1146,16 +1149,7 @@ function EvidenceNumber({
       </Badge>
     );
   }
-  if (!document.provisionalId) {
-    return <span className="text-muted-foreground">—</span>;
-  }
-  return (
-    <Identifier
-      value={document.provisionalId}
-      label={t("casesCaseDocuments_documentId")}
-      copyable={copyable}
-    />
-  );
+  return <span className="text-muted-foreground">—</span>;
 }
 
 function DocumentsEmpty({

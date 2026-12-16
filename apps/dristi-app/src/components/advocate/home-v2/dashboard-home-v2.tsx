@@ -5,13 +5,16 @@ import "./week.css";
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   ArrowRightIcon,
   PlusIcon,
   ChevronDownIcon,
   BookmarkIcon,
   FilePlusIcon,
+  PlugZapIcon,
+  TriangleAlertIcon,
   FileTextIcon,
   ScrollTextIcon,
   UserPlusIcon,
@@ -19,11 +22,11 @@ import {
 } from "lucide-react";
 
 import { HearingsTodayCard } from "@/components/advocate/home-v2/hearings-today-card";
-import { DEMO_COURTS, DEMO_NEXT_COURTS } from "@/components/advocate/home-v2/hearings-today";
 import { TodosCard } from "@/components/advocate/home-v2/todos-card";
 import { RecentCasesCard } from "@/components/advocate/home-v2/recent-card";
-import { CardBoard, SLOT_NAMES, type SlotId } from "@/components/advocate/home-v2/card-board";
+import { CardBoard, type SlotId } from "@/components/advocate/home-v2/card-board";
 import { useMinWidth } from "@/hooks/use-min-width";
+import { useLocalStorageValue, writeLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { notify } from "@/components/feedback";
 import { PANEL_CLASS } from "@/components/shell/panel";
 import { useProfile } from "@/components/shell/profile";
@@ -39,15 +42,22 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { addDays, nextWorkingDay } from "@/lib/advocate/prepared-ahead";
 import {
-  comingUp,
-  HOME_CALENDAR,
-  homeDay,
-  longDay,
-  shortDay,
-  type HomeTask,
-} from "@/lib/advocate/home-dashboard";
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { comingUp, HOME_CALENDAR, longDay, shortDay } from "@/lib/advocate/home-dashboard";
+import type { HomeDay, HomeTask } from "@/lib/advocate/types";
+import {
+  useHomeDashboard,
+  type HomeDashboard,
+  type HomeDashboardLoad,
+} from "@/lib/advocate/use-home-dashboard";
 import { cn } from "@/lib/utils";
 
 /**
@@ -63,8 +73,8 @@ import { cn } from "@/lib/utils";
  * keep their own order and are only marked; ③ and ④ put bookmarked cases first; ⑤ counts
  * them above the day.
  *
- * Demo: reads `homeDay()`; acting on a task completes it for this visit only (a refresh
- * restores the day), so ②'s list, its insights and ⑤ move together.
+ * Reads the day through `useHomeDashboard()`; acting on a task completes it for this visit only
+ * (a refresh restores the day), so ②'s list and ⑤ move together.
  */
 
 const START: { label: string; hint: string; href: string; icon: LucideIcon }[] = [
@@ -97,46 +107,16 @@ const START: { label: string; hint: string; href: string; icon: LucideIcon }[] =
 
 /* "Morning, Anjali": shorter than "Good morning" so a phone fits the greeting beside its Quick
    actions button (owner, 2026-11-19). */
-/** DEMO: copies today's own tasks into a heavy day: 8 overdue, 7 due today, 5 due tomorrow, 16 waiting. */
-function busyDay(day: ReturnType<typeof homeDay>): ReturnType<typeof homeDay> {
-  const template = day.tasks.filter((t) => t.dueOn && !t.waiting && !t.completions?.length);
-  const tomorrow = nextWorkingDay(HOME_CALENDAR, day.today);
-  const plan: [string, number][] = [
-    ...Array.from({ length: 7 }, (_, i): [string, number] => [addDays(day.today, -(i + 1)), i]),
-    ...Array.from({ length: 4 }, (_, i): [string, number] => [day.today, i + 7]),
-    ...Array.from({ length: 3 }, (_, i): [string, number] => [tomorrow, i + 11]),
-  ];
-  const extra = plan.map(([dueOn, i]) => {
-    const t = template[i % template.length];
-    return { ...t, id: `${t.id}-busy-${i}`, dueOn, blocks: undefined };
-  });
-  /* And 10 more waiting on you, a day to six weeks old, so its "Show N more" shows too. */
-  const waitingTemplate = day.tasks.filter((t) => t.waiting);
-  const waiting = Array.from({ length: 10 }, (_, i) => {
-    const t = waitingTemplate[i % waitingTemplate.length];
-    const since = `${addDays(day.today, -[2, 6, 9, 12, 15, 21, 28, 33, 40, 45][i])}${t.waiting!.since.slice(10)}`;
-    return {
-      ...t,
-      id: `${t.id}-busy-w${i}`,
-      bookmarked: false,
-      createdAt: since,
-      waiting: { ...t.waiting!, since },
-    };
-  });
-  return { ...day, tasks: [...day.tasks, ...extra, ...waiting] };
-}
-
 const DEFAULT_ORDER: SlotId[] = ["hearings", "todos", "week", "recent"];
 /** The desktop right column's cards: the only ones that move there. */
 const SIDE: ReadonlySet<SlotId> = new Set(["week", "recent"]);
 const noopSubscribe = () => () => {};
 const ORDER_KEY = "dristi.advocate-home.card-order.v1";
 
-/** The saved order if it is a whole, valid one; else the default. Storage may be blocked. */
-function readOrder(): SlotId[] {
-  if (typeof window === "undefined") return DEFAULT_ORDER;
+/** The saved order if it is a whole, valid one; else the default. */
+function parseOrder(raw: string | null): SlotId[] {
   try {
-    const saved: unknown = JSON.parse(window.localStorage.getItem(ORDER_KEY) ?? "null");
+    const saved: unknown = JSON.parse(raw ?? "null");
     if (
       Array.isArray(saved) &&
       saved.length === DEFAULT_ORDER.length &&
@@ -147,14 +127,6 @@ function readOrder(): SlotId[] {
     /* unreadable: the default */
   }
   return DEFAULT_ORDER;
-}
-
-function saveOrder(order: SlotId[]) {
-  try {
-    window.localStorage.setItem(ORDER_KEY, JSON.stringify(order));
-  } catch {
-    /* blocked (private window): it still holds for this visit */
-  }
 }
 
 /** Puts `part`'s new order back into the places its cards hold in `all`. */
@@ -171,10 +143,69 @@ function greetingFor(hour: number): string {
 }
 
 export function DashboardHomeV2({ firstName }: { firstName: string }) {
-  /* DEMO: the heavy day is the default (owner, 2026-11-19: it shows the team how Home holds up at
-     scale); `?busy=0` gives the lighter day. Draft 2 only; draft 1 and the real data are untouched. */
-  const busy = useSearchParams().get("busy") !== "0";
-  const [base] = React.useState(() => (busy ? busyDay(homeDay()) : homeDay()));
+  const { load, reload } = useHomeDashboard();
+  if (load.state === "ready") return <HomeBoard firstName={firstName} data={load.data} />;
+  return (
+    <main className="@container flex min-w-0 flex-1 flex-col bg-muted dark:bg-background">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pt-6 pb-12 lg:px-6 lg:pt-8">
+        <HomeLoadState load={load} onRetry={reload} />
+      </div>
+    </main>
+  );
+}
+
+/** Loading, "not connected yet" and load failed, as the process screen shows them. */
+function HomeLoadState({ load, onRetry }: { load: HomeDashboardLoad; onRetry: () => void }) {
+  const t = useTranslations();
+  if (load.state === "loading") {
+    return (
+      <section
+        aria-busy="true"
+        aria-label={t("dashboardHome_loading")}
+        className="flex min-w-0 flex-col gap-6 rounded-xl border border-hairline bg-card p-6 shadow-raised"
+      >
+        <Skeleton className="h-10 w-full max-w-md" />
+        <Skeleton className="h-10 w-full" />
+        {[0, 1, 2, 3, 4].map((row) => (
+          <Skeleton key={row} className="h-12 w-full" />
+        ))}
+      </section>
+    );
+  }
+  const notConnected = load.state === "not-connected";
+  return (
+    <section className="flex min-w-0 flex-col rounded-xl border border-hairline bg-card p-6 shadow-raised">
+      <Empty className="border-0 p-0">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            {notConnected ? <PlugZapIcon aria-hidden /> : <TriangleAlertIcon aria-hidden />}
+          </EmptyMedia>
+          <EmptyTitle className="text-title-s font-semibold">
+            {notConnected
+              ? t("dashboardHome_notConnectedTitle")
+              : t("dashboardHome_loadFailedTitle")}
+          </EmptyTitle>
+          <EmptyDescription className="text-body">
+            {notConnected
+              ? t("dashboardHome_notConnectedDescription")
+              : t("dashboardHome_loadFailedDescription")}
+          </EmptyDescription>
+        </EmptyHeader>
+        {/* "Not connected yet" is a fact, not a failure: nothing to retry. */}
+        {notConnected ? null : (
+          <EmptyContent>
+            <Button variant="outline" onClick={onRetry}>
+              {t("dashboardHome_tryAgain")}
+            </Button>
+          </EmptyContent>
+        )}
+      </Empty>
+    </section>
+  );
+}
+
+function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard }) {
+  const base = data.day;
 
   /* Once the header (and its Quick actions) has scrolled under the top bar, the floating ones
      show; back in view, they leave. */
@@ -229,11 +260,8 @@ export function DashboardHomeV2({ firstName }: { firstName: string }) {
   /* The cards' order, set by dragging. Kept on this device across visits (owner, 2026-11-20:
      the one exception to "a refresh restores the demo", since redoing your layout on every visit
      would annoy people). Read on the client's first render; the server's pass doesn't use it. */
-  const [order, setOrderState] = React.useState<SlotId[]>(readOrder);
-  const setOrder = (next: SlotId[]) => {
-    setOrderState(next);
-    saveOrder(next);
-  };
+  const order = parseOrder(useLocalStorageValue(ORDER_KEY));
+  const setOrder = (next: SlotId[]) => writeLocalStorageValue(ORDER_KEY, JSON.stringify(next));
   const wide = useMinWidth(1280);
   const ready = React.useSyncExternalStore(
     noopSubscribe,
@@ -243,13 +271,15 @@ export function DashboardHomeV2({ firstName }: { firstName: string }) {
   const renderCard = (id: SlotId): React.ReactNode => {
     switch (id) {
       case "hearings":
-        return <HearingsTodayCard courts={DEMO_COURTS} nextCourts={DEMO_NEXT_COURTS} />;
+        return (
+          <HearingsTodayCard courts={data.hearings.courts} nextCourts={data.hearings.nextCourts} />
+        );
       case "todos":
         return <TodosCard tasks={day.tasks} today={day.today} onAct={act} />;
       case "week":
         return <ComingUpCard day={day} />;
       case "recent":
-        return <RecentCasesCard today={day.today} />;
+        return <RecentCasesCard today={day.today} cases={data.cases} joined={data.joined} />;
     }
   };
   const hour = Number(
@@ -691,7 +721,7 @@ function TodayBox({ now }: { now: Date }) {
 const DAY_STEP = 90;
 const NUM_AFTER = 700;
 
-function ComingUpCard({ day }: { day: ReturnType<typeof homeDay> }) {
+function ComingUpCard({ day }: { day: HomeDay }) {
   const week = comingUp(HOME_CALENDAR, day);
   const max = Math.max(1, ...week.flatMap((d) => [d.hearings, d.tasks]));
   const hearings = week.reduce((n, d) => n + d.hearings, 0);

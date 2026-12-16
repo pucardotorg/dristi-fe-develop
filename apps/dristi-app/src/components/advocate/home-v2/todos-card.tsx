@@ -16,9 +16,9 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { PageOutcome } from "@/components/ui/outcome";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { HomeTask } from "@/lib/advocate/types";
 import {
   HOME_CALENDAR,
-  type HomeTask,
   type MustDoGroup,
   daysBetween,
   mustDo,

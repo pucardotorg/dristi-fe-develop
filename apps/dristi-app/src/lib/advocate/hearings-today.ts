@@ -5,23 +5,7 @@
  * ending on the list's last item. Pure logic: no React, tested in hearings-today.test.ts.
  */
 
-export type HearingMine = {
-  item: number;
-  bookmarked?: boolean;
-  /** Tasks still open for this hearing. Shown red: do them before the item is called. */
-  pending?: number;
-};
-
-export type CourtHearings = {
-  court: string;
-  /** The item being heard now; 0 when the court has not sat yet. */
-  now: number;
-  /** The list's size (its last item number). */
-  last: number;
-  mine: HearingMine[];
-  /** The court has finished its list for the day (risen). Needs a feed signal; demo only for now. */
-  finished?: boolean;
-};
+import type { CourtHearings, HearingMine } from "./types";
 
 /**
  * Where a court is in its day.
@@ -37,94 +21,6 @@ export function courtStatus(c: CourtHearings): CourtStatus {
   if (!c.now) return "notStarted";
   return c.mine.length && c.mine.every((m) => m.item < c.now) ? "done" : "live";
 }
-
-/** Demo day: 9 courts, so the card shows 3 and keeps 6 behind "Show more courts". */
-export const DEMO_COURTS: CourtHearings[] = [
-  /* A crowded list with your items spread out: folding has to tighten to fit. */
-  /* Owner, 2026-11-19: courts where your item is the one being heard: Sessions ready, ACJM with tasks pending. */
-  {
-    court: "Sessions Court",
-    now: 30,
-    last: 70,
-    mine: [{ item: 30 }, { item: 32 }, { item: 44, pending: 2 }, { item: 57, bookmarked: true }],
-  },
-  {
-    court: "24×7 ON Court",
-    now: 20,
-    last: 50,
-    mine: [
-      { item: 23, bookmarked: true },
-      { item: 24 },
-      { item: 25, bookmarked: true },
-      { item: 31 },
-    ],
-  },
-  {
-    court: "CJM Court",
-    now: 20,
-    last: 50,
-    mine: [
-      { item: 22, bookmarked: true, pending: 1 },
-      { item: 27, bookmarked: true },
-    ],
-  },
-  {
-    court: "ACJM Court",
-    now: 17,
-    last: 50,
-    mine: [{ item: 17, pending: 2 }, { item: 19, bookmarked: true, pending: 2 }, { item: 20 }],
-  },
-  {
-    court: "Additional Chief Judicial Magistrate Court No. 2",
-    now: 0,
-    last: 25,
-    mine: [{ item: 7, bookmarked: true }],
-  },
-  { court: "Family Court", now: 4, last: 22, mine: [{ item: 16, pending: 1 }] },
-  /* Lead designer (2026-11-19): a 9-item list is unrealistic; 20 is a normal day. */
-  { court: "Motor Accidents Tribunal", now: 3, last: 20, mine: [{ item: 6 }] },
-  /* Owner, 2026-11-19: all your items heard while the court sits → "Done" tag. */
-  { court: "JFCM Court", now: 35, last: 40, mine: [{ item: 12 }] },
-  /* Owner, 2026-11-19: a court that has finished → full line, "Finished" tag, sorted last. */
-  {
-    court: "Additional Sessions Court",
-    now: 28,
-    last: 28,
-    mine: [
-      { item: 3 },
-      { item: 9, bookmarked: true },
-      { item: 14 },
-      { item: 20, bookmarked: true },
-      { item: 25 },
-    ],
-    finished: true,
-  },
-];
-
-/**
- * Demo next working day: nothing has sat yet, so every court is "not started" (now 0).
- * Different lists from today's, as a real next day would be.
- */
-export const DEMO_NEXT_COURTS: CourtHearings[] = [
-  { court: "Sessions Court", now: 0, last: 64, mine: [{ item: 12 }, { item: 40, pending: 1 }] },
-  {
-    court: "24×7 ON Court",
-    now: 0,
-    last: 45,
-    mine: [{ item: 5, bookmarked: true }, { item: 6 }, { item: 21 }],
-  },
-  {
-    court: "CJM Court",
-    now: 0,
-    last: 48,
-    mine: [
-      { item: 8, pending: 2 },
-      { item: 33, bookmarked: true },
-    ],
-  },
-  { court: "ACJM Court", now: 0, last: 40, mine: [{ item: 14, bookmarked: true, pending: 1 }] },
-  { court: "Family Court", now: 0, last: 24, mine: [{ item: 3 }] },
-];
 
 /**
  * Makes a court safe to draw, whatever the feed sends: your items sorted, deduplicated, and never

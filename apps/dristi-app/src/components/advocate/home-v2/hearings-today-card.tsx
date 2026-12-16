@@ -53,9 +53,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import type { CourtHearings, HearingMine } from "@/lib/advocate/types";
 import {
-  type CourtHearings,
-  type HearingMine,
   type TrackPart,
   cost,
   courtLine,
@@ -67,7 +66,7 @@ import {
   nextWorkingDay,
   orderCourts,
   shortDate,
-} from "./hearings-today";
+} from "@/lib/advocate/hearings-today";
 
 /** Courts shown before "Show N more courts". */
 const SHOWN = 3;

@@ -7,18 +7,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageOutcome } from "@/components/ui/outcome";
-import { CASES } from "@/lib/cases/fixtures";
+import type { CaseRecord } from "@/lib/cases/types";
 import { registeredRows, returnedRows, scrutinyRows } from "@/lib/filing/queue";
 import { useTasks } from "@/lib/tasks/store";
 import { cn } from "@/lib/utils";
 import {
-  DEMO_JOINED,
   RECENT_ROWS,
   RECENT_TAG,
   type RecentKind,
   recentItems,
   recentWhen,
-} from "./recent";
+} from "@/lib/advocate/recent";
 
 /* The tag colours: a return needs you, so amber; registered is done, so green; the rest neutral. */
 const TAG_VARIANT: Record<RecentKind, "secondary" | "warning" | "success"> = {
@@ -35,19 +34,31 @@ const TAG_LOOK = "h-4.5 px-1.5 text-[11px]"; // ds-typography-allow: Home's smal
  * the parties and a tag saying what happened (in the Filings page's words); under them the number
  * (with its bookmark) and when it happened. A row opens the case, or the fix for a returned filing.
  */
-export function RecentCasesCard({ today, className }: { today: string; className?: string }) {
+export function RecentCasesCard({
+  today,
+  cases,
+  joined,
+  className,
+}: {
+  today: string;
+  /** The office's cases: their bookmarks and filing dates. */
+  cases: CaseRecord[];
+  /** Cases joined rather than filed: case id to the day joined. */
+  joined: Record<string, string>;
+  className?: string;
+}) {
   const { tasks, cases: taskCases } = useTasks();
   const items = React.useMemo(
     () =>
       recentItems({
-        scrutiny: scrutinyRows(today),
+        scrutiny: scrutinyRows(today, cases),
         returned: returnedRows(tasks, taskCases),
-        registered: registeredRows(today),
-        joined: DEMO_JOINED,
-        bookmarked: Object.fromEntries(CASES.map((c) => [c.id, c.bookmarked])),
-        filedOn: Object.fromEntries(CASES.map((c) => [c.id, c.filedOn])),
+        registered: registeredRows(today, cases),
+        joined,
+        bookmarked: Object.fromEntries(cases.map((c) => [c.id, c.bookmarked])),
+        filedOn: Object.fromEntries(cases.map((c) => [c.id, c.filedOn])),
       }),
-    [today, tasks, taskCases],
+    [today, tasks, taskCases, cases, joined],
   );
   const shown = items.slice(0, RECENT_ROWS);
 

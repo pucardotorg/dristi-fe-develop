@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { DEMO_COURTS, DEMO_NEXT_COURTS } from "./home-demo";
+import type { CourtHearings } from "./types";
 import {
   BAR_MIN,
-  type CourtHearings,
   type CourtLine,
-  DEMO_COURTS,
-  DEMO_NEXT_COURTS,
   type TrackPart,
   cost,
   courtLine,

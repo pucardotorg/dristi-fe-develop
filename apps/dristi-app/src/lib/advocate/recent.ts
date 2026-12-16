@@ -38,18 +38,6 @@ export const RECENT_TAG: Record<RecentKind, string> = {
   joined: "Joined",
 };
 
-/**
- * DEMO DATA. Cases you joined rather than filed, with the day you joined. The case records have no
- * such fact today; in production the backend must say, per advocate and case, whether they filed
- * it or joined it and when they joined (owner, 2026-11-19). Every other running case counts as
- * filed by you, as the Filings page's Registered tab already treats them.
- */
-export const DEMO_JOINED: Record<string, string> = {
-  "c-1004": "2026-11-17",
-  "c-1009": "2026-11-12",
-  "c-1012": "2026-11-05",
-};
-
 type Source = {
   scrutiny: QueueRow[];
   returned: QueueRow[];

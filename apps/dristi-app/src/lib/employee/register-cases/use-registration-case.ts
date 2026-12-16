@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { isNotIntegratedError } from "@/lib/data/source";
 
+import { recordRegisterCase } from "@/lib/employee/register-cases";
 import { getRegistrationRepository } from "./data";
 import type { RegistrationDetail } from "./types";
 
@@ -36,6 +37,9 @@ export function useRegistrationCase(caseId: string): RegistrationCaseResult {
         const result = await getRegistrationRepository().getCaseDetail(caseId);
         if (cancelled) return;
         setDetail(result);
+        if (result?.caseId && result.filingNumber) {
+          recordRegisterCase(result.caseId, result.filingNumber);
+        }
         setFailure(result === null ? "not-found" : null);
       } catch (error) {
         if (cancelled) return;

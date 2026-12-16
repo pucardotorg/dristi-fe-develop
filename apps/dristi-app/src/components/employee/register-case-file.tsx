@@ -3,7 +3,9 @@
 import * as React from "react";
 import { EyeIcon, FilesIcon, SearchXIcon } from "lucide-react";
 
-import { DocumentScroller } from "@/components/employee/document-scroller";
+import { DocumentScroller, type ScrollerDoc } from "@/components/employee/document-scroller";
+import { Spinner } from "@/components/ui/spinner";
+import { renderPdfFirstPage } from "@/lib/filing/files";
 import { zoneFor, type ZoneRect } from "@/lib/employee/document-zones";
 import { QueueSearchField } from "@/components/employee/queue-search-field";
 import { Button } from "@/components/ui/button";
@@ -28,7 +30,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { StatusLine } from "@/components/feedback";
 import { useMinWidth } from "@/hooks/use-min-width";
+import { isNotIntegratedError } from "@/lib/data/source";
 import {
   caseBundleFor,
   caseFileGroups,
@@ -36,7 +40,6 @@ import {
   type CaseBundle,
   type CaseBundleDoc,
   type CaseFact,
-  type CaseFactTerm,
   type CaseGroup,
   type CaseRecord,
   type CaseReview,
@@ -67,7 +70,13 @@ import { translateText } from "@/i18n/translate-text";
  *   with the values read from it listed underneath, so a value is checked against its
  *   source without leaving the line you were on. Below 1280px the same panel is a sheet.
  */
-export function CaseFileView({ review }: { review: CaseReview }) {
+export function CaseFileView({
+  review,
+  fetchDocument,
+}: {
+  review: CaseReview;
+  fetchDocument?: (documentKey: string) => Promise<Blob>;
+}) {
   const t = useTranslations();
   const bundle = React.useMemo(() => caseBundleFor(review), [review]);
   const [query, setQuery] = React.useState("");
@@ -77,6 +86,9 @@ export function CaseFileView({ review }: { review: CaseReview }) {
     zone?: ZoneRect | null;
   } | null>(null);
   const [sheetOpen, setSheetOpen] = React.useState(false);
+  /* Fetched once, here, from the whole bundle: both homes of the panel share the result,
+     and searching never refetches. */
+  const streamed = useDocumentSources(bundle.docs, fetchDocument);
   const wide = useMinWidth(1280);
   const asideRef = React.useRef<HTMLElement>(null);
 
@@ -114,7 +126,14 @@ export function CaseFileView({ review }: { review: CaseReview }) {
     if (!wide) setSheetOpen(true);
   };
 
-  const panel = <DocumentPanel bundle={bundle} selected={selected} query={needle} />;
+  const panel = (
+    <DocumentPanel
+      bundle={bundle}
+      selected={selected}
+      query={needle}
+      streamed={fetchDocument ? streamed : undefined}
+    />
+  );
 
   const visibleGroups = groups.map((view) => view.group);
 
@@ -187,7 +206,7 @@ export function CaseFileView({ review }: { review: CaseReview }) {
           <div className="flex flex-col gap-6">
             {groups.map((view) => (
               <GroupCard
-                key={view.group.id}
+                key={view.group.key ?? view.group.id}
                 view={view}
                 needle={needle}
                 bundle={bundle}
@@ -273,7 +292,7 @@ function groupView(group: CaseGroup, needle: string): GroupView | null {
       return {
         record,
         facts: record.facts
-          .map((fact, index) => ({ id: `${group.id}-${record.id}-${index}`, fact }))
+          .map((fact, index) => ({ id: `${group.key ?? group.id}-${record.id}-${index}`, fact }))
           .filter((item) => keepFact(item.fact, all)),
         all,
       };
@@ -281,7 +300,7 @@ function groupView(group: CaseGroup, needle: string): GroupView | null {
     .filter((view) => view.all || view.facts.length > 0);
 
   const facts = (group.facts ?? [])
-    .map((fact, index) => ({ id: `${group.id}-${index}`, fact }))
+    .map((fact, index) => ({ id: `${group.key ?? group.id}-${index}`, fact }))
     .filter((item) => keepFact(item.fact, whole));
 
   if (!whole && records.length === 0 && facts.length === 0) return null;
@@ -364,7 +383,7 @@ function GroupCard({
     <Card
       variant="raised"
       size="sm"
-      id={`file-group-${group.id}`}
+      id={`file-group-${group.key ?? group.id}`}
       className="@container scroll-mt-32 gap-0 py-0"
     >
       {/* A heading band, not a first row: the card's name on the sunken fill the rest of
@@ -376,7 +395,10 @@ function GroupCard({
           No rule under it: the fill change is the separation, and a hairline on top of it
           read as a drop shadow (owner, 2026-09-12). */}
       <div className="flex items-center justify-between gap-4 bg-surface-sunken px-6 py-4 md:px-8">
-        <h2 id={`file-group-${group.id}-title`} className="min-w-0 text-body font-semibold">
+        <h2
+          id={`file-group-${group.key ?? group.id}-title`}
+          className="min-w-0 text-body font-semibold"
+        >
           <Marked text={group.title} needle={needle} />
         </h2>
         <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-hairline bg-card text-muted-foreground">
@@ -444,8 +466,8 @@ function GroupCard({
 }
 
 /** The terms a group's records carry, in the order the first one states them. */
-function recordColumns(records: RecordView[]): CaseFactTerm[] {
-  const terms: CaseFactTerm[] = [];
+function recordColumns(records: RecordView[]): CaseFact["term"][] {
+  const terms: CaseFact["term"][] = [];
   for (const record of records) {
     for (const item of record.facts) {
       if (!terms.includes(item.fact.term)) terms.push(item.fact.term);
@@ -743,20 +765,20 @@ function MatrixCell({
  */
 function ContentsRail({ groups }: { groups: CaseGroup[] }) {
   const t = useTranslations();
-  const [active, setActive] = React.useState(groups[0]?.id ?? "");
+  const [active, setActive] = React.useState<string>(groups[0]?.key ?? groups[0]?.id ?? "");
 
   React.useEffect(() => {
     let frame = 0;
     const sync = () => {
       frame = 0;
       /* The group whose heading has passed under the sticky tab row. */
-      let current = groups[0]?.id ?? "";
+      let current: string = groups[0]?.key ?? groups[0]?.id ?? "";
       for (const group of groups) {
-        const el = document.getElementById(`file-group-${group.id}`);
-        if (el && el.getBoundingClientRect().top <= 160) current = group.id;
+        const el = document.getElementById(`file-group-${group.key ?? group.id}`);
+        if (el && el.getBoundingClientRect().top <= 160) current = group.key ?? group.id;
       }
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
-        current = groups[groups.length - 1]?.id ?? current;
+        current = groups[groups.length - 1]?.key ?? groups[groups.length - 1]?.id ?? current;
       }
       setActive(current);
     };
@@ -781,10 +803,10 @@ function ContentsRail({ groups }: { groups: CaseGroup[] }) {
       <div aria-hidden className="flex flex-col items-end gap-3 py-2">
         {groups.map((group) => (
           <span
-            key={group.id}
+            key={group.key ?? group.id}
             className={cn(
               "h-0.5 w-4 rounded-full transition-colors",
-              active === group.id ? "bg-foreground" : "bg-border",
+              active === (group.key ?? group.id) ? "bg-foreground" : "bg-border",
             )}
           />
         ))}
@@ -798,18 +820,18 @@ function ContentsRail({ groups }: { groups: CaseGroup[] }) {
         )}
       >
         {groups.map((group) => (
-          <li key={group.id}>
+          <li key={group.key ?? group.id}>
             <button
               type="button"
-              aria-current={active === group.id ? "true" : undefined}
+              aria-current={active === (group.key ?? group.id) ? "true" : undefined}
               onClick={() =>
                 document
-                  .getElementById(`file-group-${group.id}`)
+                  .getElementById(`file-group-${group.key ?? group.id}`)
                   ?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
               className={cn(
                 "w-full rounded-lg px-3 py-1.5 text-start text-body-compact transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                active === group.id
+                active === (group.key ?? group.id)
                   ? "text-primary"
                   : "text-muted-foreground hover:text-foreground",
               )}
@@ -851,34 +873,194 @@ function ContentsRail({ groups }: { groups: CaseGroup[] }) {
  * The search narrows the stack to the documents whose title matches, the same box that
  * narrows the file beside it.
  */
+type DocumentSource = {
+  /** The picture the panel shows: the image itself, or the PDF page rendered. */
+  src: string;
+  /** The whole file, for Full view and Download. */
+  fullSrc: string;
+  extension: string;
+};
+
+type Streamed = {
+  sources: Map<string, DocumentSource>;
+  loading: boolean;
+  /** Why each document that did not load failed. */
+  failures: unknown[];
+  retry: () => void;
+};
+
+const EXTENSIONS: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+};
+
+/**
+ * Fetches document blobs in the background and returns what to show for each, keyed by
+ * document key, plus whether any fetch is still in flight and what failed. The panel shows
+ * only documents with real content, and says when some could not be loaded.
+ */
+function useDocumentSources(
+  docs: CaseBundleDoc[],
+  fetchDocument?: (documentKey: string) => Promise<Blob>,
+): Streamed {
+  const [attempt, setAttempt] = React.useState(0);
+  const retry = React.useCallback(() => setAttempt((count) => count + 1), []);
+  /* A string, so the effect reruns only when the documents change or a retry is asked. */
+  const request = JSON.stringify([attempt, docs.map((doc) => [doc.key, doc.page ?? 1])]);
+  const fetchRef = React.useRef(fetchDocument);
+  React.useEffect(() => {
+    fetchRef.current = fetchDocument;
+  });
+
+  const [state, setState] = React.useState<{
+    request: string;
+    sources: Map<string, DocumentSource>;
+    failures: unknown[];
+    settled: number;
+  }>({ request: "", sources: new Map(), failures: [], settled: 0 });
+
+  React.useEffect(() => {
+    const fetch = fetchRef.current;
+    if (!fetch) return;
+
+    let cancelled = false;
+    const objectUrls: string[] = [];
+    const settle = (key: string, source: DocumentSource | null, error?: unknown) => {
+      if (cancelled) return;
+      setState((prev) => {
+        const current =
+          prev.request === request
+            ? prev
+            : { request, sources: new Map(), failures: [], settled: 0 };
+        return {
+          request,
+          sources: source ? new Map(current.sources).set(key, source) : current.sources,
+          failures: source ? current.failures : [...current.failures, error],
+          settled: current.settled + 1,
+        };
+      });
+    };
+
+    const load = async (key: string, page: number): Promise<DocumentSource | null> => {
+      const blob = await fetch(key);
+      if (cancelled) return null;
+      if (blob.size === 0) throw new Error("The document file is empty.");
+      const url = URL.createObjectURL(blob);
+      objectUrls.push(url);
+      const extension = EXTENSIONS[blob.type] ?? "";
+      /* The viewers tell a PDF from a picture by the end of the src, which an object URL
+         does not have, so it goes after the hash (as `localFileSrc` does). */
+      const fullSrc = `${url}#page=${page}&document.${extension}`;
+      if (blob.type !== "application/pdf") return { src: url, fullSrc, extension };
+      const rendered = await renderPdfFirstPage(blob, { page });
+      if (!rendered?.dataUrl) throw new Error("The PDF could not be rendered.");
+      return { src: rendered.dataUrl, fullSrc, extension };
+    };
+
+    const [, wanted] = JSON.parse(request) as [number, [string, number][]];
+    for (const [key, page] of wanted) {
+      load(key, page).then(
+        (source) => settle(key, source),
+        (error: unknown) => settle(key, null, error),
+      );
+    }
+
+    return () => {
+      cancelled = true;
+      for (const url of objectUrls) URL.revokeObjectURL(url);
+    };
+  }, [request]);
+
+  const current = state.request === request;
+  return {
+    sources: current ? state.sources : new Map(),
+    failures: current ? state.failures : [],
+    retry,
+    loading: !!fetchDocument && docs.length > 0 && (!current || state.settled < docs.length),
+  };
+}
+
 function DocumentPanel({
   bundle,
   selected,
   query,
+  streamed,
 }: {
   bundle: CaseBundle;
   selected: { key: string; rowId?: string; zone?: ZoneRect | null } | null;
   query: string;
+  /** The fetched files, when the bundle streams; absent, the pages are drawn. */
+  streamed?: Streamed;
 }) {
   const t = useTranslations();
+  const loading = streamed?.loading ?? false;
   const docs = bundle.docs.filter((candidate) => !query || hit(candidate.title, query));
-  const absent = bundle.absent.filter((candidate) => !query || hit(candidate.title, query));
+  /* A streamed bundle shows only documents whose content loaded — no facsimiles. */
+  const shown: ScrollerDoc[] = streamed
+    ? docs.flatMap((doc) => {
+        const source = streamed.sources.get(doc.key);
+        if (!source) return [];
+        const { src, fullSrc, extension } = source;
+        const fileName = extension ? `${doc.title}.${extension}` : doc.title;
+        return [{ ...doc, src, fullSrc, fileName }];
+      })
+    : docs;
+  const absent = streamed
+    ? []
+    : bundle.absent.filter((candidate) => !query || hit(candidate.title, query));
+  const failures = streamed?.failures ?? [];
+  /* "Not connected yet" is not a failure to retry. */
+  const notConnected = failures.length > 0 && failures.every(isNotIntegratedError);
+  const nothing = shown.length === 0 && absent.length === 0;
+  const emptyMessage =
+    query && docs.length === 0
+      ? t("registerCaseFile_noDocumentMatches")
+      : bundle.docs.length === 0
+        ? t("registerCaseFile_noDocumentsOnThisCase")
+        : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-baseline justify-between gap-3 border-b border-hairline px-8 py-4">
         <h2 className="text-body font-semibold">{t("registerCaseFile_documents")}</h2>
         <span className="text-body-compact tabular-nums text-muted-foreground">
-          {t("registerCaseFile_lengthFiled", { length: String(bundle.docs.length) })}
+          {loading ? (
+            <Spinner className="inline size-3.5" />
+          ) : (
+            t("registerCaseFile_lengthFiled", { length: String(bundle.docs.length) })
+          )}
         </span>
       </div>
-      {docs.length === 0 && absent.length === 0 ? (
-        <p className="px-8 py-4 text-body-compact text-muted-foreground">
-          {t("registerCaseFile_noDocumentMatches")}
-        </p>
+      {!loading && failures.length > 0 ? (
+        <div className="shrink-0 px-6 pt-4">
+          {notConnected ? (
+            <StatusLine tone="neutral">{t("registerCaseScreen_notConnectedYet")}</StatusLine>
+          ) : (
+            <StatusLine
+              tone="error"
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={streamed?.retry}>
+                  {t("registerCaseScreen_tryAgain")}
+                </Button>
+              }
+            >
+              {t("registerCaseFile_documentsNotLoaded", { count: String(failures.length) })}
+            </StatusLine>
+          )}
+        </div>
+      ) : null}
+      {nothing ? (
+        loading ? (
+          <div className="flex flex-1 items-center justify-center py-12">
+            <Spinner className="size-5 text-muted-foreground" />
+          </div>
+        ) : emptyMessage ? (
+          <p className="px-8 py-4 text-body-compact text-muted-foreground">{emptyMessage}</p>
+        ) : null
       ) : (
         <DocumentScroller
-          docs={docs}
+          docs={shown}
           absent={absent}
           active={selected ? { doc: selected.key, zone: selected.zone ?? null } : null}
         />

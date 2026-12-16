@@ -72,6 +72,29 @@ export function ChangesList({
           </li>
         ))}
       </ul>
+      {returned.chained?.length ? (
+        <>
+          <h2
+            id="chained-title"
+            className="flex items-center gap-3 px-4 py-2 text-caption font-medium text-muted-foreground after:h-px after:flex-1 after:bg-hairline after:content-['']"
+          >
+            <span>{t("changesList_datesThatFollowed")}</span>
+          </h2>
+          <ul className="flex flex-col gap-4" aria-labelledby="chained-title">
+            {returned.chained.map((item) => (
+              <li key={item.fieldId}>
+                <ChangeCard
+                  item={item}
+                  controller={controller}
+                  readOnly
+                  onShowItem={onShowItem}
+                  onGoToItem={onGoToItem}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }
@@ -175,7 +198,15 @@ function ChangeCard({
         </div>
         {/* Same stacked record as the full-filing returned well (`RecordList`). */}
         <RecordList>
-          <RecordRow label={t("changesList_youAsked")}>{item.note}</RecordRow>
+          {item.chainedFrom ? (
+            <RecordRow label={t("changesList_why")}>
+              {t("changesList_markedBecause", {
+                source: fieldById[item.chainedFrom]?.label ?? item.chainedFrom,
+              })}
+            </RecordRow>
+          ) : (
+            <RecordRow label={t("changesList_youAsked")}>{item.note}</RecordRow>
+          )}
           {/* A corrected value shows its before in the band; a document's before is a
               file, so it is said here. */}
           {item.answer === "replaced" ? (

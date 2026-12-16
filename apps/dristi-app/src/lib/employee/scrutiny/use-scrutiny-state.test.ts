@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { buildScrutinyCase, HERO_FILING_NO } from "./case";
+import { NoOpenRoundError } from "./data/repository";
 import { findFiling } from "./queue";
 import type { Draft, FlatField, FlagMap, ScrutinyLookups } from "./types";
 import {
@@ -18,6 +19,7 @@ import {
   verdictOf,
   type PriorFlag,
   type ScrutinyState,
+  errorToken,
 } from "./use-scrutiny-state";
 
 /** The authored case, read off its e-filing draft. */
@@ -50,7 +52,9 @@ function state(over: Partial<ScrutinyState> = {}): ScrutinyState {
     pendingFocus: null,
     saving: null,
     saveError: null,
+    saveDetail: null,
     actionError: null,
+    actionDetail: null,
     ...over,
   };
 }
@@ -422,5 +426,12 @@ describe("planFlagWrites", () => {
       flagId: "f2",
       input: { note: "fix", reason: "Blurry / unreadable" },
     });
+  });
+});
+
+describe("errorToken", () => {
+  it("tells a case with no open round from other failures", () => {
+    assert.equal(errorToken(new NoOpenRoundError()), "no-round");
+    assert.equal(errorToken(new Error("offline")), "generic");
   });
 });

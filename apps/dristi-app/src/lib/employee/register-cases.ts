@@ -356,6 +356,30 @@ export function registerCaseById(id: string): RegisterCase | undefined {
   return REGISTER_QUEUE.find((entry) => entry.id === id);
 }
 
+const registerRecords = new Map<string, string>();
+let registerRecordVersion = 0;
+const registerRecordListeners = new Set<() => void>();
+
+export function recordRegisterCase(caseId: string, filingNumber: string): void {
+  if (registerRecords.get(caseId) === filingNumber) return;
+  registerRecords.set(caseId, filingNumber);
+  registerRecordVersion++;
+  registerRecordListeners.forEach((cb) => cb());
+}
+
+export function registerCaseRecord(caseId: string): string | undefined {
+  return registerRecords.get(caseId);
+}
+
+export const registerRecordStore = {
+  subscribe: (cb: () => void) => {
+    registerRecordListeners.add(cb);
+    return () => registerRecordListeners.delete(cb);
+  },
+  getSnapshot: () => registerRecordVersion,
+  getServerSnapshot: () => 0,
+};
+
 export type RegisterFilters = {
   /**
    * Free text over the cause title, the case number and counsel — the same reach the

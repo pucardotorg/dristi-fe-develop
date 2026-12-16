@@ -58,6 +58,7 @@ import { Identifier } from "@/components/chrome/identifier";
 import { StatusLine } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
+import { backendMessage } from "@/lib/employee/backend-message";
 
 /**
  * One registration request, verified and then approved or rejected — the whole decision,
@@ -392,8 +393,10 @@ function RequestBody({
                 try {
                   await onReject(request, reason.trim());
                   go("rejected");
-                } catch {
-                  setSubmitError(t("approveRegistrationsDialog_actionFailed"));
+                } catch (error) {
+                  setSubmitError(
+                    backendMessage(error) ?? t("approveRegistrationsDialog_actionFailed"),
+                  );
                 } finally {
                   setSubmitting(false);
                 }
@@ -424,8 +427,10 @@ function RequestBody({
                 try {
                   await onApprove(request);
                   go("approved");
-                } catch {
-                  setSubmitError(t("approveRegistrationsDialog_actionFailed"));
+                } catch (error) {
+                  setSubmitError(
+                    backendMessage(error) ?? t("approveRegistrationsDialog_actionFailed"),
+                  );
                 } finally {
                   setSubmitting(false);
                 }

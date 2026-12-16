@@ -87,6 +87,7 @@ const GUIDES: ApplicationTypeGuide[] = [
       "travel",
       "travelling",
       "abroad",
+      "be abroad",
       "out of station",
       "attend",
       "cant",

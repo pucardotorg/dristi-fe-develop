@@ -687,6 +687,30 @@
     ],
     "tw-c-412": [
       {
+        "id": "sub-tw412-accused-production",
+        "kind": "Application",
+        "type": "Production of documents",
+        "title": "Production of documents — complainant's bank statements",
+        "status": "Pending decision",
+        "addedOn": "2026-08-07",
+        "submittedById": "tw-c-412-counsel-a-0",
+        "temporaryId": "KL-000412-2025-AP4",
+        "applicationNumber": "CMP/541/2026",
+        "submittedOn": "2026-08-07",
+        "onboardedOn": "2026-08-10",
+        "decisionOn": "2026-08-21",
+        "objectionsInvited": true,
+        "request": "Direct the complainant to produce his bank statements for 2024-25 to test the debt claimed.",
+        "courtResult": null,
+        "linkedOrder": null,
+        "defects": [],
+        "documents": [
+          {
+            "label": "Filed application"
+          }
+        ]
+      },
+      {
         "id": "sub-tw412-bail",
         "kind": "Application",
         "type": "Bail",

@@ -6967,6 +6967,7 @@
   "taskFlows_amount": "Amount",
   "taskFlows_amountPaid": "Amount paid",
   "taskFlows_applicationFiled": "Application filed",
+  "taskFlows_caseNotLoaded": "This case could not be opened. Try again.",
   "taskFlows_case": "Case",
   "taskFlows_caseNumber": "case number",
   "taskFlows_done": "Done",

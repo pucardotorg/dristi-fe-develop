@@ -6967,6 +6967,7 @@
   "taskFlows_amount": "राशि",
   "taskFlows_amountPaid": "भुगतान की गई राशि",
   "taskFlows_applicationFiled": "आवेदन दायर किया गया",
+  "taskFlows_caseNotLoaded": "This case could not be opened. Try again.",
   "taskFlows_case": "मामला",
   "taskFlows_caseNumber": "मामला संख्या",
   "taskFlows_done": "हो गया",

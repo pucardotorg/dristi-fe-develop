@@ -224,6 +224,7 @@ export function RichTextField({
   footer,
   pageClassName,
   tables = false,
+  toolbarStart,
   toolbarEnd,
   placeholder,
 }: {
@@ -252,6 +253,9 @@ export function RichTextField({
    * that already holds a table renders it either way.
    */
   tables?: boolean;
+  /** A control at the toolbar's left end (the order screen's Write / Preview). The
+   *  formatting tools then move right, to sit as one group with `toolbarEnd`. */
+  toolbarStart?: React.ReactNode;
   /** Controls at the toolbar's right end, after the formatting tools (the order
    *  screen's Shortcuts and Case file). */
   toolbarEnd?: React.ReactNode;
@@ -978,6 +982,14 @@ export function RichTextField({
           event.preventDefault();
         }}
       >
+        {toolbarStart ? (
+          <>
+            <div className="flex items-center">{toolbarStart}</div>
+            {/* Takes the free width, so the formatting tools and toolbarEnd sit together
+                at the right end. */}
+            <span aria-hidden className="flex-1" />
+          </>
+        ) : null}
         <ToggleGroup
           type="multiple"
           variant="ghost"

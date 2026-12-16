@@ -313,8 +313,8 @@ const PAPER = cn(
 );
 
 /**
- * The writing card (order screen v6, owner 2026-11-23): the formatting toolbar across the
- * card's top with Shortcuts and Write / Preview at its end, the order's text in one column
+ * The writing card (order screen v6, owner 2026-11-23): Write / Preview at the toolbar's
+ * left edge, the formatting tools with Shortcuts grouped at its right, the order's text in one column
  * that scrolls on its own, and the next hearing pinned under it. The page is the order as
  * it prints, framed in the editor itself (design review 2026-12-10, 1.5 and c3): the
  * court's heading as one compact muted line above attendance, scrolling with the page, and
@@ -409,12 +409,12 @@ export function OrderPaperEditor({
             labelId="order-paper-label"
             suggestion={suggestion}
             tables
+            /* Write / Preview at the left edge, the formatting tools grouped at the right
+               (owner, 2026-12-16). */
+            toolbarStart={modeTabs}
             toolbarEnd={
               /* Wraps onto its own line rather than running off a phone's edge. */
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {toolbarEnd}
-                {modeTabs}
-              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2">{toolbarEnd}</div>
             }
             header={
               <div className="flex flex-col gap-6 px-4 pt-6 md:px-6 md:pt-8">
@@ -444,7 +444,7 @@ export function OrderPaperEditor({
           />
         </TabsContent>
         <TabsContent value="preview" className="flex min-h-0 flex-col">
-          <div className="flex min-h-12 shrink-0 items-center justify-end gap-1 border-b border-hairline px-2">
+          <div className="flex min-h-12 shrink-0 items-center justify-start gap-1 border-b border-hairline px-2">
             {modeTabs}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto bg-surface-sunken p-4 md:p-6">

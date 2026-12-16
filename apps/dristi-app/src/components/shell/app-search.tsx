@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/command";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useFlag } from "@/components/flags/flags-provider";
 import { Identifier } from "@/components/chrome/identifier";
 import { useTranslations } from "next-intl";
 
@@ -201,8 +202,11 @@ export function AppSearchProvider({ children }: { children: React.ReactNode }) {
   const t = useTranslations();
   const [open, setOpen] = React.useState(false);
   const shortcut = useShortcutLabel();
+  // Off (`FF_SEARCH`): no shortcut and no dialog, so nothing opens it or reads for it.
+  const enabled = useFlag("FF_SEARCH");
 
   React.useEffect(() => {
+    if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
@@ -211,7 +215,7 @@ export function AppSearchProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [enabled]);
 
   const value = React.useMemo<AppSearchValue>(
     () => ({ open: () => setOpen(true), shortcut }),
@@ -221,14 +225,16 @@ export function AppSearchProvider({ children }: { children: React.ReactNode }) {
   return (
     <AppSearchContext.Provider value={value}>
       {children}
-      <CommandDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t("appSearch_searchYourFilings")}
-        description={t("appSearch_findADraftOrAFiled")}
-      >
-        <Results onNavigate={() => setOpen(false)} />
-      </CommandDialog>
+      {enabled ? (
+        <CommandDialog
+          open={open}
+          onOpenChange={setOpen}
+          title={t("appSearch_searchYourFilings")}
+          description={t("appSearch_findADraftOrAFiled")}
+        >
+          <Results onNavigate={() => setOpen(false)} />
+        </CommandDialog>
+      ) : null}
     </AppSearchContext.Provider>
   );
 }

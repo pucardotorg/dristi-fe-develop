@@ -9,6 +9,7 @@
  * substage, counsel, cheque amount, filing date — is the header's job and
  * repeating it here was the redundancy this model dropped.
  */
+import { pendingOrderHref, pendingOrdersHref } from "@/lib/employee/pending-orders";
 import {
   applicationsFile,
   filingStatusLabel,
@@ -26,6 +27,7 @@ import {
   type HearingStatus,
 } from "./hearings";
 import { ordersFile } from "./orders";
+import { nextWorkingDay } from "../applications/lifecycle";
 import { taskHref } from "../tasks/routes";
 import { buildTasks } from "../tasks/sandbox";
 import {
@@ -570,4 +572,63 @@ function updateCategory(kind: UpdateKind): OverviewUpdateCategory {
 /** The event and its outcome as the one line the row shows. */
 function updateLine(item: RawUpdate): string {
   return item.detail ? `${item.title} · ${item.detail}` : item.title;
+}
+
+/**
+ * The court's own open tasks on this case (OVW-11), each with its due date (OVW-13),
+ * read off the case's registers rather than one demo pair shown on every case (PRD
+ * check, Dec 10):
+ *
+ * - **Review application** for each application waiting to be onboarded, due the next
+ *   working day after it was filed (ALC-03).
+ * - **Decide application** for each onboarded one waiting for a decision, due on its
+ *   decision date (ALC-21, ALC-09).
+ * - **Sign the order** for each order drafted and waiting for a signature. The order
+ *   carries no due date, so the task shows none.
+ *
+ * Titles are message keys; the detail names the application or order. Soonest due
+ * first, undated last.
+ */
+export function courtOverviewTasks(record: CaseRecord, now: number): OverviewTask[] {
+  const hearingOn = record.nextHearing?.on;
+  const dated: { task: OverviewTask; dueOn: string }[] = [];
+  const undated: OverviewTask[] = [];
+
+  let submissions: ReturnType<typeof applicationsFile>["submissions"] = [];
+  try {
+    submissions = applicationsFile(record).submissions;
+  } catch {
+    /* No applications register: no application tasks. */
+  }
+  for (const submission of submissions) {
+    const review = submission.status === "pending-review";
+    if (!review && submission.status !== "pending-decision") continue;
+    const dueOn = review
+      ? nextWorkingDay(dayStamp(submission.submittedOn ?? submission.addedOn))
+      : submission.decisionOn;
+    const task: OverviewTask = {
+      id: `court-${review ? "review" : "decide"}-${submission.id}`,
+      title: review ? "caseOverview_reviewApplication" : "caseOverview_decideApplication",
+      detail: submission.title,
+      href: applicationHref(record.id, submission.id),
+    };
+    if (dueOn) dated.push({ task: { ...task, due: dueStatusView(dueOn, hearingOn, now) }, dueOn });
+    else undated.push(task);
+  }
+
+  for (const order of ordersFile(record).orders) {
+    if (order.status !== "pending-signature") continue;
+    undated.push({
+      id: `court-sign-${order.id}`,
+      title: "caseOverview_signTheOrder",
+      detail: order.title,
+      /* That order's own page, where it is signed (ORD-06). */
+      href: order.pendingOrderKey
+        ? pendingOrderHref(order.pendingOrderKey)
+        : pendingOrdersHref("awaiting-signature"),
+    });
+  }
+
+  dated.sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  return [...dated.map((item) => item.task), ...undated];
 }

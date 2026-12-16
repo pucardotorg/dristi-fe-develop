@@ -1,6 +1,6 @@
 import { PAGE_BACK_ROW } from "@/components/shell/page-back-button";
 import { derivedAccessPeople } from "@/lib/access/derived";
-import { caseNumberHistory } from "@/lib/cases/header";
+import { canSubmitDocuments, caseNumberHistory } from "@/lib/cases/header";
 import { viewerAccess } from "@/lib/cases/viewer";
 import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 
@@ -80,6 +80,7 @@ export function CaseHeader({
         </div>
 
         <CaseHeaderActions
+          record={record}
           accessCase={{
             id: record.id,
             title,
@@ -88,6 +89,7 @@ export function CaseHeader({
             nextHearing: record.nextHearing?.on ?? "—",
           }}
           disposed={Boolean(record.disposal)}
+          canSubmitDocuments={canSubmitDocuments(record)}
           shareReadOnly={viewerAccess(record).kind === "office"}
           shareExtraPeople={derivedAccessPeople(record)}
           orderHref={orderHref}

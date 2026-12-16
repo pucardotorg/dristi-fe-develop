@@ -1,5 +1,7 @@
 "use client";
 
+import type { CaseRecord } from "@/lib/cases/types";
+
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -60,17 +62,24 @@ const GENERATE_ORDER =
 const TABLET_WORD = "hidden sm:inline md:pointer-fine:hidden md:landscape:hidden";
 
 export function CaseHeaderActions({
+  record,
   accessCase,
   disposed = false,
+  canSubmitDocuments = true,
   shareReadOnly = false,
   shareExtraPeople,
   orderHref,
 }: {
+  /** The case, for what Download case file offers (its case file, CFL-10). */
+  record: CaseRecord;
   accessCase: AccessCase;
   /** A disposed case still takes applications and documents (certified
    *  copies, restoration, return of documents), but no fresh bail filings.
    *  Working guess, open question Q-5. */
   disposed?: boolean;
+  /** False until the case is registered (DSB-29): Submit documents is left
+   *  out on both sides, not shown greyed. */
+  canSubmitDocuments?: boolean;
   /** The viewer holds only office access here — share becomes view-only. */
   shareReadOnly?: boolean;
   /** The case's own nama advocates and staff, derived server-side. */
@@ -99,7 +108,7 @@ export function CaseHeaderActions({
   /* What Make filings opens, in its order: sizes the button on the desk. */
   const filingLabels = [
     t("caseHeaderActions_raiseApplication"),
-    t("caseHeaderActions_submitDocuments"),
+    ...(canSubmitDocuments ? [t("caseHeaderActions_submitDocuments")] : []),
     ...(disposed ? [] : [t("caseHeaderActions_generateBailBond")]),
   ];
 
@@ -143,7 +152,7 @@ export function CaseHeaderActions({
           <TooltipContent side="bottom">{t("caseHeaderActions_downloadCaseFile")}</TooltipContent>
         </Tooltip>
 
-        {court ? (
+        {court && canSubmitDocuments ? (
           /* The court submits documents too, and signs its own (DSB-04,
              DSB-18; PM, Oct 26): beside the order, never its primary. */
           <Button
@@ -216,15 +225,17 @@ export function CaseHeaderActions({
                 </Link>
               </DropdownMenuItem>
               {/* A dialog over the case, as every filing is; not a page. */}
-              <DropdownMenuItem
-                onSelect={(event) => {
-                  event.preventDefault();
-                  setFilingsOpen(false);
-                  setSubmitOpen(true);
-                }}
-              >
-                {t("caseHeaderActions_submitDocuments")}
-              </DropdownMenuItem>
+              {canSubmitDocuments ? (
+                <DropdownMenuItem
+                  onSelect={(event) => {
+                    event.preventDefault();
+                    setFilingsOpen(false);
+                    setSubmitOpen(true);
+                  }}
+                >
+                  {t("caseHeaderActions_submitDocuments")}
+                </DropdownMenuItem>
+              ) : null}
               {/* Bail is raised from Raise application, under its own type. */}
               {disposed ? null : (
                 <DropdownMenuItem
@@ -273,6 +284,7 @@ export function CaseHeaderActions({
       <DownloadCaseFileDialog
         open={downloadOpen}
         onOpenChange={setDownloadOpen}
+        record={record}
         caseNumber={accessCase.caseNumber}
         title={accessCase.title}
         court={accessCase.court}

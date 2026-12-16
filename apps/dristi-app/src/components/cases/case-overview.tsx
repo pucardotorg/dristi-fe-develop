@@ -18,7 +18,13 @@ import { CaseAdvocates } from "@/components/cases/case-advocates";
 import { AccessCodeValue, useVisibleAccessCode } from "@/components/cases/access-code-value";
 import { CaseNumberLine, CaseStageBadges } from "@/components/cases/case-header-parts";
 import { CaseStage } from "@/components/cases/case-identity";
-import { caseNumberHistory, secondaryStageLabel, secondaryStages } from "@/lib/cases/header";
+import {
+  caseNumberHistory,
+  closingStage,
+  secondaryStageLabel,
+  secondaryStages,
+  type ClosingStage,
+} from "@/lib/cases/header";
 import { BondTaskRow, useBondTaskVisible } from "@/components/cases/case-bail-flow";
 import { useRemovalConsentTask } from "@/components/cases/removal-consent-task";
 import { GroupedCaseHistory } from "@/components/employee/grouped-case-history";
@@ -31,13 +37,14 @@ import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   caseOverviewModel,
+  courtOverviewTasks,
   type OverviewHearingStatus,
   type OverviewNextHearing,
   type OverviewTask,
   type OverviewUpdate,
 } from "@/lib/cases/overview";
 import { caseSectionHref } from "@/lib/cases/sections";
-import { counselFor, formatCaseDate, type CaseRecord } from "@/lib/cases/types";
+import { counselFor, formatCaseDate, outcomeLabel, type CaseRecord } from "@/lib/cases/types";
 import { CAUSE_LIST } from "@/lib/employee/hearings";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
@@ -96,7 +103,7 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
     !court && removalConsent.visible && !archived.includes(CONSENT_TASK_ID)
       ? removalConsent.row
       : null;
-  const tasks = (court ? courtTasks(record) : model.tasks).filter(
+  const tasks = (court ? courtOverviewTasks(record, now) : model.tasks).filter(
     (task) => !archived.includes(task.id),
   );
 
@@ -171,6 +178,11 @@ function BlockHeader({
   );
 }
 
+const CLOSING_STAGE_KEY = {
+  "post-judgement": "caseHeader_stagePostJudgement",
+  "post-disposal": "caseHeader_stagePostDisposal",
+} as const satisfies Record<ClosingStage, string>;
+
 /**
  * Where the case stands and who is on record: the facts that sat in a row under
  * the page title until Nov 30, when the owner and lead designer moved them out
@@ -217,10 +229,26 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
           </DetailsFact>
         )}
         <DetailsFact label={t("caseHeader_stage")}>
-          <CaseStageBadges
-            stage={<CaseStage record={record} detail={false} />}
-            subStages={secondaryStages(record).map(secondaryStageLabel)}
-          />
+          {record.disposal ? (
+            <CaseStageBadges
+              stage={
+                <Badge variant="info" className="shrink-0">
+                  {t(CLOSING_STAGE_KEY[closingStage(record.disposal.outcome)])}
+                </Badge>
+              }
+              outcome={
+                <Badge variant="secondary" className="shrink-0">
+                  {outcomeLabel(record.disposal.outcome)}
+                </Badge>
+              }
+              subStages={[]}
+            />
+          ) : (
+            <CaseStageBadges
+              stage={<CaseStage record={record} detail={false} />}
+              subStages={secondaryStages(record).map(secondaryStageLabel)}
+            />
+          )}
         </DetailsFact>
         {/* A live case has its date in Next hearing below; a disposed one has
             no date left, and the day it ended is part of what it is. */}
@@ -522,11 +550,11 @@ function PendingTasksBlock({
                   <ItemSeparator className={cn("my-0 bg-hairline", REGISTER_TABLE_ONLY)} />
                 ) : null}
                 <PendingTaskRow
-                  title={task.title}
+                  title={translateText(t, task.title)}
                   respond={{
                     href: task.respondHref ?? task.action?.href ?? task.href,
                   }}
-                  onArchive={() => onArchive(task.id, task.title)}
+                  onArchive={() => onArchive(task.id, translateText(t, task.title))}
                 >
                   {task.due ? <DueStatusLine {...task.due} /> : null}
                   {task.detail ? <TaskNote>{task.detail}</TaskNote> : null}
@@ -546,26 +574,4 @@ function PendingTasksBlock({
       )}
     </section>
   );
-}
-
-/**
- * The court's own pending work on a case, in place of the advocate's (owner,
- * 2026-10-23). **Demo rows**, the same two on every case: an order awaiting the
- * magistrate's signature and an application to be onboarded. Not drawn from any store.
- */
-function courtTasks(record: CaseRecord): OverviewTask[] {
-  return [
-    {
-      id: "court-sign-order",
-      title: "Sign the order of the last hearing",
-      detail: "Drafted after the hearing and sent for your signature.",
-      href: "/employee/pending-orders",
-    },
-    {
-      id: "court-onboard-application",
-      title: "Onboard an application",
-      detail: "Filed by the accused. Onboard it, or list it for a hearing.",
-      href: caseSectionHref(record.id, "applications"),
-    },
-  ];
 }

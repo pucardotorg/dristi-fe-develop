@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { CaseLink as Link } from "@/components/cases/case-reader";
-import { ChevronDownIcon, DownloadIcon, MailXIcon } from "lucide-react";
+import { ChevronDownIcon, DownloadIcon, ExternalLinkIcon, MailXIcon } from "lucide-react";
 
 import { RestingCard } from "@/components/cases/case-overview-card";
 import {
@@ -40,12 +40,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  channelStatusView,
+  channelStatusLabel,
+  processGroups,
   processStatus,
   type ChannelStatus,
   type ProcessChannel,
+  type ProcessGroup,
   type ProcessPerson,
   type ProcessRound,
+  type ProcessType,
 } from "@/lib/cases/process-status";
 import { hearingHref, orderHref } from "@/lib/cases/sections";
 import { type CaseRecord } from "@/lib/cases/types";
@@ -127,18 +130,23 @@ function ProcessPeople({ caseId, people }: { caseId: string; people: ProcessPers
           {people.map((person) => (
             <TabsContent key={person.id} value={person.id} className="outline-none">
               <ul className="flex flex-col gap-4">
-                {person.rounds.map((round, index) => (
-                  <li key={round.id}>
-                    <Round
-                      caseId={caseId}
-                      round={round}
-                      /* Rounds count up from the oldest, so the newest carries
-                     the highest number, sits first, and opens on arrival. */
-                      number={person.rounds.length - index}
-                      defaultOpen={index === 0}
-                    />
-                  </li>
-                ))}
+                {person.rounds.flatMap((round, index) =>
+                  /* A round with two process types is two cards, one per
+                     type, each named by the round and its type (SVC-19). */
+                  processGroups(round).map((group) => (
+                    <li key={`${round.id}-${group.type}`}>
+                      <Round
+                        caseId={caseId}
+                        round={round}
+                        group={group}
+                        /* Rounds count up from the oldest, so the newest carries
+                       the highest number, sits first, and opens on arrival. */
+                        number={person.rounds.length - index}
+                        defaultOpen={index === 0}
+                      />
+                    </li>
+                  )),
+                )}
               </ul>
             </TabsContent>
           ))}
@@ -159,20 +167,20 @@ const FACT_LINK =
 /** The dot beside a channel's status in a closed round's one-line glance. It
  *  never carries the meaning alone: the status word sits beside it. */
 const STATUS_DOT: Record<ChannelStatus, string> = {
-  "pending-dispatch": "bg-input",
+  "pending-steps": "bg-input",
+  "pending-signature": "bg-input",
+  signed: "bg-input",
   sent: "bg-info",
   delivered: "bg-success",
   "not-delivered": "bg-warning",
+  errored: "bg-warning",
+  expired: "bg-input",
+  recalled: "bg-input",
 };
 
-/** "Summons", "Proclamation & Attachment", "Warrant, Proclamation & Attachment". */
-function processTitle(processes: ProcessRound["processes"]) {
-  if (processes.length < 2) return processes.join("");
-  return `${processes.slice(0, -1).join(", ")} & ${processes.at(-1)}`;
-}
-
 /**
- * One round as a card under the person's tab (owner, Oct 6). Closed, it
+ * One round's processes of one type as a card under the person's tab
+ * (owner, Oct 6; one card per type, SVC-19). Closed, it
  * names itself and says how each channel stands, so an earlier round still
  * shows what came back without opening. Open, the round's own facts (order,
  * hearing) read as a label–value list, and its channels as a table: every channel has the same
@@ -181,11 +189,13 @@ function processTitle(processes: ProcessRound["processes"]) {
 function Round({
   caseId,
   round,
+  group,
   number,
   defaultOpen,
 }: {
   caseId: string;
   round: ProcessRound;
+  group: ProcessGroup;
   number: number;
   defaultOpen: boolean;
 }) {
@@ -210,11 +220,11 @@ function Round({
               <span className="text-body-compact font-semibold text-foreground">
                 {t("caseProcessStatus_roundNumberProcessTitle", {
                   number: String(number),
-                  processTitle: processTitle(round.processes),
+                  processTitle: group.type,
                 })}
               </span>
               <span className="flex min-w-0 flex-wrap items-center gap-y-1 text-body-compact text-muted-foreground group-data-[state=open]/round:hidden max-sm:flex-col max-sm:items-start">
-                {round.channels.map((channel) => (
+                {group.channels.map((channel) => (
                   /* Each channel its own segment, ruled from the next, so
                      three statuses never read as one long line. */
                   <span
@@ -228,7 +238,7 @@ function Round({
                       aria-hidden
                       className={cn("size-2 shrink-0 rounded-full", STATUS_DOT[channel.status])}
                     />
-                    {channel.type} · {translateText(t, channelStatusView(channel.status).label)}
+                    {channel.type} · {channelStatusLabel(channel.status, group.type)}
                   </span>
                 ))}
               </span>
@@ -245,16 +255,22 @@ function Round({
             <FactRow label={t("caseProcessStatus_orderIssued")}>
               {round.order ? (
                 <>
-                  <span className="tabular-nums">{round.order.on}</span>
-                  {/* The order opens from its own fact (owner, Oct 6). */}
+                  {/* The order's title and the date it was issued (SVC-08),
+                      read like the linked hearing below: the name opens the
+                      order (owner, Oct 6), the date sits beside it. */}
                   {round.order.id ? (
                     <Link
                       href={orderHref(caseId, round.order.id, "notice-process-status")}
                       className={FACT_LINK}
                     >
-                      {t("caseProcessStatus_viewOrder")}
+                      {translateText(t, round.order.title)}
                     </Link>
-                  ) : null}
+                  ) : (
+                    translateText(t, round.order.title)
+                  )}
+                  <Muted>
+                    <span className="tabular-nums">{round.order.on}</span>
+                  </Muted>
                 </>
               ) : (
                 <Muted>{t("caseProcessStatus_none")}</Muted>
@@ -286,7 +302,7 @@ function Round({
           {/* Where the round is narrow: each channel as its own short
               label–value list, ruled from the next. */}
           <ul className="flex flex-col sm:px-4 @3xl:hidden">
-            {round.channels.map((channel) => {
+            {group.channels.map((channel) => {
               return (
                 <li
                   key={channel.type}
@@ -295,12 +311,13 @@ function Round({
                   <DescriptionList>
                     <FactRow label={t("caseProcessStatus_sentVia")}>
                       <span className="font-medium">{channel.type}</span>
+                      <ProcessDocumentLink channel={channel} />
                     </FactRow>
                     <FactRow label={t("caseProcessStatus_destination")}>
                       <span className="wrap-anywhere">{translateText(t, channel.destination)}</span>
                     </FactRow>
                     <FactRow label={t("caseProcessStatus_status")}>
-                      <StatusMark channel={channel} />
+                      <StatusMark channel={channel} process={group.type} />
                     </FactRow>
                     <FactRow label={t("caseProcessStatus_feePaidOn")}>
                       <FeePaid on={channel.feePaidOn} />
@@ -343,15 +360,20 @@ function Round({
                 </TableRow>
               </TableHeader>
               <TableBody className={tableBodyClass({ hover: false })}>
-                {round.channels.map((channel) => {
+                {group.channels.map((channel) => {
                   return (
                     <TableRow key={channel.type} className={tableRowClass({ hover: false })}>
-                      <TableCell className={cn(CELL, "font-medium")}>{channel.type}</TableCell>
+                      <TableCell className={CELL}>
+                        <span className="flex flex-col items-start gap-1">
+                          <span className="font-medium">{channel.type}</span>
+                          <ProcessDocumentLink channel={channel} />
+                        </span>
+                      </TableCell>
                       <TableCell className={cn(CELL, "whitespace-normal wrap-anywhere")}>
                         {translateText(t, channel.destination)}
                       </TableCell>
                       <TableCell className={CELL}>
-                        <StatusMark channel={channel} />
+                        <StatusMark channel={channel} process={group.type} />
                       </TableCell>
                       <TableCell className={cn(CELL, "whitespace-nowrap")}>
                         <FeePaid on={channel.feePaidOn} />
@@ -382,6 +404,30 @@ function FactRow({ label, children }: { label: string; children: ReactNode }) {
         {children}
       </DescriptionDetails>
     </DescriptionRow>
+  );
+}
+
+/**
+ * The process as it was sent, beside the channel that carried it (SVC-22).
+ * It opens in a new tab, so the round stays where it is. Nothing shows
+ * until the process has been signed.
+ */
+function ProcessDocumentLink({ channel }: { channel: ProcessChannel }) {
+  const t = useTranslations();
+  if (!channel.document) return null;
+  return (
+    /* The new-tab icon and its spoken words, as the filing screens' Edit
+       formats link has them. */
+    <a
+      href={channel.document.href}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(FACT_LINK, "inline-flex items-center gap-1")}
+    >
+      {t("caseProcessStatus_viewProcess")}
+      <ExternalLinkIcon aria-hidden className="size-3" />
+      <span className="sr-only">{t("caseProcessStatus_opensInANewTab")}</span>
+    </a>
   );
 }
 
@@ -433,26 +479,31 @@ function ChannelRemarks({ channel }: { channel: ProcessChannel }) {
  * round's glance, so a status looks the same open or closed; the word
  * always carries the meaning, never the colour alone.
  */
-function StatusMark({ channel }: { channel: ProcessChannel }) {
-  const t = useTranslations();
+function StatusMark({ channel, process }: { channel: ProcessChannel; process: ProcessType }) {
   return (
     <span className="grid grid-cols-[auto_1fr] items-center gap-x-2 whitespace-nowrap">
       <span aria-hidden className={cn("size-2 rounded-full", STATUS_DOT[channel.status])} />
-      <span className="text-foreground">
-        {translateText(t, channelStatusView(channel.status).label)}
-      </span>
+      <span className="text-foreground">{channelStatusLabel(channel.status, process)}</span>
       <span className="col-start-2 tabular-nums text-muted-foreground">{channel.statusOn}</span>
     </span>
   );
 }
 
-/** The channel's fee date, or that it is still owed (SVC-09). */
+/**
+ * The date the fee was paid; "nothing while it is unpaid" (SVC-09). Nothing
+ * is the grey dash the Documents tab uses for an empty cell, so the cell
+ * reads as not yet rather than missing; a screen reader hears the words.
+ */
 function FeePaid({ on }: { on?: string }) {
   const t = useTranslations();
-  return on ? (
-    <span className="tabular-nums">{on}</span>
-  ) : (
-    <Muted>{t("caseProcessStatus_notPaidYet")}</Muted>
+  if (on) return <span className="tabular-nums">{on}</span>;
+  return (
+    <>
+      <Muted>
+        <span aria-hidden>—</span>
+      </Muted>
+      <span className="sr-only">{t("caseProcessStatus_notPaidYet")}</span>
+    </>
   );
 }
 

@@ -64,6 +64,16 @@ in orientation docs until PUCAR confirms them.
   expires. How long should this be kept, and should it be cleared when the filing leaves
   the draft stage? Another device starts from the first step, with no ticks and nothing
   dismissed.
+- Case stages and outcomes: the app has 7 stages (Scrutiny to Reserved for judgment) and
+  shows Compounded as an outcome. The Case Lifecycle PRD (dristi-be `case-lifecycle.md`)
+  has 17 primary stages and lists Settled, Transferred and Abated, with no Compounded.
+  View Case now shows a closed case as Post-Judgement or Post-Disposal with its outcome
+  beside it (2026-12-10), counting Compounded as Post-Disposal. Should Compounded read as
+  Settled, and should the full stage list be aligned now? Asked of the PM.
+- Which courts leave out the one-PDF case file download (case-file.md CFL-15 lets a court
+  choose)? No state has said. The prototype turns it off for Punjab & Haryana only so both
+  ways can be shown (`caseFileSinglePdf` in `lib/court/profiles.ts`, 2026-12-10); that
+  is not a decision about the state.
 
 - Process management (feature/process-management-edit, iteration 6). Choices made so the
   screen could be built, each the smallest that fits; confirm or correct:

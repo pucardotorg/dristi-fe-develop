@@ -68,9 +68,18 @@ export function CaseNumberLine({
  * Secondary stages are not inside the main one: there is no hierarchy, and
  * several can be active at once (PM, Oct 8). So no pointer between them; the
  * main stage's fill against the secondary stages' outline is the only
- * difference, and the tooltip names it.
+ * difference, and the tooltip names it. A closed case's outcome sits beside its
+ * stage, not in its place (view-case.md DET-04).
  */
-export function CaseStageBadges({ stage, subStages }: { stage: ReactNode; subStages: string[] }) {
+export function CaseStageBadges({
+  stage,
+  outcome,
+  subStages,
+}: {
+  stage: ReactNode;
+  outcome?: ReactNode;
+  subStages: string[];
+}) {
   const t = useTranslations();
   return (
     <TooltipProvider>
@@ -81,6 +90,14 @@ export function CaseStageBadges({ stage, subStages }: { stage: ReactNode; subSta
           </TooltipTrigger>
           <TooltipContent side="bottom">{t("caseHeaderParts_caseStage")}</TooltipContent>
         </Tooltip>
+        {outcome ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span>{outcome}</span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t("caseHeaderParts_caseOutcome")}</TooltipContent>
+          </Tooltip>
+        ) : null}
         {subStages.map((label) => (
           <Tooltip key={label}>
             <TooltipTrigger asChild>

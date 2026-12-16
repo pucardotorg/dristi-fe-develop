@@ -60,6 +60,7 @@ export function ProfileSettings({
   advocateRequest,
   profileRole,
   advocateProfileAvailable,
+  canSwitchProfile,
   onIdSubmitted,
   onProfileCompleted,
   onAdvocateRequest,
@@ -72,6 +73,8 @@ export function ProfileSettings({
   advocateRequest: AdvocateRequestDetails | null;
   profileRole: ProfileRole;
   advocateProfileAvailable: boolean;
+  /** Off: the role is shown, not offered as a switch. */
+  canSwitchProfile: boolean;
   onIdSubmitted: (submission: SubmittedId) => void;
   onProfileCompleted: () => void;
   onAdvocateRequest: (details: AdvocateRequestDetails) => void;
@@ -128,43 +131,51 @@ export function ProfileSettings({
             ) : (
               <h1 className="text-title-l font-semibold">{profileName}</h1>
             )}
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" aria-label={t("profileSettings_switchProfile")}>
-                  {t(ACCOUNT_LABEL[profileRole])}
-                  <ChevronsUpDownIcon data-icon="inline-end" aria-hidden />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="center" className="w-64 p-2">
-                <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">
-                  {t("profileSettings_switchProfile")}
-                </p>
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start"
-                  onClick={() => onSwitchProfile("litigant")}
-                >
-                  <Avatar size="sm">
-                    <AvatarFallback>{t("profileSettings_l")}</AvatarFallback>
-                  </Avatar>
-                  <span className="flex-1 text-left">{t("profileSettings_litigant")}</span>
-                  {profileRole === "litigant" ? <CheckIcon aria-hidden /> : null}
-                </Button>
-                {advocateProfileAvailable ? (
+            {canSwitchProfile ? (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={t("profileSettings_switchProfile")}
+                  >
+                    {t(ACCOUNT_LABEL[profileRole])}
+                    <ChevronsUpDownIcon data-icon="inline-end" aria-hidden />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="center" className="w-64 p-2">
+                  <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">
+                    {t("profileSettings_switchProfile")}
+                  </p>
                   <Button
                     variant="ghost"
                     className="w-full justify-start"
-                    onClick={() => onSwitchProfile("advocate")}
+                    onClick={() => onSwitchProfile("litigant")}
                   >
                     <Avatar size="sm">
-                      <AvatarFallback>{t("profileSettings_a")}</AvatarFallback>
+                      <AvatarFallback>{t("profileSettings_l")}</AvatarFallback>
                     </Avatar>
-                    <span className="flex-1 text-left">{t("profileSettings_advocate")}</span>
-                    {profileRole === "advocate" ? <CheckIcon aria-hidden /> : null}
+                    <span className="flex-1 text-left">{t("profileSettings_litigant")}</span>
+                    {profileRole === "litigant" ? <CheckIcon aria-hidden /> : null}
                   </Button>
-                ) : null}
-              </PopoverContent>
-            </Popover>
+                  {advocateProfileAvailable ? (
+                    <Button
+                      variant="ghost"
+                      className="w-full justify-start"
+                      onClick={() => onSwitchProfile("advocate")}
+                    >
+                      <Avatar size="sm">
+                        <AvatarFallback>{t("profileSettings_a")}</AvatarFallback>
+                      </Avatar>
+                      <span className="flex-1 text-left">{t("profileSettings_advocate")}</span>
+                      {profileRole === "advocate" ? <CheckIcon aria-hidden /> : null}
+                    </Button>
+                  ) : null}
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <p className="text-body text-muted-foreground">{t(ACCOUNT_LABEL[profileRole])}</p>
+            )}
           </div>
         </div>
       </div>

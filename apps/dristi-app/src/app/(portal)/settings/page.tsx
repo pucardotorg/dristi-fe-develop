@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { useFlag } from "@/components/flags/flags-provider";
 import type { SubmittedId } from "@/components/home/add-id-dialog";
 import { ProfileSettings, type AdvocateRequestDetails } from "@/components/home/profile-settings";
 import { useLocale } from "@/components/shell/locale";
@@ -22,6 +23,7 @@ export default function Page() {
     setProfileRole,
     enableAdvocateProfile,
   } = useProfile();
+  const canSwitchProfile = useFlag("FF_SWITCH_PROFILE");
 
   const [idSubmitted, setIdSubmitted] = React.useState(true);
   const [submittedId, setSubmittedId] = React.useState<SubmittedId | null>(null);
@@ -39,6 +41,7 @@ export default function Page() {
       advocateRequest={advocateRequest}
       profileRole={profileRole}
       advocateProfileAvailable={advocateProfileAvailable}
+      canSwitchProfile={canSwitchProfile}
       onIdSubmitted={(submission) => {
         setSubmittedId(submission);
         setIdSubmitted(true);

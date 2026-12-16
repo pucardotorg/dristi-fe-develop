@@ -33,6 +33,8 @@ import {
   type Locale,
 } from "@/lib/onboarding/content";
 import { StatusLine } from "@/components/feedback";
+import { OthersPopover } from "@/components/join/others-popover";
+import { foldNames } from "@/lib/join/others";
 
 /**
  * Step bodies.
@@ -50,6 +52,30 @@ type StepProps = {
 };
 
 /* ------------------------------------------------------------- 1 · papers */
+
+/** "A, B and C", or past four names "A, B, C and 4 others" with the others a tap away. */
+function NamesWithOthers({ names, locale }: { names: readonly string[]; locale: Locale }) {
+  const { named, others } = foldNames(names);
+  const and = pick(ui.and, locale);
+  if (others.length === 0) {
+    if (named.length < 2) return <>{named.join("")}</>;
+    return <>{`${named.slice(0, -1).join(", ")} ${and} ${named[named.length - 1]}`}</>;
+  }
+  return (
+    <>
+      {`${named.join(", ")} ${and} `}
+      <OthersPopover
+        label={
+          others.length === 1
+            ? pick(ui.oneOther, locale)
+            : pick(ui.countOthers, locale).replace("{count}", String(others.length))
+        }
+        heading={pick(ui.otherAccused, locale)}
+        names={others}
+      />
+    </>
+  );
+}
 
 export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps) {
   const [notMeOpen, setNotMeOpen] = React.useState(false);
@@ -89,11 +115,18 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
 
         <Card variant="raised">
           <CardContent>
-            <DescriptionList>
+            {/* The box decides, not the screen: on a phone, and beside the help column
+                on an upright iPad Mini, it is too narrow for two columns, so each label
+                sits over its value, as the join pop-up does on phones (owner,
+                2026-11-26). */}
+            <DescriptionList className="@container">
               {summaryFields.map((field) => {
                 const value = caseSummary?.[field.key];
                 return (
-                  <DescriptionRow key={field.key} className="border-hairline">
+                  <DescriptionRow
+                    key={field.key}
+                    className="border-hairline @max-xl:grid-cols-1 @max-xl:gap-1"
+                  >
                     <DescriptionTerm className="text-body">
                       {pick(field.label, locale)}
                     </DescriptionTerm>
@@ -102,7 +135,11 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
                         value ? "text-body font-medium" : "text-body text-muted-foreground"
                       }
                     >
-                      {value ?? pick(field.fallback, locale)}
+                      {Array.isArray(value) ? (
+                        <NamesWithOthers names={value} locale={locale} />
+                      ) : (
+                        (value ?? pick(field.fallback, locale))
+                      )}
                     </DescriptionDetails>
                   </DescriptionRow>
                 );
@@ -110,18 +147,21 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
             </DescriptionList>
           </CardContent>
         </Card>
-      </div>
 
-      <div className="flex flex-col gap-2">
-        <Button
-          variant="link"
-          className="h-10 self-start px-0 text-body"
-          aria-expanded={notMeOpen}
-          onClick={() => setNotMeOpen((v) => !v)}
-        >
-          {pick(ui.notMe, locale)}
-        </Button>
-        {notMeOpen && <StatusLine tone="warning">{pick(ui.notMeBody, locale)}</StatusLine>}
+        {/* Part of the case box's block, 16px under it and 32px above the video, so it
+            reads as being about these facts, not the video (owner, 2026-11-26). The
+            40px tap target stays; its empty top and bottom overlap the gaps. */}
+        <div className="flex flex-col gap-2">
+          <Button
+            variant="link"
+            className="-my-2.5 h-10 self-start px-0 text-body"
+            aria-expanded={notMeOpen}
+            onClick={() => setNotMeOpen((v) => !v)}
+          >
+            {pick(ui.notMe, locale)}
+          </Button>
+          {notMeOpen && <StatusLine tone="warning">{pick(ui.notMeBody, locale)}</StatusLine>}
+        </div>
       </div>
     </div>
   );

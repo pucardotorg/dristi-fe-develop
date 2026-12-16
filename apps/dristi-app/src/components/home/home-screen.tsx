@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRightIcon, FilePlus2Icon, ScaleIcon } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -27,6 +28,7 @@ import { DEMO_JOIN_CASE, fill, home, shell, type JoinCase } from "@/lib/join/con
 import { Identifier } from "@/components/chrome/identifier";
 import { LinkedComplaintCard, useLinkedComplaints } from "@/components/home/linked-complaint-cards";
 import { useTranslations } from "next-intl";
+import { returnFromJoinHandoff } from "@/lib/join/handoff";
 
 type HomeCase = { joinCase: JoinCase; status: "joined" };
 type VisibleHomeCase = HomeCase | { joinCase: JoinCase; status: "summons" };
@@ -64,7 +66,8 @@ export function HomeScreen({
 }) {
   const t = useTranslations();
   const { locale } = useLocale();
-  const { displayName } = useProfile();
+  const { displayName, profileRole, switchProfile } = useProfile();
+  const router = useRouter();
   // Hidden from the release build (`lib/flags/flags.ts`): only the welcome and the File a
   // case card are left.
   const showCases = useFlag("FF_HOME_CASES");
@@ -307,6 +310,19 @@ export function HomeScreen({
             initialKind={dialogMode === "handoff" ? joinHandoff : undefined}
             locale={locale}
             onJoined={handleJoined}
+            onSwitchBack={
+              dialogMode === "handoff"
+                ? (reason) => {
+                    /* Back to the advocate profile and the page the join started on;
+                       after Back, that page reopens the advocate pop-up where it left off
+                       (row 164). A dialog never changes the page under it otherwise. */
+                    const to = returnFromJoinHandoff(reason);
+                    setDialogOpen(false);
+                    if (profileRole === "litigant") switchProfile();
+                    router.push(to);
+                  }
+                : undefined
+            }
           />
         </>
       ) : null}

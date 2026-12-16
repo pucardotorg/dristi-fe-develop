@@ -137,7 +137,9 @@ export function OnboardingModal({
           </DialogDescription>
 
           {/* -------------------------------------------------- utility bar */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-hairline px-4 py-3 md:px-6">
+          {/* The same inset above and beside the language control, so it sits square in
+              the window's corner (owner, 2026-11-26). */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-hairline p-3">
             <Select value={locale} onValueChange={(value) => onLocaleChange(value as Locale)}>
               {/* Duplicated inside the modal: the page header's language control sits
                 behind the scrim and cannot be reached while this is open. */}

@@ -627,6 +627,13 @@ export type SignState = {
   paidAmount: number | null;
   paymentRef: string | null;
   caseFileNumber: string | null;
+  /**
+   * The backend signing round (`SigningPackage.signingRound`) this signing state belongs
+   * to, once this browser has taken a package as current. A read in a later round (after a
+   * correction) then knows the marks and choices here are earlier ones (`clearEarlierRound`).
+   * Absent before then, and on drafts from before it existed.
+   */
+  signingRound?: number;
 };
 
 /**

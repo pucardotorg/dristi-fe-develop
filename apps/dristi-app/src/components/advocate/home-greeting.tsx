@@ -230,9 +230,10 @@ export function HomeGreeting({
       {/* Desktop: the selected day as a big date in a white box, stepped a day
           at a time by the arrows either side of it, with a hairline parting it
           from the greeting. It replaces the week strip on a desktop. */}
-      {/* The left padding keeps the back jump's place (its 24px and 12px before the arrow) whether
+      {/* The left padding keeps the back jump's place (its 24px and the 6px before the arrow, the same gap as between
+          the arrow and the date; owner, 2026-12-16: 12px read too far apart) whether
           or not it shows, so the arrows never move when you leave today. */}
-      <div className="hidden items-center lg:flex lg:pl-9">
+      <div className="hidden items-center lg:flex lg:pl-7.5">
         <div className="date-scrubber-column flex min-w-0 flex-1 flex-col items-center">
           {/* ds-typography-allow: owner asked for the month a step under caption (11px). */}
           <p
@@ -249,7 +250,7 @@ export function HomeGreeting({
                 direction="back"
                 todayLabel={todayLabel}
                 onJump={jumpToToday}
-                className="absolute right-full mr-3"
+                className="absolute right-full mr-1.5"
               />
             ) : null}
             <Button
@@ -294,13 +295,13 @@ export function HomeGreeting({
               "absolute left-full ml-2 size-8 border border-hairline text-muted-foreground after:absolute after:-inset-1",
               "size-4",
             )}
-            {/* Past the calendar (8px after its 32px), with the same 8px gap. */}
+            {/* Past the calendar (8px after its 32px), with the same 6px gap as the back jump. */}
             {selectedDay < todayKey ? (
               <JumpToToday
                 direction="forward"
                 todayLabel={todayLabel}
                 onJump={jumpToToday}
-                className="absolute left-full ml-12"
+                className="absolute left-full ml-11.5"
               />
             ) : null}
           </div>
@@ -328,7 +329,7 @@ export function HomeGreeting({
           aria-hidden="true"
           className={cn(
             "mt-6 h-18 w-px self-start bg-hairline",
-            selectedDay < todayKey ? "ml-24" : "ml-16",
+            selectedDay < todayKey ? "ml-23.5" : "ml-16",
           )}
         />
       </div>

@@ -55,14 +55,25 @@ describe("seat roles follow court-roles §3", () => {
       "order-data-filler",
       "next-hearing-setter",
       "evidence-marker",
+      "dashboard-viewer",
+      "register-viewer",
+      "case-viewer",
     ]);
     assert.deepEqual(rolesOf("typist", "gujarat"), [
       "order-drafter",
       "order-data-filler",
       "evidence-marker",
+      "dashboard-viewer",
+      "register-viewer",
+      "case-viewer",
     ]);
     /* Punjab & Haryana's Typist / Steno: one person, drafting only. */
-    assert.deepEqual(rolesOf("typist", "punjab-haryana"), ["order-drafter"]);
+    assert.deepEqual(rolesOf("typist", "punjab-haryana"), [
+      "order-drafter",
+      "dashboard-viewer",
+      "register-viewer",
+      "case-viewer",
+    ]);
   });
 
   it("makes Punjab & Haryana's Ahlmad its Scrutiny officer", () => {
@@ -71,6 +82,9 @@ describe("seat roles follow court-roles §3", () => {
       "case-registerer",
       "order-data-filler",
       "account-approver",
+      "dashboard-viewer",
+      "register-viewer",
+      "case-viewer",
     ]);
     assert.deepEqual(rolesOf("scrutiny-officer", "punjab-haryana"), []);
     assert.deepEqual(rolesOf("ahlmad", "kerala"), []);
@@ -100,10 +114,31 @@ describe("seat roles follow court-roles §3", () => {
     assert.equal(seatHolds("magistrate", "punjab-haryana", "a-diary-editor"), false);
   });
 
-  it("gives Account approver to the Gujarat Scrutiny officer and the P&H Ahlmad", () => {
+  it("gives Account approver to the Scrutiny officer and the P&H Ahlmad", () => {
     assert.equal(seatHolds("scrutiny-officer", "gujarat", "account-approver"), true);
     assert.equal(seatHolds("ahlmad", "punjab-haryana", "account-approver"), true);
-    assert.equal(seatHolds("scrutiny-officer", "kerala", "account-approver"), false);
+    /* court-roles v10.9: in Kerala too. */
+    assert.equal(seatHolds("scrutiny-officer", "kerala", "account-approver"), true);
+  });
+
+  it("gives the viewer roles to every title but the Post officer (v10.17, v10.18)", () => {
+    for (const court of ["kerala", "gujarat", "punjab-haryana"] as const) {
+      for (const seat of seatsIn(court)) {
+        for (const role of ["dashboard-viewer", "register-viewer", "case-viewer"] as const) {
+          assert.equal(seatHolds(seat, court, role), seat !== "post-officer", `${court} ${seat}`);
+        }
+      }
+    }
+  });
+
+  it("gives Bulk rescheduler and Document submitter to the Magistrate and the Reader", () => {
+    for (const court of ["kerala", "gujarat", "punjab-haryana"] as const) {
+      for (const seat of seatsIn(court)) {
+        const bench = seat === "magistrate" || seat === "bench-clerk";
+        assert.equal(seatHolds(seat, court, "bulk-rescheduler"), bench, `${court} ${seat}`);
+        assert.equal(seatHolds(seat, court, "document-submitter"), bench, `${court} ${seat}`);
+      }
+    }
   });
 
   it("makes the Reader the process dispatcher, reporter and envelope receiver everywhere", () => {
@@ -129,11 +164,10 @@ describe("seat roles follow court-roles §3", () => {
 import { seatHasNavRow } from "./navigation";
 
 describe("Approve registrations follows the Account approver", () => {
-  it("shows it to the approver in each state, and keeps Kerala as it was", () => {
+  it("shows it to the approver in each state", () => {
     assert.equal(seatHasNavRow("scrutiny-officer", "approve-registrations", "gujarat"), true);
     assert.equal(seatHasNavRow("ahlmad", "approve-registrations", "punjab-haryana"), true);
     assert.equal(seatHasNavRow("magistrate", "approve-registrations", "gujarat"), false);
-    /* Kerala's table names no approver yet: the scrutiny officer keeps it. */
     assert.equal(seatHasNavRow("scrutiny-officer", "approve-registrations", "kerala"), true);
   });
 });

@@ -35,6 +35,9 @@ import { BrandGlyph } from "@/components/brand-lockup";
 import { ApproveSettingsRequestsButton } from "@/components/citizen-settings/approve-settings-requests-button";
 import { ConfirmDialog } from "@/components/shell/confirm-dialog";
 import { useAppSearch } from "@/components/shell/app-search";
+import { useFlag, useFlags } from "@/components/flags/flags-provider";
+import type { FlagName } from "@/lib/flags/flags";
+import { shownBy } from "@/lib/flags/resolve";
 import { useChrome } from "@/components/shell/chrome";
 import { useProfile, type ProfileRole } from "@/components/shell/profile";
 import { VIEWER_CLERK_NAME } from "@/lib/cases/viewer";
@@ -110,7 +113,8 @@ const ROW = [
   "data-[active=true]:hover:bg-(--rail-card) data-[active=true]:hover:text-(--rail-card-ink)",
 ].join(" ");
 
-type NavItem = { id: string; label: string; icon: LucideIcon; href?: string };
+/** `flag`: the row shows only while that feature is on (`lib/flags/flags.ts`). */
+type NavItem = { id: string; label: string; icon: LucideIcon; href?: string; flag?: FlagName };
 
 /**
  * The product's navigation, in three groups: where you go, what you start, and who you
@@ -121,16 +125,23 @@ type NavItem = { id: string; label: string; icon: LucideIcon; href?: string };
 /* Labels are sentence case (DS Law) and match the breadcrumb root for the same area,
    so the rail, the trail and the page title never call one place three things. */
 const GO: NavItem[] = [
-  { id: "search", label: "appSidebar_search", icon: SearchIcon },
+  { id: "search", label: "appSidebar_search", icon: SearchIcon, flag: "FF_SEARCH" },
   { id: "home", label: "appSidebar_home", icon: HouseIcon, href: "/home" },
-  { id: "cases", label: "appSidebar_cases", icon: FolderClosedIcon, href: "/cases" },
+  {
+    id: "cases",
+    label: "appSidebar_cases",
+    icon: FolderClosedIcon,
+    href: "/cases",
+    flag: "FF_CASES",
+  },
   {
     id: "tasks",
     label: "appSidebar_takeAction",
     icon: ListChecksIcon,
     href: TASKS_HOME,
+    flag: "FF_TAKE_ACTION",
   },
-  { id: "calendar", label: "appSidebar_calendar", icon: CalendarDaysIcon },
+  { id: "calendar", label: "appSidebar_calendar", icon: CalendarDaysIcon, flag: "FF_CALENDAR" },
 ];
 
 const START: NavItem[] = [
@@ -147,12 +158,14 @@ const START: NavItem[] = [
     label: "appSidebar_raiseApplication",
     icon: FileTextIcon,
     href: "/raise-application",
+    flag: "FF_RAISE_APPLICATION",
   },
   {
     id: "vakalatnama",
     label: "appSidebar_vakalatnama",
     icon: ScrollTextIcon,
     href: "/vakalatnama",
+    flag: "FF_VAKALATNAMA",
   },
   // Join a case's journey (lookup → access code → role → vakalatnama) runs in a
   // dialog on the Cases page; the rail opens that same dialog there.
@@ -161,11 +174,12 @@ const START: NavItem[] = [
     label: "appSidebar_joinACase",
     icon: UserPlusIcon,
     href: "/cases?join=1",
+    flag: "FF_JOIN_CASE",
   },
 ];
 
 const WITH: NavItem[] = [
-  { id: "people", label: "appSidebar_people", icon: UsersIcon, href: "/people" },
+  { id: "people", label: "appSidebar_people", icon: UsersIcon, href: "/people", flag: "FF_PEOPLE" },
 ];
 
 /** Pinned at the rail's foot, above the person, not in a group (see `ProfileFooter`). */
@@ -468,6 +482,7 @@ function ProfileFooter() {
   const { profileRole, advocateProfileAvailable, displayName, setProfileRole, signOut } =
     useProfile();
   const router = useRouter();
+  const showProvakil = useFlag("FF_PROVAKIL_DEMO");
   const roleLabel = PROFILE_LABEL[profileRole];
 
   // The name is the account's, fixed — switching profile changes the role label, not the
@@ -679,17 +694,22 @@ function ProfileFooter() {
                     </span>
                   </Button>
                   {/* The lender's case software that files here through the Bulk Filing
-                        API (`src/provakil/`), a demo of its own; it opens beside this one. */}
-                  <Button
-                    asChild
-                    variant="ghost"
-                    className="w-full justify-start font-normal text-muted-foreground"
-                  >
-                    <a href="/provakil" target="_blank" rel="noreferrer">
-                      <ExternalLinkIcon aria-hidden />
-                      <span className="flex-1 text-left">{tr("appSidebar_openProvakilDemo")}</span>
-                    </a>
-                  </Button>
+                        API (`src/provakil/`), a demo of its own; it opens beside this one.
+                        Off with `FF_PROVAKIL_DEMO`. */}
+                  {showProvakil ? (
+                    <Button
+                      asChild
+                      variant="ghost"
+                      className="w-full justify-start font-normal text-muted-foreground"
+                    >
+                      <a href="/provakil" target="_blank" rel="noreferrer">
+                        <ExternalLinkIcon aria-hidden />
+                        <span className="flex-1 text-left">
+                          {tr("appSidebar_openProvakilDemo")}
+                        </span>
+                      </a>
+                    </Button>
+                  ) : null}
                   <ApproveSettingsRequestsButton />
                 </div>
               ) : null}
@@ -779,6 +799,14 @@ export function AppSidebar() {
       ? { ...item, href: profileRole === "litigant" ? "/home" : "/advocate" }
       : item,
   );
+  // Rows for features switched off (`lib/flags/flags.ts`) are left out; a group left with
+  // none is not drawn, so no stray rule is either.
+  const flags = useFlags();
+  const groups = [
+    { id: "main", items: shownBy(mainItems, flags), label: tr("appSidebar_main") },
+    { id: "start", items: shownBy(START, flags), label: tr("appSidebar_startSomething") },
+    { id: "with", items: shownBy(WITH, flags), label: tr("appSidebar_people") },
+  ].filter((group) => group.items.length > 0);
 
   return (
     /*
@@ -826,13 +854,15 @@ export function AppSidebar() {
         </SidebarHeader>
 
         <SidebarContent>
-          <NavGroup
-            items={mainItems}
-            label={tr("appSidebar_main")}
-            actions={{ search: openSearch }}
-          />
-          <NavGroup items={START} label={tr("appSidebar_startSomething")} separated />
-          <NavGroup items={WITH} label={tr("appSidebar_people")} separated />
+          {groups.map((group, index) => (
+            <NavGroup
+              key={group.id}
+              items={group.items}
+              label={group.label}
+              separated={index > 0}
+              actions={group.id === "main" ? { search: openSearch } : undefined}
+            />
+          ))}
         </SidebarContent>
 
         <ProfileFooter />

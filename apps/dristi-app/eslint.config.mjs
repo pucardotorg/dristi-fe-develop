@@ -79,7 +79,6 @@ const LIB_STILL_USE_STORAGE = [
   "src/lib/employee/demo-seed.ts",
   "src/lib/employee/deposition-shortcuts.ts",
   "src/lib/employee/nav-layout.ts",
-  "src/lib/employee/nav-shown.ts",
   "src/lib/employee/next-hearing-entry.ts",
   "src/lib/employee/order-shortcuts.ts",
   "src/lib/employee/session.ts",

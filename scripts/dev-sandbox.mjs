@@ -5,9 +5,12 @@
  *
  *   npm run dev:sandbox            (extra arguments go to `next dev`, e.g. -- -p 3001)
  *
- * Both settings are set here, in the process environment, because that wins over
+ * These settings are set here, in the process environment, because that wins over
  * apps/dristi-app/.env.development, whose team default is real sign-in. A script rather
  * than `VAR=x npm run dev` so it also works in Windows shells.
+ *
+ * Every alpha-release feature is on (FF_ALPHA_RELEASE, apps/dristi-app/src/lib/flags/), so
+ * design sees all of them. Set FF_ALPHA_RELEASE=false in the shell to see the release build.
  */
 import { spawn } from "node:child_process";
 
@@ -15,13 +18,14 @@ const env = {
   ...process.env,
   NEXT_PUBLIC_DATA_SOURCE: "sandbox",
   NEXT_PUBLIC_AUTH_SOURCE: "sandbox",
+  FF_ALPHA_RELEASE: process.env.FF_ALPHA_RELEASE ?? "true",
 };
 const args = ["run", "dev", "-w", "@pucar/dristi-app", "--", ...process.argv.slice(2)];
 
 // Next.js still lists ".env.development" among the files it loaded, and that file asks for
-// real sign-in. Say up front that both settings here win over it.
+// real sign-in. Say up front that the settings here win over it.
 console.log(
-  "dev:sandbox: data and sign-in both run in the sandbox (these settings override .env.development). No backend calls.\n",
+  `dev:sandbox: data and sign-in both run in the sandbox, alpha-release features ${env.FF_ALPHA_RELEASE.trim().toLowerCase() === "true" ? "on" : "off"} (these settings override .env.development). No backend calls.\n`,
 );
 // npm_execpath (set when run through npm) avoids shell interpolation and npm.cmd issues.
 const npmPath = process.env.npm_execpath;

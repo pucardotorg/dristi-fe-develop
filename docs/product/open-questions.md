@@ -57,6 +57,42 @@ in orientation docs until PUCAR confirms them.
   built) or edits void the signatures (§20.2). Proof of reasons for delay (`DCM-8`) has
   no upload slot yet, so the Documents step cannot ask for it. `FIL-06`'s wording on
   Preview is a placeholder until the PRD's text is used.
+- E-filing payment that fails or stays pending: the PRD leaves failure, timeout and
+  reconciliation to engineering (`efiling.md` §19.4, §21). The front end uses these draft
+  rules until they are confirmed. Failed: the window opens on "Payment didn't go through. If any amount was debited, it will be refunded. You can try again.", and Try again returns to the bill. It does not promise nothing was taken: e-GRAS sometimes debits and refunds later (engineering, 9 Dec). When
+  the gateway gives a reason (the payment's `failure_message`), it is shown as given, under
+  "Reason"; it is the provider's text and is not translated. Cancelled (the payer backed out on the bank's
+  page): told the same as failed. e-GRAS does not report a cancel; the backend's
+  `CANCELLED` comes only from Dristi's own cancel call, so in practice a cancel stays
+  pending. No internet (the app cannot reach our server): "Couldn't connect. Check your
+  internet connection and try again. No money was debited.", with Try again. Gateway down
+  (E06015, our server cannot reach e-GRAS; the payer's connection is fine): "Payment
+  service isn't available right now. No money was debited. Try again in a few minutes.",
+  with Try again. If only a status check gets no answer, the pending window stays and
+  says which of the two it was, in place.
+  Refused (E06014: the gateway rejected the request over our own setup, such as department
+  codes, scheme mapping or the amount; also the server returning no bank page, or a bank
+  page address we cannot trust): "Payment couldn't be started. No money was debited. Try
+  again later, or contact support if it keeps happening.", with no reason line (the reason
+  is technical) and Contact support instead of Try again, since a retry fails the same way
+  until the backend is fixed. Open: the backend also saves a refusal as a `FAILED` payment
+  with e-GRAS's technical message as its reason, so a reopened attempt would read "Payment
+  didn't go through" with that message under Reason. Engineering is asking which
+  `failure_code` a refusal carries, so it can be shown as refused instead (9 Dec). Open: whether e-GRAS ever turns a cancelled payment into
+  failed, and after how long; until it does, the payer sees pending and cannot pay again. Pending: the draft keeps the attempt (reference,
+  amount, last checked), Pay stays closed so the fee cannot be taken twice, and the filer
+  can only check its status. Paid but not filed (the gateway confirmed the payment, but
+  the backend could not send the case to scrutiny, for example its court-routing rules are
+  missing): told as "Payment received, case not filed yet", info, with the facts, Check again and a link to
+  Support. The copy promises nothing automatic, because the backend retries the filing
+  only about three times, within minutes of the payment (`notify_payment_completed`,
+  `max_retries=3`); after that only `submit-for-scrutiny` (what Check again calls) files
+  it. The filing date stays the payment's time either way (`_settled_at`). Pay stays
+  closed, and the Pending payment tab shows the row as paid, outside bulk payment. Open:
+  how long a payment may stay pending before the gateway
+  calls it failed; whether the filer can edit or delete the draft while it is pending;
+  whether the payment-pending notification (batch 17) also covers this case; and the
+  copy, which needs PM sign-off.
 - Filing drafts, where the filer is: the step they were last on, the steps they have
   opened and the notices they have dismissed are kept in this browser's localStorage, one
   key per draft (issue #79). Discarding a draft in this browser removes its key; nothing

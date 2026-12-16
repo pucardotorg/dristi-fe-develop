@@ -18,7 +18,7 @@ import {
   documentSourceLabel,
   documentStatusLabel,
   documentsFile,
-  documentTypeLabel,
+  documentTypeShown,
   submittedByName,
   submittedByRole,
   type CaseDocument,
@@ -270,7 +270,7 @@ function documentPane(
     title: document.title,
     fields: [
       idField("Filing ID", document.id),
-      field("Document type", documentTypeLabel(document.type)),
+      field("Document type", documentTypeShown(document)),
       field("Source", documentSourceLabel(document.source)),
       field("Status", documentStatusLabel(document.submissionStatus)),
       field("Submitted on", formatCaseDate(document.submittedOn)),

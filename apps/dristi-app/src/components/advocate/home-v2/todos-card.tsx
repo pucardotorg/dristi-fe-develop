@@ -36,18 +36,36 @@ const TASKS_HREF = "/tasks";
 type Tab = "urgent" | "waiting";
 type Translate = ReturnType<typeof useTranslations>;
 
-/** Each group's heading ink. */
-const TONE: Record<MustDoGroup["key"], { ink: string }> = {
-  overdue: { ink: "text-destructive-ink" },
-  today: { ink: "text-warning-ink" },
-  tomorrow: { ink: "text-muted-foreground" },
+/**
+ * Each group's heading strip: a tinted bar, as the Hearings side panel heads its
+ * "Due today" bucket (owner, Dec 17), at 32px rather than the panel's 40px so it
+ * reads as a label, not a band. Rows now carry hairlines between them, so
+ * the groups need a mark of another kind to stay the bigger break: a filled bar,
+ * red for Overdue, amber for Due today, grey after.
+ */
+const TONE: Record<MustDoGroup["key"], { strip: string; ink: string; pill: string }> = {
+  overdue: {
+    strip: "border-destructive/20 bg-destructive-muted/40",
+    ink: "text-destructive-ink",
+    pill: "bg-destructive-muted text-destructive-ink",
+  },
+  today: {
+    strip: "border-warning/20 bg-warning-muted/40",
+    ink: "text-warning-ink",
+    pill: "bg-warning-muted text-warning-ink",
+  },
+  tomorrow: {
+    strip: "border-hairline bg-surface-sunken",
+    ink: "text-muted-foreground",
+    pill: "bg-accent-strong text-muted-foreground",
+  },
 };
 
 /**
  * Card 2 of draft 2, "Your to-dos" (owner, 2026-11-19): Must do today and Waiting on you in one
  * card, a toggle between the two reasons something is yours to do. It sits under Your hearings.
- * - Urgent (decided by a date): Overdue, Due today and the next working day as groups split by
- *   hairlines, each heading carrying its count. Overdue oldest first; anything needed for a hearing today
+ * - Urgent (decided by a date): Overdue, Due today and the next working day as groups, each headed
+ *   by a tinted strip carrying its count, with hairlines between the rows (owner, Dec 17). Overdue oldest first; anything needed for a hearing today
  *   tops its group. Bookmarked tasks are marked, never moved.
  * - Waiting on you (decided by a person, no pressing date): bookmarked first, then longest wait.
  * Each task appears in one tab only (the shared rules in lib/advocate/home-dashboard).
@@ -173,21 +191,36 @@ export function TodosCard({
                     <section
                       key={g.key}
                       aria-labelledby={`todo-${g.key}`}
-                      className="flex flex-col not-first:mt-1 not-first:border-t not-first:border-hairline not-first:pt-4"
+                      className="flex flex-col not-first:mt-3"
                     >
                       <h3
                         id={`todo-${g.key}`}
-                        className={cn("text-body-compact font-semibold", TONE[g.key].ink)}
+                        className={cn(
+                          "flex min-h-8 items-center gap-2 rounded-lg border px-3 text-caption font-semibold",
+                          TONE[g.key].strip,
+                          TONE[g.key].ink,
+                        )}
                       >
                         {/* Each group's full count rides its heading (owner, 2026-11-19: the legend row
-                            above went, to give the rows its space). */}
+                            above went, to give the rows its space), in the side panel's pill. */}
                         {tr.rich("todosCard_groupHeading", {
                           label: tr(g.label, g.labelValues),
                           count: g.tasks.length,
-                          n: (chunks) => <span className="tabular-nums">{chunks}</span>,
+                          n: (chunks) => (
+                            <span
+                              className={cn(
+                                "flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 tabular-nums",
+                                TONE[g.key].pill,
+                              )}
+                            >
+                              {chunks}
+                            </span>
+                          ),
                         })}
                       </h3>
-                      <ul className="flex flex-col">
+                      {/* 8px under the strip, so the first row sits as far below it as
+                          "Show N more" sits below the last row (owner, Dec 17). */}
+                      <ul className="mt-2 flex flex-col divide-y divide-hairline">
                         {(open[g.key] ? g.tasks : g.tasks.slice(0, PER_GROUP)).map((t) => (
                           <UrgentRow key={t.id} task={t} group={g} today={today} onAct={onAct} />
                         ))}
@@ -220,7 +253,7 @@ export function TodosCard({
         >
           {waiting.length ? (
             <>
-              <ul ref={waitingRef} className="flex flex-col">
+              <ul ref={waitingRef} className="flex flex-col divide-y divide-hairline">
                 {waitingShown.map((t) => (
                   <WaitingRow key={t.id} task={t} today={today} onAct={onAct} />
                 ))}

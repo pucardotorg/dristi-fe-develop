@@ -7873,7 +7873,7 @@
   "todosCard_whichTodos": "Which to-dos",
   "todosCard_urgentCount": "Urgent <n>{count}</n>",
   "todosCard_waitingCount": "Waiting on you <n>{count}</n>",
-  "todosCard_groupHeading": "{label} · <n>{count}</n>",
+  "todosCard_groupHeading": "{label} <n>{count}</n>",
   "todosCard_nothingUrgentTitle": "Nothing urgent",
   "todosCard_nothingUrgentBody": "Nothing is overdue or due before the next working day.",
   "todosCard_nobodyWaitingTitle": "Nobody is waiting on you",

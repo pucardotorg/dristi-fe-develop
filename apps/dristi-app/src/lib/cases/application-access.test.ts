@@ -86,8 +86,8 @@ describe("visibility (ALC-17, Users and actions)", () => {
     assert.ok(seen.has("sub-1001-bail"), "accepted");
   });
 
-  it("keeps a dismissed application from the other side until the PM answers", () => {
-    assert.ok(!visibleIds("c-1001", "advocate").has("sub-1001-accused-dismissed"));
+  it("keeps showing the other side's application once the court dismisses it", () => {
+    assert.ok(visibleIds("c-1001", "advocate").has("sub-1001-accused-dismissed"));
   });
 
   it("shows the other side's filed objection", () => {

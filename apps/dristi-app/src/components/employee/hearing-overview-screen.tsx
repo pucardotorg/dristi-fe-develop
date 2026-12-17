@@ -43,7 +43,7 @@ import {
   hearingCaseExtras,
   type HearingCaseExtras,
 } from "@/lib/employee/hearing-overview";
-import { CaseTypeAfterCaseNumber } from "@/components/cases/use-case-type-column";
+import { CaseTypeAfterCaseNumber, useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import { useTranslations } from "next-intl";
 
 /**
@@ -451,6 +451,7 @@ function CaseFactsPanel({
   const t = useTranslations();
   const complainantCounsel = counselFor(hearing, "complainant").map((entry) => entry.name);
   const accusedCounsel = counselFor(hearing, "accused").map((entry) => entry.name);
+  const caseType = useCaseTypeCode(hearing.caseNumber);
 
   return (
     /* In its tab: the tab is its frame and names it, so no panel and a hidden heading. */
@@ -481,7 +482,14 @@ function CaseFactsPanel({
           counsel={accusedCounsel}
         />
         {extras.chequeAmount ? (
-          <FactRow surface={surface} term={t("hearingOverviewScreen_chequeAmount")}>
+          <FactRow
+            surface={surface}
+            term={t(
+              caseType === "pss25"
+                ? "hearingOverviewScreen_totalTransferAmount"
+                : "hearingOverviewScreen_chequeAmount",
+            )}
+          >
             <span className="tabular-nums">{formatChequeAmount(extras.chequeAmount)}</span>
           </FactRow>
         ) : null}

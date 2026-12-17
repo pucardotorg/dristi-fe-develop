@@ -46,7 +46,7 @@ import { cn } from "@/lib/utils";
 import { BotdText } from "@/components/cases/botd-text";
 
 import { CaseFlags } from "./case-identity";
-import { CaseTypeAfterNumber } from "./case-type-after-number";
+import { CaseTypeAfterNumber, useRecordCaseType } from "./case-type-after-number";
 import { CASE_PEEK_ID, useCasePeek } from "./use-case-peek";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
@@ -279,6 +279,7 @@ function CasePeekOverview({
   );
   const complainantCounsel = counselFor(record, "complainant");
   const accusedCounsel = counselFor(record, "accused");
+  const caseType = useRecordCaseType(record);
 
   return (
     <div className="flex flex-col gap-6 pt-6">
@@ -305,7 +306,11 @@ function CasePeekOverview({
           appearing={extras.appearingFor === "accused"}
         />
         {extras.chequeAmount ? (
-          <PeekRow term={t("casePeek_chequeAmount")}>
+          <PeekRow
+            term={t(
+              caseType === "pss25" ? "casePeek_totalTransferAmount" : "casePeek_chequeAmount",
+            )}
+          >
             {formatChequeAmount(extras.chequeAmount)}
           </PeekRow>
         ) : null}

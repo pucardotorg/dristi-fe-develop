@@ -2,17 +2,19 @@
 
 import { useCaseTypeCode } from "@/components/cases/use-case-type-column";
 import { useCourt } from "@/components/court/court-provider";
-import { caseTypeShort, showsCaseType, type CaseTypeCode } from "@/lib/cases/case-type";
+import { caseTypeIn, caseTypeShort, showsCaseType, type CaseTypeCode } from "@/lib/cases/case-type";
 
 type TypedRecord = { caseType?: CaseTypeCode; caseNumber: string };
 
 /**
- * The record's own type; where it carries none (a record the court screens build), the
- * shared lookup's answer for its number, so every screen names the case alike.
+ * The record's type as this court files it: its own type, or where it carries none (a
+ * record the court screens build) the shared lookup's answer for its number, so every
+ * screen names the case alike. A court that hears one type reads that type.
  */
-function useRecordType(record: TypedRecord): CaseTypeCode {
+export function useRecordCaseType(record: TypedRecord): CaseTypeCode {
+  const { profile } = useCourt();
   const looked = useCaseTypeCode(record.caseType ? "" : record.caseNumber);
-  return record.caseType ?? looked;
+  return caseTypeIn({ caseType: record.caseType ?? looked }, profile.caseTypes);
 }
 
 /**
@@ -22,7 +24,7 @@ function useRecordType(record: TypedRecord): CaseTypeCode {
  */
 export function CaseTypeAfterNumber({ record }: { record: TypedRecord }) {
   const { profile } = useCourt();
-  const caseType = useRecordType(record);
+  const caseType = useRecordCaseType(record);
   if (!showsCaseType(profile.caseTypes)) return null;
   /* One piece: a narrow line moves the whole type down rather than breaking it. */
   return (
@@ -39,7 +41,7 @@ export function CaseTypeAfterNumber({ record }: { record: TypedRecord }) {
  */
 export function CaseTypeLine({ record }: { record: TypedRecord }) {
   const { profile } = useCourt();
-  const caseType = useRecordType(record);
+  const caseType = useRecordCaseType(record);
   if (!showsCaseType(profile.caseTypes)) return null;
   return <span className="text-body-compact text-muted-foreground">{caseTypeShort(caseType)}</span>;
 }

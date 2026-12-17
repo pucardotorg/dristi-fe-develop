@@ -163,7 +163,9 @@ const BULK_KIND: Partial<Record<QueueTab, "discard" | "sign" | "pay">> = {
  * promise a signature the batch cannot actually collect.
  */
 function rowBulkable(tab: QueueTab, row: QueueRow): boolean {
-  return tab === "pendingSignature" ? !!row.youPending : true;
+  if (tab === "pendingSignature") return !!row.youPending;
+  if (tab === "pendingPayment") return row.payable !== false;
+  return true;
 }
 
 export function FilingsQueue({

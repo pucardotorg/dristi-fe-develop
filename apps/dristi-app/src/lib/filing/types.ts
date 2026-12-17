@@ -539,6 +539,8 @@ export type PaperFallbackReason =
  */
 export type PaperFallback = {
   reason: PaperFallbackReason;
+  /** What went wrong, in the person's words: asked for "other", which the backend requires. */
+  note?: string;
   /** ISO timestamp of the confirmation. */
   at: string;
 };
@@ -625,6 +627,13 @@ export type SignState = {
   paidAmount: number | null;
   paymentRef: string | null;
   caseFileNumber: string | null;
+  /**
+   * The backend signing round (`SigningPackage.signingRound`) this signing state belongs
+   * to, once this browser has taken a package as current. A read in a later round (after a
+   * correction) then knows the marks and choices here are earlier ones (`clearEarlierRound`).
+   * Absent before then, and on drafts from before it existed.
+   */
+  signingRound?: number;
 };
 
 /**
@@ -757,6 +766,11 @@ export type PackageSignatory = {
    * it does, the app works it out from the draft (`mySignatories`).
    */
   isMe?: boolean;
+  /**
+   * Signing on paper: this signatory has confirmed the uploaded copy with the code sent to
+   * their own phone. Absent, or `null`, when the case is signed digitally.
+   */
+  confirmed?: boolean | null;
 };
 
 /** Where one signatory's signature goes, as the backend computed it. */
@@ -787,6 +801,10 @@ export type SigningPackage = {
   affidavitPage: number;
   signatories: PackageSignatory[];
   placeholders: PackagePlaceholder[];
+  /** How every party signs this round: digitally, or on paper. Absent means digitally. */
+  signingOption?: "DIGITAL" | "PHYSICAL";
+  /** The copy signed on paper, once one is uploaded; `null` (or absent) until then. */
+  paperUpload?: { uploadedAt: string } | null;
 };
 
 /* ──────────────────────────────── The cases list ────────────────────────────────── */
@@ -816,9 +834,33 @@ export type CaseSummary = {
   createdAt: string;
   updatedAt: string;
   filedAt: string | null;
+  /** The signed-in person's part on the case; `null` (or absent) when none applies. */
+  myRole?: CaseRole | null;
+  /**
+   * Whether the signed-in person may change the filing and move it on (sign for the case,
+   * pay, send it back to draft). A complainant or PoA holder matched by the mobile number
+   * entered for them is on the filing side too; false when the backend says they only read.
+   */
+  filingSide?: boolean;
+  /** Signatures made so far this round; `null` while the case is a draft. */
+  signaturesDone?: number | null;
+  /** Signatures the round needs; `null` while the case is a draft. */
+  signaturesTotal?: number | null;
+  /** Whether the case is waiting for the signed-in person's own signature. */
+  mySignatureOwed?: boolean;
+  /** Rupees still to pay on the filing bill while pending payment; `null` otherwise. */
+  amountDue?: number | null;
   /** Assigned when the case is filed; `null` until then. */
   filingNumber?: string | null;
+  /** Assigned at registration; `null` until then. */
+  caseNumber?: string | null;
 };
+
+/** Someone's part on a case, as the cases list reports it: the first that applies. */
+export type CaseRole = "FILER" | "ADVOCATE" | "POA_HOLDER" | "COMPLAINANT";
+
+/** Whose cases a list holds: the ones you filed, or every one you are on the filing side of. */
+export type CaseListScope = "mine" | "involved";
 
 /* ─────────────────────────────────── Drop-downs ───────────────────────────────────── */
 

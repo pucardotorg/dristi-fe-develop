@@ -39,9 +39,19 @@ import type {
   SectionDef,
 } from "../types";
 import type { ScrutinyQueuePage, ScrutinyQueueParams, ScrutinyRepository } from "./repository";
-import { StaleVersionError } from "./repository";
+import { NoOpenRoundError, StaleVersionError } from "./repository";
 
 const DASH = "—";
+
+/** A claim or flag write, with the backend's "no open round" refusal as the contract's error. */
+async function inOpenRound<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    if (isApiError(error) && error.hasCode("E09001")) throw new NoOpenRoundError();
+    throw error;
+  }
+}
 const BALLS: Ball[] = ["registry", "advocate", "closed"];
 
 /**
@@ -516,9 +526,10 @@ const RESPONSE_ANSWER: Record<string, ReturnAnswer> = {
  * Build the previous round's send-back info from the detail's `raised_last_round` and the
  * round history, so the Changes tab can show what the advocate corrected, kept or re-uploaded.
  *
- * Chain-marked flags (auto_marked_by set) and non-FIELD/DOCUMENT targets are skipped: the
- * officer's workbench has no row for them, and the backend counts them answered once their
- * source is — so they need no card and cannot be raised again from here.
+ * Non-FIELD/DOCUMENT targets are skipped. Chain-marked date flags (auto_marked_by set) are
+ * not errors the officer marked, so they go in `chained`, read-only: the backend counts them
+ * answered once their source is, so they cannot be raised again from here, but the officer
+ * still sees the dates the advocate changed.
  */
 function toReturnRound(
   raised: RaisedFlagBody[],
@@ -527,11 +538,13 @@ function toReturnRound(
   history: HistoryBody | null,
 ): ReturnRound | null {
   const items: ReturnedItem[] = [];
+  const chained: ReturnedItem[] = [];
+  const refOfFlag = new Map(raised.map((flag) => [text(flag.id), text(flag.target_ref)]));
   for (const flag of raised) {
-    // Chain-marked flags are answered automatically; they have no row in the workbench.
-    if (typeof flag.auto_marked_by === "string") continue;
+    const sourceId = typeof flag.auto_marked_by === "string" ? flag.auto_marked_by : "";
     const type = text(flag.target_type);
     if (type !== "FIELD" && type !== "DOCUMENT") continue;
+    if (sourceId && type !== "FIELD") continue;
     const ref = text(flag.target_ref);
     if (!ref) continue;
     const responses = Array.isArray(flag.responses) ? (flag.responses as FlagResponseBody[]) : [];
@@ -552,7 +565,8 @@ function toReturnRound(
     }
     const reasonText = text(lastResponse.note);
     const flagId = text(flag.id);
-    items.push({
+    const chainedFrom = sourceId ? refOfFlag.get(sourceId) : undefined;
+    (sourceId ? chained : items).push({
       fieldId,
       ...(flagId ? { flagId } : {}),
       note: text(flag.note),
@@ -562,6 +576,7 @@ function toReturnRound(
       answer,
       ...(reasonText && answer === "kept" ? { reason: reasonText } : {}),
       answered: isoToDate(lastResponse.responded_at),
+      ...(chainedFrom ? { chainedFrom } : {}),
     });
   }
   if (!items.length) return null;
@@ -591,6 +606,7 @@ function toReturnRound(
     resubmitted: isoToDate(resubmittedEntry?.at),
     resubmittedBy: advocate,
     items,
+    ...(chained.length ? { chained } : {}),
   };
 }
 
@@ -761,7 +777,7 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
   }
 
   async startScrutiny(caseId: string): Promise<void> {
-    await this.client.post(`scrutiny/cases/${encodeURIComponent(caseId)}/start`);
+    await inOpenRound(this.client.post(`scrutiny/cases/${encodeURIComponent(caseId)}/start`));
   }
 
   async draftFlag(caseId: string, input: FlagDraft): Promise<SavedFlagMap> {
@@ -786,9 +802,8 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
                 }
               : null,
           };
-    const created = await this.client.post<FlagBody[]>(
-      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/`,
-      payload,
+    const created = await inOpenRound(
+      this.client.post<FlagBody[]>(`scrutiny/cases/${encodeURIComponent(caseId)}/flags/`, payload),
     );
     const list = Array.isArray(created) ? created : [];
     // Map each created document flag to its row by the same `d-<id>` convention as the
@@ -806,15 +821,19 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
     const body: Record<string, unknown> = {};
     if (input.note !== undefined) body.note = input.note;
     if (input.reason !== undefined) body.reason_code = reasonCode(input.reason);
-    await this.client.patch(
-      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
-      body,
+    await inOpenRound(
+      this.client.patch(
+        `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+        body,
+      ),
     );
   }
 
   async withdrawFlag(caseId: string, flagId: string): Promise<void> {
-    await this.client.delete(
-      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+    await inOpenRound(
+      this.client.delete(
+        `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}`,
+      ),
     );
   }
 
@@ -838,9 +857,11 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
   }
 
   async raiseAgain(caseId: string, flagId: string, note?: string): Promise<SavedFlagMap> {
-    const created = await this.client.post<FlagBody[]>(
-      `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}/raise-again/`,
-      note ? { note } : {},
+    const created = await inOpenRound(
+      this.client.post<FlagBody[]>(
+        `scrutiny/cases/${encodeURIComponent(caseId)}/flags/${encodeURIComponent(flagId)}/raise-again/`,
+        note ? { note } : {},
+      ),
     );
     const list = Array.isArray(created) ? created : [];
     const docRow: Record<string, string> = {};

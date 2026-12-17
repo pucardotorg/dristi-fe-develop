@@ -215,6 +215,8 @@ export function CorrectionScreen({
   backend,
   openAll,
   comment,
+  settled,
+  autoUnlocked,
 }: {
   task: Task;
   kase: Case;
@@ -223,6 +225,10 @@ export function CorrectionScreen({
   openAll?: boolean;
   /** The judge's overall comment for a registration send-back. */
   comment?: string;
+  /** True when the backend reports the case has already been submitted (E07001). */
+  settled?: boolean;
+  /** Form keys of auto-marked chain dates the backend opened for editing (spec 0024 §3.3). */
+  autoUnlocked?: Set<string>;
 }) {
   const tr = useTranslations();
   const courtText = useCourtText();
@@ -520,6 +526,16 @@ export function CorrectionScreen({
     (id: StepId) => defects.filter((d) => d.target.step === id).length,
     [defects],
   );
+  const hasAutoUnlockedStep = React.useCallback(
+    (id: StepId) => {
+      if (!autoUnlocked?.size) return false;
+      for (const key of autoUnlocked) {
+        if (key.startsWith(`${id}:`)) return true;
+      }
+      return false;
+    },
+    [autoUnlocked],
+  );
 
   /* ── What the panel's card can do ────────────────────────────────── */
 
@@ -625,13 +641,14 @@ export function CorrectionScreen({
             commitSoon.current = true;
           }
         : undefined,
-    undo: defect.resolution
-      ? () => {
-          const target = defect.target;
-          if (target.kind === "field") {
-            update((d) => writeTarget(d, target, defect.valueAtReturn ?? ""));
-          } else {
-            /* The filed copy back if it was kept; otherwise the replacement comes off
+    undo:
+      defect.resolution && !isSent
+        ? () => {
+            const target = defect.target;
+            if (target.kind === "field") {
+              update((d) => writeTarget(d, target, defect.valueAtReturn ?? ""));
+            } else {
+              /* The filed copy back if it was kept; otherwise the replacement comes off
                and the card asks for a document again. Either way Undo visibly undoes.
                When a commit already replaced the document the backend soft-deleted the
                original, so restoring its case-document ref would cause a 404 on the next
@@ -639,25 +656,27 @@ export function CorrectionScreen({
                a new upload. Keep flaggedDocumentId on correctionReplacement (without
                fileId) so slotForFlaggedDocument can still locate this slot on a
                subsequent replace attempt after undo. */
-            const slot = intakeSlot(draft, target.slotKey);
-            const wasCommitted = !!slot?.correctionReplacement;
-            const flaggedDocumentId = slot?.correctionReplacement?.flaggedDocumentId;
-            const original = wasCommitted ? null : (originals.current.get(target.slotKey) ?? null);
-            update((d) => {
-              const s = intakeSlot(d, target.slotKey);
-              if (s) {
-                s.file = original;
-                if (wasCommitted) {
-                  s.correctionReplacement = flaggedDocumentId ? { flaggedDocumentId } : undefined;
+              const slot = intakeSlot(draft, target.slotKey);
+              const wasCommitted = !!slot?.correctionReplacement;
+              const flaggedDocumentId = slot?.correctionReplacement?.flaggedDocumentId;
+              const original = wasCommitted
+                ? null
+                : (originals.current.get(target.slotKey) ?? null);
+              update((d) => {
+                const s = intakeSlot(d, target.slotKey);
+                if (s) {
+                  s.file = original;
+                  if (wasCommitted) {
+                    s.correctionReplacement = flaggedDocumentId ? { flaggedDocumentId } : undefined;
+                  }
                 }
-              }
-            });
+              });
+            }
+            setKeep(defect.n, false);
+            setReasons((prev) => ({ ...prev, [defect.n]: "" }));
+            commitSoon.current = true;
           }
-          setKeep(defect.n, false);
-          setReasons((prev) => ({ ...prev, [defect.n]: "" }));
-          commitSoon.current = true;
-        }
-      : undefined,
+        : undefined,
     /* Looked up when pressed, not when the card renders: the picker belongs to the
        document's slot, which is only mounted while its section is on screen. Before,
        Replace did nothing from any other section (owner, 2026-10-12). */
@@ -715,6 +734,9 @@ export function CorrectionScreen({
     instanceRequest,
     showAll: wholeStep,
     unlockAll: openAll,
+    isAutoUnlocked: autoUnlocked?.size
+      ? (s, instance, field) => autoUnlocked.has(`${s}:${instance}:${field}`)
+      : undefined,
     registerReplace,
     replaceFor,
   };
@@ -953,7 +975,7 @@ export function CorrectionScreen({
 
   const reason = submitReason(resolved, total, online);
   /* Closing the window after the send leaves the advocate here; the screen says it went. */
-  const isSent = sent || task.status === "awaiting-court";
+  const isSent = sent || settled || task.status === "awaiting-court";
   const submitLabel = isSent ? (
     <>
       <CircleCheckIcon data-icon="inline-start" aria-hidden />
@@ -1195,6 +1217,7 @@ export function CorrectionScreen({
                 <SectionRail
                   step={step}
                   countFor={countFor}
+                  hasAutoUnlocked={hasAutoUnlockedStep}
                   onSelect={setStep}
                   onlyFlagged={!showAll}
                 />
@@ -1263,12 +1286,20 @@ export function CorrectionScreen({
                     wholeStep &&
                       !openAll &&
                       "[&_[data-slot=field]:has([data-defect])]:opacity-100!",
+                    wholeStep &&
+                      !openAll &&
+                      "[&_[data-auto-unlocked]_[data-slot=field]]:opacity-100!",
+                    wholeStep &&
+                      !openAll &&
+                      "[&_[data-slot=field]:has([data-auto-unlocked])]:opacity-100!",
                     /* Flagged-only mode: the fields hide themselves (`FormField` returns
                      null), and these rules retire what they leave behind — section cards
                      none of them are in, and group headings ("The parties") whose every
                      card just went. An empty white panel is not a shorter form. */
-                    !wholeStep && "[&_[data-slot=card]:not(:has([data-defect]))]:hidden",
-                    !wholeStep && "[&_section:not(:has([data-defect]))]:hidden",
+                    !wholeStep &&
+                      "[&_[data-slot=card]:not(:has([data-defect])):not(:has([data-auto-unlocked]))]:hidden",
+                    !wholeStep &&
+                      "[&_section:not(:has([data-defect])):not(:has([data-auto-unlocked]))]:hidden",
                     queueColumn && "px-4 pt-6 sm:px-6",
                   )}
                 >
@@ -1395,6 +1426,7 @@ export function CorrectionScreen({
               <SectionRail
                 step={step}
                 countFor={countFor}
+                hasAutoUnlocked={hasAutoUnlockedStep}
                 onlyFlagged={!showAll}
                 onSelect={(id) => {
                   setStep(id);
@@ -1462,7 +1494,6 @@ export function CorrectionScreen({
               : undefined
           }
           onOpenChange={setSignOpen}
-          onPrint={() => window.print()}
         />
       </CorrectionProvider>
     </FilingChromeContext.Provider>

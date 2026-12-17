@@ -27,6 +27,8 @@
  *                                                          → the pincode's district, then
  *                       GET    /locations?parent_code={district}&location_type=police_station
  *                                     &is_active=true&page_size=100 → its stations
+ *   listAllPoliceStations GET  /locations?location_type=police_station&is_active=true
+ *                                     &page_size=100 → every station, page by page
  *   getDocumentFile     GET    /cases/{id}/case-documents/{case_document_id}/stream
  *                                                          → the file, sent inline
 
@@ -45,6 +47,8 @@
  *   saveAffidavit       PUT    /cases/{id}/affidavit
  *   validateCase        POST   /cases/{id}/validate
  *   listCases           GET    /cases?created_by=me&status= → the caller's cases, paged
+ *                       GET    /cases?status=               → every case they are involved in,
+ *                                                            with their part, signatures, amount
  *   getCase             GET    /cases/{id}                  → participants, representations,
  *                                                            poa_mandates, evidence, details,
  *                                                            affidavit
@@ -55,6 +59,11 @@
  *                                                            signatories, placeholders)
  *   recordSignature     POST   /cases/{id}/participants/{pid}/sign  { signature_document_id }
  *   returnToDraft       POST   /cases/{id}/return-to-draft  { reason }
+ *   switchToPaperSigning POST  /cases/{id}/signing-option/physical
+ *   uploadPaperSignedCopy POST /cases/{id}/complaint-pdf/physical-upload  multipart: file,
+ *                                                            reason, reason_note → package
+ *   resendPaperConfirmation POST /cases/{id}/physical-sign/resend  { case_participant_id }
+ *   confirmPaperSignature POST /cases/{id}/physical-sign/confirm  { token, otp }
  *
  * Bulk filing (`lib/bulk/*-repository.ts`) is a sandbox-only demo with its own browser and
  * demo-server storage, and is not switched.
@@ -70,10 +79,12 @@ import {
 } from "../signing-package";
 import type {
   BankBranch,
+  CaseListScope,
   CaseStatus,
   CaseSummary,
   DropDownLists,
   FilingSettings,
+  PaperFallbackReason,
   SigningPackage,
 } from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
@@ -86,6 +97,7 @@ import {
   DROP_DOWN_CONFIG,
   DROP_DOWN_NAMES,
   NATIVELY_DIGITAL_CONFIG,
+  PAPER_REASON_CODES,
   toConfigBoolean,
   toBankBranch,
   toCaseSummary,
@@ -146,7 +158,7 @@ type CorrectionItemBody = {
   /** The flag this one was marked because of (a date down the chain), or `null`. */
   auto_marked_by?: unknown;
   /** The filer's answer, when one has been given. */
-  response?: { kind?: unknown; note?: unknown } | null;
+  response?: { kind?: unknown; note?: unknown; document_id?: unknown } | null;
 };
 /** The corrections payload. */
 type CorrectionsBody = {
@@ -188,6 +200,8 @@ function toCorrectionDefect(item: CorrectionItemBody): CorrectionDefect {
     note: typeof item.note === "string" ? item.note : "",
     answer,
     answerKind: typeof item.response?.kind === "string" ? item.response.kind : null,
+    answerDocumentId:
+      typeof item.response?.document_id === "string" ? item.response.document_id : null,
     autoMarked: typeof item.auto_marked_by === "string",
   };
 }
@@ -517,6 +531,26 @@ export function createCaseFilingApi(client: ApiClient = api) {
         const body = await client.get<Page<LocationBody>>("locations", {
           query: {
             parent_code: district,
+            location_type: "police_station",
+            is_active: "true",
+            page_size: "100",
+            page: String(page),
+          },
+          signal,
+        });
+        if (!Array.isArray(body?.results)) throw unexpected("police stations");
+        rows.push(...body.results);
+        if (!body.next) break;
+      }
+      return stationNames(rows);
+    },
+
+    /** Every active police station, whatever its district (for the demo, 2026-12-14). */
+    async listAllPoliceStations(signal?: AbortSignal): Promise<string[]> {
+      const rows: LocationBody[] = [];
+      for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+        const body = await client.get<Page<LocationBody>>("locations", {
+          query: {
             location_type: "police_station",
             is_active: "true",
             page_size: "100",
@@ -863,6 +897,48 @@ export function createCaseFilingApi(client: ApiClient = api) {
       await client.post(`cases/${encodeURIComponent(caseId)}/return-to-draft`, { reason });
     },
 
+    /** `PENDING_SIGN` on paper instead; refused (E07044) once anyone has e-signed. */
+    async switchToPaperSigning(caseId: string): Promise<void> {
+      await client.post(`cases/${encodeURIComponent(caseId)}/signing-option/physical`);
+    },
+
+    /** The copy signed on paper; the backend texts every signatory a link and code. */
+    async uploadPaperSignedCopy(
+      caseId: string,
+      file: Blob,
+      fileName: string,
+      reason: PaperFallbackReason,
+      note?: string,
+    ): Promise<SigningPackage> {
+      const form = new FormData();
+      form.append("file", file, fileName);
+      form.append("reason", PAPER_REASON_CODES[reason]);
+      const said = note?.trim();
+      if (said) form.append("reason_note", said);
+      return toSigningPackage(
+        await client.post<SigningPackageResponse>(
+          `cases/${encodeURIComponent(caseId)}/complaint-pdf/physical-upload`,
+          form,
+          { timeoutMs: UPLOAD_TIMEOUT_MS },
+        ),
+      );
+    },
+
+    /** Text one signatory who has not confirmed their link and a new code again. */
+    async resendPaperConfirmation(caseId: string, caseParticipantId: string): Promise<void> {
+      await client.post(`cases/${encodeURIComponent(caseId)}/physical-sign/resend`, {
+        case_participant_id: caseParticipantId,
+      });
+    },
+
+    /** A signatory's code, from their link; the last one moves the case on to payment. */
+    async confirmPaperSignature(caseId: string, token: string, otp: string): Promise<void> {
+      await client.post(`cases/${encodeURIComponent(caseId)}/physical-sign/confirm`, {
+        token,
+        otp,
+      });
+    },
+
     /** The parties, advocates and PoA mandates on the case, as the backend holds them. */
     async getCase(caseId: string): Promise<CaseRead> {
       const body = await client.get<Partial<CaseRead>>(`cases/${encodeURIComponent(caseId)}`);
@@ -882,6 +958,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
         details: detailSections(body.details),
         affidavit: typeof body.affidavit === "string" ? body.affidavit : null,
         ...(isCaseStatus(body.status) ? { status: body.status } : {}),
+        ...(typeof body.filed_at === "string" ? { filed_at: body.filed_at } : {}),
       };
     },
 
@@ -889,8 +966,13 @@ export function createCaseFilingApi(client: ApiClient = api) {
      * The caller's own cases in these statuses, every page. `created_by=me` is the only
      * filter the backend takes, so a party who did not start the case is not listed yet.
      */
-    async listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]> {
-      const query = new URLSearchParams({ created_by: "me" });
+    /** Without `created_by`, the backend lists every case the caller is involved in. */
+    async listCases(
+      statuses: readonly CaseStatus[],
+      signal?: AbortSignal,
+      scope: CaseListScope = "mine",
+    ): Promise<CaseSummary[]> {
+      const query = new URLSearchParams(scope === "mine" ? { created_by: "me" } : {});
       if (statuses.length) query.set("status", statuses.join(","));
       const cases: CaseSummary[] = [];
       for (let page = 1; page <= MAX_LIST_PAGES; page++) {

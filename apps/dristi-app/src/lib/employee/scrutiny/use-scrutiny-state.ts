@@ -3,7 +3,8 @@
 import * as React from "react";
 
 import { isNotIntegratedError } from "@/lib/data/source";
-import { isStaleVersionError } from "./data/repository";
+import { backendMessage } from "@/lib/employee/backend-message";
+import { isNoOpenRoundError, isStaleVersionError } from "./data/repository";
 import { getScrutinyRepository } from "@/lib/employee/scrutiny/data";
 import { canSaveDraft } from "@/lib/employee/scrutiny/field";
 import type {
@@ -22,14 +23,16 @@ import type {
 /** Whether the note box takes the caret when the composer opens — resolved once. */
 export type PendingFocus = "note" | null;
 
-/** Why a write failed, as a token the screens translate (never a raw backend message). */
-export type WriteError = "generic" | "not-connected";
+/** Why a write failed, as a token the screens translate. The backend's own reason, when it
+gave one, travels beside it as `detail` and is shown in place of the generic sentence. */
+export type WriteError = "generic" | "not-connected" | "no-round";
 
 /** Why a send-back could not go through — `stale` is the case moving under the officer. */
 export type SendBackError = WriteError | "stale";
 
 /** What `sendBack` resolves to, so the dialog branches without touching the API layer. */
-export type SendBackResult = { ok: true } | { ok: false; error: SendBackError };
+export type SendBackResult =
+  { ok: true } | { ok: false; error: SendBackError; detail: string | null };
 
 export interface ScrutinyState {
   flags: FlagMap;
@@ -46,8 +49,12 @@ export interface ScrutinyState {
   saving: string | null;
   /** The composer's inline save error, said where the officer is working. */
   saveError: WriteError | null;
+  /** The backend's reason for that save error, when it gave one. */
+  saveDetail: string | null;
   /** A background write that failed (a withdrawal) — surfaced by the workbench as a toast. */
   actionError: WriteError | null;
+  /** The backend's reason for that action error, when it gave one. */
+  actionDetail: string | null;
 }
 
 const EMPTY: ScrutinyState = {
@@ -60,7 +67,9 @@ const EMPTY: ScrutinyState = {
   pendingFocus: null,
   saving: null,
   saveError: null,
+  saveDetail: null,
   actionError: null,
+  actionDetail: null,
 };
 
 /** What the composer leaves behind when it closes, however it closes. */
@@ -335,7 +344,9 @@ export function planFlagWrites(field: FlatField, draft: Draft, prior: PriorFlag)
 
 /** A write failure as a token the screens translate: the "not connected yet" case apart. */
 export function errorToken(error: unknown): WriteError {
-  return isNotIntegratedError(error) ? "not-connected" : "generic";
+  if (isNotIntegratedError(error)) return "not-connected";
+  if (isNoOpenRoundError(error)) return "no-round";
+  return "generic";
 }
 
 /** A send-back failure as a token: the stale-case (412 / E08005) case told from the rest. */
@@ -368,6 +379,20 @@ export function useScrutinyState(caseData: ScrutinyCase) {
   /* Start (claim) the round once, before the first flag. Idempotent on the backend; a ref
      so a re-render does not re-send it. */
   const started = React.useRef(false);
+
+  React.useEffect(() => {
+    if (started.current) return;
+    repo
+      .startScrutiny(caseId)
+      .then(() => {
+        started.current = true;
+      })
+      .catch((error) => {
+        if (isNoOpenRoundError(error)) {
+          setState((st) => ({ ...st, saveError: "no-round" }));
+        }
+      });
+  }, [caseId, repo]);
 
   /* The two id→record maps the pure transitions resolve against, from this case. Built
      once per case so the callbacks below keep a stable identity between renders. */
@@ -508,7 +533,7 @@ export function useScrutinyState(caseData: ScrutinyCase) {
     };
     const ops = planFlagWrites(field, draft, prior);
 
-    setState((st) => ({ ...st, saving: id, saveError: null }));
+    setState((st) => ({ ...st, saving: id, saveError: null, saveDetail: null }));
     try {
       if (!started.current && ops.some((op) => op.kind === "create")) {
         await repo.startScrutiny(caseId);
@@ -551,10 +576,15 @@ export function useScrutinyState(caseData: ScrutinyCase) {
           delete flags[feId];
           delete flagIds[feId];
         }
-        return { ...next, flags, flagIds, saving: null, saveError: null };
+        return { ...next, flags, flagIds, saving: null, saveError: null, saveDetail: null };
       });
     } catch (error) {
-      setState((st) => ({ ...st, saving: null, saveError: errorToken(error) }));
+      setState((st) => ({
+        ...st,
+        saving: null,
+        saveError: errorToken(error),
+        saveDetail: backendMessage(error),
+      }));
     }
   }, [caseId, fieldById, look, repo]);
 
@@ -587,6 +617,7 @@ export function useScrutinyState(caseData: ScrutinyCase) {
             flags: prevFlags,
             flagIds: prevFlagIds,
             actionError: errorToken(error),
+            actionDetail: backendMessage(error),
           }));
         });
       }
@@ -616,7 +647,7 @@ export function useScrutinyState(caseData: ScrutinyCase) {
       await repo.sendBack(caseId, await latestVersion());
       return { ok: true };
     } catch (error) {
-      return { ok: false, error: sendBackErrorToken(error) };
+      return { ok: false, error: sendBackErrorToken(error), detail: backendMessage(error) };
     }
   }, [caseId, latestVersion, repo]);
 
@@ -627,7 +658,7 @@ export function useScrutinyState(caseData: ScrutinyCase) {
         await repo.forward(caseId, await latestVersion(), registrationType, courtroomId);
         return { ok: true };
       } catch (error) {
-        return { ok: false, error: sendBackErrorToken(error) };
+        return { ok: false, error: sendBackErrorToken(error), detail: backendMessage(error) };
       }
     },
     [caseId, latestVersion, repo],
@@ -640,14 +671,14 @@ export function useScrutinyState(caseData: ScrutinyCase) {
         await repo.register(caseId, await latestVersion(), registrationType, courtroomId);
         return { ok: true };
       } catch (error) {
-        return { ok: false, error: sendBackErrorToken(error) };
+        return { ok: false, error: sendBackErrorToken(error), detail: backendMessage(error) };
       }
     },
     [caseId, latestVersion, repo],
   );
 
   const clearActionError = React.useCallback(() => {
-    setState((st) => (st.actionError ? { ...st, actionError: null } : st));
+    setState((st) => (st.actionError ? { ...st, actionError: null, actionDetail: null } : st));
   }, []);
 
   /* ── the linked document item ──────────────────────────────────────────── */
@@ -703,9 +734,9 @@ export function useScrutinyState(caseData: ScrutinyCase) {
               return { ...st, flagIds };
             });
           })
-          .catch(() => {
+          .catch((error) => {
             if (raiseAgainPending.current?.fieldId === id) raiseAgainPending.current = null;
-            patch({ actionError: "generic" });
+            patch({ actionError: "generic", actionDetail: backendMessage(error) });
           });
       }
     },

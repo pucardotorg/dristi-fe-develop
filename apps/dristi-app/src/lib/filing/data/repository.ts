@@ -18,11 +18,13 @@
 import type { EvidenceType } from "../evidence";
 import type {
   BankBranch,
+  CaseListScope,
   CaseStatus,
   CaseSummary,
   DropDownLists,
   FilingDraft,
   FilingSettings,
+  PaperFallbackReason,
   SigningPackage,
   StoredFileRef,
 } from "../types";
@@ -123,6 +125,12 @@ export type CorrectionDefect = {
    * earlier — before a reload — as an answer. The sandbox leaves it out.
    */
   answerKind?: string | null;
+  /**
+   * For a document flag answered by a re-upload: the case document that now stands in for the
+   * flagged one (the old one is soft-deleted). Lets the screen find the slot from the case alone,
+   * without anything kept in this browser. Absent while unanswered and in the sandbox.
+   */
+  answerDocumentId?: string | null;
   /**
    * Marked by the backend because an earlier date in the chain was flagged, not flagged by the
    * officer. The backend counts it answered once its source is, so the filer is never asked
@@ -283,10 +291,17 @@ export interface CaseFilingRepository {
   /** The parties, advocates, mandates, evidence, details and affidavit on the case. */
   getCase(caseId: string): Promise<CaseRead>;
   /**
-   * The cases the signed-in person started that are in one of `statuses`, most recently
-   * changed first. Every page: a filer's list is short enough to read whole.
+   * The signed-in person's cases in one of `statuses`, most recently changed first. Every
+   * page: a filer's list is short enough to read whole. `scope` "mine" (the default) is
+   * the cases they started; "involved" adds every case they are on the complainant's side
+   * of: as a complainant or PoA holder (by account, or by the mobile number the filer
+   * entered for them, from the first draft), or as a complainant's advocate.
    */
-  listCases(statuses: readonly CaseStatus[], signal?: AbortSignal): Promise<CaseSummary[]>;
+  listCases(
+    statuses: readonly CaseStatus[],
+    signal?: AbortSignal,
+    scope?: CaseListScope,
+  ): Promise<CaseSummary[]>;
 
   /**
    * The bank branch with this IFSC, to fill bank details, or `null` when none is known (the
@@ -301,6 +316,11 @@ export interface CaseFilingRepository {
    * suggestion: the filer may type a station that is not listed.
    */
   listPoliceStations(pincode: string, signal?: AbortSignal): Promise<string[]>;
+  /**
+   * The names of every active police station the backend lists, whatever the district, to
+   * suggest without a pincode (for the demo, 2026-12-14). Only a suggestion, as above.
+   */
+  listAllPoliceStations(signal?: AbortSignal): Promise<string[]>;
 
   /**
    * The options of the form's drop-downs, as the backend's configuration lists them. A
@@ -325,4 +345,33 @@ export interface CaseFilingRepository {
   recordSignature(caseId: string, caseParticipantId: string, signedFileId: string): Promise<void>;
   /** Unfreeze the case for editing: every signature is cleared and the package is dropped. */
   returnToDraft(caseId: string, reason: string): Promise<void>;
+
+  /*
+   * Signing on paper (dristi-be `physical_sign`, efiling SIG-04, SIG-05, SIG-10): everyone
+   * signs the printed copy, the filer uploads it, and each signatory confirms it from the
+   * link and code the backend texts to their own phone. The last confirmation marks every
+   * signatory signed, and the case moves on to payment.
+   */
+
+  /** Sign this frozen case on paper instead (no-op if it is already); refused once anyone has e-signed. */
+  switchToPaperSigning(caseId: string): Promise<void>;
+  /**
+   * Upload the copy everyone signed by hand (a PDF), with what stopped e-signing (`note`
+   * is required for "other"). Each signatory is texted a link and code to confirm it; a
+   * new copy replaces the last and every confirmation starts over. Returns the package.
+   */
+  uploadPaperSignedCopy(
+    caseId: string,
+    file: Blob,
+    fileName: string,
+    reason: PaperFallbackReason,
+    note?: string,
+  ): Promise<SigningPackage>;
+  /** Text a signatory who has not confirmed their link and a new code again. */
+  resendPaperConfirmation(caseId: string, caseParticipantId: string): Promise<void>;
+  /**
+   * A signatory confirms the uploaded copy with the code texted to them, from their link
+   * (`token` names them; no sign-in needed). Refused when the code is wrong or expired.
+   */
+  confirmPaperSignature(caseId: string, token: string, otp: string): Promise<void>;
 }

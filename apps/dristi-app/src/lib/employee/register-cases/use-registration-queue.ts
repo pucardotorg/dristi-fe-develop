@@ -51,3 +51,32 @@ export function useRegistrationQueue(): RegistrationQueueResult {
   const status: RegistrationQueueStatus = !ready ? "loading" : (failure ?? "ready");
   return { rows, status, reload };
 }
+
+/**
+ * How many complaints wait to be registered, for the rail's badge: `null` until the queue
+ * has loaded, and when it can't be read (failed, or not connected), so the rail shows no
+ * number rather than a wrong one. Read only while the row is shown.
+ */
+export function useRegisterQueueCount(enabled: boolean): number | null {
+  const [count, setCount] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    getRegistrationRepository()
+      .listQueue()
+      .then(
+        (rows) => {
+          if (!cancelled) setCount(rows.length);
+        },
+        () => {
+          // Left null: no number is better than a wrong one.
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+
+  return count;
+}

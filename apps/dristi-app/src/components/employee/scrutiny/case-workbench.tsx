@@ -72,11 +72,7 @@ export function CaseWorkbench({
   const aiOn = ai === "on";
   // Prefer the backend's ball value once available; fall back to the URL param so read-only
   // links shared before the backend sends the real state still open in read-only mode.
-  const readOnly =
-    caseData.filing.ball === "advocate" ||
-    caseData.filing.ball === "closed" ||
-    ball === "advocate" ||
-    ball === "closed";
+  const [settled, setSettled] = React.useState(false);
   const arrival = useArrival();
 
   /*
@@ -106,6 +102,13 @@ export function CaseWorkbench({
   const { party, allFields, fieldById, historyRound, returned } = caseData;
   const filingNo = caseData.filing.no;
   const controller = useScrutinyState(caseData);
+  const readOnly =
+    settled ||
+    controller.saveError === "no-round" ||
+    caseData.filing.ball === "advocate" ||
+    caseData.filing.ball === "closed" ||
+    ball === "advocate" ||
+    ball === "closed";
   // The live registry queue — needed to find the real next case after a decision.
   // `filterQueue` over live rows replaces the fixture QUEUE inside `nextFilingAfter`.
   const { rows: queueRows } = useScrutinyQueue("registry", "anyone", "");
@@ -226,20 +229,18 @@ export function CaseWorkbench({
 
   /* A background write failed (a withdrawal that could not reach the backend, so the flag
      was put back). Say it once as a toast, then clear it. */
-  const { actionError, clearActionError } = controller;
+  const { actionError, actionDetail, clearActionError } = controller;
   React.useEffect(() => {
     if (!actionError) return;
     notify.error(
       actionError === "not-connected"
         ? tr("caseWorkbench_notConnectedToTheBackendYet")
-        : tr("caseWorkbench_couldNotRemoveTheFlagTryAgain"),
+        : (actionDetail ?? tr("caseWorkbench_couldNotRemoveTheFlagTryAgain")),
     );
     clearActionError();
-  }, [actionError, clearActionError, tr]);
+  }, [actionError, actionDetail, clearActionError, tr]);
 
   const raised = allFields.filter((f) => controller.flags[f.id]).length;
-
-  const tally = raised ? [`${raised} flag${raised > 1 ? "s" : ""}`] : [];
 
   /* There is no per-item answer to wait for: a returned item the officer does not raise
      again is accepted by being left alone, so nothing is gated (owner, 2026-10-28: no
@@ -315,7 +316,7 @@ export function CaseWorkbench({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="shrink-0 text-muted-foreground"
+                        className="hidden shrink-0 text-muted-foreground"
                         aria-label={tr("caseWorkbench_editCaseTitle")}
                         onClick={() => setEditingTitle(true)}
                       >
@@ -441,29 +442,15 @@ export function CaseWorkbench({
           {!readOnly ? (
             <div className="flex shrink-0 items-center gap-4 border-t border-hairline bg-card px-6 py-3 md:px-8 md:py-4">
               {/*
-               * The one place the raised count lives (the section tabs no longer carry
-               * numbers). Red because it is the officer's own error tally, and it has to
-               * be findable from anywhere on the screen.
+               * A returned filing says how many of its errors are marked. The officer's own
+               * flag count ("2 flags for …") is not shown: the advocate's name it ended on
+               * is not in the backend's case, and the count alone said little.
                */}
               <span id="decision-tally" className="text-body-compact text-muted-foreground">
                 {returned ? (
-                  <>
-                    <b className="font-semibold text-foreground tabular-nums">
-                      {`${returnedTotal} ${returnedTotal === 1 ? "error" : "errors"} marked`}
-                    </b>
-                    {tally.length > 0 ? " · " : null}
-                  </>
-                ) : null}
-                {tally.length > 0 ? (
-                  <>
-                    {tally.map((t, i) => (
-                      <React.Fragment key={t}>
-                        {i > 0 ? " · " : null}
-                        <b className="font-semibold text-destructive-ink">{t}</b>
-                      </React.Fragment>
-                    ))}
-                    {tr("caseWorkbench_forAdvocate", { advocate: party.advocate })}
-                  </>
+                  <b className="font-semibold text-foreground tabular-nums">
+                    {`${returnedTotal} ${returnedTotal === 1 ? "error" : "errors"} marked`}
+                  </b>
                 ) : null}
               </span>
               <span className="flex-1" />
@@ -516,9 +503,21 @@ export function CaseWorkbench({
             decision={decision}
             flags={controller.flags}
             onGoToItem={goToItem}
-            onSendBack={controller.sendBack}
-            onForward={controller.forward}
-            onRegister={controller.register}
+            onSendBack={async () => {
+              const r = await controller.sendBack();
+              if (r.ok) setSettled(true);
+              return r;
+            }}
+            onForward={async (type, court) => {
+              const r = await controller.forward(type, court);
+              if (r.ok) setSettled(true);
+              return r;
+            }}
+            onRegister={async (type, court) => {
+              const r = await controller.register(type, court);
+              if (r.ok) setSettled(true);
+              return r;
+            }}
             onOpenChange={(open) => !open && setDecision(null)}
             /* The settled stage offers the next file rather than the queue, and navigates
            with a `Link` of its own — so nothing is pushed from here. */

@@ -37,17 +37,20 @@ import { withoutCaseDocuments } from "../draft-documents";
 import { progressKey, progressOf, type StoredDraft } from "../draft-progress";
 import type { EvidenceType } from "../evidence";
 import { JURISDICTION_SECTION } from "../case-details-read";
-import { policeStationsNear } from "../options";
+import { policeStationsFor, policeStationsNear } from "../options";
 import { sameMobile } from "../selectors";
 import type {
   BankBranch,
   CaseStatus,
+  CaseListScope,
+  CaseRole,
   CaseSummary,
   DropDownLists,
   FilingSettings,
   FilingDraft,
   PackagePlaceholder,
   PackageSignatory,
+  PaperFallbackReason,
   SigningPackage,
 } from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
@@ -328,6 +331,8 @@ export type SandboxCase = {
   signingRound?: number;
   /** The open signing package, while frozen. */
   signing?: SigningPackage | null;
+  /** How this round is signed; missing means digitally. Set back with every new round. */
+  signingOption?: "DIGITAL" | "PHYSICAL";
   /**
    * The mobile number of the account that started it, which is whose list it is on.
    * Missing on cases stored before the list: they show for every account.
@@ -459,6 +464,7 @@ type AnyInput = (PartyInput | WitnessInput | PoaHolderInput) & {
   designation?: string;
   permanent_address?: Partial<AddressInput>;
   is_party_in_person?: boolean;
+  poa_given?: boolean;
   resides_within_jurisdiction?: boolean;
   contact_details_unknown_declared?: true;
   party_in_person_affidavit?: string;
@@ -501,6 +507,8 @@ function participantRead(
     ...lists,
     permanent_address: input.permanent_address ? addressRead(input.permanent_address) : null,
     is_party_in_person: input.is_party_in_person ?? false,
+    // As the backend keeps it: an individual complainant's answer, nobody else's.
+    poa_given: role === "COMPLAINANT" && !institution ? (input.poa_given ?? null) : null,
     resides_within_jurisdiction:
       role === "ACCUSED" ? (input.resides_within_jurisdiction ?? null) : null,
     contact_details_unknown_declared: !!input.contact_details_unknown_declared,
@@ -581,8 +589,61 @@ function sandboxSummary(c: SandboxCase): CaseSummary {
     causeOfActionDate: typeof cause === "string" && cause ? cause : null,
     createdAt: c.createdAt ?? updatedAt,
     updatedAt,
-    // The sandbox's cases never leave signing, so none has been filed.
+    // The sandbox's cases never leave signing, so none has been filed or registered.
     filedAt: null,
+    caseNumber: null,
+  };
+}
+
+/**
+ * The signed-in person's view of a case, as the backend's involved list reports it. The
+ * sandbox knows two parts, both on the filing side from the first draft: who started it
+ * (`createdBy`), and a complainant or PoA holder whose first mobile number is theirs. Its
+ * advocates are demo records with no account, so none is matched. Its cases never reach
+ * payment, so nothing is due.
+ */
+function sandboxView(
+  c: SandboxCase,
+  mobile: string,
+): {
+  filed: boolean;
+  myRole: CaseRole | null;
+  summary: Partial<CaseSummary>;
+} {
+  // Cases stored before the list have no owner and show for every account.
+  const filed = !c.createdBy || !mobile || sameMobile(c.createdBy, mobile);
+  const mine = new Set(
+    !mobile
+      ? []
+      : c.participants
+          .filter(
+            (p) =>
+              (p.role === "COMPLAINANT" || p.role === "POA_HOLDER") &&
+              sameMobile(p.mobile_numbers[0] ?? "", mobile),
+          )
+          .map((p) => p.case_participant_id),
+  );
+  const signs = c.participants.filter((p) => mine.has(p.case_participant_id));
+  const myRole: CaseRole | null = filed
+    ? "FILER"
+    : signs.some((p) => p.role === "POA_HOLDER")
+      ? "POA_HOLDER"
+      : signs.length
+        ? "COMPLAINANT"
+        : null;
+  const pkg = c.status === "PENDING_SIGN" ? (c.signing ?? null) : null;
+  return {
+    filed,
+    myRole,
+    summary: {
+      myRole,
+      filingSide: filed || signs.length > 0,
+      signaturesDone: pkg ? pkg.signatories.filter((s) => s.hasSigned).length : null,
+      signaturesTotal: pkg ? pkg.signatories.length : null,
+      mySignatureOwed:
+        !!pkg && pkg.signatories.some((s) => !s.hasSigned && mine.has(s.caseParticipantId)),
+      amountDue: null,
+    },
   };
 }
 
@@ -808,16 +869,21 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     throw new Error("Document streaming is not available in the sandbox.");
   }
 
-  async listCases(statuses: readonly CaseStatus[]): Promise<CaseSummary[]> {
+  async listCases(
+    statuses: readonly CaseStatus[],
+    _signal?: AbortSignal,
+    scope: CaseListScope = "mine",
+  ): Promise<CaseSummary[]> {
     const account = await this.account().catch(() => null);
+    const mobile = account?.mobile ?? "";
     const wanted = new Set(statuses);
     return (await this.store.list())
-      .filter(
-        (c) =>
-          c.created &&
-          (!c.createdBy || !account?.mobile || sameMobile(c.createdBy, account.mobile)),
-      )
-      .map(sandboxSummary)
+      .flatMap((c) => {
+        if (!c.created) return [];
+        const view = sandboxView(c, mobile);
+        return view.filed || (scope === "involved" && view.myRole) ? [{ c, view }] : [];
+      })
+      .map(({ c, view }) => ({ ...sandboxSummary(c), ...view.summary }))
       .filter((s) => !wanted.size || wanted.has(s.status))
       .sort(newestFirst);
   }
@@ -946,6 +1012,11 @@ export class SandboxCaseFiling implements CaseFilingRepository {
     return policeStationsNear(pincode);
   }
 
+  /* Every station the sandbox knows, as the backend lists every state it was seeded with. */
+  async listAllPoliceStations(): Promise<string[]> {
+    return policeStationsFor("punjab-haryana");
+  }
+
   async getDocumentFile(caseId: string, caseDocumentId: string): Promise<Blob> {
     const c = await this.forRead(caseId);
     const doc = c.documents.find((d) => d.case_document_id === caseDocumentId);
@@ -1058,6 +1129,12 @@ export class SandboxCaseFiling implements CaseFilingRepository {
         p.permanent_address = patch.permanent_address ? addressRead(patch.permanent_address) : null;
       }
       if (patch.is_party_in_person !== undefined) p.is_party_in_person = patch.is_party_in_person;
+      if (patch.poa_given !== undefined) {
+        if (patch.poa_given !== null && (p.role !== "COMPLAINANT" || p.institution_id)) {
+          throw refused(400, "Only for an individual complainant.");
+        }
+        p.poa_given = patch.poa_given;
+      }
       if (patch.resides_within_jurisdiction !== undefined) {
         p.resides_within_jurisdiction = patch.resides_within_jurisdiction;
       }
@@ -1305,6 +1382,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       c.status = "PENDING_SIGN";
       c.signingRound = (c.signingRound ?? 0) + 1;
       c.signing = null;
+      c.signingOption = "DIGITAL";
       await this.save(c);
     });
   }
@@ -1324,6 +1402,7 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       }
       if (!c.signing) {
         c.signing = signingPackageFor(c);
+        if (c.signingOption === "PHYSICAL") onPaper(c.signing);
         await this.save(c);
       }
       return structuredClone(c.signing);
@@ -1360,8 +1439,104 @@ export class SandboxCaseFiling implements CaseFilingRepository {
       if (!reason.trim()) throw refused(400, "Say why the case goes back to draft.");
       c.status = "DRAFT_IN_PROGRESS";
       c.signing = null;
+      c.signingOption = "DIGITAL";
       await this.save(c);
     });
+  }
+
+  /* Signing on paper, as the backend's `physical_sign` does it. Nothing is texted: a
+     signatory's link token is their participant id, and any 6 digits confirm. */
+
+  async switchToPaperSigning(caseId: string): Promise<void> {
+    return this.serial(async () => {
+      const c = await this.forRead(caseId);
+      if (c.status !== "PENDING_SIGN") {
+        throw refused(409, "The case is not in a status this step can start from.", "E07004");
+      }
+      if (c.signingOption === "PHYSICAL") return;
+      if (c.signing?.signatories.some((s) => s.hasSigned)) {
+        throw refused(
+          409,
+          "Someone has already signed digitally; return the case to draft to switch.",
+          "E07044",
+        );
+      }
+      c.signingOption = "PHYSICAL";
+      if (c.signing) onPaper(c.signing);
+      await this.save(c);
+    });
+  }
+
+  async uploadPaperSignedCopy(
+    caseId: string,
+    file: Blob,
+    fileName: string,
+    reason: PaperFallbackReason,
+    note?: string,
+  ): Promise<SigningPackage> {
+    return this.serial(async () => {
+      const c = await this.forRead(caseId);
+      const pkg = this.paperPackage(c);
+      if (file.type !== "application/pdf" && !/\.pdf$/i.test(fileName)) {
+        throw refused(400, "Upload the signed complaint as a PDF.", "E00400");
+      }
+      if (reason === "other" && !note?.trim()) throw refused(400, "Say why.", "E00400");
+      // A new copy: every confirmation starts over, on it.
+      pkg.currentFileId = newId();
+      pkg.paperUpload = { uploadedAt: new Date().toISOString() };
+      pkg.status = "OPEN";
+      for (const s of pkg.signatories) {
+        s.confirmed = false;
+        s.hasSigned = false;
+      }
+      await this.save(c);
+      return structuredClone(pkg);
+    });
+  }
+
+  async resendPaperConfirmation(caseId: string, caseParticipantId: string): Promise<void> {
+    return this.serial(async () => {
+      this.paperSignatory(await this.forRead(caseId), caseParticipantId);
+    });
+  }
+
+  async confirmPaperSignature(caseId: string, token: string, otp: string): Promise<void> {
+    return this.serial(async () => {
+      const c = await this.forRead(caseId);
+      const signer = this.paperSignatory(c, token);
+      if (!/^\d{6}$/.test(otp)) throw refused(400, "The code is wrong or has expired.", "E07046");
+      signer.confirmed = true;
+      const pkg = this.paperPackage(c);
+      // The last confirmation signs everyone, as the backend does.
+      if (pkg.signatories.every((s) => s.confirmed)) {
+        for (const s of pkg.signatories) s.hasSigned = true;
+        pkg.status = "COMPLETE";
+      }
+      await this.save(c);
+    });
+  }
+
+  /** The open package of a case signed on paper, or the backend's refusal. */
+  private paperPackage(c: SandboxCase): SigningPackage {
+    if (c.status !== "PENDING_SIGN" || !c.signing) {
+      throw refused(409, "The case is not in a status this step can start from.", "E07004");
+    }
+    if (c.signingOption !== "PHYSICAL") {
+      throw refused(409, "This step does not apply to how this case is being signed.", "E07044");
+    }
+    return c.signing;
+  }
+
+  /** A signatory who can still confirm the uploaded copy, or the backend's refusal. */
+  private paperSignatory(c: SandboxCase, caseParticipantId: string): PackageSignatory {
+    const pkg = this.paperPackage(c);
+    if (!pkg.paperUpload) {
+      throw refused(409, "Upload the physically signed copy first.", "E07045");
+    }
+    const signer = pkg.signatories.find((s) => s.caseParticipantId === caseParticipantId);
+    if (!signer) throw refused(400, "The code is wrong or has expired.", "E07046");
+    if (signer.confirmed) throw refused(409, "This signatory has already confirmed.", "E07047");
+    return signer;
   }
 
   async getCase(caseId: string): Promise<CaseRead> {
@@ -1419,6 +1594,13 @@ function missingPieces(c: SandboxCase): ValidationError[] {
   }
   if (!c.affidavit) errors.push({ field: "affidavit", message: "Add the affidavit." });
   return errors;
+}
+
+/** Mark a package as signed on paper: nobody has confirmed a copy, as none is uploaded. */
+function onPaper(pkg: SigningPackage): void {
+  pkg.signingOption = "PHYSICAL";
+  pkg.paperUpload = null;
+  for (const s of pkg.signatories) s.confirmed = false;
 }
 
 /** Where the sandbox puts the signature block: two boxes a row, on the affidavit's page. */

@@ -42,6 +42,7 @@ import { useCourtActions } from "@/lib/court-roles/use-court-actions";
 import { courtNavRowShown, OPTIONAL_COURT_NAV_ROWS } from "@/lib/employee/nav-shown";
 import { useApproveRegistrationsCount } from "@/lib/approve-registrations/use-approve-registrations";
 import { useScrutinyRegistryCount } from "@/lib/employee/scrutiny/use-scrutiny-queue";
+import { useRegisterQueueCount } from "@/lib/employee/register-cases/use-registration-queue";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -1301,35 +1302,21 @@ function withPendingCount(groups: CourtNavGroup[], count: number | undefined): C
   );
 }
 
-/** The Scrutinise row's live registry count, when one has loaded (`null` keeps the row's own). */
-function withScrutinyCount(groups: CourtNavGroup[], count: number | null): CourtNavGroup[] {
-  if (count === null) return groups;
-  return groups.map((group) =>
-    group.items.some((item) => item.id === "scrutiny")
-      ? {
-          ...group,
-          items: group.items.map((item) => (item.id === "scrutiny" ? { ...item, count } : item)),
-        }
-      : group,
-  );
+/** Live counts by rail row id; a row whose count has not loaded is not in it. */
+type LiveCounts = Partial<Record<string, number>>;
+
+/** The row with its live count, when one has loaded. */
+function withLiveCount<T extends { id: string }>(item: T, counts: LiveCounts): T {
+  const count = counts[item.id];
+  return count === undefined ? item : { ...item, count };
 }
 
-/** The Approve registrations row's live pending count (`null` keeps the row's own). */
-function withApproveRegistrationsCount(
-  groups: CourtNavGroup[],
-  count: number | null,
-): CourtNavGroup[] {
-  if (count === null) return groups;
-  return groups.map((group) =>
-    group.items.some((item) => item.id === "approve-registrations")
-      ? {
-          ...group,
-          items: group.items.map((item) =>
-            item.id === "approve-registrations" ? { ...item, count } : item,
-          ),
-        }
-      : group,
-  );
+/** Every row's live count, when one has loaded (the rest keep their own). */
+function withLiveCounts(groups: CourtNavGroup[], counts: LiveCounts): CourtNavGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => withLiveCount(item, counts)),
+  }));
 }
 
 /**
@@ -1403,16 +1390,18 @@ export function EmployeeNav() {
   );
   /* Live badge counts for action-gated rows — so the rail and the page agree instead of
      standing on fixture counts. Only fetched when the row is actually shown. */
-  const showsScrutiny = groups.some((group) => group.items.some((item) => item.id === "scrutiny"));
-  const scrutinyCount = useScrutinyRegistryCount(showsScrutiny);
-  const showsApproveRegistrations = groups.some((group) =>
-    group.items.some((item) => item.id === "approve-registrations"),
-  );
-  const approveRegistrationsCount = useApproveRegistrationsCount(showsApproveRegistrations);
-  const displayGroups = withApproveRegistrationsCount(
-    withScrutinyCount(groups, scrutinyCount),
-    approveRegistrationsCount,
-  );
+  const shows = (id: string) => groups.some((group) => group.items.some((item) => item.id === id));
+  const scrutinyCount = useScrutinyRegistryCount(shows("scrutiny"));
+  const registerCount = useRegisterQueueCount(shows("register-cases"));
+  const approveRegistrationsCount = useApproveRegistrationsCount(shows("approve-registrations"));
+  const liveCounts: LiveCounts = {
+    ...(scrutinyCount !== null ? { scrutiny: scrutinyCount } : {}),
+    ...(registerCount !== null ? { "register-cases": registerCount } : {}),
+    ...(approveRegistrationsCount !== null
+      ? { "approve-registrations": approveRegistrationsCount }
+      : {}),
+  };
+  const displayGroups = withLiveCounts(groups, liveCounts);
   const trailing = courtNavItemsForFlags(
     courtNavItemsForSeat(COURT_NAV_TRAILING, seat),
     flags,
@@ -1482,16 +1471,7 @@ export function EmployeeNav() {
                       ? { ...item, count: processCount }
                       : item,
                 )
-                .map((item) =>
-                  item.id === "scrutiny" && scrutinyCount !== null
-                    ? { ...item, count: scrutinyCount }
-                    : item,
-                )
-                .map((item) =>
-                  item.id === "approve-registrations" && approveRegistrationsCount !== null
-                    ? { ...item, count: approveRegistrationsCount }
-                    : item,
-                )
+                .map((item) => withLiveCount(item, liveCounts))
                 .map((item) => (
                   <CourtNavRow
                     key={item.id}

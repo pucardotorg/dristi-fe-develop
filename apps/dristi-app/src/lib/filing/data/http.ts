@@ -59,6 +59,11 @@
  *                                                            signatories, placeholders)
  *   recordSignature     POST   /cases/{id}/participants/{pid}/sign  { signature_document_id }
  *   returnToDraft       POST   /cases/{id}/return-to-draft  { reason }
+ *   switchToPaperSigning POST  /cases/{id}/signing-option/physical
+ *   uploadPaperSignedCopy POST /cases/{id}/complaint-pdf/physical-upload  multipart: file,
+ *                                                            reason, reason_note → package
+ *   resendPaperConfirmation POST /cases/{id}/physical-sign/resend  { case_participant_id }
+ *   confirmPaperSignature POST /cases/{id}/physical-sign/confirm  { token, otp }
  *
  * Bulk filing (`lib/bulk/*-repository.ts`) is a sandbox-only demo with its own browser and
  * demo-server storage, and is not switched.
@@ -79,6 +84,7 @@ import type {
   CaseSummary,
   DropDownLists,
   FilingSettings,
+  PaperFallbackReason,
   SigningPackage,
 } from "../types";
 import type { ValidationError, ValidationResult } from "../validation";
@@ -91,6 +97,7 @@ import {
   DROP_DOWN_CONFIG,
   DROP_DOWN_NAMES,
   NATIVELY_DIGITAL_CONFIG,
+  PAPER_REASON_CODES,
   toConfigBoolean,
   toBankBranch,
   toCaseSummary,
@@ -151,7 +158,7 @@ type CorrectionItemBody = {
   /** The flag this one was marked because of (a date down the chain), or `null`. */
   auto_marked_by?: unknown;
   /** The filer's answer, when one has been given. */
-  response?: { kind?: unknown; note?: unknown } | null;
+  response?: { kind?: unknown; note?: unknown; document_id?: unknown } | null;
 };
 /** The corrections payload. */
 type CorrectionsBody = {
@@ -193,6 +200,8 @@ function toCorrectionDefect(item: CorrectionItemBody): CorrectionDefect {
     note: typeof item.note === "string" ? item.note : "",
     answer,
     answerKind: typeof item.response?.kind === "string" ? item.response.kind : null,
+    answerDocumentId:
+      typeof item.response?.document_id === "string" ? item.response.document_id : null,
     autoMarked: typeof item.auto_marked_by === "string",
   };
 }
@@ -888,6 +897,48 @@ export function createCaseFilingApi(client: ApiClient = api) {
       await client.post(`cases/${encodeURIComponent(caseId)}/return-to-draft`, { reason });
     },
 
+    /** `PENDING_SIGN` on paper instead; refused (E07044) once anyone has e-signed. */
+    async switchToPaperSigning(caseId: string): Promise<void> {
+      await client.post(`cases/${encodeURIComponent(caseId)}/signing-option/physical`);
+    },
+
+    /** The copy signed on paper; the backend texts every signatory a link and code. */
+    async uploadPaperSignedCopy(
+      caseId: string,
+      file: Blob,
+      fileName: string,
+      reason: PaperFallbackReason,
+      note?: string,
+    ): Promise<SigningPackage> {
+      const form = new FormData();
+      form.append("file", file, fileName);
+      form.append("reason", PAPER_REASON_CODES[reason]);
+      const said = note?.trim();
+      if (said) form.append("reason_note", said);
+      return toSigningPackage(
+        await client.post<SigningPackageResponse>(
+          `cases/${encodeURIComponent(caseId)}/complaint-pdf/physical-upload`,
+          form,
+          { timeoutMs: UPLOAD_TIMEOUT_MS },
+        ),
+      );
+    },
+
+    /** Text one signatory who has not confirmed their link and a new code again. */
+    async resendPaperConfirmation(caseId: string, caseParticipantId: string): Promise<void> {
+      await client.post(`cases/${encodeURIComponent(caseId)}/physical-sign/resend`, {
+        case_participant_id: caseParticipantId,
+      });
+    },
+
+    /** A signatory's code, from their link; the last one moves the case on to payment. */
+    async confirmPaperSignature(caseId: string, token: string, otp: string): Promise<void> {
+      await client.post(`cases/${encodeURIComponent(caseId)}/physical-sign/confirm`, {
+        token,
+        otp,
+      });
+    },
+
     /** The parties, advocates and PoA mandates on the case, as the backend holds them. */
     async getCase(caseId: string): Promise<CaseRead> {
       const body = await client.get<Partial<CaseRead>>(`cases/${encodeURIComponent(caseId)}`);
@@ -907,6 +958,7 @@ export function createCaseFilingApi(client: ApiClient = api) {
         details: detailSections(body.details),
         affidavit: typeof body.affidavit === "string" ? body.affidavit : null,
         ...(isCaseStatus(body.status) ? { status: body.status } : {}),
+        ...(typeof body.filed_at === "string" ? { filed_at: body.filed_at } : {}),
       };
     },
 

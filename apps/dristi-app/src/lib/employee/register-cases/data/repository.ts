@@ -56,4 +56,16 @@ export interface RegistrationRepository {
    * (`GET /scrutiny/cases/{case_id}/`). Returns `null` when no case has that id.
    */
   getCaseFile(caseId: string): Promise<RegistrationCaseFile | null>;
+
+  /**
+   * The raw file content for one document in the case bundle
+   * (`GET /cases/{case_id}/case-documents/{document_id}/stream/`).
+   */
+  openDocument(caseId: string, caseDocumentId: string): Promise<Blob>;
+
+  /**
+   * The complaint and its affidavit as one PDF, which the generated bundle documents are
+   * pages of (`GET /cases/{case_id}/complaint-pdf/`).
+   */
+  getComplaintPdf(caseId: string): Promise<Blob>;
 }

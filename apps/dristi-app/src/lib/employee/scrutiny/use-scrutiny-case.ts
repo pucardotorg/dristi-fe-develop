@@ -5,6 +5,7 @@ import * as React from "react";
 import { isNotIntegratedError } from "@/lib/data/source";
 
 import { getScrutinyRepository } from "./data";
+import { recordScrutinyFiling } from "./queue";
 import type { ScrutinyCase } from "./types";
 
 export type ScrutinyCaseStatus = "loading" | "ready" | "not-found" | "error" | "not-connected";
@@ -39,6 +40,9 @@ export function useScrutinyCase(caseId: string): ScrutinyCaseResult {
         const result = await getScrutinyRepository().getCaseDetail(caseId);
         if (cancelled) return;
         setCaseData(result);
+        if (result?.filing.caseId && result.filing.no) {
+          recordScrutinyFiling(result.filing.caseId, result.filing.no);
+        }
         setFailure(result === null ? "not-found" : null);
       } catch (error) {
         if (cancelled) return;

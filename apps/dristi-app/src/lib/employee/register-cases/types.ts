@@ -125,6 +125,8 @@ export type RegistrationFileField = {
   label: string;
   /** Plain-text value, or "" when not provided. */
   value: string;
+  /** The bundle document the value was read from. */
+  sourceDocumentId?: string;
 };
 
 /** A named group of fields within a case file section. */
@@ -146,6 +148,10 @@ export type RegistrationFileDoc = {
   id: string;
   name: string;
   no: number;
+  /** A page of the complaint PDF rather than an upload; its `id` is "". */
+  generated?: boolean;
+  /** The page of the complaint PDF a generated document starts on. */
+  page?: number;
 };
 
 /**

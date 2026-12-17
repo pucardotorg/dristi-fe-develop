@@ -72,8 +72,8 @@ export function useScrutinyQueue(
 
 /**
  * The live registry count for the rail's Scrutinise badge — `counts.registry` from one
- * queue read. `null` until it loads, or if the read fails, so the rail falls back to its
- * own number. `enabled` is false for seats without the Scrutinise row, so they fetch
+ * queue read. `null` until it loads, or if the read fails, so the rail shows no number
+ * rather than a wrong one. `enabled` is false for seats without the Scrutinise row, so they fetch
  * nothing.
  */
 export function useScrutinyRegistryCount(enabled: boolean): number | null {
@@ -91,7 +91,7 @@ export function useScrutinyRegistryCount(enabled: boolean): number | null {
         });
         if (!cancelled) setCount(page.counts.registry);
       } catch {
-        // Leave it null; the rail keeps its own fallback count rather than showing zero.
+        // Leave it null: the rail shows no number rather than a wrong one.
       }
     })();
     return () => {

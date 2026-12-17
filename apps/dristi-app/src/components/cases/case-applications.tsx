@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronDownIcon, ClockIcon, FileSearchIcon, FileTextIcon } from "lucide-react";
+import { ClockIcon, FileSearchIcon, FileTextIcon } from "lucide-react";
 
 import { ApplicationPaymentDialog } from "@/components/cases/application-payment-dialog";
 import { ApplicationRecordDialog } from "@/components/cases/application-record-dialog";
@@ -26,7 +26,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Empty,
   EmptyDescription,
@@ -45,9 +44,7 @@ import {
 } from "@/components/ui/table";
 import {
   APPLICATION_TYPE_OPTIONS,
-  EXPIRY_NOTICE_DAYS,
   applicationSideLabel,
-  HAS_BULK_SIGNING_TOOL,
   expiringSoon,
   applicationsRegister,
   groupActions,
@@ -90,7 +87,6 @@ import {
   REGISTER_ROW_SEARCH,
   REGISTER_TABLE_ONLY,
 } from "@/components/cases/register-layout";
-import { COLLAPSE_MOTION } from "@/components/cases/motion";
 import { Identifier } from "@/components/chrome/identifier";
 import { SignReviewDialog } from "@/components/cases/sign-review-dialog";
 import { StatusLine } from "@/components/feedback";
@@ -666,10 +662,7 @@ export function NeedsAction({
   onOpen: (id: string) => void;
 }) {
   const t = useTranslations();
-  const count = entries.reduce(
-    (sum, entry) => sum + (entry.kind === "group" ? entry.applications.length : 1),
-    0,
-  );
+  const count = entries.length;
   const tray = useOneOpen<string>();
   return (
     <section
@@ -693,24 +686,14 @@ export function NeedsAction({
       <ul className={cn("flex flex-col gap-2", REGISTER_CARDS_ONLY)}>
         {entries.map((entry) => (
           <li key={entry.key}>
-            {entry.kind === "single" ? (
-              <TouchActionCard
-                caseId={caseId}
-                application={entry.application}
-                open={tray.isOpen(entry.key)}
-                onOpenChange={tray.toggle(entry.key)}
-                onAct={onAct}
-                onOpen={onOpen}
-              />
-            ) : (
-              <TouchActionGroup
-                entry={entry}
-                open={tray.isOpen(entry.key)}
-                onOpenChange={tray.toggle(entry.key)}
-                onAct={onAct}
-                onOpen={onOpen}
-              />
-            )}
+            <TouchActionCard
+              caseId={caseId}
+              application={entry.application}
+              open={tray.isOpen(entry.key)}
+              onOpenChange={tray.toggle(entry.key)}
+              onAct={onAct}
+              onOpen={onOpen}
+            />
           </li>
         ))}
       </ul>
@@ -723,16 +706,12 @@ export function NeedsAction({
       >
         {entries.map((entry) => (
           <li key={entry.key} className="rounded-lg bg-card shadow-raised">
-            {entry.kind === "single" ? (
-              <ActionRow
-                caseId={caseId}
-                application={entry.application}
-                onAct={onAct}
-                onOpen={onOpen}
-              />
-            ) : (
-              <ActionGroup caseId={caseId} entry={entry} onAct={onAct} onOpen={onOpen} />
-            )}
+            <ActionRow
+              caseId={caseId}
+              application={entry.application}
+              onAct={onAct}
+              onOpen={onOpen}
+            />
           </li>
         ))}
       </ul>
@@ -784,15 +763,6 @@ function expiryText(application: ApplicationRecord): string | null {
   return `Expires ${whenIn(application.expiresInDays!)}`;
 }
 
-function groupExpiryText(applications: ApplicationRecord[]): string | null {
-  const soon = applications.filter(expiringSoon);
-  if (soon.length === 0) return null;
-  if (soon.length > 1) {
-    return `${soon.length} expire within ${EXPIRY_NOTICE_DAYS} days`;
-  }
-  return `1 expires ${whenIn(soon[0].expiresInDays!)}`;
-}
-
 /** Who raised it, when the list is not only the viewer's own filings. */
 function filedLine(application: ApplicationRecord): string {
   return application.draftedBy
@@ -827,7 +797,6 @@ function TouchActionCard({
   onOpenChange,
   onAct,
   onOpen,
-  nested = false,
 }: {
   caseId: string;
   application: ApplicationRecord;
@@ -835,7 +804,6 @@ function TouchActionCard({
   onOpenChange: (open: boolean) => void;
   onAct: (applications: ApplicationRecord[]) => void;
   onOpen: (id: string) => void;
-  nested?: boolean;
 }) {
   const t = useTranslations();
   return (
@@ -843,11 +811,7 @@ function TouchActionCard({
       title={
         <CardTitle
           label={application.name}
-          badge={
-            nested ? null : (
-              <Badge variant={application.statusVariant}>{application.statusLabel}</Badge>
-            )
-          }
+          badge={<Badge variant={application.statusVariant}>{application.statusLabel}</Badge>}
         />
       }
       open={open}
@@ -877,141 +841,15 @@ function TouchActionCard({
   );
 }
 
-function groupTitle(entry: Extract<ActionEntry, { kind: "group" }>): string {
-  const count = entry.applications.length;
-  const noun = filingNoun(entry.applications);
-  return entry.step === "sign"
-    ? `${count} ${noun} need a signature`
-    : `${count} ${noun} need payment`;
-}
-
-/**
- * A group on a touch screen (owner, Sept 24): tapping the card slides its tray
- * out from under it, and the tray holds the group. Each member is a small
- * white card with its own View and step; the group's one action (Sign all,
- * Pay all) sits under the last of them. The members live inside the group's
- * own tray, so they read as the group's, not as more cards in the list; there
- * is no separate Show each / Hide each.
- */
-function TouchActionGroup({
-  entry,
-  open,
-  onOpenChange,
-  onAct,
-  onOpen,
-}: {
-  entry: Extract<ActionEntry, { kind: "group" }>;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onAct: (applications: ApplicationRecord[]) => void;
-  onOpen: (id: string) => void;
-}) {
-  const t = useTranslations();
-  const [lead] = entry.applications;
-  const count = entry.applications.length;
-  const signing = entry.step === "sign";
-  /* Bulk signing is only for a filer with the tool set up; everyone else
-     signs each on its own card. */
-  const bulk = !signing || HAS_BULK_SIGNING_TOOL;
-
-  return (
-    <RegisterTrayCard
-      title={
-        <CardTitle
-          label={groupTitle(entry)}
-          badge={
-            <>
-              <Badge variant={lead.statusVariant}>{lead.statusLabel}</Badge>
-              {groupExpiryText(entry.applications) ? (
-                <span className="text-caption font-normal text-muted-foreground">
-                  <ExpiryNote text={groupExpiryText(entry.applications)!} />
-                </span>
-              ) : null}
-            </>
-          }
-        />
-      }
-      open={open}
-      onOpenChange={onOpenChange}
-      tray={
-        <>
-          <ul className="flex flex-col gap-2" aria-label={groupTitle(entry)}>
-            {entry.applications.map((application) => (
-              <li key={application.id}>
-                <GroupMemberCard application={application} onAct={onAct} onOpen={onOpen} />
-              </li>
-            ))}
-          </ul>
-          {bulk ? (
-            <Button type="button" className="w-full" onClick={() => onAct(entry.applications)}>
-              {signing
-                ? t("caseApplications_signAllCount", { count: String(count) })
-                : t("caseApplications_payAllCount", { count: String(count) })}
-            </Button>
-          ) : null}
-        </>
-      }
-    ></RegisterTrayCard>
-  );
-}
-
-/** One application inside a group's tray: what it is, and its two ways in. */
-function GroupMemberCard({
-  application,
-  onAct,
-  onOpen,
-}: {
-  application: ApplicationRecord;
-  onAct: (applications: ApplicationRecord[]) => void;
-  onOpen: (id: string) => void;
-}) {
-  const t = useTranslations();
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-hairline bg-card p-3">
-      <div className="flex flex-col gap-1">
-        <p className="text-body-compact font-semibold text-foreground">{application.name}</p>
-        <div className="flex flex-col gap-1 text-caption font-normal text-muted-foreground">
-          <span>{filedLine(application)}</span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-            <span>
-              {t("caseApplications_createdCreatedShort", {
-                createdShort: application.createdShort,
-              })}
-            </span>
-            {expiryText(application) ? <ExpiryNote text={expiryText(application)!} /> : null}
-          </span>
-        </div>
-      </div>
-      <div className="flex gap-2 [&>*]:flex-1">
-        <Button type="button" variant="outline" onClick={() => onOpen(application.id)}>
-          {t.rich("caseApplications_viewTypeLabel", {
-            typeLabel: application.typeLabel,
-            span: (chunks) => <span className="sr-only">{chunks}</span>,
-          })}
-        </Button>
-        {application.step && application.step !== "continue" ? (
-          <Button type="button" variant="outline" onClick={() => onAct([application])}>
-            {STEP_COPY[application.step]}
-            <span className="sr-only">: {application.typeLabel}</span>
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function ActionRow({
   application,
   onAct,
   onOpen,
-  nested = false,
 }: {
   caseId: string;
   application: ApplicationRecord;
   onAct: (applications: ApplicationRecord[]) => void;
   onOpen: (id: string) => void;
-  /** Inside a group the status is already said once, on the group. */
-  nested?: boolean;
 }) {
   const t = useTranslations();
   const step = application.step ? STEP_COPY[application.step] : null;
@@ -1026,9 +864,7 @@ function ActionRow({
           >
             {application.name}
           </button>
-          {nested ? null : (
-            <Badge variant={application.statusVariant}>{application.statusLabel}</Badge>
-          )}
+          <Badge variant={application.statusVariant}>{application.statusLabel}</Badge>
         </div>
         {/* Who and when, at a note's weight; only the deadline keeps medium
             (owner, Oct 8). */}
@@ -1048,7 +884,7 @@ function ActionRow({
       {step ? (
         <Button
           type="button"
-          variant={nested ? "ghost" : "outline"}
+          variant="outline"
           size="sm"
           className="max-sm:h-10"
           onClick={() => onAct([application])}
@@ -1058,84 +894,6 @@ function ActionRow({
         </Button>
       ) : null}
     </div>
-  );
-}
-
-/** Same step: one entry, one action, with each application still open to
- *  being handled alone (APP-09 to APP-11). */
-function ActionGroup({
-  caseId,
-  entry,
-  onAct,
-  onOpen,
-}: {
-  caseId: string;
-  entry: Extract<ActionEntry, { kind: "group" }>;
-  onAct: (applications: ApplicationRecord[]) => void;
-  onOpen: (id: string) => void;
-}) {
-  const t = useTranslations();
-  const [lead] = entry.applications;
-  const signing = entry.step === "sign";
-  /* Bulk signing is only for a filer with the tool set up; everyone else signs
-     one at a time, so the list opens and the bulk button is not offered. */
-  const bulk = !signing || HAS_BULK_SIGNING_TOOL;
-
-  return (
-    <Collapsible defaultOpen={!bulk}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full">
-          <p className="text-body-compact font-medium text-foreground">{groupTitle(entry)}</p>
-          <Badge variant={lead.statusVariant}>{lead.statusLabel}</Badge>
-          {groupExpiryText(entry.applications) ? (
-            <span className="text-caption font-medium text-muted-foreground">
-              <ExpiryNote text={groupExpiryText(entry.applications)!} />
-            </span>
-          ) : null}
-        </div>
-        <CollapsibleTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="group/expand max-sm:h-10">
-            <span className="group-aria-expanded/expand:hidden">
-              {t("caseApplications_showAll")}
-            </span>
-            <span className="hidden group-aria-expanded/expand:inline">
-              {t("caseApplications_hide")}
-            </span>
-            <ChevronDownIcon
-              data-icon="inline-end"
-              aria-hidden
-              className="transition-transform group-aria-expanded/expand:rotate-180"
-            />
-          </Button>
-        </CollapsibleTrigger>
-        {bulk ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="max-sm:h-10"
-            onClick={() => onAct(entry.applications)}
-          >
-            {signing ? t("caseApplications_signAll") : t("caseApplications_payAll")}
-          </Button>
-        ) : null}
-      </div>
-      <CollapsibleContent className={COLLAPSE_MOTION}>
-        <ul className="border-t border-hairline">
-          {entry.applications.map((application) => (
-            <li key={application.id} className="border-b border-hairline last:border-b-0">
-              <ActionRow
-                caseId={caseId}
-                application={application}
-                onAct={onAct}
-                onOpen={onOpen}
-                nested
-              />
-            </li>
-          ))}
-        </ul>
-      </CollapsibleContent>
-    </Collapsible>
   );
 }
 

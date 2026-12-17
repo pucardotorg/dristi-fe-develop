@@ -159,10 +159,6 @@ export function expiringSoon(application: ApplicationRecord): boolean {
   );
 }
 
-/** Whether the viewer has set up the bulk signing tool (APP-10). A working
- *  stand-in until product says how the screen learns this. */
-export const HAS_BULK_SIGNING_TOOL = true;
-
 /** Generic sorts last, under the name the register gives it. */
 const OTHERS = "others";
 function flatType(id: string): string {
@@ -460,58 +456,29 @@ export function shortDate(iso: string): string {
   });
 }
 
-export type ActionEntry =
-  | { kind: "single"; key: string; application: ApplicationRecord }
-  | {
-      kind: "group";
-      key: string;
-      step: Exclude<ApplicationStep, "continue">;
-      status: FilingStatus;
-      applications: ApplicationRecord[];
-    };
+export type ActionEntry = { kind: "single"; key: string; application: ApplicationRecord };
 
 /**
- * The viewer's to-do list (APP-09). Every row here is a step this viewer can
- * take, so two or more waiting on the same step collapse into one entry
- * with one action, whoever drafted them: an advocate signs their clerk's
- * drafts in the same sitting as their own. Drafts never group: each is
- * continued in its own form. File objection tasks are not here: they are
- * tasks, in Take action (APP-05, ALC-12).
+ * The viewer's to-do list: every application waiting on a step this viewer
+ * can take, each on its own. Same-step applications are not grouped and
+ * there is no bulk signing or paying (APP-09 to APP-11, dropped ideas). File
+ * objection tasks are not here: they are tasks, in Take action (APP-05,
+ * ALC-12).
  */
 export function groupActions(rows: ApplicationRecord[]): ActionEntry[] {
-  const buckets = new Map<string, ApplicationRecord[]>();
-  for (const row of rows) {
-    if (!row.step) continue;
-    buckets.set(row.step, [...(buckets.get(row.step) ?? []), row]);
-  }
-  const rest: ActionEntry[] = [];
-  for (const [step, bucket] of buckets) {
-    if (bucket.length > 1 && step !== "continue") {
-      rest.push({
-        kind: "group",
-        key: step,
-        step: step as Exclude<ApplicationStep, "continue">,
-        status: bucket[0].status,
-        applications: bucket,
-      });
-    } else {
-      for (const application of bucket) {
-        rest.push({ kind: "single", key: application.id, application });
-      }
-    }
-  }
+  const rest: ActionEntry[] = rows
+    .filter((row) => row.step)
+    .map((application) => ({ kind: "single", key: application.id, application }));
   /* Anything about to expire, soonest first, above the rest, which keep
      their order (owner, Sept 24). */
-  const soonest = (entry: ActionEntry): number => {
-    const members = entry.kind === "group" ? entry.applications : [entry.application];
-    const days = members.filter(expiringSoon).map((item) => item.expiresInDays!);
-    return days.length ? Math.min(...days) : Number.POSITIVE_INFINITY;
-  };
-  const ranked = rest
+  const soonest = (entry: ActionEntry): number =>
+    expiringSoon(entry.application)
+      ? (entry.application.expiresInDays ?? Number.POSITIVE_INFINITY)
+      : Number.POSITIVE_INFINITY;
+  return rest
     .map((entry, index) => ({ entry, index, soon: soonest(entry) }))
     .sort((a, b) => a.soon - b.soon || a.index - b.index)
     .map((item) => item.entry);
-  return ranked;
 }
 
 /**

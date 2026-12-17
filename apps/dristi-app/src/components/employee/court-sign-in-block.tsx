@@ -70,8 +70,10 @@ type ServerError = "bad-credentials" | "no-access" | "unavailable";
 export function CourtSignInBlock() {
   const t = useTranslations();
   const router = useRouter();
-  /* Today's hearings may be switched off for this deployment; then signing in lands elsewhere. */
+  /* Today's hearings and All cases may be switched off for this deployment; then signing
+     in lands elsewhere. */
   const hearingsShown = useFlag("FF_COURT_HEARINGS");
+  const allCasesShown = useFlag("FF_COURT_ALL_CASES");
 
   const [mobile, setMobile] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -101,7 +103,7 @@ export function CourtSignInBlock() {
       district: posting.district,
       court: posting.court,
     });
-    router.push(landingAfterSignIn(role, hearingsShown));
+    router.push(landingAfterSignIn(role, { hearings: hearingsShown, allCases: allCasesShown }));
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {

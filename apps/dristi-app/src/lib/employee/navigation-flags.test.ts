@@ -18,7 +18,7 @@ const ids = (items: { id: string }[]) => items.map((item) => item.id);
 
 describe("court rail rows behind feature flags", () => {
   it("keeps only the connected screens with every flag off", () => {
-    assert.deepEqual(ids(courtNavItemsForFlags(COURT_NAV_LINKS, FLAGS_OFF)), ["all-cases"]);
+    assert.deepEqual(ids(courtNavItemsForFlags(COURT_NAV_LINKS, FLAGS_OFF)), []);
     assert.deepEqual(ids(courtNavItemsForFlags(COURT_NAV_TRAILING, FLAGS_OFF)), []);
     const groups = courtNavGroupsForFlags(COURT_NAV_GROUPS, FLAGS_OFF);
     assert.deepEqual(
@@ -38,5 +38,10 @@ describe("court rail rows behind feature flags", () => {
     assert.equal(navRowShownByFlags("todays-actions", FLAGS_OFF), false);
     assert.equal(navRowShownByFlags("cognizance-with-delay", FLAGS_OFF), false);
     assert.equal(navRowShownByFlags("todays-actions", ALL_ON), true);
+  });
+
+  it("hides All cases with its feature", () => {
+    assert.equal(navRowShownByFlags("all-cases", FLAGS_OFF), false);
+    assert.equal(navRowShownByFlags("all-cases", ALL_ON), true);
   });
 });

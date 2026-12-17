@@ -10,6 +10,7 @@ import {
   REGISTRATIONS_QUEUE,
   REGISTRATIONS_QUEUE_COUNT,
   currentRound,
+  photoIsPdf,
   editFor,
   filterRegistrations,
   formatDaysWaiting,
@@ -765,5 +766,21 @@ describe("the decided record", () => {
         (d) => d.request.registrantKind === "clerk",
       ),
     );
+  });
+});
+
+describe("photoIsPdf", () => {
+  it("goes by the type the backend sent", () => {
+    assert.equal(photoIsPdf({ src: "/x", filename: "card", contentType: "application/pdf" }), true);
+    assert.equal(photoIsPdf({ src: "/x", filename: "card.pdf", contentType: "image/jpeg" }), false);
+    assert.equal(
+      photoIsPdf({ src: "/x", filename: "card", contentType: "application/pdf; charset=binary" }),
+      true,
+    );
+  });
+
+  it("falls back to the file name", () => {
+    assert.equal(photoIsPdf({ src: "/x", filename: "bar-id.PDF" }), true);
+    assert.equal(photoIsPdf({ src: "/x", filename: "bar-id.jpg" }), false);
   });
 });

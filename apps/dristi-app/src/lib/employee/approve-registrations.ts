@@ -123,8 +123,11 @@ export type RegistrationRequest = {
   mobile: string;
   /** `REG-15` — optional. Absent, not empty: the claim block omits the row entirely. */
   email?: string;
-  /** `REG-14` — the photograph the whole approval turns on. */
-  photo: { src: string; filename: string };
+  /**
+   * `REG-14` — the photograph the whole approval turns on. Registration also takes the card
+   * as a PDF; `contentType`, when the backend gives it, says which this is.
+   */
+  photo: RegistrationPhoto;
   /**
    * How long this request has been waiting, in days.
    *
@@ -195,6 +198,18 @@ export function registrationIdLabel(kind: RegistrantKind): string {
      (`verificationSteps.advocate.numberLabel`), and which now reads as a pair with the
      clerk's "Clerk registration number" rather than as a different kind of thing. */
   return kind === "clerk" ? "Clerk registration number" : "Bar registration number";
+}
+
+/** The uploaded ID card: where it is served, its file name, and its type when known. */
+export type RegistrationPhoto = { src: string; filename: string; contentType?: string };
+
+/**
+ * Whether the ID card was uploaded as a PDF, which an `<img>` cannot show. The type the
+ * backend sent decides; without one, the file name does.
+ */
+export function photoIsPdf(photo: RegistrationPhoto): boolean {
+  if (photo.contentType) return photo.contentType.split(";")[0].trim() === "application/pdf";
+  return /\.pdf$/i.test(photo.filename);
 }
 
 /** What the photograph is called (`REG-14` / `REG-14a`). */

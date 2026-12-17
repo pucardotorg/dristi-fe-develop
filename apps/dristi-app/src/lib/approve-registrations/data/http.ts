@@ -81,7 +81,7 @@ type ApprovalDetail = {
       bar_registration_id?: unknown;
       clerk_registration_number?: unknown;
     };
-    documents?: Array<{ download_url?: unknown; filename?: unknown }>;
+    documents?: Array<{ download_url?: unknown; filename?: unknown; content_type?: unknown }>;
     version?: unknown;
     created_at?: unknown;
   };
@@ -104,7 +104,10 @@ function toRegistrationRequest(detail: ApprovalDetail): RegistrationRequest | nu
   const data = req?.data;
   const requester = req?.requester;
   const createdAt = typeof req?.created_at === "string" ? req.created_at : null;
-  const doc = Array.isArray(req?.documents) ? req.documents[0] : undefined;
+  /* The backend lists a request's documents oldest first, and a resubmission adds the
+     corrected card to the same request: the last one is the card under review now, as
+     the backend's own bar ID read (`users/services/bar_id.py`) takes the newest. */
+  const doc = Array.isArray(req?.documents) ? req.documents.at(-1) : undefined;
 
   const registrationNumber = isAdvocate
     ? typeof data?.bar_registration_id === "string"
@@ -121,13 +124,18 @@ function toRegistrationRequest(detail: ApprovalDetail): RegistrationRequest | nu
     registrationNumber,
     mobile: typeof requester?.mobile_number === "string" ? requester.mobile_number : "",
     email: typeof requester?.email === "string" && requester.email ? requester.email : undefined,
-    photo: {
-      src:
-        typeof doc?.download_url === "string"
-          ? proxyUrl(doc.download_url)
-          : "/demo/bar-id-card-not-uploaded.svg",
-      filename: typeof doc?.filename === "string" ? doc.filename : "id-document.pdf",
-    },
+    photo:
+      typeof doc?.download_url === "string"
+        ? {
+            src: proxyUrl(doc.download_url),
+            filename: typeof doc.filename === "string" ? doc.filename : "id-document",
+            ...(typeof doc.content_type === "string" ? { contentType: doc.content_type } : {}),
+          }
+        : {
+            src: "/demo/bar-id-card-not-uploaded.svg",
+            filename: "bar-id-card-not-uploaded.svg",
+            contentType: "image/svg+xml",
+          },
     daysWaiting: createdAt ? computeDaysWaiting(createdAt) : 0,
     submittedAt: createdAt ?? undefined,
     registrantKind: isAdvocate ? "advocate" : "clerk",

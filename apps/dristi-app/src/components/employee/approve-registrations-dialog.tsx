@@ -47,6 +47,7 @@ import {
   rejectionRows,
   requestRows,
   roleLabel,
+  type RegistrationPhoto,
   type RegistrationRequest,
   type ComparisonBlock,
   type FactRow,
@@ -59,6 +60,7 @@ import { StatusLine } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 import { backendMessage } from "@/lib/employee/backend-message";
+import { useIdCardImage } from "@/lib/approve-registrations/use-id-card-image";
 
 /**
  * One registration request, verified and then approved or rejected — the whole decision,
@@ -568,7 +570,7 @@ function EvidenceColumn({ request }: { request: RegistrationRequest }) {
         kind: "composed",
         content: (
           <IdCardPhoto
-            src={request.photo.src}
+            photo={request.photo}
             alt={t("approveRegistrationsDialog_photographOfTheIdCardName", {
               idCardName: idCardName(request.registrantKind),
               fullName: request.fullName,
@@ -748,21 +750,27 @@ function DecisionStage({
 function CardPhoto({ request }: { request: RegistrationRequest }) {
   const t = useTranslations();
   const [failed, setFailed] = React.useState(false);
-  if (failed) return null;
+  const image = useIdCardImage(request.photo);
+  if (failed || image.status === "failed") return null;
 
   return (
     <div className="border-t border-hairline bg-surface-sunken p-3">
-      {/* eslint-disable-next-line @next/next/no-img-element -- a served court document,
-          not a site asset: it has no build-time dimensions and must not be re-encoded. */}
-      <img
-        src={request.photo.src}
-        alt={t("approveRegistrationsDialog_idPhotoLabelUploadedByFull", {
-          idPhotoLabel: idPhotoLabel(request.registrantKind),
-          fullName: request.fullName,
-        })}
-        onError={() => setFailed(true)}
-        className="mx-auto block h-40 w-auto max-w-full rounded-md object-contain"
-      />
+      {/* A PDF card is drawn first; the band keeps its height meanwhile. */}
+      {image.status === "loading" ? (
+        <Skeleton className="mx-auto h-40 w-full max-w-64 rounded-md" />
+      ) : (
+        /* eslint-disable-next-line @next/next/no-img-element -- a served court document,
+           not a site asset: it has no build-time dimensions and must not be re-encoded. */
+        <img
+          src={image.src}
+          alt={t("approveRegistrationsDialog_idPhotoLabelUploadedByFull", {
+            idPhotoLabel: idPhotoLabel(request.registrantKind),
+            fullName: request.fullName,
+          })}
+          onError={() => setFailed(true)}
+          className="mx-auto block h-40 w-auto max-w-full rounded-md object-contain"
+        />
+      )}
     </div>
   );
 }
@@ -1144,9 +1152,21 @@ function EarlierRejections({ rounds }: { rounds: FactRow[] }) {
  * decision**: the officer may hold the card another way, and an empty box that left them
  * to infer what happened would be worse than a sentence.
  */
-function IdCardPhoto({ src, alt, noun }: { src: string; alt: string; noun: string }) {
+function IdCardPhoto({
+  photo,
+  alt,
+  noun,
+}: {
+  photo: RegistrationPhoto;
+  alt: string;
+  noun: string;
+}) {
   const t = useTranslations();
-  const [status, setStatus] = React.useState<"loading" | "ready" | "failed">("loading");
+  const [imageStatus, setStatus] = React.useState<"loading" | "ready" | "failed">("loading");
+  /* A PDF card is drawn as a picture first (`useIdCardImage`); until then the well waits,
+     and if it cannot be drawn it fails the way a photo that will not load does. */
+  const image = useIdCardImage(photo);
+  const status = image.status === "ready" ? imageStatus : image.status;
 
   return (
     /* `flex-1` so the card scan takes the height the frame gives it rather than sitting
@@ -1167,18 +1187,20 @@ function IdCardPhoto({ src, alt, noun }: { src: string; alt: string; noun: strin
       {/* The well keeps its height while the file is on its way. A well that collapses
           and then jumps to full height moves the decision under the officer's cursor. */}
       {status === "loading" ? <Skeleton className="h-64 w-full rounded-md" /> : null}
-      {/* eslint-disable-next-line @next/next/no-img-element -- a served court document,
-          not a site asset: it has no build-time dimensions and must not be re-encoded. */}
-      <img
-        src={src}
-        alt={alt}
-        onLoad={() => setStatus("ready")}
-        onError={() => setStatus("failed")}
-        className={cn(
-          "m-auto block h-auto max-h-full w-auto max-w-full rounded-md object-contain",
-          status !== "ready" && "hidden",
-        )}
-      />
+      {image.status === "ready" ? (
+        /* eslint-disable-next-line @next/next/no-img-element -- a served court document,
+           not a site asset: it has no build-time dimensions and must not be re-encoded. */
+        <img
+          src={image.src}
+          alt={alt}
+          onLoad={() => setStatus("ready")}
+          onError={() => setStatus("failed")}
+          className={cn(
+            "m-auto block h-auto max-h-full w-auto max-w-full rounded-md object-contain",
+            status !== "ready" && "hidden",
+          )}
+        />
+      ) : null}
     </div>
   );
 }

@@ -631,11 +631,12 @@ export function courtNavGroupsForActions(
 /**
  * Rail rows behind a feature flag (`lib/flags/flags.ts`): with the flag off the row is
  * not offered, and its route answers "not found". A row not listed here is not flagged —
- * All cases, Register cases, Scrutinise cases and Approve registrations, the screens
- * connected to the backend.
+ * Register cases, Scrutinise cases and Approve registrations, the screens connected to
+ * the backend.
  */
 const ROW_FLAG: Readonly<Record<string, FlagName>> = {
   dashboard: "FF_COURT_DASHBOARD",
+  "all-cases": "FF_COURT_ALL_CASES",
   registers: "FF_COURT_REGISTERS",
   "todays-hearings": "FF_COURT_HEARINGS",
   "schedule-hearing": "FF_COURT_HEARINGS",

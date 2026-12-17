@@ -2283,6 +2283,8 @@
   "casesTimeline_applicationForProductionOfDocumentsSubmitted": "दस्तावेज़ प्रस्तुत करने हेतु आवेदन जमा किया गया",
   "casesTimeline_chequeDishonoured": "चेक अनादरित हुआ",
   "casesTimeline_chequeReturnMemoReceived": "चेक वापसी मेमो प्राप्त हुआ",
+  "casesTimeline_debitDishonoured": "Debit dishonoured",
+  "casesTimeline_returnMemoReceived": "Return memo received",
   "casesTimeline_cognizanceTaken": "संज्ञान लिया गया",
   "casesTimeline_complainantExhibitIndexP1P6Filed": "परिवादी की प्रदर्श सूची P1–P6 दायर की गई",
   "casesTimeline_evidenceOfComplainantPartHeard": "परिवादी का साक्ष्य आंशिक रूप से सुना गया",

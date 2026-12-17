@@ -26,6 +26,7 @@ import { CASE_SECTIONS, caseSectionHref, type CaseSection } from "@/lib/cases/se
 import { FIXTURE_TODAY } from "@/lib/cases/fixtures";
 import { type CaseRecord } from "@/lib/cases/types";
 import { BotdText } from "@/components/cases/botd-text";
+import { useRecordCaseType } from "@/components/cases/case-type-after-number";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -58,7 +59,12 @@ const TYPE_OPTIONS: TypeOption[] = [
 
 export function CaseTimeline({ record }: { record: CaseRecord }) {
   const t = useTranslations();
-  const model = caseTimelineModel(record, new Date(`${FIXTURE_TODAY}T23:59:59`).getTime());
+  const caseType = useRecordCaseType(record);
+  const model = caseTimelineModel(
+    record,
+    new Date(`${FIXTURE_TODAY}T23:59:59`).getTime(),
+    caseType,
+  );
   const [types, setTypes] = React.useState<string[]>([]);
   /* Only the types this case has, in the filter's own order. */
   const present = new Set(

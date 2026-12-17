@@ -2283,6 +2283,8 @@
   "casesTimeline_applicationForProductionOfDocumentsSubmitted": "Application for production of documents submitted",
   "casesTimeline_chequeDishonoured": "Cheque dishonoured",
   "casesTimeline_chequeReturnMemoReceived": "Cheque return memo received",
+  "casesTimeline_debitDishonoured": "Debit dishonoured",
+  "casesTimeline_returnMemoReceived": "Return memo received",
   "casesTimeline_cognizanceTaken": "Cognizance taken",
   "casesTimeline_complainantExhibitIndexP1P6Filed": "Complainant exhibit index P1–P6 filed",
   "casesTimeline_evidenceOfComplainantPartHeard": "Evidence of complainant part-heard",

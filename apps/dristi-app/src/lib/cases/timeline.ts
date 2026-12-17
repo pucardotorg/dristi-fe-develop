@@ -1,3 +1,4 @@
+import { caseTypeCode, type CaseTypeCode } from "./case-type";
 import { hearingRecords } from "./hearing-record";
 import { type CaseSection } from "./sections";
 import { formatCaseDate, type CaseRecord } from "./types";
@@ -60,10 +61,15 @@ const FEATURED_CASE_ID = "c-1001";
  * Hearings, not in this history. Other fixture cases only use facts already
  * present on their CaseRecord.
  */
-export function caseTimelineModel(record: CaseRecord, now: number): CaseTimelineModel {
+export function caseTimelineModel(
+  record: CaseRecord,
+  now: number,
+  /** The case's type as the court files it (`caseTypeIn`); the record's own by default. */
+  caseType: CaseTypeCode = caseTypeCode(record),
+): CaseTimelineModel {
   const events = withBusinessOfTheDay(
     record,
-    record.id === FEATURED_CASE_ID ? featuredEvents(record) : recordEvents(record),
+    record.id === FEATURED_CASE_ID ? featuredEvents(record, caseType) : recordEvents(record),
   ).filter((event) => hasOccurred(event.on, now));
   const grouped = groupByDate(events);
   const currentDate = latestOccurredDate(grouped, now);
@@ -86,7 +92,9 @@ export function caseTimelineModel(record: CaseRecord, now: number): CaseTimeline
   };
 }
 
-function featuredEvents(record: CaseRecord): DatedEvent[] {
+function featuredEvents(record: CaseRecord, caseType: CaseTypeCode): DatedEvent[] {
+  /* A PSS case's instrument is a debit under a mandate, not a cheque (PSS PRD). */
+  const pss = caseType === "pss25";
   return [
     {
       id: "hearing-date-order",
@@ -191,14 +199,14 @@ function featuredEvents(record: CaseRecord): DatedEvent[] {
       id: "return-memo",
       on: "2026-05-20",
       type: "memo.received",
-      label: "casesTimeline_chequeReturnMemoReceived",
+      label: pss ? "casesTimeline_returnMemoReceived" : "casesTimeline_chequeReturnMemoReceived",
       ref: "documents",
     },
     {
       id: "cheque-dishonoured",
       on: "2026-05-18",
       type: "cheque.dishonoured",
-      label: "casesTimeline_chequeDishonoured",
+      label: pss ? "casesTimeline_debitDishonoured" : "casesTimeline_chequeDishonoured",
     },
   ];
 }

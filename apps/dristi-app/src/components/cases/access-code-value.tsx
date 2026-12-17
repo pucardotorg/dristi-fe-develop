@@ -145,10 +145,10 @@ function AccessCodeShareInfo({ code, record }: { code: string; record: CaseRecor
       <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)] text-body-compact">
         <PopoverHeader className="border-b border-hairline pb-2">
           <PopoverTitle className="text-body-compact font-semibold">
-            {t("accessCodeValue_letSomeoneJoin")}
+            {t("accessCodeValue_letSomeoneJoinThisCase")}
           </PopoverTitle>
           <PopoverDescription className="text-caption">
-            {t("accessCodeValue_theyUseTheseInJoinACase")}
+            {t("accessCodeValue_sendTheseDetailsToThePerson")}
           </PopoverDescription>
         </PopoverHeader>
         <dl className="flex flex-col gap-2">

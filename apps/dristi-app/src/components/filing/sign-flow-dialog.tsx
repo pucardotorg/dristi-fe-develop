@@ -35,7 +35,9 @@
  *   representative) confirms by OTP on their own device, through a link sent by SMS, and
  *   records their oath there where the state asks for one (`SIG-05`, `OTH-3`). The OTP is
  *   never entered here — unless the person at this keyboard is that complainant, on their
- *   own device already.
+ *   own device already. On a filing saved to the backend case, the copy is uploaded to the
+ *   case (`case-paper-signing.ts`), the backend texts every signatory on its package their
+ *   link and code, and the rows follow its confirmations, read again every few seconds.
  * `uploaded` — the same, settled.
  * `oath` — a complainant's oath, with their e-signature or their own confirmation
  *   (`oath-capture`). Advocates never take one.
@@ -43,8 +45,8 @@
  *
  * On a filing saved to the backend case, the cards are the ways the backend offers, and
  * both sign for real: Aadhaar OTP through C-DAC (`startAadhaar` below), a DSC through the
- * signing utility on this computer (`startDsc`). Everything else here writes to the draft
- * and nothing more: the paper path and the links to other parties call no provider and
+ * signing utility on this computer (`startDsc`), and so does paper (`receiveSignedCopy`).
+ * Everything else here writes to the draft and nothing more: the links to other parties
  * send no message, and every screen that stands in for a real service says so in place.
  */
 
@@ -73,7 +75,15 @@ import {
 } from "@/lib/filing/case-esign";
 import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
+import {
+  confirmPaperAsSandbox,
+  isPdfFile,
+  paperProgress,
+  resendPaperLink,
+  uploadPaperCopy,
+} from "@/lib/filing/case-paper-signing";
 import { signingRules } from "@/lib/filing/config";
+import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { storeUpload } from "@/lib/filing/data";
 import { discardStoredFile, formatBytes } from "@/lib/filing/files";
 import { useProfile } from "@/lib/filing/profile";
@@ -90,12 +100,14 @@ import {
 import { useFiling } from "@/lib/filing/store";
 import type {
   OathVideo,
+  PackageSignatory,
   PaperFallbackReason,
   PhoneConfirmer,
   SignInstrument,
+  SigningPackage,
   StoredFileRef,
 } from "@/lib/filing/types";
-import { OutcomeHeader } from "@/components/feedback";
+import { OutcomeHeader, StatusLine } from "@/components/feedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -126,6 +138,7 @@ import {
   type EsignProblem,
 } from "@/components/esign/esign-messages";
 import { postProviderForm } from "@/components/esign/post-provider-form";
+import { useFlag } from "@/components/flags/flags-provider";
 import { Spinner } from "@/components/ui/spinner";
 import { useTranslations } from "next-intl";
 
@@ -277,7 +290,7 @@ export function SignFlowDialog({
   open,
   start,
   onOpenChange,
-  onPrint,
+  onDownload,
   statusActions,
   completeNote,
   unlocks,
@@ -286,6 +299,9 @@ export function SignFlowDialog({
   esignOutcome,
   onCommit,
   onSigned,
+  signingPackage,
+  onSigningPackage,
+  onRefreshPackage,
 }: {
   open: boolean;
   /** Where to open — computed by the step from the draft, once, as the window opens. */
@@ -302,7 +318,8 @@ export function SignFlowDialog({
    */
   onSigned?: (instrument: SignInstrument) => Promise<void>;
   onOpenChange: (open: boolean) => void;
-  onPrint: () => void;
+  /** Save the backend's complaint PDF, for signing on paper; without it there is none to save. */
+  onDownload?: () => void;
   /** The status stage's footer, in place of Done — a host's own controls (the scrutiny
    *  correction screen: reminder, sandbox, then the send). */
   statusActions?: React.ReactNode;
@@ -319,6 +336,15 @@ export function SignFlowDialog({
   justSigned?: SignInstrument;
   /** Opened on an Aadhaar e-sign attempt that came back without a signature (`attempt`). */
   esignOutcome?: EsignOutcome;
+  /**
+   * The backend case's signing package, when this filing signs there. On paper its
+   * signatories confirm the uploaded copy from their own phones, and the rows follow it.
+   */
+  signingPackage?: SigningPackage | null;
+  /** The package the backend answered an upload with, for the host to keep. */
+  onSigningPackage?: (pkg: SigningPackage) => void;
+  /** Read the package again, to see confirmations made on other phones. */
+  onRefreshPackage?: () => Promise<SigningPackage | null>;
 }) {
   /* A fresh opening is a fresh act: the body remounts so it starts on the stage the
      complaint is actually at, with nothing typed into it from last time. */
@@ -336,7 +362,7 @@ export function SignFlowDialog({
           key={`${opening}:${start}`}
           start={start}
           onClose={() => onOpenChange(false)}
-          onPrint={onPrint}
+          onDownload={onDownload}
           statusActions={statusActions}
           completeNote={completeNote}
           unlocks={unlocks}
@@ -345,11 +371,17 @@ export function SignFlowDialog({
           esignOutcome={esignOutcome}
           onCommit={onCommit}
           onSigned={onSigned}
+          signingPackage={signingPackage}
+          onSigningPackage={onSigningPackage}
+          onRefreshPackage={onRefreshPackage}
         />
       ) : null}
     </Dialog>
   );
 }
+
+/** How often the paper stage reads the confirmations made on other phones. */
+const PAPER_REFRESH_MS = 10_000;
 
 /** The two ways to sign a choice in this window commits to. */
 export type CommitMode = "digital" | "upload";
@@ -357,7 +389,7 @@ export type CommitMode = "digital" | "upload";
 function SignFlowBody({
   start,
   onClose,
-  onPrint,
+  onDownload,
   statusActions,
   completeNote,
   unlocks = "The court fee opens",
@@ -366,10 +398,13 @@ function SignFlowBody({
   esignOutcome,
   onCommit,
   onSigned,
+  signingPackage,
+  onSigningPackage,
+  onRefreshPackage,
 }: {
   start: SignFlowStart;
   onClose: () => void;
-  onPrint: () => void;
+  onDownload?: () => void;
   statusActions?: React.ReactNode;
   completeNote?: string;
   unlocks?: string;
@@ -378,6 +413,9 @@ function SignFlowBody({
   esignOutcome?: EsignOutcome;
   onCommit?: (mode: CommitMode) => Promise<string | null>;
   onSigned?: (instrument: SignInstrument) => Promise<void>;
+  signingPackage?: SigningPackage | null;
+  onSigningPackage?: (pkg: SigningPackage) => void;
+  onRefreshPackage?: () => Promise<SigningPackage | null>;
 }) {
   const t = useTranslations();
   const { draft, update, hrefFor, flush } = useFiling();
@@ -430,6 +468,8 @@ function SignFlowBody({
     return c && c.type === "individual" && c.poa === "yes" ? c.name.trim() || undefined : undefined;
   })();
   const onPaperPath = start === "paper" || sign.mode === "upload";
+  /** Whether paper can be chosen here (`FF_SIGNED_COPY_UPLOAD`). */
+  const paperOffered = useFlag("FF_SIGNED_COPY_UPLOAD");
   /** The two acts, named for an advocate before the first one starts. */
   const trail = (current: "sign" | "oath"): TrailStep[] => [
     {
@@ -460,6 +500,10 @@ function SignFlowBody({
     const saved = sign.paperFallback?.reason;
     return saved && fallbackReasons.some((r) => r.id === saved) ? saved : "";
   });
+  const [fallbackNote, setFallbackNote] = React.useState(sign.paperFallback?.note ?? "");
+  /** "Other" says what went wrong: the court's server takes it only with a note (SIG-10). */
+  const fallbackGiven =
+    fallbackReason !== "" && (fallbackReason !== "other" || fallbackNote.trim() !== "");
   /** Requests already out on the digital path, which turning to paper withdraws. */
   const requested = sign.mode === "digital" && sign.requestedAt !== null;
   const anySigned = sign.mode === "digital" && everyone.some((s) => s.status === "signed");
@@ -559,10 +603,11 @@ function SignFlowBody({
    * only gains the reason; its copy and confirmations stay where they are.
    */
   const continueToPaper = async () => {
-    if (!fallbackReason || committing) return;
+    if (!fallbackReason || !fallbackGiven || committing) return;
     if (!(await committed("upload"))) return;
     const now = new Date().toISOString();
-    const paperFallback = { reason: fallbackReason, at: now };
+    const note = fallbackReason === "other" ? fallbackNote.trim() : "";
+    const paperFallback = { reason: fallbackReason, ...(note ? { note } : {}), at: now };
     const alreadyOnPaper = sign.mode === "upload";
     update((d) => {
       d.sign.paperFallback = paperFallback;
@@ -599,6 +644,56 @@ function SignFlowBody({
    * A scrutiny correction (a demo) keeps the simulated signatures below.
    */
   const caseEsign = !!draft.caseId && !draft.scrutinyReturn;
+
+  /* ── paper, on the backend case ────────────────────────────────────────── */
+  const paper = paperProgress(signingPackage);
+  const [uploadingCopy, setUploadingCopy] = React.useState(false);
+  /** The signatory whose link and code were just sent again. */
+  const [paperResent, setPaperResent] = React.useState<string | null>(null);
+  const [paperRowError, setPaperRowError] = React.useState<{
+    id: string;
+    message: string;
+  } | null>(null);
+  /** What a refused paper call says: "not connected yet" as itself, else the court's reason. */
+  const paperProblem = (error: unknown): string =>
+    isNotIntegratedError(error)
+      ? t("signFlowDialog_paperNotConnected")
+      : caseFilingErrorMessage(error);
+
+  const resendPaper = async (caseParticipantId: string) => {
+    const caseId = draft.caseId;
+    if (!caseId) return;
+    setPaperRowError(null);
+    try {
+      await resendPaperLink(caseId, caseParticipantId);
+      setPaperResent(caseParticipantId);
+    } catch (error) {
+      setPaperRowError({ id: caseParticipantId, message: paperProblem(error) });
+    }
+  };
+
+  /** Sandbox only: what the signatory's own link would do, then the rows read it. */
+  const sandboxConfirm = async (caseParticipantId: string) => {
+    const caseId = draft.caseId;
+    if (!caseId) return;
+    setPaperRowError(null);
+    try {
+      await confirmPaperAsSandbox(caseId, caseParticipantId);
+      await onRefreshPackage?.();
+    } catch (error) {
+      setPaperRowError({ id: caseParticipantId, message: paperProblem(error) });
+    }
+  };
+
+  /* Each signatory confirms on their own phone, so the rows read the package again while
+     the copy waits on them. */
+  const watchingConfirmations =
+    caseEsign && flow.stage === "paper" && paper.uploaded && !paper.complete;
+  React.useEffect(() => {
+    if (!watchingConfirmations || !onRefreshPackage) return;
+    const timer = window.setInterval(() => void onRefreshPackage(), PAPER_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [watchingConfirmations, onRefreshPackage]);
   const [esign, setEsign] = React.useState<
     | { status: "idle" }
     | { status: "opening" }
@@ -846,6 +941,25 @@ function SignFlowBody({
 
   const receiveSignedCopy = async (file: File) => {
     const previous = sign.signedCopy;
+    // On the backend case the copy goes to the case first: it texts every signatory, and
+    // a new copy starts their confirmations over. The court takes it as a PDF only.
+    const caseId = caseEsign ? draft.caseId : undefined;
+    if (caseId) {
+      if (!isPdfFile(file)) {
+        setUploadError(t("signFlowDialog_signedCopyMustBePdf"));
+        return;
+      }
+      setUploadingCopy(true);
+      try {
+        onSigningPackage?.(await uploadPaperCopy(caseId, file, sign.paperFallback));
+      } catch (error) {
+        setUploadError(paperProblem(error));
+        return;
+      } finally {
+        setUploadingCopy(false);
+      }
+      setPaperResent(null);
+    }
     let ref: StoredFileRef;
     try {
       ref = await storeUpload(file);
@@ -914,6 +1028,16 @@ function SignFlowBody({
    * before this can be pressed.
    */
   const submitSignedCopy = () => {
+    // On the backend case the last confirmation signed everyone already; Sign marks the
+    // roster from the package.
+    if (caseEsign) {
+      if (!paper.complete) return;
+      update((d) => {
+        d.sign.mode = "upload";
+      });
+      flow.go("uploaded");
+      return;
+    }
     if (!sign.signedCopy || !allConfirmed) return;
     const at = new Date().toISOString();
     update((d) => {
@@ -967,8 +1091,8 @@ function SignFlowBody({
     flow.stage === "attempt";
   /* How many have signed, on the roster's label row now that the header steps aside. */
   const signedCount = (
-    <Badge variant="success">
-      <CheckIcon aria-hidden />
+    <Badge variant={pending === 0 ? "success" : "secondary"}>
+      {pending === 0 ? <CheckIcon aria-hidden /> : null}
       {t("signFlowDialog_valueOfLengthSigned", {
         value: String(everyone.length - pending),
         length: String(everyone.length),
@@ -1052,7 +1176,7 @@ function SignFlowBody({
         </Button>
         <Button
           type="button"
-          disabled={!fallbackReason || committing}
+          disabled={!fallbackGiven || committing}
           onClick={() => void continueToPaper()}
         >
           {t("signFlowDialog_continueToUpload")}
@@ -1066,7 +1190,7 @@ function SignFlowBody({
         </Button>
         <Button
           type="button"
-          disabled={!sign.signedCopy || !allConfirmed}
+          disabled={caseEsign ? !paper.complete : !sign.signedCopy || !allConfirmed}
           onClick={submitSignedCopy}
         >
           {t("signFlowDialog_submitAsFullySigned")}
@@ -1107,9 +1231,11 @@ function SignFlowBody({
         </>
       ) : (
         <>
-          <Button type="button" variant="outline" onClick={() => flow.go("fallback")}>
-            {t("esignOutcome_uploadASignedCopyInstead")}
-          </Button>
+          {paperOffered ? (
+            <Button type="button" variant="outline" onClick={() => flow.go("fallback")}>
+              {t("esignOutcome_uploadASignedCopyInstead")}
+            </Button>
+          ) : null}
           <Button
             type="button"
             disabled={esign.status === "opening" || reopen !== null}
@@ -1201,7 +1327,7 @@ function SignFlowBody({
               ) : null}
             </ChoiceCard>
 
-            <PaperFallbackLink onClick={() => flow.go("fallback")} />
+            {paperOffered ? <PaperFallbackLink onClick={() => flow.go("fallback")} /> : null}
           </StageColumn>
         ) : flow.stage === "fallback" ? (
           <StageColumn>
@@ -1225,6 +1351,8 @@ function SignFlowBody({
               reasons={fallbackReasons}
               value={fallbackReason}
               onChange={setFallbackReason}
+              note={fallbackNote}
+              onNoteChange={setFallbackNote}
             />
             {commitStatus}
           </StageColumn>
@@ -1367,8 +1495,23 @@ function SignFlowBody({
             file={sign.signedCopy}
             error={uploadError}
             onChoose={chooseSignedCopy}
+            uploading={uploadingCopy}
+            pdfOnly={caseEsign}
+            backendRows={
+              caseEsign ? (
+                <PaperSignatoryRows
+                  rows={signingPackage?.signatories ?? []}
+                  uploaded={paper.uploaded}
+                  resent={paperResent}
+                  error={paperRowError}
+                  onResend={(id) => void resendPaper(id)}
+                  onSandboxConfirm={IS_SANDBOX ? (id) => void sandboxConfirm(id) : undefined}
+                />
+              ) : undefined
+            }
+            total={caseEsign ? paper.total : undefined}
             rows={confirmRows}
-            confirmedCount={confirmedCount}
+            confirmedCount={caseEsign ? paper.confirmed : confirmedCount}
             isConfirmed={isConfirmed}
             isOtpIn={(person) => phoneConfirmed(draft, person)}
             isYou={isYouRow}
@@ -1392,7 +1535,7 @@ function SignFlowBody({
               onClose();
               router.push(hrefFor("complainant"));
             }}
-            onPrint={onPrint}
+            onDownload={onDownload}
           />
         ) : flow.stage === "uploaded" ? (
           <SettledCard
@@ -1442,6 +1585,10 @@ function PaperStage({
   file,
   error,
   onChoose,
+  uploading = false,
+  pdfOnly = false,
+  backendRows,
+  total,
   rows,
   confirmedCount,
   isConfirmed,
@@ -1460,11 +1607,19 @@ function PaperStage({
   onResendRow,
   onConfirmRow,
   onAddNumber,
-  onPrint,
+  onDownload,
 }: {
   file: StoredFileRef | null;
   error: string | null;
   onChoose: () => void;
+  /** The copy is on its way to the court's server. */
+  uploading?: boolean;
+  /** The court's server takes the copy as a PDF only. */
+  pdfOnly?: boolean;
+  /** The backend case's signatories, in place of the draft's rows (`PaperSignatoryRows`). */
+  backendRows?: React.ReactNode;
+  /** How many confirm, when that is not `rows.length`. */
+  total?: number;
   rows: PhoneConfirmer[];
   confirmedCount: number;
   isConfirmed: (person: PhoneConfirmer) => boolean;
@@ -1485,7 +1640,7 @@ function PaperStage({
   onResendRow: (id: string) => void;
   onConfirmRow: (person: PhoneConfirmer) => void;
   onAddNumber: () => void;
-  onPrint: () => void;
+  onDownload?: () => void;
 }) {
   const t = useTranslations();
   return (
@@ -1504,7 +1659,8 @@ function PaperStage({
               {formatBytes(file.size) ? ` · ${formatBytes(file.size)}` : ""}
             </p>
           </div>
-          <Button type="button" variant="ghost" onClick={onChoose}>
+          <Button type="button" variant="ghost" disabled={uploading} onClick={onChoose}>
+            {uploading ? <Spinner data-icon="inline-start" aria-hidden /> : null}
             {t("signFlowDialog_replace")}
           </Button>
         </div>
@@ -1512,17 +1668,24 @@ function PaperStage({
         <button
           type="button"
           onClick={onChoose}
-          className="flex w-full flex-col items-center gap-3 rounded-xl border border-dashed border-input bg-card p-6 text-center outline-none transition-colors hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          disabled={uploading}
+          className="flex w-full flex-col items-center gap-3 rounded-xl border border-dashed border-input bg-card p-6 text-center outline-none transition-colors hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-60"
         >
-          <UploadIcon className="size-8 text-muted-foreground" aria-hidden />
-          <span className="text-body-compact text-muted-foreground">
-            {t.rich("signFlowDialog_chooseTheSignedFileFromMy", {
-              span: (chunks) => (
-                <span className="font-medium text-primary underline underline-offset-2">
-                  {chunks}
-                </span>
-              ),
-            })}
+          {uploading ? (
+            <Spinner className="size-8 text-muted-foreground" aria-hidden />
+          ) : (
+            <UploadIcon className="size-8 text-muted-foreground" aria-hidden />
+          )}
+          <span className="text-body-compact text-muted-foreground" aria-live="polite">
+            {uploading
+              ? t("signFlowDialog_uploadingSignedCopy")
+              : t.rich("signFlowDialog_chooseTheSignedFileFromMy", {
+                  span: (chunks) => (
+                    <span className="font-medium text-primary underline underline-offset-2">
+                      {chunks}
+                    </span>
+                  ),
+                })}
           </span>
         </button>
       )}
@@ -1538,7 +1701,9 @@ function PaperStage({
       ) : null}
 
       <p className="text-body-compact text-muted-foreground">
-        {t("signFlowDialog_uploadJpgPngJpegWebpOr")}
+        {pdfOnly
+          ? t("signFlowDialog_uploadPdfMaxSize")
+          : t("signFlowDialog_uploadJpgPngJpegWebpOr")}
       </p>
 
       {/* The rows carry their own dividers, so the header keeps the card's padding and
@@ -1553,53 +1718,152 @@ function PaperStage({
             <span className="text-body-compact font-medium text-muted-foreground tabular-nums">
               {t("signFlowDialog_confirmedCountOfLengthConfirmed", {
                 confirmedCount: String(confirmedCount),
-                length: String(rows.length),
+                length: String(total ?? rows.length),
               })}
             </span>
           </div>
           <p className="text-body-compact text-muted-foreground">
-            {oathOn
+            {/* The court's server takes no oath with the confirmation. */}
+            {oathOn && !backendRows
               ? t("signFlowDialog_eachOneGetsALinkBy")
               : t("signFlowDialog_eachOneGetsALinkBySms")}
           </p>
         </div>
-        <ul className="border-t border-hairline px-4">
-          {rows.map((person, i) => (
-            <ConfirmRow
-              key={person.id}
-              person={person}
-              index={i}
-              confirmed={isConfirmed(person)}
-              otpIn={isOtpIn(person)}
-              you={isYou(person)}
-              oathOn={oathOn}
-              linkResent={linkResent === person.id}
-              onResendLink={() => onResendLink(person)}
-              onRecordOath={onRecordOath}
-              linkHref={linkFor(person)}
-              open={otpFor === person.id}
-              otp={otpFor === person.id ? rowOtp : ""}
-              resent={rowResent === person.id}
-              onOpen={() => onOpenRow(person.id)}
-              onOtp={onRowOtp}
-              onResend={() => onResendRow(person.id)}
-              onConfirm={() => onConfirmRow(person)}
-              onAddNumber={onAddNumber}
-            />
-          ))}
-        </ul>
+        {backendRows ?? (
+          <ul className="border-t border-hairline px-4">
+            {rows.map((person, i) => (
+              <ConfirmRow
+                key={person.id}
+                person={person}
+                index={i}
+                confirmed={isConfirmed(person)}
+                otpIn={isOtpIn(person)}
+                you={isYou(person)}
+                oathOn={oathOn}
+                linkResent={linkResent === person.id}
+                onResendLink={() => onResendLink(person)}
+                onRecordOath={onRecordOath}
+                linkHref={linkFor(person)}
+                open={otpFor === person.id}
+                otp={otpFor === person.id ? rowOtp : ""}
+                resent={rowResent === person.id}
+                onOpen={() => onOpenRow(person.id)}
+                onOtp={onRowOtp}
+                onResend={() => onResendRow(person.id)}
+                onConfirm={() => onConfirmRow(person)}
+                onAddNumber={onAddNumber}
+              />
+            ))}
+          </ul>
+        )}
       </div>
 
-      <p className="flex flex-wrap items-center gap-1 text-body-compact">
-        {t.rich("signFlowDialog_needTheUnsignedDocumentToSign", {
-          button: (chunks) => (
-            <Button type="button" variant="link" className="h-auto p-0 underline" onClick={onPrint}>
-              {chunks}
-            </Button>
-          ),
-        })}
-      </p>
+      {onDownload ? (
+        <p className="flex flex-wrap items-center gap-1 text-body-compact">
+          {t.rich("signFlowDialog_needTheUnsignedDocumentToSign", {
+            button: (chunks) => (
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0 underline"
+                onClick={onDownload}
+              >
+                {chunks}
+              </Button>
+            ),
+          })}
+        </p>
+      ) : null}
     </div>
+  );
+}
+
+/* ──────────── The backend case's signatories (paper path) ──────────── */
+
+/**
+ * The signatories on the backend case's package, as it follows their confirmations of the
+ * uploaded copy. Each confirms on their own phone, from the link and code the court's
+ * server texts them, so a row only follows it, and can have the text sent again.
+ */
+function PaperSignatoryRows({
+  rows,
+  uploaded,
+  resent,
+  error,
+  onResend,
+  onSandboxConfirm,
+}: {
+  rows: PackageSignatory[];
+  /** A copy is on the case, so every row has been texted. */
+  uploaded: boolean;
+  resent: string | null;
+  error: { id: string; message: string } | null;
+  onResend: (caseParticipantId: string) => void;
+  /** Sandbox only: confirm as the signatory's link would. */
+  onSandboxConfirm?: (caseParticipantId: string) => void;
+}) {
+  const t = useTranslations();
+  return (
+    <ul className="border-t border-hairline px-4">
+      {rows.map((s, i) => (
+        <li key={s.caseParticipantId} className="border-b border-hairline py-3 last:border-b-0">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden
+              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary text-caption font-medium text-secondary-foreground tabular-nums"
+            >
+              {i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-body-compact font-semibold text-foreground">{s.name}</p>
+              {s.label && s.label !== s.name ? (
+                <p className="text-body-compact text-muted-foreground">{s.label}</p>
+              ) : null}
+            </div>
+            {s.confirmed ? (
+              <Badge variant="success">
+                <CheckIcon aria-hidden />
+                {t("signFlowDialog_confirmed")}
+              </Badge>
+            ) : uploaded ? (
+              <Badge variant="secondary">{t("signFlowDialog_waiting")}</Badge>
+            ) : null}
+          </div>
+          {uploaded && !s.confirmed ? (
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 ps-9 text-body-compact text-muted-foreground">
+              <span>
+                {resent === s.caseParticipantId
+                  ? t("signFlowDialog_paperLinkSentAgain")
+                  : t("signFlowDialog_paperLinkSent")}
+              </span>
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto p-0 underline"
+                onClick={() => onResend(s.caseParticipantId)}
+              >
+                {t("signFlowDialog_resendLink")}
+              </Button>
+              {onSandboxConfirm ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0 underline"
+                  onClick={() => onSandboxConfirm(s.caseParticipantId)}
+                >
+                  {t("signFlowDialog_sandboxConfirmForThem")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {error?.id === s.caseParticipantId ? (
+            <StatusLine tone="error" className="mt-2 ms-9">
+              {error.message}
+            </StatusLine>
+          ) : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 

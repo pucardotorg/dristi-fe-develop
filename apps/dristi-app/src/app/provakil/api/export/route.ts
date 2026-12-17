@@ -5,6 +5,7 @@
 
 import ExcelJS from "exceljs";
 
+import { getFlag } from "@/lib/flags/server";
 import { mapMatter } from "@/provakil/lib/connector";
 import {
   CASES_SHEET,
@@ -107,6 +108,8 @@ async function provakilReport(matters: Matter[]): Promise<Response> {
 }
 
 export async function GET(req: Request) {
+  // A layout does not reach route handlers, so each one checks the flag itself.
+  if (!getFlag("FF_PROVAKIL_DEMO")) return new Response("Not found", { status: 404 });
   const params = new URL(req.url).searchParams;
   const ids = (params.get("ids") ?? "").split(",").filter(Boolean);
   // The advocate on each case, as the workspace holds it (`provakil/lib/workspace.ts`).

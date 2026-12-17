@@ -33,7 +33,7 @@ import { useTasks } from "@/lib/tasks/store";
 import { BrandGlyph } from "@/components/brand-lockup";
 import { ConfirmDialog } from "@/components/shell/confirm-dialog";
 import { useAppSearch } from "@/components/shell/app-search";
-import { useFlags } from "@/components/flags/flags-provider";
+import { useFlag, useFlags } from "@/components/flags/flags-provider";
 import type { FlagName } from "@/lib/flags/flags";
 import { shownBy } from "@/lib/flags/resolve";
 import { useChrome } from "@/components/shell/chrome";
@@ -415,8 +415,10 @@ function NavGroup({
  * ordinary light-scope DS; only the swatches carry the plates.
  */
 function RailThemePicker() {
+  const shown = useFlag("FF_RAIL_PLATE_PICKER");
   const tr = useTranslations();
   const { theme, setThemeId } = useRailTheme();
+  if (!shown) return null;
   return (
     <div className="mt-1 border-t border-hairline pt-1">
       <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">

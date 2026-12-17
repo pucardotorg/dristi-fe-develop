@@ -34,10 +34,12 @@ import { useTranslations } from "next-intl";
  */
 export function ChangesList({
   controller,
+  readOnly = false,
   onShowItem,
   onGoToItem,
 }: {
   controller: ScrutinyController;
+  readOnly?: boolean;
   /** Selects the item and brings its document up in the bundle. */
   onShowItem: (fieldId: string) => void;
   onGoToItem: (fieldId: string) => void;
@@ -63,12 +65,36 @@ export function ChangesList({
             <ChangeCard
               item={item}
               controller={controller}
+              readOnly={readOnly}
               onShowItem={onShowItem}
               onGoToItem={onGoToItem}
             />
           </li>
         ))}
       </ul>
+      {returned.chained?.length ? (
+        <>
+          <h2
+            id="chained-title"
+            className="flex items-center gap-3 px-4 py-2 text-caption font-medium text-muted-foreground after:h-px after:flex-1 after:bg-hairline after:content-['']"
+          >
+            <span>{t("changesList_datesThatFollowed")}</span>
+          </h2>
+          <ul className="flex flex-col gap-4" aria-labelledby="chained-title">
+            {returned.chained.map((item) => (
+              <li key={item.fieldId}>
+                <ChangeCard
+                  item={item}
+                  controller={controller}
+                  readOnly
+                  onShowItem={onShowItem}
+                  onGoToItem={onGoToItem}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </section>
   );
 }
@@ -76,11 +102,13 @@ export function ChangesList({
 function ChangeCard({
   item,
   controller,
+  readOnly = false,
   onShowItem,
   onGoToItem,
 }: {
   item: ReturnedItem;
   controller: ScrutinyController;
+  readOnly?: boolean;
   onShowItem: (fieldId: string) => void;
   onGoToItem: (fieldId: string) => void;
 }) {
@@ -137,26 +165,28 @@ function ChangeCard({
         {flag ? <Badge variant="destructive">{t("changesList_raisedAgain")}</Badge> : null}
         {/* Raise again is the flag the full filing's row carries, in the header where
             the row keeps it — not a button row under the record (owner, 2026-10-28). */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="destructive-ghost"
-              size="icon-sm"
-              className="-my-1 shrink-0 [@media(pointer:coarse)]:size-10"
-              aria-label={`${flag ? "Edit this flag" : "Raise again"}: ${field.label}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (flag) controller.openComposer(field.id);
-                else controller.raiseAgain(field.id, item.note);
-              }}
-            >
-              <FlagIcon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {flag ? t("changesList_editThisFlag") : t("changesList_raiseAgain")}
-          </TooltipContent>
-        </Tooltip>
+        {!readOnly ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="destructive-ghost"
+                size="icon-sm"
+                className="-my-1 shrink-0 [@media(pointer:coarse)]:size-10"
+                aria-label={`${flag ? "Edit this flag" : "Raise again"}: ${field.label}`}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (flag) controller.openComposer(field.id);
+                  else controller.raiseAgain(field.id, item.note);
+                }}
+              >
+                <FlagIcon />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {flag ? t("changesList_editThisFlag") : t("changesList_raiseAgain")}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-3 border-t border-hairline px-4 py-3">
@@ -168,7 +198,15 @@ function ChangeCard({
         </div>
         {/* Same stacked record as the full-filing returned well (`RecordList`). */}
         <RecordList>
-          <RecordRow label={t("changesList_youAsked")}>{item.note}</RecordRow>
+          {item.chainedFrom ? (
+            <RecordRow label={t("changesList_why")}>
+              {t("changesList_markedBecause", {
+                source: fieldById[item.chainedFrom]?.label ?? item.chainedFrom,
+              })}
+            </RecordRow>
+          ) : (
+            <RecordRow label={t("changesList_youAsked")}>{item.note}</RecordRow>
+          )}
           {/* A corrected value shows its before in the band; a document's before is a
               file, so it is said here. */}
           {item.answer === "replaced" ? (

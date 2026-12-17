@@ -7,6 +7,17 @@ export function countByBall(queue: Filing[], ball: Ball): number {
 }
 
 /**
+ * The three tabs the queue shows, in order: whose hands the filing is in. Static UI
+ * structure, not queue data — the rows and counts behind each tab come from the
+ * repository (`useScrutinyQueue`), so this carries no fixture.
+ */
+export const QUEUE_TABS: { id: Ball; label: string }[] = [
+  { id: "registry", label: "With registry" },
+  { id: "advocate", label: "With filer" },
+  { id: "closed", label: "Closed" },
+];
+
+/**
  * What the rail's row counts: filings sitting with the registry, i.e. the officer's
  * actual inbox. Filings out with an advocate are not this desk's work and would make
  * the number lie.
@@ -65,6 +76,32 @@ export function findFiling(filingNo: string): Filing | undefined {
   return QUEUE.find((r) => r.no === filingNo);
 }
 
+const filingRecords = new Map<string, string>();
+let filingRecordVersion = 0;
+const filingRecordListeners = new Set<() => void>();
+
+/** Record the filing number for a case ID so the breadcrumb can resolve it. */
+export function recordScrutinyFiling(caseId: string, filingNo: string): void {
+  if (filingRecords.get(caseId) === filingNo) return;
+  filingRecords.set(caseId, filingNo);
+  filingRecordVersion++;
+  filingRecordListeners.forEach((cb) => cb());
+}
+
+/** Look up a previously recorded filing number by case ID. */
+export function scrutinyFilingRecord(caseId: string): string | undefined {
+  return filingRecords.get(caseId);
+}
+
+export const filingRecordStore = {
+  subscribe: (cb: () => void) => {
+    filingRecordListeners.add(cb);
+    return () => filingRecordListeners.delete(cb);
+  },
+  getSnapshot: () => filingRecordVersion,
+  getServerSnapshot: () => 0,
+};
+
 /**
  * The next filing to scrutinise after this one — what "Next file" reaches for when an
  * officer has just decided on a file and does not want to be sent back to the list
@@ -80,8 +117,8 @@ export function findFiling(filingNo: string): Filing | undefined {
  * the next thing to do. The last row in the list returns `undefined`, which is the
  * caller's cue to offer the queue instead.
  */
-export function nextFilingAfter(filingNo: string): Filing | undefined {
-  const work = filterQueue(QUEUE, "registry", "anyone", "");
+export function nextFilingAfter(filingNo: string, queue: Filing[] = QUEUE): Filing | undefined {
+  const work = filterQueue(queue, "registry", "anyone", "");
   const at = work.findIndex((r) => r.no === filingNo);
   return at < 0 ? work[0] : work[at + 1];
 }

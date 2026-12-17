@@ -173,8 +173,13 @@ describe("courtTrail", () => {
     assert.ok(!isCourtNavActive("/employee/applications/a/b", "/employee/applications"));
   });
 
-  it("does not treat an unknown complaint as nested", () => {
-    assert.deepEqual(courtTrail("/employee/register-cases/r-nope"), []);
+  it("gives an unknown complaint only the queue's trail, no complaint crumb", () => {
+    /* The record is read from the backend on the client, so the route stays nested
+       whether or not the id can be named yet; with no name, the trail stops at the queue. */
+    assert.deepEqual(courtTrail("/employee/register-cases/r-nope"), [
+      { label: "Actions", href: "/employee/register-cases" },
+      { label: "Register cases", href: "/employee/register-cases" },
+    ]);
   });
 
   it("on a scrutiny workbench, ends with the filing number it decoded", () => {
@@ -187,12 +192,14 @@ describe("courtTrail", () => {
     ]);
   });
 
-  it("does not treat an unknown complaint id as nested", () => {
-    /* The nested segment resolves against the queue, so a stale link matches no row
-       at all and gets the way home and nothing else — rather than claiming to sit
-       under a complaint that is not there, or naming a record it cannot identify. The
-       screen behind it says the same thing in its own words. */
-    assert.deepEqual(courtTrail("/employee/register-cases/r-nope"), []);
+  it("does not name a complaint it cannot identify", () => {
+    /* A stale link names no record, so the trail goes as far as the queue and stops —
+       rather than naming a record it cannot identify. The screen behind it says the
+       same thing in its own words. */
+    assert.deepEqual(courtTrail("/employee/register-cases/r-nope"), [
+      { label: "Actions", href: "/employee/register-cases" },
+      { label: "Register cases", href: "/employee/register-cases" },
+    ]);
   });
 
   it("does not treat a hearings sibling as a nested listing", () => {

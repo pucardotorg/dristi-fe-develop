@@ -528,7 +528,10 @@ function ProfileFooter() {
       <SidebarMenu className="group-data-[collapsible=icon]:items-center">
         <NavRow item={SETTINGS} />
       </SidebarMenu>
-      <SidebarMenu className="group-data-[collapsible=icon]:items-center">
+      {/* A rule under Settings keeps the place apart from the person (owner, 2026-12-16).
+          Full width like the footer's own top rule; folded, it shrinks to the square's
+          width, as the nav groups' rules do. */}
+      <SidebarMenu className="-mx-3 mt-1 w-auto border-t border-(--rail-seam) px-3 pt-3 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-10 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
         <SidebarMenuItem>
           <Popover>
             <PopoverTrigger asChild>

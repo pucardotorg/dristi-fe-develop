@@ -2,12 +2,11 @@
 
 import { REGISTER_TABLE_ONLY } from "@/components/cases/register-layout";
 import { cn } from "@/lib/utils";
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { CaseLink as Link, useCaseReader } from "@/components/cases/case-reader";
 import { ArchiveIcon } from "lucide-react";
 import { notify } from "@/components/feedback";
 
-import { CaseHearingsDialog } from "@/components/cases/case-hearings-dialog";
 import {
   DueStatusLine,
   PendingTaskRow,
@@ -42,7 +41,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   caseOverviewModel,
   courtOverviewTasks,
-  type OverviewHearingStatus,
   type OverviewNextHearing,
   type OverviewTask,
   type OverviewUpdate,
@@ -129,7 +127,7 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <RestingCard className="gap-4">
             <CardContent>
-              <NextHearingBlock record={record} next={model.nextHearing} court={court} />
+              <NextHearingBlock next={model.nextHearing} />
             </CardContent>
             {model.updates.length > 0 ? (
               <>
@@ -349,29 +347,13 @@ const BLOCK_LINK =
   "relative h-6 px-0 text-body-compact after:absolute after:-inset-x-2 after:-inset-y-2";
 
 /**
- * Info and success stroke in their own colour; warning strokes in its ink,
- * because the warning hue stays under 3:1 on the sunken well in light theme
- * (ACCESSIBILITY 6).
+ * The Today chip strokes in the warning ink, because the warning hue stays
+ * under 3:1 on the sunken well in light theme (ACCESSIBILITY 6).
  */
-const WELL_CHIP_STROKE: Record<OverviewHearingStatus["variant"], string> = {
-  info: "border-info",
-  success: "border-success",
-  warning: "border-warning-ink",
-  secondary: "border-border",
-};
+const TODAY_CHIP_STROKE = "border-warning-ink";
 
-function NextHearingBlock({
-  record,
-  next,
-  court,
-}: {
-  record: CaseRecord;
-  next: OverviewNextHearing;
-  court: boolean;
-}) {
+function NextHearingBlock({ next }: { next: OverviewNextHearing }) {
   const t = useTranslations();
-  const [hearingsOpen, setHearingsOpen] = useState(false);
-  const hearingsTriggerRef = useRef<HTMLAnchorElement | null>(null);
   const tile = next.tile;
 
   return (
@@ -379,39 +361,7 @@ function NextHearingBlock({
       aria-labelledby={NEXT_HEARING_HEADING}
       className="@container flex min-w-0 flex-col gap-3"
     >
-      <BlockHeader
-        id={NEXT_HEARING_HEADING}
-        title={t("caseOverview_nextHearing")}
-        action={
-          /* Not for the court: its Hearings tab is one press away. */
-          court ? undefined : (
-            /* Opens the hearings record over the case. Still an anchor with a
-             real href, so modified clicks open the page they always have. */
-            <Button variant="link" asChild className={BLOCK_LINK}>
-              <Link
-                ref={hearingsTriggerRef}
-                href={caseSectionHref(record.id, "hearings")}
-                onClick={(event) => {
-                  if (
-                    event.defaultPrevented ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey ||
-                    event.button !== 0
-                  ) {
-                    return;
-                  }
-                  event.preventDefault();
-                  setHearingsOpen(true);
-                }}
-              >
-                {t("caseOverview_viewAllHearings")}
-              </Link>
-            </Button>
-          )
-        }
-      />
+      <BlockHeader id={NEXT_HEARING_HEADING} title={t("caseOverview_nextHearing")} />
 
       {tile ? (
         /* The split is keyed to the well's own width, not the viewport's, and
@@ -440,16 +390,8 @@ function NextHearingBlock({
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
               {tile.today ? (
-                <Badge variant="warning" className={WELL_CHIP_STROKE.warning}>
+                <Badge variant="warning" className={TODAY_CHIP_STROKE}>
                   {t("caseOverview_today")}
-                </Badge>
-              ) : null}
-              {next.status ? (
-                <Badge
-                  variant={next.status.variant}
-                  className={WELL_CHIP_STROKE[next.status.variant]}
-                >
-                  {next.status.label}
                 </Badge>
               ) : null}
             </div>
@@ -465,23 +407,8 @@ function NextHearingBlock({
           <p className="text-body-compact font-medium text-foreground">
             {translateText(t, next.on)}
           </p>
-          {next.last ? (
-            <p className="text-caption font-medium text-muted-foreground">
-              {t("caseOverview_lastHeardOnOnValue", {
-                on: next.last.on,
-                value: (next.last.purpose ? ` · ${next.last.purpose}` : null) ?? "",
-              })}
-            </p>
-          ) : null}
         </div>
       )}
-
-      <CaseHearingsDialog
-        record={record}
-        open={hearingsOpen}
-        onOpenChange={setHearingsOpen}
-        triggerRef={hearingsTriggerRef}
-      />
     </section>
   );
 }

@@ -27,6 +27,7 @@ import {
   RETURN_REASONS,
 } from "@/lib/filing/options";
 import {
+  CAUSE_OF_ACTION_DAYS_AFTER_SERVICE,
   chequePresentedLate,
   chequePresentIssue,
   chequeReturnIssue,
@@ -1142,7 +1143,7 @@ export function caseFlags(bc: BatchCase): Flag[] {
     // The local day, as the form counts it: an ISO string is UTC, a day behind in India
     // until 05:30.
     const today = todayIso();
-    const latest = addDays(today, -15);
+    const latest = addDays(today, -CAUSE_OF_ACTION_DAYS_AFTER_SERVICE);
     const served =
       d.notices.map((n) => (n.delivered === "no" ? n.returnDate : n.deliveryDate)).find(Boolean) ??
       "";
@@ -1155,7 +1156,7 @@ export function caseFlags(bc: BatchCase): Flag[] {
       message:
         served && served > today
           ? `${toLongDate(served)} is in the future. Enter the day the notice was actually delivered.`
-          : `To file today, the notice must have been served on or before ${toLongDate(latest)} (15 days ago). If it was served later, this case can be filed from ${toLongDate(lim.causeDate)}.`,
+          : `To file today, the notice must have been served on or before ${toLongDate(latest)} (${CAUSE_OF_ACTION_DAYS_AFTER_SERVICE} days ago). If it was served later, this case can be filed from ${toLongDate(lim.causeDate)}.`,
     });
   } else if (lim.elapsed !== null && !lim.withinLimit && !d.jurisdiction.condonationReason.trim())
     push({

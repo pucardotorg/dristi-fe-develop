@@ -39,12 +39,25 @@ function dated(): FilingDraft {
 }
 
 describe("the limitation chain — return, notice, service, cause of action, filing", () => {
-  it("takes the cause of action as 15 days after service", () => {
+  it("takes the cause of action as 16 days after service", () => {
     const lim = limitationView(dated());
-    assert.equal(lim.causeDate, "2026-08-29");
+    assert.equal(lim.causeDate, "2026-08-30");
     assert.equal(lim.causeDerived, true);
-    assert.equal(lim.elapsed, 12);
+    assert.equal(lim.elapsed, 11);
     assert.equal(lim.withinLimit, true);
+  });
+
+  it("follows the PRD's example, and a filing on the last day is on time (JUR-9)", () => {
+    const d = dated();
+    d.notices[0].deliveryDate = "2026-10-25";
+    d.jurisdiction.filingDate = "2026-12-10";
+    const lim = limitationView(d);
+    assert.equal(lim.causeDate, "2026-11-10");
+    assert.equal(limitationDeadline(lim.causeDate), "2026-12-10");
+    assert.equal(lim.withinLimit, true);
+    assert.equal(isDelayed(d), false);
+    d.jurisdiction.filingDate = "2026-12-11";
+    assert.equal(isDelayed(d), true);
   });
 
   it("warns, without blocking, on a notice sent more than 30 days after the return", () => {
@@ -93,10 +106,10 @@ describe("the limitation chain — return, notice, service, cause of action, fil
   it("asks for condonation past one calendar month, and the fee follows the derived dates", () => {
     const d = dated();
     d.jurisdiction.deposited = "no";
-    // Cause of action 29 Aug → due 29 Sep.
+    // Cause of action 30 Aug → due 30 Sep.
     d.jurisdiction.filingDate = "2026-10-09";
     const lim = limitationView(d);
-    assert.equal(lim.overBy, 10);
+    assert.equal(lim.overBy, 9);
     assert.equal(isDelayed(d), true);
     assert.equal(sectionComplete(d, "jurisdiction"), false);
     d.jurisdiction.condonationReason = "The complainant was abroad.";

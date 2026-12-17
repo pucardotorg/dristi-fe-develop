@@ -1312,6 +1312,12 @@ export function feeBill(draft: FilingDraft, schedule: FeeSchedule = KERALA_FEES)
 /** Days the drawer has to pay after the demand notice reaches them. */
 export const PAYMENT_WINDOW_DAYS = 15;
 /**
+ * The cause of action arises the day after those 15 days run out: service + 16 days
+ * (PRD `JUR-9` v50.38: served 25 Oct, cause of action 10 Nov). The backend derives the
+ * same date (dristi-be `CAUSE_OF_ACTION_DAYS_AFTER_SERVICE`) and replaces whatever is sent.
+ */
+export const CAUSE_OF_ACTION_DAYS_AFTER_SERVICE = PAYMENT_WINDOW_DAYS + 1;
+/**
  * The last day to file without condonation: one calendar month after the cause of action
  * (NI Act §142(1)(b)) — the same date next month, or that month's last day when it is
  * shorter (31 January gives 28 or 29 February). The backend applies the same rule
@@ -1376,14 +1382,14 @@ export function noticeServiceDate(n: DemandNotice): ISODate {
 }
 
 /**
- * When the cause of action arose on one notice: fifteen days after it was served.
+ * When the cause of action arose on one notice: the day after the drawer's fifteen days
+ * to pay ran out, sixteen days after it was served.
  *
- * The drawer has that window to pay; the offence is complete when it closes without
- * payment. Empty until the notice records a service date, because a limitation date
+ * The offence is complete when that window closes without payment. Empty until the notice records a service date, because a limitation date
  * guessed from nothing is worse than no date at all.
  */
 export function noticeCauseDate(n: DemandNotice): ISODate {
-  return addDays(noticeServiceDate(n), PAYMENT_WINDOW_DAYS);
+  return addDays(noticeServiceDate(n), CAUSE_OF_ACTION_DAYS_AFTER_SERVICE);
 }
 
 /**
@@ -1437,7 +1443,7 @@ export function limitationView(draft: FilingDraft): LimitationView {
   // The cause of action cannot arise before the drawer's 15 days to pay have run out.
   const causeIssue =
     draft.jurisdiction.causeDate && derivedCause && draft.jurisdiction.causeDate < derivedCause
-      ? `Cannot be before ${toLongDate(derivedCause)}, ${PAYMENT_WINDOW_DAYS} days after the demand notice was served.`
+      ? `Cannot be before ${toLongDate(derivedCause)}, ${CAUSE_OF_ACTION_DAYS_AFTER_SERVICE} days after the demand notice was served.`
       : undefined;
   const filingIssue =
     causeDate && filingDate && filingDate < causeDate

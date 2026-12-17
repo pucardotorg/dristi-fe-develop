@@ -134,7 +134,7 @@ export function CaseDetail({
                   <CaseDocuments record={record} />
                 </Suspense>
               ) : section === "parties" ? (
-                <CaseParties record={record} selectedId={participantId} />
+                <CaseParties record={record} selectedId={participantId} reader={reader} />
               ) : section === "case-history" ? (
                 <CaseTimeline record={record} />
               ) : (

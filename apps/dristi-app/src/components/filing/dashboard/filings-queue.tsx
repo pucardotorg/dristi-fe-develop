@@ -768,7 +768,7 @@ export function FilingsQueue({
             }}
             className="h-10 w-full justify-start rounded-none"
             triggerClassName="h-10 flex-none gap-2 text-body-compact"
-            attentionLabel={t("filingsQueue_returnedNeedYou")}
+            attentionLabel={t("filingsQueue_returnedNeedYou", { count: returnedCount })}
             items={QUEUE_TABS.map((entry) => {
               const count = ready ? String(data[entry.id].length) : "–";
               return {
@@ -776,7 +776,7 @@ export function FilingsQueue({
                 measure: count,
                 // Returned filings are due back the day after they were sent back (FLS-18),
                 // so they must not hide behind More unmarked when the row is narrow.
-                attention: entry.id === "returned" && returnedCount > 0,
+                attention: entry.id === "returned" ? returnedCount : 0,
                 label: (
                   <>
                     {translateText(t, entry.label)}

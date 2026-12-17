@@ -19,14 +19,17 @@ export type OverflowTab = {
   /** Anything that changes the tab's width (a count, a locale), so it is measured again. */
   measure?: string;
   /**
-   * Something on this tab needs the person. While the tab is folded away and not the
-   * current one, More carries a dot, and so does the tab's row in the menu.
+   * How many things on this tab need the person; 0 or none for nothing. While the tab is
+   * folded away and not the current one, More carries the number on a red badge, and the
+   * tab's row in the menu a red dot beside its own count.
    */
-  attention?: boolean;
+  attention?: number;
 };
 
-/** The unread dot the notification bell wears, for a mark that sits on a white row. */
+/** The notification bell's marks, for a row on white: the unread dot and the count badge. */
 const ATTENTION_DOT = "size-2 shrink-0 rounded-full bg-destructive";
+const ATTENTION_BADGE =
+  "flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-destructive px-1 text-caption font-semibold leading-none tabular-nums text-destructive-foreground";
 
 /** Never a real tab's value. Radix calls `onValueChange` with it when More is
  *  pressed while it stands for no tab; callers ignore values they do not know. */
@@ -72,12 +75,14 @@ export function OverflowTabsList({
   dividerClassName?: string;
   chevronClassName?: string;
   moreLabel?: string;
-  /** Read out with More while its dot shows, since the dot itself is silent. */
+  /** Read out with More while its badge shows, since the badge itself is silent. */
   attentionLabel?: string;
   "aria-label"?: string;
 }) {
   const listRef = React.useRef<HTMLDivElement>(null);
-  const measureKey = items.map((item) => `${item.value}:${item.measure ?? ""}`).join("|");
+  const measureKey = items
+    .map((item) => `${item.value}:${item.measure ?? ""}:${item.attention ?? 0}`)
+    .join("|");
   const [measured, setMeasured] = React.useState<{
     key: string;
     tabs: number[];
@@ -135,7 +140,11 @@ export function OverflowTabsList({
   const currentFolded = folded.some((item) => item.value === value);
   // The current tab is already in view, so it raises nothing.
   const flagged = (item: OverflowTab) => !!item.attention && item.value !== value;
-  const moreFlagged = folded.some(flagged);
+  const sum = (list: OverflowTab[]) =>
+    list.filter(flagged).reduce((total, item) => total + (item.attention ?? 0), 0);
+  // While measuring nothing is folded yet: draw the badge any tab could raise, so More's
+  // width is kept with it and the badge never pushes the row over.
+  const moreCount = measuring ? sum(items) : sum(folded);
 
   return (
     <TabsList
@@ -173,9 +182,11 @@ export function OverflowTabsList({
                 className={triggerClassName}
               >
                 {moreLabel}
-                {moreFlagged ? (
+                {moreCount > 0 ? (
                   <>
-                    <span aria-hidden className={ATTENTION_DOT} />
+                    <span aria-hidden className={ATTENTION_BADGE}>
+                      {moreCount > 9 ? "9+" : moreCount}
+                    </span>
                     {attentionLabel ? <span className="sr-only">, {attentionLabel}</span> : null}
                   </>
                 ) : null}

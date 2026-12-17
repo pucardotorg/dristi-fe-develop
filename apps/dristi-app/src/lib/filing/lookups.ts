@@ -5,14 +5,15 @@
  *
  *   - IFSC → bank + branch     the case filing repository's `findBankBranch` (the backend's
  *                              bank locations; the sandbox asks the public IFSC directory)
- *   - PIN  → district + state  https://api.postalpincode.in/pincode/<pin>
+ *   - PIN  → district + state  the case filing repository's `findPinArea` (the backend's
+ *                              pincode locations; the sandbox knows a few demo pincodes)
  *
  * Both are best-effort: on a network failure the person just types the value. The bar
  * council has no public registry, so advocate names are typed.
  */
 
 import { getCaseFilingRepository } from "./data";
-import type { BankBranch } from "./types";
+import type { BankBranch, PinArea } from "./types";
 
 export type IfscResult = BankBranch;
 
@@ -54,7 +55,7 @@ export function lookupIfsc(code: string): Promise<IfscResult | null> {
   return p;
 }
 
-export type PinResult = { pin: string; district: string; state: string; offices: string[] };
+export type PinResult = PinArea & { pin: string };
 
 /** The district and state a resolved PIN lookup should write, with which of the two it wrote. */
 export type PinFillUpdate = {
@@ -99,23 +100,9 @@ export function lookupPin(pin: string): Promise<PinResult | null> {
   if (p6.length !== 6) return Promise.resolve(null);
   let p = pinCache.get(p6);
   if (!p) {
-    p = fetch(`https://api.postalpincode.in/pincode/${p6}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`PIN lookup failed (${res.status})`);
-        const j = (await res.json()) as Array<{
-          Status: string;
-          PostOffice: Array<{ Name: string; District: string; State: string }> | null;
-        }>;
-        const first = j?.[0];
-        if (!first || first.Status !== "Success" || !first.PostOffice?.length) return null;
-        const po = first.PostOffice;
-        return {
-          pin: p6,
-          district: po[0].District,
-          state: po[0].State,
-          offices: po.map((o) => o.Name),
-        };
-      })
+    p = getCaseFilingRepository()
+      .findPinArea(p6)
+      .then((area) => (area ? { pin: p6, ...area } : null))
       .catch((e) => {
         pinCache.delete(p6);
         throw e;

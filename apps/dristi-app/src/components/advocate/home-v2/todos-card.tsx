@@ -17,6 +17,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { PageOutcome } from "@/components/ui/outcome";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TaskKindIcon } from "@/components/tasks/task-kind-icon";
 import type { HomeTask } from "@/lib/advocate/types";
 import {
   HOME_CALENDAR,
@@ -451,20 +452,31 @@ function Row({
   const tr = useTranslations();
   return (
     <li className="flex items-center gap-4 py-3">
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-        <p className="line-clamp-2 w-full text-body-compact font-medium" title={t.title}>
-          {t.title}
-        </p>
-        <span className="flex w-full min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
-          {t.bookmarked ? (
-            <>
-              <BookmarkIcon aria-hidden="true" className="size-3.5 shrink-0 fill-current" />
-              <span className="sr-only">{tr("todosCard_bookmarkedCase")}</span>
-            </>
-          ) : null}
-          {detail}
-        </span>
-        {flag}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 items-center gap-4">
+          {/* The task's type, from its kind, as the Hearings side panel and a case's Take action
+              card show it (lead designer, 2026-12-16). Centred on the title and case line only, so
+              a flag under them doesn't pull it down (owner, 2026-12-16). Hidden on phones, where
+              it squeezed the title onto two lines (owner, 2026-12-16). */}
+          <TaskKindIcon kind={t.kind} className="max-sm:hidden" />
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+            <p className="line-clamp-2 w-full text-body-compact font-medium" title={t.title}>
+              {t.title}
+            </p>
+            <span className="flex w-full min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
+              {t.bookmarked ? (
+                <>
+                  <BookmarkIcon aria-hidden="true" className="size-3.5 shrink-0 fill-current" />
+                  <span className="sr-only">{tr("todosCard_bookmarkedCase")}</span>
+                </>
+              ) : null}
+              {detail}
+            </span>
+          </div>
+        </div>
+        {/* Starts under the title: the icon's width (size-9) and its gap (gap-4). 8px above it, not
+            4px, so it doesn't crowd the case line (owner, 2026-12-16). */}
+        {flag ? <div className="mt-1 min-w-0 sm:pl-13">{flag}</div> : null}
       </div>
       {when ? (
         <span className="w-20 shrink-0 text-right text-caption text-muted-foreground tabular-nums max-sm:w-auto">

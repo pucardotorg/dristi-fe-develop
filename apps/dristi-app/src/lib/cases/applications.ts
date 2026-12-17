@@ -149,9 +149,8 @@ export function isSubmittedToCourt(status: FilingStatus): boolean {
 }
 
 /**
- * Onboarded: the court has allotted the application number (ALC-04). Only
- * from here can the other side see it (ALC-17). Dismissed never gets here,
- * so a dismissed application stays invisible to the other side for good.
+ * Onboarded: the court has allotted the application number (ALC-04).
+ * Dismissed never gets here.
  */
 export function isOnboardedStatus(status: FilingStatus): boolean {
   return status === "pending-decision" || status === "accepted" || status === "rejected";
@@ -397,6 +396,52 @@ export type LinkedOrder = {
   label: string;
 };
 
+/**
+ * What an order did to an application (application-lifecycle `ALC-38`):
+ * took it up with a decision date (`ALC-04`, `ALC-09`), took it up and
+ * decided it the same day (`ALC-08`), put off review (`ALC-34`), moved the
+ * decision date (`ALC-15`), or decided it (`ALC-36`, `ALC-19`).
+ */
+export type ApplicationOrderEffect =
+  | "onboarded"
+  | "onboarded-accepted"
+  | "onboarded-rejected"
+  | "deferred"
+  | "moved"
+  | "accepted"
+  | "rejected"
+  | "dismissed";
+
+const APPLICATION_ORDER_EFFECTS: readonly ApplicationOrderEffect[] = [
+  "onboarded",
+  "onboarded-accepted",
+  "onboarded-rejected",
+  "deferred",
+  "moved",
+  "accepted",
+  "rejected",
+  "dismissed",
+];
+
+/** The effects that decide the application: its deciding order (lifecycle "Orders"). */
+export function isDecidingEffect(effect: ApplicationOrderEffect): boolean {
+  return (
+    effect === "onboarded-accepted" ||
+    effect === "onboarded-rejected" ||
+    effect === "accepted" ||
+    effect === "rejected" ||
+    effect === "dismissed"
+  );
+}
+
+/** One order passed on an application, and what it did (`ALC-33`). */
+export type ApplicationOrderStep = {
+  orderId: string;
+  effect: ApplicationOrderEffect;
+  /** The date it set: the decision date, or for a deferral the review date. */
+  date?: string;
+};
+
 export type Submission = {
   id: string;
   kind: SubmissionKind;
@@ -463,6 +508,11 @@ export type Submission = {
   courtResult: string | null;
   /** The order accepting, rejecting or dismissing it. */
   linkedOrder: LinkedOrder | null;
+  /**
+   * Every order passed on it, oldest first (application-lifecycle
+   * "Orders", `ALC-33`). Absent where only the deciding order is known.
+   */
+  orders?: ApplicationOrderStep[];
   defects: string[];
   documents: SubmissionDocument[];
   /**
@@ -638,9 +688,16 @@ type PackSubmissionRow = {
   request: string | null;
   courtResult: string | null;
   linkedOrder: LinkedOrder | null;
+  orders?: { orderId: string; effect: string; date?: string }[];
   defects: string[];
   documents: { label: string; href?: string; page?: number }[];
 };
+
+function orderEffectFromPack(value: string): ApplicationOrderEffect {
+  const match = APPLICATION_ORDER_EFFECTS.find((effect) => effect === value);
+  if (!match) throw new Error(`Unknown application order effect in dummy pack: ${value}`);
+  return match;
+}
 
 function submissionFromPack(row: PackSubmissionRow, people: SubmissionPerson[]): Submission {
   const kind = kindFromPack(row.kind);
@@ -671,6 +728,11 @@ function submissionFromPack(row: PackSubmissionRow, people: SubmissionPerson[]):
     request: row.request,
     courtResult: row.courtResult,
     linkedOrder: row.linkedOrder,
+    orders: row.orders?.map((step) => ({
+      orderId: step.orderId,
+      effect: orderEffectFromPack(step.effect),
+      date: step.date,
+    })),
     defects: row.defects,
     documents: row.documents.map((doc) => ({
       label: doc.label,

@@ -4,6 +4,7 @@ import {
   filingStatusVariant,
   isSubmittedToCourt,
   othersTitle,
+  quotedOthersTitle,
   submissionDocumentSrc,
   submissionTypeLabel,
   submittedByName,
@@ -285,7 +286,11 @@ export function applicationsRegister(
     .filter((source) => canSeeApplication(viewer, source, file))
     .map(toRecord)
     .sort((a, b) => (b.submittedOn ?? b.createdOn).localeCompare(a.submittedOn ?? a.createdOn));
-  const applications = visible.filter((item) => item.source.kind === "application");
+  /* Applications go newest created first (view-case APP-08: "By default the list is
+     ordered by date created, newest first"). Documents keep the submitted-date order. */
+  const applications = visible
+    .filter((item) => item.source.kind === "application")
+    .sort((a, b) => b.createdOn.localeCompare(a.createdOn));
   const documents = visible.filter((item) => item.source.kind === "document");
 
   const seen = new Set(visible.map((item) => item.filedById));
@@ -446,7 +451,8 @@ function waitingFor(
   return signer ? `Waiting for ${displayName(signer.name)} to sign` : undefined;
 }
 
-function shortDate(iso: string): string {
+/** "24 Jul 2026": the record's short date. */
+export function shortDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "short",
@@ -462,31 +468,22 @@ export type ActionEntry =
       step: Exclude<ApplicationStep, "continue">;
       status: FilingStatus;
       applications: ApplicationRecord[];
-    }
-  | { kind: "objection"; key: string; task: ObjectionTask };
+    };
 
 /**
  * The viewer's to-do list (APP-09). Every row here is a step this viewer can
  * take, so two or more waiting on the same step collapse into one entry
  * with one action, whoever drafted them: an advocate signs their clerk's
  * drafts in the same sitting as their own. Drafts never group: each is
- * continued in its own form. File objection tasks lead, because they are the
- * only entries with a deadline the viewer does not control.
+ * continued in its own form. File objection tasks are not here: they are
+ * tasks, in Take action (APP-05, ALC-12).
  */
-export function groupActions(
-  rows: ApplicationRecord[],
-  objectionTasks: ObjectionTask[] = [],
-): ActionEntry[] {
+export function groupActions(rows: ApplicationRecord[]): ActionEntry[] {
   const buckets = new Map<string, ApplicationRecord[]>();
   for (const row of rows) {
     if (!row.step) continue;
     buckets.set(row.step, [...(buckets.get(row.step) ?? []), row]);
   }
-  const entries: ActionEntry[] = objectionTasks.map((task) => ({
-    kind: "objection",
-    key: `objection-${task.application.id}`,
-    task,
-  }));
   const rest: ActionEntry[] = [];
   for (const [step, bucket] of buckets) {
     if (bucket.length > 1 && step !== "continue") {
@@ -503,16 +500,10 @@ export function groupActions(
       }
     }
   }
-  /* Objections keep the top: theirs is a deadline set by the court. Then
-     anything about to expire, soonest first, above the rest, which keep
+  /* Anything about to expire, soonest first, above the rest, which keep
      their order (owner, Sept 24). */
   const soonest = (entry: ActionEntry): number => {
-    const members =
-      entry.kind === "group"
-        ? entry.applications
-        : entry.kind === "single"
-          ? [entry.application]
-          : [];
+    const members = entry.kind === "group" ? entry.applications : [entry.application];
     const days = members.filter(expiringSoon).map((item) => item.expiresInDays!);
     return days.length ? Math.min(...days) : Number.POSITIVE_INFINITY;
   };
@@ -520,5 +511,28 @@ export function groupActions(
     .map((entry, index) => ({ entry, index, soon: soonest(entry) }))
     .sort((a, b) => a.soon - b.soon || a.index - b.index)
     .map((item) => item.entry);
-  return [...entries, ...ranked];
+  return ranked;
+}
+
+/**
+ * The File objection task (PRD citizen-side task, ALC-12), in words: the other
+ * side's application and the last day to object, midnight the day before the
+ * decision (ALC-13). Shared by every place the task shows, so they agree.
+ */
+export function objectionTaskTitle(task: ObjectionTask): string {
+  /* "Others" names no ask ("object to others"); the filer's own title
+     does, quoted as typed. */
+  const { application } = task;
+  const type = quotedOthersTitle(application.source) ?? application.typeLabel.toLowerCase();
+  /* A litigant or PoA holder is told, not tasked: their advocate files it
+     (owner, Sept 24). */
+  return task.canFile ? `File objection to ${type}` : `Your advocate can object to ${type}`;
+}
+
+/** "CMP/436/2026 · Filed by the accused". */
+export function objectionTaskLine(task: ObjectionTask): string {
+  const { application } = task;
+  const side = application.side === "accused" ? "the accused" : "the complainant";
+  const number = applicationNumberLabel(application);
+  return `${number ? `${number} · ` : ""}Filed by ${side}`;
 }

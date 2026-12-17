@@ -49,7 +49,6 @@ import {
   applicationSideLabel,
   HAS_BULK_SIGNING_TOOL,
   expiringSoon,
-  applicationNumberLabel,
   applicationsRegister,
   groupActions,
   movesKey,
@@ -57,14 +56,12 @@ import {
   type ActionEntry,
   type ApplicationMove,
   type ApplicationRecord,
-  type ObjectionTask,
   filingNoun,
 } from "@/lib/cases/application-record";
 import { resolveApplicationViewer, type ApplicationViewer } from "@/lib/cases/application-access";
 import {
   FILING_STATUSES,
   applicationsFile,
-  quotedOthersTitle,
   type FilingStatus,
   type Submission,
 } from "@/lib/cases/applications";
@@ -188,7 +185,10 @@ export function CaseApplications({ record }: { record: CaseRecord }) {
   );
   /* Needs attention is the viewer's to-do list, not a view of the table, so
      no filter or search narrows it (owner, Sept 18). */
-  const actions = groupActions(register.applications, register.objectionTasks);
+  /* File objection tasks live in Take action, not here: APP-05 keeps Needs
+     attention to drafts, pending signature and pending payment, "Nothing else
+     is shown there" (owner, 2026-12-16). */
+  const actions = groupActions(register.applications);
   const filtered = types.length > 0 || statuses.length > 0 || filers.length > 0 || needle !== "";
   const openApplication = register.applications.find((item) => item.id === recordOpen) ?? null;
   const canDraft = viewer.role === "advocate" || viewer.role === "pip" || viewer.role === "clerk";
@@ -227,13 +227,7 @@ export function CaseApplications({ record }: { record: CaseRecord }) {
   return (
     <ApplicationsPanel>
       {actions.length > 0 ? (
-        <NeedsAction
-          caseId={record.id}
-          entries={actions}
-          onAct={act}
-          onObject={object}
-          onOpen={setRecordOpen}
-        />
+        <NeedsAction caseId={record.id} entries={actions} onAct={act} onOpen={setRecordOpen} />
       ) : null}
 
       {/* The controls sit directly on the table they narrow, below Needs
@@ -664,14 +658,11 @@ export function NeedsAction({
   caseId,
   entries,
   onAct,
-  onObject = () => {},
   onOpen,
 }: {
   caseId: string;
   entries: ActionEntry[];
   onAct: (applications: ApplicationRecord[]) => void;
-  /** Only Applications has File objection tasks. */
-  onObject?: (applicationId: string) => void;
   onOpen: (id: string) => void;
 }) {
   const t = useTranslations();
@@ -711,21 +702,13 @@ export function NeedsAction({
                 onAct={onAct}
                 onOpen={onOpen}
               />
-            ) : entry.kind === "group" ? (
+            ) : (
               <TouchActionGroup
                 entry={entry}
                 open={tray.isOpen(entry.key)}
                 onOpenChange={tray.toggle(entry.key)}
                 onAct={onAct}
                 onOpen={onOpen}
-              />
-            ) : (
-              <TouchObjectionCard
-                task={entry.task}
-                open={tray.isOpen(entry.key)}
-                onOpenChange={tray.toggle(entry.key)}
-                onOpen={onOpen}
-                onObject={onObject}
               />
             )}
           </li>
@@ -747,10 +730,8 @@ export function NeedsAction({
                 onAct={onAct}
                 onOpen={onOpen}
               />
-            ) : entry.kind === "group" ? (
-              <ActionGroup caseId={caseId} entry={entry} onAct={onAct} onOpen={onOpen} />
             ) : (
-              <ObjectionRow task={entry.task} onOpen={onOpen} onObject={onObject} />
+              <ActionGroup caseId={caseId} entry={entry} onAct={onAct} onOpen={onOpen} />
             )}
           </li>
         ))}
@@ -1155,157 +1136,6 @@ function ActionGroup({
         </ul>
       </CollapsibleContent>
     </Collapsible>
-  );
-}
-
-/**
- * The File objection task (PRD citizen-side task, ALC-12). The other side's
- * application, the court's date, and the last day to object: midnight the
- * day before (ALC-13). Filing nothing has no consequence, so the row is a
- * plain to-do, not a warning.
- */
-function objectionTitle(task: ObjectionTask): string {
-  /* "Others" names no ask ("object to others"); the filer's own title
-     does, quoted as typed. */
-  const { application } = task;
-  const type = quotedOthersTitle(application.source) ?? application.typeLabel.toLowerCase();
-  /* A litigant or PoA holder is told, not tasked: their advocate files it
-     (owner, Sept 24). */
-  return task.canFile ? `File objection to ${type}` : `Your advocate can object to ${type}`;
-}
-
-function objectionLine(task: ObjectionTask): string {
-  const { application } = task;
-  const side = application.side === "accused" ? "the accused" : "the complainant";
-  const number = applicationNumberLabel(application);
-  return `${number ? `${number} · ` : ""}Filed by ${side}`;
-}
-
-/**
- * When the objection is due, the way Pending tasks words a due date: relative
- * first, the date in brackets. The PRD gives Needs attention one deadline, the
- * objection's (midnight the day before the decision, ALC-13); the drafts and
- * unsigned or unpaid filings expire on a timer it does not specify, so they
- * carry none. Two days out or less it turns to warning ink with a clock, the
- * rule the Filings dashboard already uses for "File by". It is never overdue:
- * the task closes when the date passes.
- */
-function ObjectionDue({ task }: { task: ObjectionTask }) {
-  const days = Math.round(
-    (Date.parse(`${task.dueOn}T00:00:00Z`) - Date.parse(`${FIXTURE_TODAY}T00:00:00Z`)) / 86_400_000,
-  );
-  const when = days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
-  /* Amber marks a deadline this reader has to meet; a reminder of their
-     advocate's stays muted. */
-  const urgent = task.canFile && days <= 2;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 font-medium whitespace-nowrap tabular-nums",
-        urgent && "font-medium text-warning-ink",
-      )}
-    >
-      {urgent ? <ClockIcon className="size-3.5 shrink-0" aria-hidden /> : null}
-      {task.canFile ? "Object" : "Due"} {when}, by {task.due}
-    </span>
-  );
-}
-
-function ObjectionRow({
-  task,
-  onOpen,
-  onObject,
-}: {
-  task: ObjectionTask;
-  onOpen: (id: string) => void;
-  onObject: (applicationId: string) => void;
-}) {
-  const t = useTranslations();
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">
-      <div className="flex min-w-0 flex-1 flex-col gap-1 max-sm:basis-full">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onOpen(task.application.id)}
-            className="rounded-sm text-left text-body-compact font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {objectionTitle(task)}
-          </button>
-        </div>
-        <p className="flex flex-wrap items-center gap-x-1 gap-y-1 text-caption font-normal text-muted-foreground tabular-nums">
-          <span>{objectionLine(task)} ·</span>
-          <ObjectionDue task={task} />
-        </p>
-      </div>
-      {task.canFile ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-sm:h-10"
-          onClick={() => onObject(task.application.id)}
-        >
-          {t.rich("caseApplications_fileObjectionTypeLabel", {
-            typeLabel: task.application.typeLabel,
-            span: (chunks) => <span className="sr-only">{chunks}</span>,
-          })}
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-sm:h-10"
-          onClick={() => onOpen(task.application.id)}
-        >
-          {t.rich("caseApplications_viewTypeLabel", {
-            typeLabel: task.application.typeLabel,
-            span: (chunks) => <span className="sr-only">{chunks}</span>,
-          })}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function TouchObjectionCard({
-  task,
-  open,
-  onOpenChange,
-  onOpen,
-  onObject,
-}: {
-  task: ObjectionTask;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onOpen: (id: string) => void;
-  onObject: (applicationId: string) => void;
-}) {
-  const t = useTranslations();
-  return (
-    <RegisterTrayCard
-      title={objectionTitle(task)}
-      open={open}
-      onOpenChange={onOpenChange}
-      actions={
-        <>
-          <Button type="button" variant="outline" onClick={() => onOpen(task.application.id)}>
-            {t("caseApplications_view")}
-          </Button>
-          {task.canFile ? (
-            <Button type="button" onClick={() => onObject(task.application.id)}>
-              {t("caseApplications_fileObjection")}
-            </Button>
-          ) : null}
-        </>
-      }
-    >
-      <div className="-mt-1 flex flex-col items-start gap-1 text-caption font-normal text-muted-foreground tabular-nums">
-        <span>{objectionLine(task)}</span>
-        <ObjectionDue task={task} />
-      </div>
-    </RegisterTrayCard>
   );
 }
 

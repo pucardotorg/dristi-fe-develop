@@ -52,30 +52,29 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   DOCUMENTS_PAGE_SIZE,
   DOCUMENTS_PAGE_SIZES,
-  DOCUMENT_FILTER_TYPES,
+  DOCUMENT_SOURCES,
   documentKind,
   documentSrc,
   documentKindTitle,
   documentPageWindow,
+  canMarkDocument,
   documentSourceLabel,
-  documentTypeLabel,
+  documentTypeShown,
   documentsFile,
   documentFromFiling,
   documentsFromApplication,
   documentsFromCourt,
   documentNotSubmitted,
   documentPeopleFromFilings,
-  evidenceNumberShown,
   isDocumentKind,
   isDocumentsPageSize,
   personIdentity,
   selectDocuments,
   submittedByName,
-  submittedBySideLabel,
   withProvisionalIds,
   type CaseDocument,
   type DocumentKind,
@@ -83,6 +82,9 @@ import {
   type DocumentsFile,
   type DocumentsPageSize,
 } from "@/lib/cases/documents";
+import { caseFileDocIdForRegister } from "@/lib/cases/case-file-digital";
+import { sampleExhibit } from "@/lib/cases/case-file-format";
+import { useCourt } from "@/components/court/court-provider";
 import { formatCaseDate, partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { cn } from "@/lib/utils";
 import { RegisterTrayCard, useOneOpen } from "@/components/cases/register-card";
@@ -256,8 +258,10 @@ function DocumentsReady({
   fromCourt: { documents: CaseDocument[]; people: DocumentPerson[] };
 }) {
   const t = useTranslations();
+  const { court: state } = useCourt();
   const [kind, setKind] = useState<DocumentKind>("documents");
   const [typeIds, setTypeIds] = useState<string[]>([]);
+  const [sourceIds, setSourceIds] = useState<string[]>([]);
   const [submitterIds, setSubmitterIds] = useState<string[]>([]);
   const [filingQuery, setFilingQuery] = useState("");
   const [pageSize, setPageSize] = useState<DocumentsPageSize>(DOCUMENTS_PAGE_SIZE);
@@ -283,7 +287,7 @@ function DocumentsReady({
 
   /* The filed memos and affidavits are rows like any other; theirs open the
      filing itself, with its step (PM, Oct 8). */
-  /* Every document carries its DOC-n (DSB-15). One still a draft or
+  /* Every document carries its Document number (DOC-15). One still a draft or
      waiting for a signature is only under Needs attention (DSB-09). */
   /* What the court marked in this visit, over what the record already
      carries (DSB-14). */
@@ -297,10 +301,20 @@ function DocumentsReady({
       ...file.documents,
     ])
       .filter((document) => !documentNotSubmitted(document))
-      .map((document) =>
-        marks[document.id] ? { ...document, evidenceNumber: marks[document.id] } : document,
-      );
-  }, [filings, applications, fromCourt.documents, file.documents, marksRaw]);
+      .map((document) => {
+        /* One exhibit number per paper (DOC-18, CFL-31): a paper that is also in
+           the case file shows the number it has there. */
+        const caseFileId = caseFileDocIdForRegister(document);
+        const evidenceNumber =
+          marks[document.id] ??
+          (caseFileId ? sampleExhibit(state, caseFileId) : undefined) ??
+          document.evidenceNumber;
+        return evidenceNumber === document.evidenceNumber
+          ? document
+          : { ...document, evidenceNumber };
+      });
+  }, [filings, applications, fromCourt.documents, file.documents, marksRaw, state]);
+
   /* Marking is the court's, for a seat with the Evidence marker role
      (DSB-12, DSB-20). */
   /* The bond's own row under Bail bonds, opening its status (owner, Oct 29:
@@ -348,7 +362,7 @@ function DocumentsReady({
   const openFiling = filings.find((item) => item.id === filingOpen) ?? null;
 
   /* Every row in the list is on the record, so every row opens as a document,
-     with its DOC-n; a filing's own steps are reached from Needs attention. */
+     with its number; a filing's own steps are reached from Needs attention. */
   function openRecord(document: CaseDocument) {
     if (document.id === BOND_ROW_ID && bail) {
       bail.openStatus();
@@ -378,17 +392,23 @@ function DocumentsReady({
   const kindDocuments = listed.filter((document) => documentKind(document.type) === kind);
   const submitterOptions = uniqueSubmitters(kindDocuments, peopleById);
 
-  const typeOptions = DOCUMENT_FILTER_TYPES.map((item) => ({
-    value: item.id,
-    label: item.label,
-  }));
+  /* A type is the upload slot or field a document went into (DOC-12), so
+     there is no fixed list: the filter offers the types this list holds,
+     in alphabetical order. */
+  const typeOptions = [...new Set(kindDocuments.map(documentTypeShown))]
+    .sort((a, b) => a.localeCompare(b))
+    .map((label) => ({ value: label, label }));
+  /* Every source, in §10.1's order, whether this case has one or not, as
+     Type lists every type (DOC-08; owner, Dec 16). */
+  const sourceOptions = DOCUMENT_SOURCES.map((item) => ({ value: item.id, label: item.label }));
 
   const selection = selectDocuments({
     /* The filters take any number of values, so they narrow the list here
        and the selector only handles kind, search and paging. */
     documents: listed.filter(
       (document) =>
-        (typeIds.length === 0 || typeIds.includes(document.type)) &&
+        (typeIds.length === 0 || typeIds.includes(documentTypeShown(document))) &&
+        (sourceIds.length === 0 || sourceIds.includes(document.source)) &&
         (submitterIds.length === 0 || submitterIds.includes(document.submittedById)),
     ),
     kind,
@@ -401,7 +421,11 @@ function DocumentsReady({
     page: cards ? 1 : page,
   });
 
-  const filtered = typeIds.length > 0 || submitterIds.length > 0 || filingQuery.trim() !== "";
+  const filtered =
+    typeIds.length > 0 ||
+    sourceIds.length > 0 ||
+    submitterIds.length > 0 ||
+    filingQuery.trim() !== "";
   const showTypeFilter = kind === "documents";
 
   function resetPage() {
@@ -411,6 +435,7 @@ function DocumentsReady({
 
   function clearFilters() {
     setTypeIds([]);
+    setSourceIds([]);
     setSubmitterIds([]);
     setFilingQuery("");
     resetPage();
@@ -434,6 +459,7 @@ function DocumentsReady({
       onKindChange={(next) => {
         setKind(next);
         setTypeIds([]);
+        setSourceIds([]);
         setSubmitterIds([]);
         resetPage();
       }}
@@ -487,6 +513,19 @@ function DocumentsReady({
                 resetPage();
               }}
               options={typeOptions}
+              showAllLabel={t("casesCaseDocuments_all")}
+            />
+          ) : null}
+          {showTypeFilter ? (
+            <RegisterFilter
+              label={t("casesCaseDocuments_source")}
+              values={sourceIds}
+              onChange={(next) => {
+                setSourceIds(next);
+                resetPage();
+              }}
+              options={sourceOptions}
+              showAllLabel={t("casesCaseDocuments_all")}
             />
           ) : null}
           <RegisterFilter
@@ -497,6 +536,7 @@ function DocumentsReady({
               resetPage();
             }}
             options={submitterOptions}
+            showAllLabel={t("casesCaseDocuments_all")}
           />
           {filtered ? (
             <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
@@ -620,13 +660,8 @@ function DocumentsReady({
         )}
       </DocumentsPanel>
       <MarkEvidenceDialog
-        caseId={record.id}
+        record={record}
         documents={marking ? [marking] : null}
-        /* Every number given in the case, a case file item's included. */
-        taken={[
-          ...documents.map((document) => document.evidenceNumber),
-          ...Object.values(parseEvidenceMarks(marksRaw)),
-        ]}
         onOpenChange={(open) => {
           if (!open) setMarking(null);
         }}
@@ -940,7 +975,7 @@ function DocumentsTable({
               </p>
             </TableCell>
             <TableCell className={cn(cellClass, "min-w-0 whitespace-normal")}>
-              {documentTypeLabel(document.type)}
+              {documentTypeShown(document)}
             </TableCell>
             <TableCell className={cn(cellClass, "min-w-0 whitespace-normal")}>
               <SubmittedByCell document={document} peopleById={peopleById} />
@@ -962,7 +997,7 @@ function DocumentsTable({
                   tooltip={t("casesCaseDocuments_downloadFiling")}
                   href={documentSrc(document)}
                 />
-                {onMark && !document.evidenceNumber ? (
+                {onMark && !document.evidenceNumber && canMarkDocument(document) ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -998,6 +1033,10 @@ function SubmittedOn({ document }: { document: CaseDocument }) {
   );
 }
 
+/**
+ * Who put the document on the case: the advocate in Raised by, or "Court"
+ * for the court's own (DOC-13). It used to show only the side.
+ */
 function SubmittedByCell({
   document,
   peopleById,
@@ -1005,24 +1044,7 @@ function SubmittedByCell({
   document: CaseDocument;
   peopleById: Map<string, DocumentPerson>;
 }) {
-  const side = submittedBySideLabel(document, peopleById);
-  const advocate = displayName(submittedByName(document, peopleById));
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          className="justify-start px-2 text-body-compact"
-          aria-label={`${side}, ${advocate}`}
-        >
-          {side}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{advocate}</TooltipContent>
-    </Tooltip>
-  );
+  return <>{displayName(submittedByName(document, peopleById))}</>;
 }
 
 /**
@@ -1055,7 +1077,7 @@ function DocumentsItemList({
             onOpenChange={tray.toggle(document.id)}
             actions={
               <>
-                {onMark && !document.evidenceNumber ? (
+                {onMark && !document.evidenceNumber && canMarkDocument(document) ? (
                   <Button type="button" variant="outline" onClick={() => onMark(document)}>
                     {t("casesCaseDocuments_markAsEvidence")}
                   </Button>
@@ -1077,7 +1099,7 @@ function DocumentsItemList({
             {/* Under the hairline, the filing facts: type and date, then who. */}
             <div className="flex flex-col gap-0.5 border-t border-hairline pt-3">
               <p className="text-body-compact text-foreground">
-                {documentTypeLabel(document.type)}
+                {documentTypeShown(document)}
                 <span className="text-muted-foreground">
                   <span aria-hidden> · </span>
                   <span className="tabular-nums">
@@ -1086,15 +1108,13 @@ function DocumentsItemList({
                 </span>
               </p>
               <p className="text-caption text-muted-foreground">
-                {submittedBySideLabel(document, peopleById)}
-                <span aria-hidden> · </span>
-                {displayName(submittedByName(document, peopleById))}
+                <SubmittedByCell document={document} peopleById={peopleById} />
               </p>
-              {/* The Evidence number column, as the card's last fact. */}
-              {evidenceNumberShown(document) ? (
+              {/* The Exhibit number column, as the card's last fact, once marked. */}
+              {document.evidenceNumber ? (
                 <p className="mt-1.5 flex items-center gap-1.5 text-caption text-muted-foreground">
                   {t("casesCaseDocuments_evidenceNumber")}
-                  <EvidenceNumber document={document} copyable={false} />
+                  <EvidenceNumber document={document} />
                 </p>
               ) : null}
             </div>
@@ -1106,17 +1126,12 @@ function DocumentsItemList({
 }
 
 /**
- * The provisional DOC-n until the court marks it; the evidence number in its
- * place after (DSB-10). A mark is the court's act on the document, so it
- * reads as a badge; the DOC-n is only an identifier.
+ * The exhibit number, once the document has been marked; blank until then
+ * (view-case DOC-18). The document number is an attribute of its own (DOC-15),
+ * read in the document's record. A mark is the court's act on the document,
+ * so it reads as a badge.
  */
-function EvidenceNumber({
-  document,
-  copyable = true,
-}: {
-  document: CaseDocument;
-  copyable?: boolean;
-}) {
+function EvidenceNumber({ document }: { document: CaseDocument }) {
   const t = useTranslations();
   if (document.evidenceNumber) {
     return (
@@ -1134,16 +1149,7 @@ function EvidenceNumber({
       </Badge>
     );
   }
-  if (!document.provisionalId) {
-    return <span className="text-muted-foreground">—</span>;
-  }
-  return (
-    <Identifier
-      value={document.provisionalId}
-      label={t("casesCaseDocuments_documentId")}
-      copyable={copyable}
-    />
-  );
+  return <span className="text-muted-foreground">—</span>;
 }
 
 function DocumentsEmpty({

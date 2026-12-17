@@ -29,6 +29,7 @@ import {
 import { ordersFile } from "./orders";
 import { nextWorkingDay } from "../applications/lifecycle";
 import { taskHref } from "../tasks/routes";
+import type { TaskKind } from "../tasks/types";
 import { buildTasks } from "../tasks/sandbox";
 import {
   applicationStatusLabel,
@@ -44,6 +45,7 @@ import {
 import { applicationHref, caseSectionHref, hearingHref, orderHref } from "./sections";
 import { formatCaseDate, outcomeLabel, type CaseRecord } from "./types";
 import { displayName } from "./names";
+import { objectionTaskLine, objectionTaskTitle, type ObjectionTask } from "./application-record";
 
 export type OverviewNextHearing = {
   /** "Today" on the day, the formatted date otherwise, or "No hearing
@@ -110,6 +112,10 @@ export type OverviewDateTile = {
 export type OverviewTask = {
   id: string;
   title: string;
+  /** What the task asks for (sign, pay, file …): picks its icon, from the one
+   *  table the Pending tasks page uses. Set where the task is made, never
+   *  guessed from its words. */
+  kind?: TaskKind;
   /** Who holds the task, or the standing direction. Absent when neither is
    *  known — see `taskDetail`. */
   detail?: string;
@@ -127,6 +133,12 @@ export type OverviewTask = {
    *  a link — the button is the affordance, because an anchor inside an
    *  anchor is neither valid markup nor reachable by keyboard. */
   action?: { label: string; href: string };
+  /** The deadline as a day (YYYY-MM-DD), so rows from different sources keep
+   *  one due-date order. */
+  dueOn?: string;
+  /** A File objection task (ALC-12): Respond opens the objection form against
+   *  this application, over the page. */
+  objectTo?: string;
 };
 
 /** The PRD's category set (OVW-09). Process and Parties have no event source
@@ -263,11 +275,13 @@ function overviewTasks(record: CaseRecord, extras: CasePeekExtras, now: number):
     .map((task) => ({
       id: task.id,
       title: task.title,
+      kind: task.kind,
       detail: taskDetail(task),
       /* Anchored to the same date the section caption names, so the rung and
          the caption cannot disagree about which sitting the work is owed
          before. */
       due: dueStatusView(task.dueOn, record.nextHearing?.on, now),
+      dueOn: task.dueOn,
       href: caseSectionHref(record.id, "applications"),
       action: task.action
         ? {
@@ -295,6 +309,7 @@ function pendingPageTasks(record: CaseRecord, now: number): OverviewTask[] {
     .map((task) => ({
       id: task.id,
       title: task.title,
+      kind: task.kind,
       detail: task.why.event,
       due: task.dueAt ? dueStatusView(task.dueAt, record.nextHearing?.on, now) : undefined,
       href: taskHref(task.id),
@@ -608,6 +623,9 @@ export function courtOverviewTasks(record: CaseRecord, now: number): OverviewTas
       : submission.decisionOn;
     const task: OverviewTask = {
       id: `court-${review ? "review" : "decide"}-${submission.id}`,
+      /* Reviewing and deciding an application are both the court weighing
+         what was asked. */
+      kind: "review",
       title: review ? "caseOverview_reviewApplication" : "caseOverview_decideApplication",
       detail: submission.title,
       href: applicationHref(record.id, submission.id),
@@ -620,6 +638,7 @@ export function courtOverviewTasks(record: CaseRecord, now: number): OverviewTas
     if (order.status !== "pending-signature") continue;
     undated.push({
       id: `court-sign-${order.id}`,
+      kind: "sign",
       title: "caseOverview_signTheOrder",
       detail: order.title,
       /* That order's own page, where it is signed (ORD-06). */
@@ -631,4 +650,39 @@ export function courtOverviewTasks(record: CaseRecord, now: number): OverviewTas
 
   dated.sort((a, b) => a.dueOn.localeCompare(b.dueOn));
   return [...dated.map((item) => item.task), ...undated];
+}
+
+/**
+ * File objection tasks join the case's Take action card (ALC-12: "a File
+ * objection task is raised" on the other party), in due-date order with the
+ * rest, so the soonest deadline comes first without being pinned. They left
+ * the Applications tab's Needs attention, which APP-05 keeps to drafts,
+ * pending signature and pending payment (owner, 2026-12-16).
+ *
+ * A case the Pending tasks page runs on (`tw-…`) already gets its File
+ * objection tasks from that page, so none are added here twice.
+ */
+export function withObjectionTasks(
+  tasks: OverviewTask[],
+  objections: ObjectionTask[],
+  record: CaseRecord,
+  now: number,
+): OverviewTask[] {
+  if (objections.length === 0 || record.id.startsWith("tw-")) return tasks;
+  const rows: OverviewTask[] = objections.map((task) => ({
+    id: `objection-${task.application.id}`,
+    title: objectionTaskTitle(task),
+    kind: "file",
+    detail: objectionTaskLine(task),
+    due: dueStatusView(task.dueOn, record.nextHearing?.on, now),
+    dueOn: task.dueOn,
+    href: caseSectionHref(record.id, "applications"),
+    /* A litigant is reminded, not tasked: their advocate files it. */
+    objectTo: task.canFile ? task.application.id : undefined,
+  }));
+  const last = "9999-12-31";
+  return [...tasks, ...rows]
+    .map((task, index) => ({ task, index }))
+    .sort((a, b) => (a.task.dueOn ?? last).localeCompare(b.task.dueOn ?? last) || a.index - b.index)
+    .map((item) => item.task);
 }

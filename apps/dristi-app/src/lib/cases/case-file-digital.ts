@@ -18,7 +18,7 @@ import {
   documentSourceLabel,
   documentStatusLabel,
   documentsFile,
-  documentTypeLabel,
+  documentTypeShown,
   submittedByName,
   submittedByRole,
   type CaseDocument,
@@ -81,6 +81,34 @@ const ON_REGISTER: Record<string, string> = {
  *  from the case file marks (DSB-20). */
 export function caseFileRegisterDocumentId(docId: string): string | undefined {
   return DOCUMENT_BY_DOC[docId] ?? ON_REGISTER[docId];
+}
+
+/**
+ * The complaint's papers by the e-filing slot they were uploaded to, which is their
+ * title on every case (case-file §3.1, row 3): how another case's Documents rows find
+ * the case file document they are. Sample data, as every case reads one case file.
+ */
+const FILING_SLOT_DOC: Record<string, string> = {
+  Cheque: "dishonoured-cheque",
+  "Cheque return memo": "cheque-return-memo",
+  "Legal demand notice": "legal-demand-notice",
+  "Proof of dispatch of demand notice": "proof-of-dispatch",
+};
+
+/**
+ * The case file document a Documents row is, if any, so both show one exhibit number
+ * (view-case DOC-18, case-file CFL-31).
+ */
+export function caseFileDocIdForRegister(document: {
+  id: string;
+  title: string;
+  source: string;
+}): string | undefined {
+  const linked = Object.entries({ ...ON_REGISTER, ...DOCUMENT_BY_DOC }).find(
+    ([, registerId]) => registerId === document.id,
+  );
+  if (linked) return linked[0];
+  return document.source === "filing" ? FILING_SLOT_DOC[document.title] : undefined;
 }
 
 /**
@@ -270,7 +298,7 @@ function documentPane(
     title: document.title,
     fields: [
       idField("Filing ID", document.id),
-      field("Document type", documentTypeLabel(document.type)),
+      field("Document type", documentTypeShown(document)),
       field("Source", documentSourceLabel(document.source)),
       field("Status", documentStatusLabel(document.submissionStatus)),
       field("Submitted on", formatCaseDate(document.submittedOn)),

@@ -8,6 +8,7 @@ import {
   ChevronUpIcon,
   DownloadIcon,
   EllipsisVerticalIcon,
+  ListChecksIcon,
   PanelLeftOpenIcon,
   UnplugIcon,
 } from "lucide-react";
@@ -161,7 +162,7 @@ function CaseFileReady({
   const canMark = useCanMarkEvidence();
   // Where the page column sits beside the rail, so the floating bar centres over it.
   const pageColumn = useChromePageDialog();
-  const { tree, register, marks, evidenceTarget, exhibitFor } = useCaseFileTree(record, documents);
+  const { tree, evidenceTarget, exhibitFor } = useCaseFileTree(record, documents);
   const [marking, setMarking] = useState<MarkTarget[] | null>(null);
   /* Only the categories in case-file.md §1.2 can be marked (CFL-22), and only once. */
   const markable = (nodeId: string) =>
@@ -247,12 +248,16 @@ function CaseFileReady({
     <Button
       type="button"
       variant="outline"
-      size="sm"
-      // sm for the shorter height; normal text size kept, sm alone shrinks it.
-      className="text-sm"
+      /* A step down from sm, text with it (owner, 2026-12-16: it read too tall). On touch
+         it keeps the DS's 40px target. */
+      size="xs"
+      className="pointer-coarse:h-10 pointer-coarse:px-3"
       aria-pressed={selecting}
       onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
     >
+      {/* The checklist says it picks several documents (owner, 2026-12-16: "Select" alone
+          didn't say what it did). */}
+      {selecting ? null : <ListChecksIcon data-icon="inline-start" aria-hidden />}
       {selecting ? t("common_cancel") : t("casesCaseFile_select")}
     </Button>
   );
@@ -464,11 +469,8 @@ function CaseFileReady({
         </div>
       ) : null}
       <MarkEvidenceDialog
-        caseId={record.id}
+        record={record}
         documents={marking}
-        /* Every number given in the case, from any tab: a submitted document
-           marked from Documents is not in the case file's own list. */
-        taken={[...register.map((document) => document.evidenceNumber), ...Object.values(marks)]}
         onOpenChange={(open) => {
           if (!open) setMarking(null);
         }}
@@ -821,12 +823,15 @@ function CaseFileSelectBar({
 }) {
   const t = useTranslations();
   const shown = count > 0 || Boolean(error);
+  /* Alone (no Mark as evidence), Download is as wide as the two buttons side by side, so
+     the bar is as easy to notice as the court's (owner, 2026-12-16). */
   const download = (
     <Button
       type="button"
       variant={onMark ? "outline" : "default"}
       disabled={busy}
       onClick={onDownload}
+      className={cn(!onMark && "w-64")}
     >
       <DownloadIcon data-icon="inline-start" aria-hidden />
       {busy ? t("casesCaseFile_preparing") : t("casesCaseFile_download")}

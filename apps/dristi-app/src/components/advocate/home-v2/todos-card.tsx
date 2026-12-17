@@ -38,7 +38,8 @@ type Translate = ReturnType<typeof useTranslations>;
 
 /**
  * Each group's heading strip: a tinted bar, as the Hearings side panel heads its
- * "Due today" bucket (owner, Dec 17). Rows now carry hairlines between them, so
+ * "Due today" bucket (owner, Dec 17), at 32px rather than the panel's 40px so it
+ * reads as a label, not a band. Rows now carry hairlines between them, so
  * the groups need a mark of another kind to stay the bigger break: a filled bar,
  * red for Overdue, amber for Due today, grey after.
  */
@@ -195,7 +196,7 @@ export function TodosCard({
                       <h3
                         id={`todo-${g.key}`}
                         className={cn(
-                          "flex min-h-10 items-center gap-2 rounded-lg border px-4 text-caption font-semibold",
+                          "flex min-h-8 items-center gap-2 rounded-lg border px-3 text-caption font-semibold",
                           TONE[g.key].strip,
                           TONE[g.key].ink,
                         )}
@@ -217,7 +218,9 @@ export function TodosCard({
                           ),
                         })}
                       </h3>
-                      <ul className="flex flex-col divide-y divide-hairline">
+                      {/* 8px under the strip, so the first row sits as far below it as
+                          "Show N more" sits below the last row (owner, Dec 17). */}
+                      <ul className="mt-2 flex flex-col divide-y divide-hairline">
                         {(open[g.key] ? g.tasks : g.tasks.slice(0, PER_GROUP)).map((t) => (
                           <UrgentRow key={t.id} task={t} group={g} today={today} onAct={onAct} />
                         ))}

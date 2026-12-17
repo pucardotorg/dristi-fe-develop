@@ -294,7 +294,10 @@ function CasePeekOverview({
   const accessCode = useVisibleAccessCode(record);
 
   return (
-    <div className="flex flex-col gap-6 pt-6">
+    /* 40px between the facts, the pending tasks and the last hearing, so each
+       heading starts a block of its own rather than running on from the one
+       above (owner, Dec 17). */
+    <div className="flex flex-col gap-10 pt-6">
       <DescriptionList>
         <PeekRow term={t("casePeek_stage")}>{stage}</PeekRow>
         {record.nextHearing ? (
@@ -527,10 +530,10 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
 
   /* The row every task list draws (owner, Dec 17): the kind's icon, the task,
      the line saying who holds it, then its deadline, overdue in red as on the
-     Hearings side panel. A task that names its verb offers it as an outline
-     button; the peek's verbs run long ("Upload production memo"), so the
-     button shares the deadline's line rather than squeezing the task into a
-     narrow column. Without a verb the whole row opens where the task is
+     Hearings side panel. A task that names its verb offers it as a full-width
+     outline button under the row's text (owner, Dec 17): the peek's verbs run
+     long ("Upload production memo"), and beside the text they squeezed the
+     task and pushed the deadline onto two lines. Without a verb the whole row opens where the task is
      handled, and a chevron says so. */
   const head = (
     <>
@@ -548,12 +551,10 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
         {icon}
         <ItemContent className="min-w-0 gap-1">
           {head}
-          <div className="mt-1 flex items-center justify-between gap-3">
-            {dueLabel}
-            <Button variant="outline" size="xs" className="shrink-0" asChild>
-              <Link href={caseSectionHref(caseId, task.action.section)}>{task.action.label}</Link>
-            </Button>
-          </div>
+          {dueLabel}
+          <Button variant="outline" size="sm" className="mt-2 w-full" asChild>
+            <Link href={caseSectionHref(caseId, task.action.section)}>{task.action.label}</Link>
+          </Button>
         </ItemContent>
       </Item>
     );

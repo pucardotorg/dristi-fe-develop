@@ -745,7 +745,9 @@ function TodayBox({ now }: { now: Date }) {
         {fmt({ month: "short", year: "numeric" })}
       </p>
       {/* The cards' own raised shadow, so the date sits on the page like they do (owner, 2026-11-19). */}
-      <div className="flex h-18 w-full items-center justify-center rounded-xl border border-hairline bg-card text-brand-muted-foreground shadow-raised">
+      {/* bg-clip-padding, as the Hearings date box (a Button) has: the white stops inside the
+          border, so the hairline sits on the page and reads as an outline (owner, Dec 17). */}
+      <div className="flex h-18 w-full items-center justify-center rounded-xl border border-hairline bg-card bg-clip-padding text-brand-muted-foreground shadow-raised">
         {/* ds-typography-allow: the Hearings home's date size, larger than the DS display role. */}
         <span className="text-[3.5rem] leading-none font-semibold tracking-tight tabular-nums">
           {fmt({ day: "2-digit" })}

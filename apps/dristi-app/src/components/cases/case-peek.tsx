@@ -313,7 +313,7 @@ function CasePeekOverview({
             designer, Dec 7): the same people see it, the same way. */}
         {accessCode ? (
           <PeekRow term={t("casePeek_accessCode")}>
-            <AccessCodeValue code={accessCode} />
+            <AccessCodeValue code={accessCode} record={record} />
           </PeekRow>
         ) : null}
         {extras.chequeAmount ? (

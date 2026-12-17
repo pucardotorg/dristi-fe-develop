@@ -300,7 +300,7 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
             join the case, for the people who can bring them in. */}
         {accessCode ? (
           <DetailsFact label={t("caseOverview_accessCode")}>
-            <AccessCodeValue code={accessCode} />
+            <AccessCodeValue code={accessCode} record={record} />
           </DetailsFact>
         ) : null}
       </dl>

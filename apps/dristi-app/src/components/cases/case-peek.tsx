@@ -1,9 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLinkIcon } from "lucide-react";
+import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
 
 import { REGISTER_CARDS_QUERY } from "@/components/cases/register-layout";
 import { SIDE_PANEL_INSET, SidePanel, SidePanelRegion } from "@/components/ui/side-panel";
@@ -17,9 +17,17 @@ import {
   DescriptionRow,
   DescriptionTerm,
 } from "@/components/ui/description-list";
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemSeparator,
+  ItemTitle,
+} from "@/components/ui/item";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
+import { TaskKindIcon } from "@/components/tasks/task-kind-icon";
 import {
   formatChequeAmount,
   formatDueStatus,
@@ -335,9 +343,14 @@ function CasePeekOverview({
           <SectionHeading count={tasks.length}>
             {t("casePeek_pendingBeforeTheHearing")}
           </SectionHeading>
-          <ItemGroup className="gap-3">
-            {tasks.map((task) => (
-              <TaskRow key={task.id} caseId={record.id} task={task} now={now} />
+          {/* One divided list, as the Hearings side panel and the case's Take
+              action card draw tasks (owner, Dec 17), not a stack of grey boxes. */}
+          <ItemGroup className="-mt-1">
+            {tasks.map((task, index) => (
+              <Fragment key={task.id}>
+                {index > 0 ? <ItemSeparator className="my-0 bg-hairline" /> : null}
+                <TaskRow caseId={record.id} task={task} now={now} />
+              </Fragment>
             ))}
           </ItemGroup>
         </section>
@@ -504,31 +517,40 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
   const dueLabel = (
     <p
       className={cn(
-        "shrink-0 text-caption",
-        due.overdue ? "text-destructive-ink" : "text-muted-foreground",
+        "text-caption tabular-nums",
+        due.overdue ? "font-medium text-destructive-ink" : "text-muted-foreground",
       )}
     >
       {translateText(t, due.label)}
     </p>
   );
 
-  // When the task names its verb, the row states the task and offers that action
-  // as its own outline button — the deadline sits quietly beside it. Without a
-  // named verb the whole row is the link to where the task is handled.
+  /* The row every task list draws (owner, Dec 17): the kind's icon, the task,
+     the line saying who holds it, then its deadline, overdue in red as on the
+     Hearings side panel. A task that names its verb offers it as an outline
+     button; the peek's verbs run long ("Upload production memo"), so the
+     button shares the deadline's line rather than squeezing the task into a
+     narrow column. Without a verb the whole row opens where the task is
+     handled, and a chevron says so. */
+  const head = (
+    <>
+      <ItemTitle className="line-clamp-none text-body-compact font-medium text-foreground">
+        {task.title}
+      </ItemTitle>
+      <ItemDescription className="line-clamp-none text-caption">{detail}</ItemDescription>
+    </>
+  );
+  const icon = task.kind ? <TaskKindIcon kind={task.kind} /> : null;
+
   if (task.action) {
-    // The statement leads on its own line so it is never squeezed by the action
-    // beside it; the deadline and the action then sit together on a second line,
-    // the button anchored to the right.
     return (
-      <Item variant="muted" size="sm" className="min-h-10 p-4">
-        <ItemContent className="min-w-0 gap-1.5">
-          <ItemTitle className="line-clamp-none text-body-compact font-medium text-foreground">
-            {task.title}
-          </ItemTitle>
-          <ItemDescription className="line-clamp-none text-caption">{detail}</ItemDescription>
-          <div className="mt-1.5 flex items-center justify-between gap-3">
+      <Item role="listitem" size="sm" className="items-start gap-3 rounded-none px-0 py-3">
+        {icon}
+        <ItemContent className="min-w-0 gap-1">
+          {head}
+          <div className="mt-1 flex items-center justify-between gap-3">
             {dueLabel}
-            <Button variant="outline" size="xs" asChild>
+            <Button variant="outline" size="xs" className="shrink-0" asChild>
               <Link href={caseSectionHref(caseId, task.action.section)}>{task.action.label}</Link>
             </Button>
           </div>
@@ -537,19 +559,22 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
     );
   }
 
-  // items-baseline puts the due status on the title's first-line baseline, so the date
-  // reads as sitting on the same plane as the heading rather than floating a little low
-  // (owner, Sept 11).
   return (
-    <Item asChild variant="muted" size="sm" className="min-h-10 items-baseline p-4">
+    <Item
+      asChild
+      size="sm"
+      className="items-start gap-3 rounded-none px-0 py-3 hover:bg-transparent hover:[&_[data-slot=item-title]]:underline"
+    >
       <Link href={caseSectionHref(caseId, "applications")} role="listitem">
-        <ItemContent className="min-w-0">
-          <ItemTitle className="line-clamp-none text-body-compact font-medium text-foreground">
-            {task.title}
-          </ItemTitle>
-          <ItemDescription className="line-clamp-none text-caption">{detail}</ItemDescription>
+        {icon}
+        <ItemContent className="min-w-0 gap-1">
+          {head}
+          {dueLabel}
         </ItemContent>
-        {dueLabel}
+        <ChevronRightIcon
+          aria-hidden
+          className="size-4 shrink-0 self-center text-muted-foreground"
+        />
       </Link>
     </Item>
   );

@@ -148,7 +148,7 @@ export function DashboardHomeV2({ firstName }: { firstName: string }) {
   const { load, reload } = useHomeDashboard();
   if (load.state === "ready") return <HomeBoard firstName={firstName} data={load.data} />;
   return (
-    <main className="@container flex min-w-0 flex-1 flex-col bg-muted dark:bg-background">
+    <main className="@container flex min-w-0 flex-1 flex-col bg-muted md:bg-surface-sunken dark:bg-background">
       {/* The board's own width while it loads, so nothing jumps when it arrives. */}
       <div className="mx-auto flex w-full max-w-[100rem] flex-col gap-6 px-4 pt-6 pb-12 lg:px-6 lg:pt-8">
         <HomeLoadState load={load} onRetry={reload} />
@@ -307,7 +307,8 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
   );
 
   return (
-    <main className="@container flex min-w-0 flex-1 flex-col bg-muted dark:bg-background">
+    <main className="@container flex min-w-0 flex-1 flex-col bg-muted md:bg-surface-sunken dark:bg-background">
+      {/* From a tablet up, the Hearings page's darker beige (surface-sunken; owner, Dec 17). */}
       {/* Capped at 100rem (1600px), up from 80rem (lead designer and owner, Dec 17): at 80rem a
           wider laptop showed a band of empty page either side, wider still with the side menu
           collapsed. Hearings and Cases run full width; Home keeps a ceiling so its two columns

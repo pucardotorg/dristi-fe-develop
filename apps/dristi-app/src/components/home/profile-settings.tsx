@@ -37,7 +37,12 @@ import type { ProfileRole } from "@/components/shell/profile";
 import { StatusLine } from "@/components/feedback";
 import { useFlags } from "@/components/flags/flags-provider";
 import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
 import type { MessageKey } from "@/i18n/messages";
+import type { AccountDetails } from "@/lib/settings/account-details";
+import type { UseAccountDetails } from "@/lib/settings/use-account-details";
+import type { RegistrationDocument } from "@/lib/settings/types";
+import type { UseRegistrationDocument } from "@/lib/settings/use-registration-document";
 
 const REQUIRED_MARK = <span className="text-destructive">*</span>;
 
@@ -61,6 +66,8 @@ export function ProfileSettings({
   profileRole,
   advocateProfileAvailable,
   canSwitchProfile,
+  account,
+  registrationDocument,
   onIdSubmitted,
   onProfileCompleted,
   onAdvocateRequest,
@@ -75,6 +82,10 @@ export function ProfileSettings({
   advocateProfileAvailable: boolean;
   /** Off: the role is shown, not offered as a switch. */
   canSwitchProfile: boolean;
+  /** The account as `GET /users/me` has it: its label and, off the demo, its details. */
+  account: UseAccountDetails;
+  /** The advocate's or clerk's bar ID, shown with their registration details. */
+  registrationDocument: UseRegistrationDocument;
   onIdSubmitted: (submission: SubmittedId) => void;
   onProfileCompleted: () => void;
   onAdvocateRequest: (details: AdvocateRequestDetails) => void;
@@ -106,6 +117,10 @@ export function ProfileSettings({
     .join("")
     .toUpperCase();
   const upgradeIncomplete = !barNumber.trim() || !barId;
+  const details = account.status === "ready" ? account.details : null;
+  // Without the switch, the label says what the backend says the account is: a clerk
+  // signs in to the advocate side but is not an advocate.
+  const accountLabel = ACCOUNT_LABEL[!canSwitchProfile && details ? details.kind : profileRole];
 
   function submitUpgrade(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -179,7 +194,16 @@ export function ProfileSettings({
                 </PopoverContent>
               </Popover>
             ) : (
-              <p className="text-body text-muted-foreground">{t(ACCOUNT_LABEL[profileRole])}</p>
+              // Held back (its space kept) until /users/me answers, so a clerk's label
+              // does not read "Advocate account" first and then change.
+              <p
+                className={cn(
+                  "text-body text-muted-foreground",
+                  account.status === "loading" && "invisible",
+                )}
+              >
+                {t(accountLabel)}
+              </p>
             )}
           </div>
         </div>
@@ -301,8 +325,28 @@ export function ProfileSettings({
         </section>
       ) : null}
 
-      {/* Off, an advocate still sees their details; only asking for or editing them hides. */}
-      {editsShown || advocateProfileAvailable ? (
+      {/* Off, the advocate's or clerk's details on record show, without asking or editing. */}
+      {!editsShown ? (
+        // A litigant loses nothing but a fresher name (the saved one shows), so only
+        // an advocate or clerk, whose details are missing, is told it failed.
+        account.status === "error" && profileRole !== "litigant" ? (
+          <StatusLine
+            tone="error"
+            title={t("profileSettings_couldNotLoadYourAccountDetails")}
+            action={
+              <Button variant="outline" size="sm" onClick={account.retry}>
+                {t("profileSettings_tryAgain")}
+              </Button>
+            }
+          >
+            {t("profileSettings_checkYourConnectionAndTryAgain")}
+          </StatusLine>
+        ) : details && details.kind !== "litigant" ? (
+          <RegistrationDetails details={details} barId={registrationDocument} locale={locale} />
+        ) : null
+      ) : null}
+
+      {editsShown ? (
         <section className="flex flex-col gap-5 border-t border-border pt-8">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -323,7 +367,7 @@ export function ProfileSettings({
                   <CheckIcon data-icon="inline-start" aria-hidden /> {t("profileSettings_approved")}
                 </Badge>
               ) : null}
-              {!editsShown ? null : advocateRequest ? (
+              {advocateRequest ? (
                 <Button
                   variant="outline"
                   onClick={() => setUpgradeDetailsOpen((current) => !current)}
@@ -347,7 +391,7 @@ export function ProfileSettings({
               ) : null}
             </div>
           </div>
-          {editsShown && advocateRequest && !advocateProfileAvailable ? (
+          {advocateRequest && !advocateProfileAvailable ? (
             <StatusLine tone="info" still title={t("profileSettings_yourRequestHasBeenSubmitted")}>
               {t("profileSettings_weWillNotifyYouWhenYour")}
             </StatusLine>
@@ -526,6 +570,103 @@ export function ProfileSettings({
 
 /* ────────────────────────── Helpers ────────────────────────── */
 
+const REGISTRATION_COPY: Record<
+  Exclude<AccountDetails["kind"], "litigant">,
+  { title: MessageKey; description: MessageKey; number: MessageKey; numberLabel: MessageKey }
+> = {
+  advocate: {
+    title: "profileSettings_advocateDetails",
+    description: "profileSettings_yourAdvocateEnrolmentDetailsOnFile",
+    number: "profileSettings_barRegistrationNumber",
+    numberLabel: "profileSettings_barRegistrationNumberLabel",
+  },
+  clerk: {
+    title: "profileSettings_clerkDetails",
+    description: "profileSettings_yourClerkRegistrationDetailsOnFile",
+    number: "profileSettings_clerkRegistrationNumber",
+    numberLabel: "profileSettings_clerkRegistrationNumberLabel",
+  },
+};
+
+/** An advocate's or clerk's registration on record: its number and court approval. */
+function RegistrationDetails({
+  details,
+  barId,
+  locale,
+}: {
+  details: AccountDetails;
+  barId: UseRegistrationDocument;
+  locale: Locale;
+}) {
+  const t = useTranslations();
+  if (details.kind === "litigant") return null;
+  const copy = REGISTRATION_COPY[details.kind];
+  const status = details.approvalStatus;
+  // The row waits for an answer, and stays out when there is no document to show.
+  const showDocumentRow =
+    barId.status === "not-connected" ||
+    barId.status === "error" ||
+    (barId.status === "ready" && barId.document !== null);
+  return (
+    <section className="flex flex-col gap-5 border-t border-border pt-8">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-title-s font-semibold">{t(copy.title)}</h2>
+          <p className="text-body-compact text-muted-foreground">{t(copy.description)}</p>
+        </div>
+        {status === "ACCEPTED" ? (
+          <Badge variant="success">
+            <CheckIcon data-icon="inline-start" aria-hidden /> {t("profileSettings_approved")}
+          </Badge>
+        ) : status ? (
+          <p className="text-body-compact text-muted-foreground">
+            {t(
+              status === "PENDING"
+                ? "profileSettings_approvalPending"
+                : "profileSettings_notApproved",
+            )}
+          </p>
+        ) : null}
+      </div>
+      {details.registrationNumber || showDocumentRow ? (
+        <DescriptionList className="rounded-lg bg-muted px-4">
+          {details.registrationNumber ? (
+            <DescriptionRow>
+              <DescriptionTerm>{t(copy.number)}</DescriptionTerm>
+              <DescriptionDetails>
+                <Identifier value={details.registrationNumber} label={t(copy.numberLabel)} />
+              </DescriptionDetails>
+            </DescriptionRow>
+          ) : null}
+          {showDocumentRow ? (
+            <DescriptionRow className="items-center">
+              <DescriptionTerm>{t("profileSettings_barCouncilId")}</DescriptionTerm>
+              <DescriptionDetails>
+                {barId.status === "ready" && barId.document ? (
+                  <RegistrationDocumentValue file={barId.document} locale={locale} />
+                ) : barId.status === "not-connected" ? (
+                  <span className="text-muted-foreground">
+                    {t("profileSettings_notConnectedToTheBackendYet")}
+                  </span>
+                ) : (
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="text-muted-foreground">
+                      {t("profileSettings_couldNotLoadYourBarId")}
+                    </span>
+                    <Button variant="link" className="h-auto p-0" onClick={barId.retry}>
+                      {t("profileSettings_tryAgain")}
+                    </Button>
+                  </span>
+                )}
+              </DescriptionDetails>
+            </DescriptionRow>
+          ) : null}
+        </DescriptionList>
+      ) : null}
+    </section>
+  );
+}
+
 /**
  * The profile name, editable in-place for litigants (whose names are self-reported).
  * Advocates' names come from the Bar Council register and must not be changed here.
@@ -576,5 +717,44 @@ function EditableName({ value }: { value: string }) {
         aria-label={t("profileSettings_fullName")}
       />
     </form>
+  );
+}
+
+/** The bar ID on file: a thumbnail and its name, opening the document viewer. */
+function RegistrationDocumentValue({
+  file,
+  locale,
+}: {
+  file: RegistrationDocument;
+  locale: Locale;
+}) {
+  const t = useTranslations();
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+  const previewable = { type: file.contentType };
+  return (
+    <>
+      <span className="flex min-w-0 items-center gap-3">
+        <DocumentThumbnailButton
+          file={previewable}
+          url={file.url}
+          locale={locale}
+          onOpen={() => setPreviewOpen(true)}
+          className="size-12 shrink-0 rounded-md bg-surface"
+        />
+        <span className="min-w-0 truncate">{file.filename}</span>
+      </span>
+      <DocumentPreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        file={previewable}
+        url={file.url}
+        locale={locale}
+        copy={{
+          title: t("profileSettings_barCouncilId"),
+          description: t("profileSettings_theBarIdYouSentWithYourRegistration"),
+          alt: t("profileSettings_barCouncilId"),
+        }}
+      />
+    </>
   );
 }

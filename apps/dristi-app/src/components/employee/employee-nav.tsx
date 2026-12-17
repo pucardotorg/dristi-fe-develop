@@ -1180,7 +1180,12 @@ function CourtIdentityFooter() {
       <SidebarMenu className={RAIL_MENU}>
         <CourtNavRow item={settings} />
       </SidebarMenu>
-      <div className="flex items-center group-data-[collapsible=icon]:justify-center">
+      {/* A rule under Settings keeps the place apart from the person (owner, 2026-12-16).
+          Full width like the footer's own top rule; folded, it shrinks to the square's
+          width, as the nav groups' rules do. */}
+      <div
+        className={`-mx-2 mt-1 flex items-center border-t ${RAIL_SEAM} px-2 pt-3 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0`}
+      >
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
           <PopoverTrigger asChild>
             <SidebarMenuButton

@@ -65,9 +65,7 @@ describe("File objection tasks on Overview (ALC-12, APP-05)", () => {
     assert.ok(objectionTasks.length > 0, "the demo has one to move");
     const { applications } = applicationsRegister(record, { viewer, today: FIXTURE_TODAY });
     const target = objectionTasks[0].application.id;
-    const listed = groupActions(applications).flatMap((entry) =>
-      entry.kind === "group" ? entry.applications.map((item) => item.id) : [entry.application.id],
-    );
+    const listed = groupActions(applications).map((entry) => entry.application.id);
     assert.ok(!listed.includes(target), "the application objected to is not in Needs attention");
     assert.ok(
       listed.every((id) => applications.find((item) => item.id === id)?.step),

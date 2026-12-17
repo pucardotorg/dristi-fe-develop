@@ -10,21 +10,13 @@
  * repeating it here was the redundancy this model dropped.
  */
 import { pendingOrderHref, pendingOrdersHref } from "@/lib/employee/pending-orders";
-import {
-  applicationsFile,
-  filingStatusLabel,
-  isOnboardedStatus,
-  type FilingStatus,
-} from "./applications";
+import { applicationsFile, isOnboardedStatus, type FilingStatus } from "./applications";
 import {
   hearingOnDate,
-  hearingStatusLabel,
-  hearingStatusVariant,
   hearingTypeFromCase,
   hearingTypeLabel,
   hearingsFile,
   isHearingHeld,
-  type HearingStatus,
 } from "./hearings";
 import { ordersFile } from "./orders";
 import { nextWorkingDay } from "../applications/lifecycle";
@@ -32,7 +24,6 @@ import { taskHref } from "../tasks/routes";
 import type { TaskKind } from "../tasks/types";
 import { buildTasks } from "../tasks/sandbox";
 import {
-  applicationStatusLabel,
   dayStamp,
   dueStatusView,
   formatWeekdayDate,
@@ -51,9 +42,6 @@ export type OverviewNextHearing = {
   /** "Today" on the day, the formatted date otherwise, or "No hearing
    *  scheduled" (OVW-04). */
   on: string;
-  /** The sitting before this one, carried only while nothing is listed, so
-   *  the block still says where the case last stood. */
-  last?: { on: string; purpose?: string };
   /** What the matter stands listed for — a clause, not a label. */
   purpose?: string;
   /**
@@ -62,17 +50,6 @@ export type OverviewNextHearing = {
    * words instead.
    */
   tile?: OverviewDateTile;
-  /** How the listing stands — scheduled until the court sits, or whatever the
-   *  hearings register already says about that date. */
-  status?: OverviewHearingStatus;
-};
-
-/** A listing status in the two parts a chip needs. The label and the rung
- *  come from the hearings module, so Overview and Hearings say the same word
- *  in the same colour. */
-export type OverviewHearingStatus = {
-  label: string;
-  variant: ReturnType<typeof hearingStatusVariant>;
 };
 
 /**
@@ -182,52 +159,20 @@ export function caseOverviewModel(record: CaseRecord, now: number): CaseOverview
 
 /**
  * A disposed case has no next date — the outcome is the end of it. A live
- * case with nothing listed still gets the card: the absence is the fact,
- * and it is the one worth acting on.
+ * case with nothing listed still gets the card, saying only "No hearing
+ * scheduled" (OVW-04). The next hearing shows its date and purpose only: its
+ * status and the last sitting are dropped (OVW-02, dropped-ideas).
  */
 function overviewNextHearing(record: CaseRecord, now: number): OverviewNextHearing {
   if (record.disposal || !record.nextHearing) {
-    return {
-      on: "overview_noHearingScheduled",
-      last: record.previousHearingOn
-        ? {
-            on: formatCaseDate(record.previousHearingOn),
-            purpose: peekExtras(record.id).lastHearingPurpose,
-          }
-        : undefined,
-    };
+    return { on: "overview_noHearingScheduled" };
   }
   const purpose = record.nextHearing.purpose.trim();
-  const status = nextHearingStatus(record, record.nextHearing.on);
   return {
     on: isSameDay(record.nextHearing.on, now) ? "Today" : formatCaseDate(record.nextHearing.on),
     purpose: purpose.length > 0 ? purpose : undefined,
     tile: overviewDateTile(record.nextHearing.on, now),
-    /* A next hearing is scheduled by definition, so that chip said nothing
-       (owner, Sept 18). Any other listing status still shows. */
-    status:
-      status === "scheduled"
-        ? undefined
-        : {
-            label: hearingStatusLabel(status),
-            variant: hearingStatusVariant(status),
-          },
   };
-}
-
-/**
- * How the listing stands. A date on the case row means the matter is listed
- * and not yet heard, so "scheduled" is the floor — but the hearings register
- * is the thing that knows if the court has already moved that sitting, so it
- * is asked first. No register for this case is not a reason to say nothing:
- * the date on the row is still a fact.
- */
-function nextHearingStatus(record: CaseRecord, on: string): HearingStatus {
-  try {
-    return hearingOnDate(hearingsFile(record), on)?.status ?? "scheduled";
-  } catch {
-    return "scheduled";
-  }
 }
 
 /**
@@ -358,7 +303,6 @@ type RawUpdate = {
   kind: UpdateKind;
   on: string;
   title: string;
-  detail?: string;
   href: string;
 };
 
@@ -394,7 +338,6 @@ function overviewUpdates(
         extras.lastHearingPurpose ??
         record.substage ??
         hearingTypeLabel(hearingTypeFromCase(record)),
-      detail: extras.lastHearingStatus,
       href: lastHearingHref(record),
     });
   }
@@ -416,7 +359,6 @@ function overviewUpdates(
       kind: "application",
       on: dayStamp(application.filedOn),
       title: application.title,
-      detail: applicationStatusLabel(application.status),
       href: registeredApplicationHref(record, application.title),
     });
   }
@@ -441,7 +383,7 @@ function overviewUpdates(
     .slice(0, UPDATE_LIMIT)
     .map((item) => ({
       id: item.id,
-      title: updateLine(item),
+      title: item.title,
       category: updateCategory(item.kind),
       date: formatCaseDate(item.on),
       href: item.href,
@@ -530,9 +472,6 @@ function collectRegisterUpdates(
       kind: submission.kind === "document" ? "document" : "application",
       on: dayStamp(submission.addedOn),
       title: submission.title,
-      /* The status, not a gist of the order: only the order says why, and
-         it is its own update in this list (owner, Sept 24). */
-      detail: filingStatusLabel(submission.status),
       href: applicationHref(record.id, submission.id),
     });
   }
@@ -582,11 +521,6 @@ function updateCategory(kind: UpdateKind): OverviewUpdateCategory {
     case "filing":
       return "Filing";
   }
-}
-
-/** The event and its outcome as the one line the row shows. */
-function updateLine(item: RawUpdate): string {
-  return item.detail ? `${item.title} · ${item.detail}` : item.title;
 }
 
 /**

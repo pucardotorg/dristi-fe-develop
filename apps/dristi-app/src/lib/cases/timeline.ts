@@ -14,15 +14,11 @@ export type CaseTimelineEventType =
   | "application.submitted"
   | "case.disposed"
   | "case.registered"
-  | "cheque.dishonoured"
   | "document.filed"
   | "hearing.appearance"
   | "hearing.held"
   | "hearing.part-heard"
   | "hearing.plea-recorded"
-  | "memo.received"
-  | "notice.dispatch-proof"
-  | "notice.issued"
   | "order.cognizance"
   | "order.hearing-scheduled"
   | "summons.issued";
@@ -33,8 +29,6 @@ export type CaseTimelineEvent = {
   type: CaseTimelineEventType;
   label: string;
   ref?: CaseSection;
-  /** A hearing's business of the day, as the case peek shows it. */
-  botd?: string;
 };
 
 export type CaseTimelineDay = {
@@ -46,8 +40,6 @@ export type CaseTimelineDay = {
 
 export type CaseTimelineModel = {
   days: CaseTimelineDay[];
-  firstDateLabel: string;
-  latestDateLabel: string;
 };
 
 type DatedEvent = CaseTimelineEvent & { on: string };
@@ -56,14 +48,14 @@ const FEATURED_CASE_ID = "c-1001";
 
 /**
  * A complete, clearly identified dummy history for the featured review case.
- * It stops at the case's current evidence stage. Upcoming listings belong on
+ * It starts at filing, as the event catalogue does (TME-08), and stops at the
+ * case's current evidence stage. Upcoming listings belong on
  * Hearings, not in this history. Other fixture cases only use facts already
  * present on their CaseRecord.
  */
 export function caseTimelineModel(record: CaseRecord, now: number): CaseTimelineModel {
-  const events = withBusinessOfTheDay(
-    record,
-    record.id === FEATURED_CASE_ID ? featuredEvents(record) : recordEvents(record),
+  const events = (
+    record.id === FEATURED_CASE_ID ? featuredEvents(record) : recordEvents(record)
   ).filter((event) => hasOccurred(event.on, now));
   const grouped = groupByDate(events);
   const currentDate = latestOccurredDate(grouped, now);
@@ -76,14 +68,7 @@ export function caseTimelineModel(record: CaseRecord, now: number): CaseTimeline
           ? ("current" as const)
           : ("past" as const),
   }));
-  const oldest = days.at(-1)?.on;
-  const latest = days[0]?.on;
-
-  return {
-    days,
-    firstDateLabel: oldest ? formatCaseDate(oldest) : "casesTimeline_notAvailable",
-    latestDateLabel: latest ? formatCaseDate(latest) : "casesTimeline_notAvailable",
-  };
+  return { days };
 }
 
 function featuredEvents(record: CaseRecord): DatedEvent[] {
@@ -173,33 +158,6 @@ function featuredEvents(record: CaseRecord): DatedEvent[] {
       type: "case.registered",
       label: `Complaint filed and registered as ${record.caseNumber}`,
     },
-    {
-      id: "proof-of-service",
-      on: "2026-05-28",
-      type: "notice.dispatch-proof",
-      label: "casesTimeline_proofOfDispatchOfLegalDemand",
-      ref: "documents",
-    },
-    {
-      id: "demand-notice",
-      on: "2026-05-25",
-      type: "notice.issued",
-      label: "casesTimeline_legalDemandNoticeIssued",
-      ref: "documents",
-    },
-    {
-      id: "return-memo",
-      on: "2026-05-20",
-      type: "memo.received",
-      label: "casesTimeline_chequeReturnMemoReceived",
-      ref: "documents",
-    },
-    {
-      id: "cheque-dishonoured",
-      on: "2026-05-18",
-      type: "cheque.dishonoured",
-      label: "casesTimeline_chequeDishonoured",
-    },
   ];
 }
 
@@ -248,27 +206,6 @@ function recordEvents(record: CaseRecord): DatedEvent[] {
   }
 
   return events;
-}
-
-/**
- * The business of the day on each hearing that has one: on the first
- * hearing event of that day, read off the same hearing record the case peek
- * reads, so the two never tell different stories.
- */
-function withBusinessOfTheDay(record: CaseRecord, events: DatedEvent[]): DatedEvent[] {
-  const botdByDay = new Map(
-    hearingRecords(record)
-      .filter((hearing) => hearing.summary)
-      .map((hearing) => [hearing.on, hearing.summary!]),
-  );
-  const given = new Set<string>();
-  return events.map((event) => {
-    if (!event.type.startsWith("hearing.") || given.has(event.on)) return event;
-    const botd = botdByDay.get(event.on);
-    if (!botd) return event;
-    given.add(event.on);
-    return { ...event, botd };
-  });
 }
 
 function groupByDate(events: DatedEvent[]): Omit<CaseTimelineDay, "status">[] {

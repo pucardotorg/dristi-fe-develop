@@ -45,7 +45,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { BotdText } from "@/components/cases/botd-text";
 
-import { AccessCodeValue, useVisibleAccessCode } from "./access-code-value";
+import { AccessCodeLabel, AccessCodeValue, useVisibleAccessCode } from "./access-code-value";
 import { CaseFlags } from "./case-identity";
 import { CASE_PEEK_ID, useCasePeek } from "./use-case-peek";
 import { Identifier } from "@/components/chrome/identifier";
@@ -312,8 +312,12 @@ function CasePeekOverview({
         {/* Under the sides, as the case page puts it beside the advocates (lead
             designer, Dec 7): the same people see it, the same way. */}
         {accessCode ? (
-          <PeekRow term={t("casePeek_accessCode")}>
-            <AccessCodeValue code={accessCode} record={record} />
+          <PeekRow
+            term={
+              <AccessCodeLabel label={t("casePeek_accessCode")} code={accessCode} record={record} />
+            }
+          >
+            <AccessCodeValue code={accessCode} />
           </PeekRow>
         ) : null}
         {extras.chequeAmount ? (
@@ -365,7 +369,7 @@ function CasePeekOverview({
  * quiet and the value carries the line. The primitive's per-row full border softens to a
  * hairline so the list reads as a spec, not a grid.
  */
-function PeekRow({ term, children }: { term: string; children: ReactNode }) {
+function PeekRow({ term, children }: { term: ReactNode; children: ReactNode }) {
   return (
     <DescriptionRow className="border-hairline py-2.5">
       <DescriptionTerm>{term}</DescriptionTerm>

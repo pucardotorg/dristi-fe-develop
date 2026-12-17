@@ -15,7 +15,11 @@ import {
   TaskNote,
 } from "@/components/cases/case-overview-card";
 import { CaseAdvocates } from "@/components/cases/case-advocates";
-import { AccessCodeValue, useVisibleAccessCode } from "@/components/cases/access-code-value";
+import {
+  AccessCodeLabel,
+  AccessCodeValue,
+  useVisibleAccessCode,
+} from "@/components/cases/access-code-value";
 import { CaseNumberLine, CaseStageBadges } from "@/components/cases/case-header-parts";
 import { CaseStage } from "@/components/cases/case-identity";
 import {
@@ -299,8 +303,16 @@ function CaseDetailsStrip({ record }: { record: CaseRecord }) {
         {/* Beside the advocates (lead designer, Dec 7): the code someone needs to
             join the case, for the people who can bring them in. */}
         {accessCode ? (
-          <DetailsFact label={t("caseOverview_accessCode")}>
-            <AccessCodeValue code={accessCode} record={record} />
+          <DetailsFact
+            label={
+              <AccessCodeLabel
+                label={t("caseOverview_accessCode")}
+                code={accessCode}
+                record={record}
+              />
+            }
+          >
+            <AccessCodeValue code={accessCode} />
           </DetailsFact>
         ) : null}
       </dl>
@@ -319,7 +331,7 @@ const DETAILS_WIDE =
   "lg:flex-col lg:items-stretch lg:justify-start lg:gap-2 lg:rounded-xl lg:bg-card lg:px-6 lg:py-4";
 
 /** One fact: its own card, label over value, when wide; a row beside it otherwise. */
-function DetailsFact({ label, children }: { label: string; children: ReactNode }) {
+function DetailsFact({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className={cn("flex min-w-0 items-center justify-between gap-4 py-2", DETAILS_WIDE)}>
       <dt className="shrink-0 text-caption font-medium text-muted-foreground">{label}</dt>

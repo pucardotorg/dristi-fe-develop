@@ -41,6 +41,7 @@
  * render.
  */
 import pack from "./parties-dummy.json";
+import { contactFor, type PersonContact } from "./party-contacts";
 import { caseSectionHref } from "./sections";
 import { counselFor, type CaseRecord, type CounselSide } from "./types";
 
@@ -95,6 +96,11 @@ export type PartyAttachment = {
   designation?: string;
   /** Set when this person is also a party in their own right (§141). */
   partyId?: string;
+  /**
+   * Their details, when they are not a party: a complainant institution's
+   * authorised representative (PTY-35). A party carries its own.
+   */
+  contact?: PersonContact;
 };
 
 export type CaseParty = {
@@ -134,6 +140,10 @@ export type CaseParty = {
    * and never appear in the litigant list in their own right.
    */
   powerOfAttorneyHolder?: string;
+  /** The holder's details (PTY-39). Set whenever there is a holder. */
+  powerOfAttorneyContact?: PersonContact;
+  /** Phone, email, addresses and the rest the record holds (PTY-33–PTY-38). */
+  contact: PersonContact;
   /**
    * The party is conducting their own case.
    *
@@ -186,6 +196,8 @@ export type CaseWitness = {
   /** The party whose evidence this witness speaks to, when there is one. */
   linkedParty?: { id: string; name: string };
   addedBy: WitnessAddedBy;
+  /** Age, phone, email and addresses (PTY-40). */
+  contact: PersonContact;
 };
 
 /**
@@ -521,11 +533,13 @@ function assertRepresentation(caseId: string, party: CaseParty): void {
 function causeTitleParties(record: CaseRecord): CaseParty[] {
   return (["complainant", "accused"] as const).map((side) => {
     const name = record.parties[side];
+    const row = registerRow(name);
     return {
       id: `${record.id}-${side}`,
       side,
       name,
-      ...registerRow(name),
+      ...row,
+      contact: contactFor(name, row.kind),
       partyInPerson: false,
       advocates: [],
     };
@@ -538,14 +552,25 @@ function packParties(record: CaseRecord, entry: DummyCase): CaseParty[] {
       throw new Error(`${record.id}: unknown party side "${party.side}"`);
     }
     assertNumberIndex(record.id, party.name, party.witnessNumberIndex);
+    const row = registerRow(party.name);
+    const representative = party.entityRepresentative;
     return {
       id: party.id,
       side: party.side,
       name: party.name,
-      ...registerRow(party.name),
+      ...row,
+      contact: contactFor(party.name, row.kind),
       designation: party.designation,
-      entityRepresentative: party.entityRepresentative,
+      /* A representative who is a party has a pane of their own, and their
+         details are on it; only one who is not carries them here. */
+      entityRepresentative: representative && {
+        ...representative,
+        contact: representative.partyId ? undefined : contactFor(representative.name, "individual"),
+      },
       powerOfAttorneyHolder: party.powerOfAttorneyHolder,
+      powerOfAttorneyContact: party.powerOfAttorneyHolder
+        ? contactFor(party.powerOfAttorneyHolder, "individual")
+        : undefined,
       partyInPerson: party.partyInPerson ?? false,
       advocates: [],
       witnessNumberIndex: party.witnessNumberIndex,
@@ -720,6 +745,7 @@ function caseWitnesses(
       description: witness.description,
       linkedParty,
       addedBy: witness.addedBy,
+      contact: contactFor(witness.name, "individual"),
     };
   });
 }

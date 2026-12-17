@@ -656,6 +656,381 @@
     "Adv. Devika Menon": "K/2470/2023",
     "Reji K.": "CLK/0298/2018"
   },
+  "contactRegister": {
+    "Sunil Varghese": {
+      "age": 46,
+      "gender": "male",
+      "phone": "98470 31562",
+      "email": "sunil.varghese@example.com",
+      "addresses": [
+        {
+          "kind": "permanent",
+          "line1": "Varghese Villa, TC 14/221, Pattom",
+          "city": "Thiruvananthapuram",
+          "pin": "695004",
+          "district": "Thiruvananthapuram",
+          "state": "Kerala"
+        },
+        {
+          "kind": "current",
+          "line1": "Flat 4B, Skyline Ivy League, Kakkanad",
+          "city": "Kochi",
+          "pin": "682030",
+          "district": "Ernakulam",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Thomas Varghese": {
+      "age": 71,
+      "phone": "94471 20834",
+      "addresses": [
+        {
+          "kind": "permanent",
+          "line1": "Varghese Villa, TC 14/221, Pattom",
+          "city": "Thiruvananthapuram",
+          "pin": "695004",
+          "district": "Thiruvananthapuram",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Anand Traders": {
+      "phone": "0484 2371904",
+      "email": "accounts@anandtraders.example.com",
+      "addresses": [
+        {
+          "line1": "Building 12/450, Broadway",
+          "city": "Kochi",
+          "pin": "682031",
+          "district": "Ernakulam",
+          "state": "Kerala",
+          "policeStation": "Ernakulam Central"
+        },
+        {
+          "line1": "Godown 3, Industrial Estate, Kalamassery",
+          "city": "Kalamassery",
+          "pin": "683104",
+          "district": "Ernakulam",
+          "state": "Kerala",
+          "policeStation": "Kalamassery"
+        }
+      ]
+    },
+    "Manoj Pillai": {
+      "age": 52,
+      "phone": "98950 44120",
+      "email": "manoj.pillai@example.com",
+      "addresses": [
+        {
+          "line1": "Sreevalsam, Kaloor Kadavanthra Road",
+          "city": "Kochi",
+          "pin": "682017",
+          "district": "Ernakulam",
+          "state": "Kerala",
+          "policeStation": "Kadavanthra"
+        }
+      ]
+    },
+    "Deepa Pillai": {
+      "age": 48,
+      "notKnown": true,
+      "addresses": [
+        {
+          "line1": "Sreevalsam, Kaloor Kadavanthra Road",
+          "city": "Kochi",
+          "pin": "682017",
+          "district": "Ernakulam",
+          "state": "Kerala",
+          "policeStation": "Kadavanthra"
+        }
+      ]
+    },
+    "Benny Alexander": {
+      "age": 39,
+      "phone": "97456 11873",
+      "email": "benny.alexander@example.com",
+      "addresses": [
+        {
+          "line1": "Alexander House, Vazhuthacaud",
+          "city": "Thiruvananthapuram",
+          "pin": "695014",
+          "district": "Thiruvananthapuram",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Priya Nair": {
+      "age": 34,
+      "phone": "96330 52708",
+      "email": "priya.nair@example.com",
+      "addresses": [
+        {
+          "line1": "South Kerala Bank, Statue Junction",
+          "city": "Thiruvananthapuram",
+          "pin": "695001",
+          "district": "Thiruvananthapuram",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Ajith Kumar": {
+      "age": 44,
+      "phone": "94473 90215",
+      "addresses": [
+        {
+          "line1": "Ajith Bhavan, Edappally",
+          "city": "Kochi",
+          "pin": "682024",
+          "district": "Ernakulam",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Rajan Kuriakose": {
+      "addresses": [
+        {
+          "line1": "Kuriakose Stores, Market Road",
+          "city": "Aluva",
+          "pin": "683101",
+          "district": "Ernakulam",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Dr. Susan Kurian": {
+      "age": 57,
+      "phone": "98461 07732",
+      "email": "susan.kurian@example.com",
+      "addresses": [
+        {
+          "line1": "Forensic Science Laboratory, Vazhuthacaud",
+          "city": "Thiruvananthapuram",
+          "pin": "695014",
+          "district": "Thiruvananthapuram",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Ayesha Rahman": {
+      "age": 38,
+      "gender": "female",
+      "phone": "99610 48327",
+      "addresses": [
+        {
+          "kind": "permanent",
+          "line1": "Rahman Manzil, Beach Road",
+          "city": "Kozhikode",
+          "pin": "673032",
+          "district": "Kozhikode",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Sreekumar P": {
+      "age": 55,
+      "phone": "94950 66208",
+      "email": "sreekumar.p@example.com",
+      "addresses": [
+        {
+          "line1": "Padmalayam, Nadakkavu",
+          "city": "Kozhikode",
+          "pin": "673011",
+          "district": "Kozhikode",
+          "state": "Kerala",
+          "policeStation": "Nadakkavu"
+        }
+      ]
+    },
+    "Standard Chit Funds Ltd": {
+      "phone": "0487 2420915",
+      "email": "legal@standardchits.example.com",
+      "cinPan": "U65992KL2004PTC017451",
+      "addresses": [
+        {
+          "line1": "Standard Towers, Round South",
+          "city": "Thrissur",
+          "pin": "680001",
+          "district": "Thrissur",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Anil Varghese": {
+      "age": 43,
+      "gender": "male",
+      "phone": "98472 85130",
+      "email": "anil.varghese@example.com",
+      "addresses": [
+        {
+          "line1": "Standard Towers, Round South",
+          "city": "Thrissur",
+          "pin": "680001",
+          "district": "Thrissur",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Prakash Chandran": {
+      "age": 41,
+      "phone": "97440 23561",
+      "addresses": [
+        {
+          "line1": "Chandra Nivas, Poonkunnam",
+          "city": "Thrissur",
+          "pin": "680002",
+          "district": "Thrissur",
+          "state": "Kerala",
+          "policeStation": "Thrissur West"
+        },
+        {
+          "line1": "Room 7, Gulf Residency, Kunnamkulam",
+          "city": "Kunnamkulam",
+          "pin": "680503",
+          "district": "Thrissur",
+          "state": "Kerala",
+          "policeStation": "Kunnamkulam"
+        }
+      ]
+    },
+    "Suma Chandran": {
+      "age": 63,
+      "phone": "94464 70019",
+      "email": "suma.chandran@example.com",
+      "addresses": [
+        {
+          "kind": "permanent",
+          "line1": "Chandra Nivas, Poonkunnam",
+          "city": "Thrissur",
+          "pin": "680002",
+          "district": "Thrissur",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "South Indian Bank Ltd.": {
+      "phone": "0487 2429333",
+      "email": "recovery.cell@example.com",
+      "cinPan": "L65110KL1999PLC012345",
+      "addresses": [
+        {
+          "line1": "Recovery Cell, Mission Quarters",
+          "city": "Thrissur",
+          "pin": "680001",
+          "district": "Thrissur",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Rajan Krishnan Nair": {
+      "age": 59,
+      "phone": "98951 30476",
+      "addresses": [
+        {
+          "line1": "Krishna Kripa, Ayyanthole",
+          "city": "Thrissur",
+          "pin": "680003",
+          "district": "Thrissur",
+          "state": "Kerala",
+          "policeStation": "Thrissur West"
+        }
+      ]
+    },
+    "Suresh Babu P": {
+      "age": 47,
+      "email": "suresh.babu@example.com",
+      "addresses": [
+        {
+          "line1": "Plot 21, Viyyur",
+          "city": "Thrissur",
+          "pin": "680010",
+          "district": "Thrissur",
+          "state": "Kerala",
+          "policeStation": "Viyyur"
+        }
+      ]
+    },
+    "Anjali Nair": {
+      "age": 36,
+      "gender": "female",
+      "phone": "99472 61854",
+      "email": "anjali.nair@example.com",
+      "addresses": [
+        {
+          "kind": "permanent",
+          "line1": "Gokulam, Panampilly Nagar",
+          "city": "Kochi",
+          "pin": "682036",
+          "district": "Ernakulam",
+          "state": "Kerala",
+          "policeStation": "Ernakulam South"
+        },
+        {
+          "kind": "current",
+          "line1": "Flat 2C, Marine Drive Residency",
+          "city": "Kochi",
+          "pin": "682031",
+          "district": "Ernakulam",
+          "state": "Kerala",
+          "policeStation": "Ernakulam Central"
+        }
+      ]
+    },
+    "Kiran Motors": {
+      "phone": "0484 2805517",
+      "email": "kiran.motors@example.com",
+      "addresses": [
+        {
+          "line1": "NH 66 Bypass, Vyttila",
+          "city": "Kochi",
+          "pin": "682019",
+          "district": "Ernakulam",
+          "state": "Kerala",
+          "policeStation": "Maradu"
+        }
+      ]
+    },
+    "Harbour Fisheries": {
+      "phone": "0484 2216690",
+      "addresses": [
+        {
+          "line1": "Fishing Harbour Road, Thoppumpady",
+          "city": "Kochi",
+          "pin": "682005",
+          "district": "Ernakulam",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Leela Nair": {
+      "age": 78,
+      "gender": "female",
+      "phone": "94470 18823",
+      "addresses": [
+        {
+          "kind": "permanent",
+          "line1": "Lakshmi Bhavan, Thrippunithura",
+          "city": "Thrippunithura",
+          "pin": "682301",
+          "district": "Ernakulam",
+          "state": "Kerala"
+        }
+      ]
+    },
+    "Sree Durga Traders": {
+      "email": "sreedurga.traders@example.com",
+      "addresses": [
+        {
+          "line1": "Market Junction, Perumbavoor",
+          "city": "Perumbavoor",
+          "pin": "683542",
+          "district": "Ernakulam",
+          "state": "Kerala",
+          "policeStation": "Perumbavoor"
+        }
+      ]
+    }
+  },
   "cases": {
     "c-1001": {
       "parties": [

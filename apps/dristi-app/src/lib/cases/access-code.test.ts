@@ -32,11 +32,8 @@ describe("canSeeAccessCode", () => {
     );
   });
 
-  it("hides it from the court", () => {
-    assert.equal(
-      canSeeAccessCode({ reader: "court", profile: "advocate", access: "vakalatnama" }),
-      false,
-    );
+  it("shows it to court staff, whatever the bar profile underneath", () => {
+    assert.equal(canSeeAccessCode({ reader: "court", profile: "clerk", access: "office" }), true);
   });
 });
 

@@ -5,7 +5,11 @@
  * people that parties on the case can share it with them. So the people who can
  * bring someone in see it: the parties themselves, and the advocates on the
  * vakalatnama. Not office staff working on someone else's vakalatnama, and not
- * the clerk profile; the court has no use for it.
+ * the clerk profile.
+ *
+ * Court staff see it too (lead designer and owner, Dec 17), the same way the
+ * advocate does: on the case's Overview, with its info button. The PRD puts it in a court Share access; the court gets no Share
+ * access button, so the code sits where the advocate already finds it.
  */
 
 /** Who is reading the case page. */
@@ -19,7 +23,7 @@ export type AccessCodeViewer = {
 };
 
 export function canSeeAccessCode({ reader, profile, access }: AccessCodeViewer): boolean {
-  if (reader === "court") return false;
+  if (reader === "court") return true;
   if (profile === "litigant") return true;
   return profile === "advocate" && access === "vakalatnama";
 }

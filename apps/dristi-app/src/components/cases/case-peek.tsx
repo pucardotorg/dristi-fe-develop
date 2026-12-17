@@ -294,10 +294,10 @@ function CasePeekOverview({
   const accessCode = useVisibleAccessCode(record);
 
   return (
-    /* 40px between the facts, the pending tasks and the last hearing, so each
+    /* 32px between the facts, the pending tasks and the last hearing, so each
        heading starts a block of its own rather than running on from the one
-       above (owner, Dec 17). */
-    <div className="flex flex-col gap-10 pt-6">
+       above (owner, Dec 17; 40px read too loose). */
+    <div className="flex flex-col gap-8 pt-6">
       <DescriptionList>
         <PeekRow term={t("casePeek_stage")}>{stage}</PeekRow>
         {record.nextHearing ? (
@@ -500,6 +500,13 @@ function LastHearingCard({
   );
 }
 
+/**
+ * A task row's box: its text lines up with the section heading, while the
+ * hover fill reaches 12px past it on both sides (owner, Dec 17: flush with the
+ * text it read cramped). `w-auto` lets the negative margins widen it.
+ */
+const PEEK_TASK_ROW = "-mx-3 w-auto items-start gap-3 px-3 py-2.5";
+
 function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: number }) {
   const t = useTranslations();
   const due = formatDueStatus(task.dueOn, now);
@@ -520,7 +527,9 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
   const dueLabel = (
     <p
       className={cn(
-        "text-caption tabular-nums",
+        /* 4px more than the gap above, so the deadline stands apart from
+           the line saying who holds the task (owner, Dec 17). */
+        "mt-1 text-caption tabular-nums",
         due.overdue ? "font-medium text-destructive-ink" : "text-muted-foreground",
       )}
     >
@@ -543,11 +552,15 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
       <ItemDescription className="line-clamp-none text-caption">{detail}</ItemDescription>
     </>
   );
-  const icon = task.kind ? <TaskKindIcon kind={task.kind} /> : null;
+  /* The icon's well turns white under the hover fill, as on the Hearings
+     side panel, so it stays a well rather than sinking into the fill. */
+  const icon = task.kind ? (
+    <TaskKindIcon kind={task.kind} className="transition-colors group-hover/item:bg-card" />
+  ) : null;
 
   if (task.action) {
     return (
-      <Item role="listitem" size="sm" className="items-start gap-3 rounded-none px-0 py-3">
+      <Item role="listitem" size="sm" className={PEEK_TASK_ROW}>
         {icon}
         <ItemContent className="min-w-0 gap-1">
           {head}
@@ -561,11 +574,7 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
   }
 
   return (
-    <Item
-      asChild
-      size="sm"
-      className="items-start gap-3 rounded-none px-0 py-3 hover:bg-transparent hover:[&_[data-slot=item-title]]:underline"
-    >
+    <Item asChild size="sm" className={PEEK_TASK_ROW}>
       <Link href={caseSectionHref(caseId, "applications")} role="listitem">
         {icon}
         <ItemContent className="min-w-0 gap-1">

@@ -133,6 +133,8 @@ export const choices = {
     {
       id: "pay",
       title: t("onboarding_payTheChequeAmount", "ചെക്ക് തുക അടയ്ക്കുക"),
+      /** A PSS case has no cheque: the amount is the transfer's (PSS PRD). */
+      titlePss: t("onboarding_payTheAmountOfTheTransfer", "ട്രാൻസ്ഫർ തുക അടയ്ക്കുക"),
       summary: t(
         "onboarding_theFastestWayToEndIt",
         "ഏറ്റവും വേഗമുള്ള വഴി. നേരത്തെ ചെയ്താൽ ഏറ്റവും ചെലവ് കുറഞ്ഞതും.",
@@ -174,6 +176,11 @@ export const choices = {
       note: t(
         "onboarding_ifYouPleadNotGuiltyThe",
         "കുറ്റം സമ്മതിക്കുന്നില്ലെങ്കിൽ, കേസ് നടക്കുമ്പോൾ ചെക്ക് തുകയുടെ 20% വരെ കെട്ടിവയ്ക്കാൻ കോടതി ഉത്തരവിട്ടേക്കാം. കുറ്റവിമുക്തനായാൽ പലിശ സഹിതം തിരികെ ലഭിക്കും.",
+      ),
+      /** The same for a PSS case, in the words of the PSS PRD's interim relief text. */
+      notePss: t(
+        "onboarding_ifYouPleadNotGuiltyThePss",
+        "കുറ്റം സമ്മതിക്കുന്നില്ലെങ്കിൽ, കേസ് നടക്കുമ്പോൾ ഇലക്ട്രോണിക് ഫണ്ട് ട്രാൻസ്ഫർ തുകയുടെ 20% വരെ കെട്ടിവയ്ക്കാൻ കോടതി ഉത്തരവിട്ടേക്കാം. കുറ്റവിമുക്തനായാൽ പലിശ സഹിതം തിരികെ ലഭിക്കും.",
       ),
       noteTone: "warning" as const,
     },

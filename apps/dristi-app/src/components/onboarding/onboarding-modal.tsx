@@ -99,9 +99,9 @@ export function OnboardingModal({
     bodyRef.current?.scrollTo({ top: 0 });
   }, [index]);
 
-  const stepProps = { locale, caseSummary };
   /* The walkthrough names a PSS case by its short title (PSS-02). */
   const caseType = useCaseTypeCode(caseSummary?.caseNumber ?? "");
+  const stepProps = { locale, caseSummary, caseType };
 
   function resetFlow() {
     setIndex(0);

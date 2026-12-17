@@ -33,6 +33,7 @@ import {
   type Locale,
 } from "@/lib/onboarding/content";
 import { StatusLine } from "@/components/feedback";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 
 /**
  * Step bodies.
@@ -45,6 +46,8 @@ import { StatusLine } from "@/components/feedback";
 type StepProps = {
   locale: Locale;
   caseSummary?: CaseSummary;
+  /** The case's type, where the walkthrough knows it; a Section 138 case otherwise. */
+  caseType?: CaseTypeCode;
 };
 
 /* ------------------------------------------------------------- 1 · papers */
@@ -125,7 +128,8 @@ export function PapersStep({ locale, caseSummary }: StepProps) {
 
 /* ------------------------------------------------------------ 2 · choices */
 
-export function ChoicesStep({ locale }: StepProps) {
+export function ChoicesStep({ locale, caseType }: StepProps) {
+  const pss = caseType === "pss25";
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
@@ -146,7 +150,7 @@ export function ChoicesStep({ locale }: StepProps) {
                     </Badge>
                     <span className="flex min-w-0 flex-1 flex-col gap-1.5 pr-4 text-left">
                       <span className="text-body font-medium text-pretty text-foreground">
-                        {pick(card.title, locale)}
+                        {pick((pss && "titlePss" in card && card.titlePss) || card.title, locale)}
                       </span>
                       <span className="text-body font-normal text-pretty text-muted-foreground">
                         {pick(card.summary, locale)}
@@ -166,7 +170,9 @@ export function ChoicesStep({ locale }: StepProps) {
                           ) : (
                             <InfoIcon aria-hidden />
                           )}
-                          <AlertDescription>{pick(card.note, locale)}</AlertDescription>
+                          <AlertDescription>
+                            {pick((pss && "notePss" in card && card.notePss) || card.note, locale)}
+                          </AlertDescription>
                         </Alert>
                       )}
                     </div>

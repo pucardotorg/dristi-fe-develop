@@ -13,9 +13,9 @@
  * - PoA holder: the same, for the litigant whose power of attorney they hold.
  *
  * On top of that, ALC-17 (lifecycle v38): the other side sees an application
- * from submission, like everyone on the case, except one the court dismissed
- * (held until the PM answers; see `canSeeApplication`). Court staff see
- * everything submitted.
+ * from submission, like everyone on the case, and keeps seeing it whatever
+ * the court does with it, a dismissal included. Court staff see everything
+ * submitted.
  *
  * Pure functions over `ApplicationsFile`, so the rules are testable without
  * a screen.
@@ -117,11 +117,11 @@ function forViewersParty(submission: Submission, viewer: ApplicationViewer): boo
 /**
  * ALC-17 plus "Users and actions". A submitted application is visible to
  * everyone on the case, on both sides, "from submission" (lifecycle v38 took
- * away the old wait for onboarding). One exception, held until the PM
- * answers: the other side does not see an application the court dismissed
- * (ALC-17 does not mention dismissal; asked in the PM notes). The viewer's own
- * side sees everything the court has; before that, only the office that is
- * preparing it (and a litigant, only what waits on their payment).
+ * away the old wait for onboarding). Once filed, who sees it never changes,
+ * so a dismissed application stays in the other side's list with its
+ * Dismissed status (PM, Dec 17). The viewer's own side sees everything the
+ * court has; before that, only the office that is preparing it (and a
+ * litigant, only what waits on their payment).
  */
 export function canSeeApplication(
   viewer: ApplicationViewer,
@@ -132,7 +132,7 @@ export function canSeeApplication(
   const people = peopleById(file);
   const side = submissionSide(submission, people);
   if (side !== viewer.side) {
-    return isSubmittedToCourt(submission.status) && submission.status !== "dismissed";
+    return isSubmittedToCourt(submission.status);
   }
   if (isSubmittedToCourt(submission.status)) return true;
 

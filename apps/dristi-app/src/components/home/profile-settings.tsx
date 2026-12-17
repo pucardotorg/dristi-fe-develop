@@ -35,6 +35,7 @@ import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
 import type { ProfileRole } from "@/components/shell/profile";
 import { StatusLine } from "@/components/feedback";
+import { useFlags } from "@/components/flags/flags-provider";
 import { useTranslations } from "next-intl";
 import type { MessageKey } from "@/i18n/messages";
 
@@ -77,6 +78,9 @@ export function ProfileSettings({
   onSwitchProfile: (role: ProfileRole) => void;
 }) {
   const t = useTranslations();
+  // Provakil pushes through the bulk API, so it needs bulk filing on as well.
+  const flags = useFlags();
+  const showProvakil = flags.FF_PROVAKIL_DEMO && flags.FF_BULK_EFILING;
   const [addressSaved, setAddressSaved] = React.useState(false);
   const [addressOpen, setAddressOpen] = React.useState(false);
   const [idOpen, setIdOpen] = React.useState(false);
@@ -471,23 +475,26 @@ export function ProfileSettings({
         </div>
       </section>
 
-      {/* Demo only: the litigation system that pushes cases through the Bulk Filing API (`src/provakil/`). */}
-      <section className="flex flex-col gap-5 border-t border-border pt-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-title-s font-semibold">{t("profileSettings_provakilDemo")}</h2>
-            <p className="text-body-compact text-muted-foreground">
-              {t("profileSettings_aStandInForALenders")}
-            </p>
+      {/* Demo only: the litigation system that pushes cases through the Bulk Filing API
+          (`src/provakil/`). Off with `FF_PROVAKIL_DEMO`. */}
+      {showProvakil ? (
+        <section className="flex flex-col gap-5 border-t border-border pt-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-title-s font-semibold">{t("profileSettings_provakilDemo")}</h2>
+              <p className="text-body-compact text-muted-foreground">
+                {t("profileSettings_aStandInForALenders")}
+              </p>
+            </div>
+            <Button variant="outline" asChild>
+              <a href="/provakil" target="_blank" rel="noreferrer">
+                {t("profileSettings_openProvakil")}
+                <ExternalLinkIcon data-icon="inline-end" aria-hidden />
+              </a>
+            </Button>
           </div>
-          <Button variant="outline" asChild>
-            <a href="/provakil" target="_blank" rel="noreferrer">
-              {t("profileSettings_openProvakil")}
-              <ExternalLinkIcon data-icon="inline-end" aria-hidden />
-            </a>
-          </Button>
-        </div>
-      </section>
+        </section>
+      ) : null}
     </main>
   );
 }

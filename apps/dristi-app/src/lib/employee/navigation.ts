@@ -26,6 +26,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { REGISTRATION_ACTIONS, SCRUTINY_ACTIONS } from "@/lib/court-roles/actions";
+import type { FlagName } from "@/lib/flags/flags";
+import type { Flags } from "@/lib/flags/resolve";
+
 import { seatHolds, seatsIn } from "./seat-roles";
 import { APPROVE_COPY_QUEUE_COUNT } from "./approve-copy-application";
 import { COGNIZANCE_QUEUE_COUNT, cognizanceCaseById, cognizanceTabCount } from "./cognizance";
@@ -35,11 +39,11 @@ import type { CourtNavLayout } from "./nav-layout";
 import { findCaseRecord } from "../cases/party-cases";
 import { courtProfile, type CourtId } from "../court/profiles";
 import { scrutinyRegistersIn } from "./court-role";
-import { APPROVE_REGISTRATIONS_TITLE, REGISTRATIONS_QUEUE_COUNT } from "./approve-registrations";
-import { registerCaseById, REGISTER_QUEUE_COUNT } from "./register-cases";
+import { APPROVE_REGISTRATIONS_TITLE } from "./approve-registrations";
+import { registerCaseById, registerCaseRecord } from "./register-cases";
 import { readPendingOrders } from "./pending-orders";
 import { registerById, registerCrumb, REGISTERS_PAGE } from "./registers";
-import { findFiling, SCRUTINY_QUEUE_COUNT } from "./scrutiny/queue";
+import { findFiling, scrutinyFilingRecord } from "./scrutiny/queue";
 import { SCHEDULING_QUEUE_COUNT } from "./schedule";
 import { A_DIARY_PENDING_COUNT } from "./sign-a-diary";
 import { SIGN_BAIL_BOND_QUEUE_COUNT } from "./sign-bail-bonds";
@@ -309,21 +313,19 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
     items: [
       /* Scrutiny comes first because it comes first: a complaint an advocate files
          lands here, and only what survives scrutiny reaches the register below it.
-         The row's count is the registry's own half of the queue — see
-         `lib/employee/scrutiny/queue.ts`. */
+         Neither row carries a count of its own: the rail reads each queue's real size
+         (`employee-nav.tsx`), and shows none until it has loaded. */
       {
         id: "scrutiny",
         label: "Scrutinise submitted cases",
         icon: ScanIcon,
         href: "/employee/scrutiny",
-        count: SCRUTINY_QUEUE_COUNT,
       },
       {
         id: "register-cases",
         label: "Register cases",
         icon: FilePlusIcon,
         href: "/employee/register-cases",
-        count: REGISTER_QUEUE_COUNT,
       },
       /* Straight after the register, because that is the order a complaint meets them:
          the registry numbers it, and hours later the magistrate decides whether the case
@@ -376,7 +378,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         label: APPROVE_REGISTRATIONS_TITLE,
         icon: UserCheckIcon,
         href: "/employee/approve-registrations",
-        count: REGISTRATIONS_QUEUE_COUNT,
+        count: 0,
       },
     ],
   },
@@ -475,7 +477,13 @@ function cognizanceChildren(): CourtNavItem[] {
  * other screens stay reachable by URL; this decides what the rail offers.
  */
 const SEAT_ROWS: Partial<Record<CourtRole, ReadonlySet<string>>> = {
-  "scrutiny-officer": new Set(["dashboard", "scrutiny", "approve-registrations", "configurations"]),
+  "scrutiny-officer": new Set([
+    "dashboard",
+    "scrutiny",
+    "register-cases",
+    "approve-registrations",
+    "configurations",
+  ]),
   /* Owner, 2026-10-25: the Post officer sees Sign process and nothing else. */
   "post-officer": new Set(["sign-process"]),
 };
@@ -569,6 +577,102 @@ export function courtNavGroupsForSeat(
 ): CourtNavGroup[] {
   return groups
     .map((group) => ({ ...group, items: courtNavItemsForSeat(group.items, role, court) }))
+    .filter((group) => group.items.length > 0);
+}
+
+/**
+ * Nav rows governed by a backend court action (`court-roles/me`, spec 0029): the rail
+ * shows one only when the signed-in account holds the action, never from the seat name
+ * (RLE-08). A row not listed here is not action-gated.
+ *
+ * `approve-registrations` approves advocate/clerk account registrations — held by the
+ * Account approver court action (`requests.approve_registration`, dristi-be #477, spec 0029 §3).
+ * Gujarat: Scrutiny Officer; Punjab & Haryana: Ahlmad; Kerala: granted in admin.
+ */
+const ROW_REQUIRES_ACTION: Record<string, readonly string[]> = {
+  scrutiny: SCRUTINY_ACTIONS,
+  "register-cases": REGISTRATION_ACTIONS,
+  "approve-registrations": ["requests.approve_registration"],
+};
+
+/**
+ * Whether the signed-in account's backend actions allow this row.
+ *
+ * Only the rows in `ROW_REQUIRES_ACTION` are gated; every other row is allowed here and
+ * left to the seat rules. With **no** actions known — nobody signed in through the
+ * backend, the seat switcher, the server's first paint, tests — nothing is gated, so the
+ * seat rules stand exactly as before.
+ */
+export function navRowAllowedByActions(id: string, actions: readonly string[]): boolean {
+  if (actions.length === 0) return true;
+  const required = ROW_REQUIRES_ACTION[id];
+  if (required === undefined) return true;
+  return required.some((code) => actions.includes(code));
+}
+
+/** A list of rows, less the ones the account's backend actions do not allow. */
+export function courtNavItemsForActions(
+  items: CourtNavItem[],
+  actions: readonly string[],
+): CourtNavItem[] {
+  return items.filter((item) => navRowAllowedByActions(item.id, actions));
+}
+
+/** Groups, less the rows the account's backend actions do not allow — and empty groups. */
+export function courtNavGroupsForActions(
+  groups: CourtNavGroup[],
+  actions: readonly string[],
+): CourtNavGroup[] {
+  return groups
+    .map((group) => ({ ...group, items: courtNavItemsForActions(group.items, actions) }))
+    .filter((group) => group.items.length > 0);
+}
+
+/**
+ * Rail rows behind a feature flag (`lib/flags/flags.ts`): with the flag off the row is
+ * not offered, and its route answers "not found". A row not listed here is not flagged —
+ * All cases, Register cases, Scrutinise cases and Approve registrations, the screens
+ * connected to the backend.
+ */
+const ROW_FLAG: Readonly<Record<string, FlagName>> = {
+  dashboard: "FF_COURT_DASHBOARD",
+  registers: "FF_COURT_REGISTERS",
+  "todays-hearings": "FF_COURT_HEARINGS",
+  "schedule-hearing": "FF_COURT_HEARINGS",
+  "bulk-reschedule": "FF_COURT_HEARINGS",
+  "todays-actions": "FF_COURT_COMBINED_VIEWS",
+  "todays-schedule": "FF_COURT_COMBINED_VIEWS",
+  "pending-orders": "FF_COURT_PENDING_ORDERS",
+  cognizance: "FF_COURT_COGNIZANCE",
+  "cognizance-without-delay": "FF_COURT_COGNIZANCE",
+  "cognizance-with-delay": "FF_COURT_COGNIZANCE",
+  applications: "FF_COURT_APPLICATIONS",
+  "approve-copy": "FF_COURT_APPROVE_COPY",
+  "sign-forms": "FF_COURT_SIGNING",
+  "sign-orders": "FF_COURT_SIGNING",
+  "sign-process": "FF_COURT_SIGNING",
+  "sign-bail-bonds": "FF_COURT_SIGNING",
+  "sign-deposition": "FF_COURT_SIGNING",
+  "sign-evidence": "FF_COURT_SIGNING",
+  "sign-a-diary": "FF_COURT_SIGNING",
+  configurations: "FF_COURT_CONFIGURATIONS",
+};
+
+/** Whether this row's feature is on. A row with no flag always is. */
+export function navRowShownByFlags(id: string, flags: Flags): boolean {
+  const flag = ROW_FLAG[id];
+  return flag === undefined || flags[flag];
+}
+
+/** A list of rows, less the ones whose feature is off. */
+export function courtNavItemsForFlags(items: CourtNavItem[], flags: Flags): CourtNavItem[] {
+  return items.filter((item) => navRowShownByFlags(item.id, flags));
+}
+
+/** Groups, less the rows whose feature is off — and less any group left empty. */
+export function courtNavGroupsForFlags(groups: CourtNavGroup[], flags: Flags): CourtNavGroup[] {
+  return groups
+    .map((group) => ({ ...group, items: courtNavItemsForFlags(group.items, flags) }))
     .filter((group) => group.items.length > 0);
 }
 
@@ -862,12 +966,14 @@ const NESTED_ROUTES: {
   {
     queue: "/employee/scrutiny",
     pattern: /^\/employee\/scrutiny\/([^/]+)\/?$/,
-    identify: scrutinyFilingNumber,
+    identify: (segment) => scrutinyFilingNumber(segment) ?? scrutinyFilingRecord(segment),
+    clientRecord: true,
   },
   {
     queue: "/employee/register-cases",
     pattern: /^\/employee\/register-cases\/([^/]+)\/?$/,
-    identify: (id) => registerCaseById(id)?.filingNumber,
+    identify: (id) => registerCaseById(id)?.filingNumber ?? registerCaseRecord(id),
+    clientRecord: true,
   },
   /* One pending order — named by its case, as the list recorded it (any order, not only
      a hearing's). */

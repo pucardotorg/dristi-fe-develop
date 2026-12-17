@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 import { createBlankDraft } from "./blank";
-import { setSigningRules } from "./config";
+import { setAdvocateSigning, setSigningRules } from "./config";
 import { addDays, addMonths } from "./format";
 import {
   applyQueueFilters,
   caseDraftRows,
+  casePendingPaymentRows,
+  casePendingSignatureRows,
   causeClock,
   defaultSortFor,
   draftClock,
@@ -14,8 +16,10 @@ import {
   NO_DEADLINE,
   pageWindow,
   pendingPaymentRows,
+  pendingRows,
   pendingSignatureRows,
   registeredRows,
+  returnedFilingRows,
   scrutinyRows,
   sortOptionFor,
   TAB_LAYOUT,
@@ -23,7 +27,12 @@ import {
   type QueueRow,
 } from "./queue";
 import { signatories } from "./selectors";
+import { stepHref } from "./steps";
 import type { CaseSummary, FilingDraft } from "./types";
+
+// These cases include advocates who sign; `FF_ADVOCATE_SIGNING` is off by default.
+before(() => setAdvocateSigning(true));
+after(() => setAdvocateSigning(false));
 
 const TODAY = "2026-08-31";
 
@@ -115,7 +124,7 @@ describe("draftClock — the File by column", () => {
   it("sends a PSA draft to the placeholder, since it has no filing flow yet", () => {
     const [row] = draftRows([{ ...draftAt(5), caseType: "pss25" }]);
     assert.equal(row.caseType, "S25 of PSA");
-    assert.equal(row.action.href, "/filings/new/pss-act");
+    assert.equal(row.action!.href, "/filings/new/pss-act");
   });
 });
 
@@ -259,12 +268,12 @@ describe("pendingSignatureRows and pendingPaymentRows — where a draft goes onc
     assert.ok(complainant?.you, "with no profile and no advocate, the complainant is 'you'");
 
     const [before] = pendingSignatureRows([draft], null);
-    assert.equal(before.action.label, "Sign and take oath");
+    assert.equal(before.action!.label, "Sign and take oath");
     assert.equal(before.youPending, true);
 
     draft.sign.signed[complainant.id] = { at: "2026-08-20T10:05:00.000Z", with: "aadhaar" };
     const [after] = pendingSignatureRows([draft], null);
-    assert.equal(after.action.label, "Take oath");
+    assert.equal(after.action!.label, "Take oath");
     assert.equal(after.youPending, false, "an oath is not something a bulk sign can give");
     assert.match(after.info.sub ?? "", /waiting on you/i);
     assert.equal(after.info.tone, "warning");
@@ -278,7 +287,7 @@ describe("pendingSignatureRows and pendingPaymentRows — where a draft goes onc
     const advocate = signatories(draft, null).advocates[0];
     assert.ok(advocate?.you, "with no profile, the advocate slot is 'you'");
     const [row] = pendingSignatureRows([draft], null);
-    assert.equal(row.action.label, "Sign");
+    assert.equal(row.action!.label, "Sign");
   });
 
   it("moves to Pending payment once everyone has signed, and drops off it once paid", () => {
@@ -295,6 +304,9 @@ describe("pendingSignatureRows and pendingPaymentRows — where a draft goes onc
     const [row] = pendingPaymentRows([draft], null);
     assert.ok(row, "expected a pending-payment row");
     assert.ok((row.amount ?? 0) > 0);
+    // "Pay court fee" opens the pay window on the draft's Sign step, not just the step.
+    assert.equal(row.action?.label, "Pay court fee");
+    assert.equal(row.action?.href, `${stepHref(draft.id, "sign")}?pay=1`);
 
     draft.sign.paidNotFiled = {
       ref: "PAY-1",
@@ -306,7 +318,7 @@ describe("pendingSignatureRows and pendingPaymentRows — where a draft goes onc
     assert.ok(unfiled, "a paid case not yet with the court stays on the tab");
     assert.equal(unfiled.amount, undefined, "nothing is owed, so it cannot join a bulk payment");
     assert.equal(unfiled.info.sub, "Paid · not filed yet");
-    assert.equal(unfiled.action.label, "Check filing");
+    assert.equal(unfiled.action?.label, "Check filing");
 
     draft.sign.paidNotFiled = null;
     draft.sign.paid = true;
@@ -405,6 +417,40 @@ describe("filters and paging", () => {
   });
 });
 
+describe("returnedFilingRows", () => {
+  it("builds a row per returned filing, with the defect count as the chip", () => {
+    const rows = returnedFilingRows([
+      {
+        id: "c-1",
+        filingNumber: "F/AHM/1",
+        parties: "A vs B",
+        caseType: "S138 of NIA",
+        defectCount: 3,
+      },
+    ]);
+    assert.equal(rows.length, 1);
+    const row = rows[0]!;
+    assert.equal(row.id, "c-1");
+    assert.equal(row.ref, "F/AHM/1");
+    assert.equal(row.parties, "A vs B");
+    assert.equal(row.count, 3);
+    assert.equal(row.info.lead, "3");
+    assert.equal(row.info.tone, "danger");
+    assert.equal(row.caseType, "S138 of NIA");
+    // "Fix defects" navigates by the row id (the case id against the backend).
+    assert.equal(row.action!.label, "Fix defects");
+    assert.ok(row.action!.href.includes("c-1"));
+  });
+
+  it("falls back to the filing number, then the id, when parties are missing", () => {
+    const rows = returnedFilingRows([
+      { id: "c-2", filingNumber: "", parties: "", caseType: "S138 of NIA", defectCount: 0 },
+    ]);
+    assert.equal(rows[0]?.parties, "c-2");
+    assert.equal(rows[0]?.ref, "C-2");
+  });
+});
+
 describe("caseDraftRows — the Drafts tab from the backend case list", () => {
   const summary: CaseSummary = {
     id: "case-1",
@@ -428,7 +474,7 @@ describe("caseDraftRows — the Drafts tab from the backend case list", () => {
 
   it("opens the draft where it was left, and cannot be discarded without a backend delete", () => {
     const [row] = caseDraftRows([summary], TODAY);
-    assert.equal(row.action.href, "/filings/case-1");
+    assert.equal(row.action!.href, "/filings/case-1");
     assert.equal(row.discardable, false);
   });
 
@@ -444,5 +490,138 @@ describe("causeClock agrees with draftClock", () => {
     const draft = dueIn(5);
     const { causeDate, filingDate } = draft.jurisdiction;
     assert.deepEqual(causeClock(causeDate, filingDate), draftClock(draft));
+  });
+});
+
+describe("Pending signature and payment from the backend's involved list", () => {
+  const base: CaseSummary = {
+    id: "case-1",
+    caseType: "s138",
+    status: "PENDING_SIGN",
+    partyTitle: "Asha Menon vs Ravi Kumar",
+    causeOfActionDate: null,
+    createdAt: "2026-08-01T09:00:00Z",
+    updatedAt: "2026-08-30T09:00:00Z",
+    filedAt: null,
+    myRole: "FILER",
+    filingSide: true,
+    signaturesDone: 1,
+    signaturesTotal: 3,
+    mySignatureOwed: false,
+    amountDue: null,
+  };
+
+  it("counts the signatures still to come and who they are waiting on", () => {
+    const [row] = casePendingSignatureRows([base]);
+    assert.equal(row.info.lead, "2");
+    assert.equal(row.info.sub, "Waiting on 2 other parties");
+    assert.equal(row.action?.label, "Continue signing");
+    assert.equal(row.action?.href, "/filings/case-1/sign");
+  });
+
+  it("says when one of them is yours, and asks you to sign", () => {
+    const [row] = casePendingSignatureRows([{ ...base, mySignatureOwed: true }]);
+    assert.equal(row.info.sub, "Waiting on you and 1 other party");
+    assert.equal(row.info.tone, "warning");
+    assert.equal(row.action?.label, "Sign");
+  });
+
+  it("lets a complainant who only reads it view the signing", () => {
+    const [row] = casePendingSignatureRows([{ ...base, filingSide: false, myRole: "COMPLAINANT" }]);
+    assert.equal(row.action?.label, "View signing");
+  });
+
+  it("offers a bulk sign only on a case this browser holds a draft for, on the filing side", () => {
+    const owed = { ...base, mySignatureOwed: true };
+    assert.equal(casePendingSignatureRows([owed])[0].youPending, false);
+    assert.equal(casePendingSignatureRows([owed], new Set(["case-1"]))[0].youPending, true);
+    assert.equal(
+      casePendingSignatureRows([{ ...owed, filingSide: false }], new Set(["case-1"]))[0].youPending,
+      false,
+    );
+  });
+
+  it("leaves out a case whose signatures are all in, and every other status", () => {
+    assert.deepEqual(casePendingSignatureRows([{ ...base, signaturesDone: 3 }]), []);
+    assert.deepEqual(casePendingSignatureRows([{ ...base, status: "PENDING_PAYMENT" }]), []);
+  });
+
+  it("shows the backend's amount due, and lets only the filing side pay", () => {
+    const paying = { ...base, status: "PENDING_PAYMENT" as const, amountDue: 1250 };
+    const [mine] = casePendingPaymentRows([paying]);
+    assert.equal(mine.amount, 1250);
+    assert.equal(mine.payable, true);
+    assert.equal(mine.action?.label, "Pay court fee");
+    // Straight to the pay window on the case's Sign step, not just the step.
+    assert.equal(mine.action?.href, `${stepHref(paying.id, "sign")}?pay=1`);
+
+    const [theirs] = casePendingPaymentRows([{ ...paying, filingSide: false }]);
+    assert.equal(theirs.payable, false);
+    assert.equal(theirs.amount, undefined);
+    assert.equal(theirs.info.sub, "To be paid by the filer");
+    assert.equal(theirs.action?.label, "View filing");
+    assert.equal(theirs.action?.href, stepHref(paying.id, "sign"));
+  });
+
+  it("says so when the bill is not raised yet", () => {
+    const [row] = casePendingPaymentRows([{ ...base, status: "PENDING_PAYMENT", amountDue: null }]);
+    assert.equal(row.info.lead, "—");
+    assert.equal(row.info.sub, "Bill not raised yet");
+  });
+
+  describe("pendingRows — the list decides, this browser's drafts fill in", () => {
+    function sent(id: string, caseId?: string): FilingDraft {
+      const draft = createBlankDraft(id);
+      draft.caseId = caseId;
+      draft.sign.requestedAt = "2026-08-20T10:00:00.000Z";
+      return draft;
+    }
+
+    it("uses this browser's drafts alone while the list can't be read", () => {
+      const { pendingSignature } = pendingRows({
+        listed: null,
+        drafting: [],
+        drafts: [sent("d1", "case-1")],
+        profile: null,
+      });
+      assert.deepEqual(
+        pendingSignature.map((r) => r.id),
+        ["d1"],
+      );
+    });
+
+    it("shows a listed case once, from the list, even with a draft for it here", () => {
+      const { pendingSignature } = pendingRows({
+        listed: [base],
+        drafting: [],
+        drafts: [sent("case-1", "case-1")],
+        profile: null,
+      });
+      assert.equal(pendingSignature.length, 1);
+      assert.equal(pendingSignature[0].info.lead, "2");
+    });
+
+    it("keeps a draft the backend still has as a draft (signed on paper) or has no case for", () => {
+      const paper = createBlankDraft("paper");
+      paper.caseId = "case-paper";
+      paper.sign.mode = "upload";
+      const { pendingSignature } = pendingRows({
+        listed: [],
+        drafting: [{ ...base, id: "case-paper", status: "DRAFT_IN_PROGRESS" }],
+        drafts: [paper, sent("local-only")],
+        profile: null,
+      });
+      assert.deepEqual(pendingSignature.map((r) => r.id).sort(), ["local-only", "paper"]);
+    });
+
+    it("drops a draft whose case the backend lists nowhere: it has moved on", () => {
+      const { pendingSignature, pendingPayment } = pendingRows({
+        listed: [],
+        drafting: [],
+        drafts: [sent("d1", "case-filed")],
+        profile: null,
+      });
+      assert.deepEqual([...pendingSignature, ...pendingPayment], []);
+    });
   });
 });

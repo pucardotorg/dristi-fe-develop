@@ -62,6 +62,11 @@ export type SourcePanelProps = {
   chips?: SourceChip[];
   /** The uploaded document to show; `null` when nothing was uploaded for this field yet. */
   file: StoredFileRef | null;
+  /**
+   * When the draft was hydrated from the backend (a correction round), the document lives on
+   * the case, not in this browser — stream it from here instead of from a local `file`.
+   */
+  backendDoc?: { caseId: string; caseDocumentId: string } | null;
   imageAlt: string;
   note?: string;
   /** Where "Replace" / "Upload" go — the intake step of this draft. */
@@ -171,6 +176,9 @@ export function SourcePanel(props: SourcePanelProps) {
  */
 function SourceEmptyState({ uploadHref }: { uploadHref: string }) {
   const t = useTranslations();
+  // A correction round changes documents only on a flagged document's card, never by going
+  // back to the upload step.
+  const inCorrection = useInCorrection();
   return (
     <Empty className="px-6 py-10">
       <EmptyHeader>
@@ -186,14 +194,16 @@ function SourceEmptyState({ uploadHref }: { uploadHref: string }) {
           {t("sourcePanel_uploadTheDocumentAndWeFill")}
         </EmptyDescription>
       </EmptyHeader>
-      <EmptyContent>
-        <Button asChild variant="outline">
-          <Link href={uploadHref}>
-            <UploadIcon data-icon="inline-start" aria-hidden />
-            {t("sourcePanel_addDocuments")}
-          </Link>
-        </Button>
-      </EmptyContent>
+      {inCorrection ? null : (
+        <EmptyContent>
+          <Button asChild variant="outline">
+            <Link href={uploadHref}>
+              <UploadIcon data-icon="inline-start" aria-hidden />
+              {t("sourcePanel_addDocuments")}
+            </Link>
+          </Button>
+        </EmptyContent>
+      )}
     </Empty>
   );
 }
@@ -201,7 +211,10 @@ function SourceEmptyState({ uploadHref }: { uploadHref: string }) {
 function SourcePanelBody(p: SourcePanelProps) {
   const t = useTranslations();
   const [zoom, setZoom] = React.useState(false);
-  const preview = useFilePreview(p.file);
+  const inCorrection = useInCorrection();
+  const preview = useFilePreview(p.file, p.backendDoc);
+  // A document is present when this browser holds the upload, or the case has it on the backend.
+  const hasDoc = !!p.file || !!p.backendDoc;
   const imageUrl = preview.status === "ready" ? preview.imageUrl : null;
   const fileUrl = preview.status === "ready" ? preview.fileUrl : null;
 
@@ -213,7 +226,7 @@ function SourcePanelBody(p: SourcePanelProps) {
             aria-hidden
             className={cn(
               "flex size-10 shrink-0 items-center justify-center rounded-lg",
-              p.file
+              hasDoc
                 ? "bg-info-muted text-info-muted-foreground"
                 : "bg-surface-sunken text-muted-foreground",
             )}
@@ -236,7 +249,7 @@ function SourcePanelBody(p: SourcePanelProps) {
         </div>
       </div>
 
-      {!p.file ? (
+      {!hasDoc ? (
         <SourceEmptyState uploadHref={p.uploadHref} />
       ) : (
         <div className="flex flex-col gap-6 px-6 py-6">
@@ -292,7 +305,7 @@ function SourcePanelBody(p: SourcePanelProps) {
           ) : (
             <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-lg bg-surface-sunken text-muted-foreground">
               <FileTextIcon className="size-8" aria-hidden />
-              <p className="text-body-compact">{p.file.name}</p>
+              <p className="text-body-compact">{p.file?.name ?? p.title}</p>
               <p className="text-caption">{t("sourcePanel_noPreviewForThisFileType")}</p>
             </div>
           )}
@@ -300,12 +313,14 @@ function SourcePanelBody(p: SourcePanelProps) {
           {p.note ? <p className="text-caption text-muted-foreground">{p.note}</p> : null}
 
           <div className="flex flex-col gap-2">
-            <Button asChild variant="outline">
-              <Link href={p.uploadHref}>
-                {t("sourcePanel_replace")}
-                <UploadIcon data-icon="inline-end" aria-hidden />
-              </Link>
-            </Button>
+            {inCorrection ? null : (
+              <Button asChild variant="outline">
+                <Link href={p.uploadHref}>
+                  {t("sourcePanel_replace")}
+                  <UploadIcon data-icon="inline-end" aria-hidden />
+                </Link>
+              </Button>
+            )}
             {fileUrl ? (
               <Button asChild variant="secondary">
                 <a href={fileUrl} target="_blank" rel="noreferrer">

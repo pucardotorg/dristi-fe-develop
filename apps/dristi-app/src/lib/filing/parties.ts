@@ -74,7 +74,9 @@ function phone(value: string): string | undefined {
 
 function age(value: string): number | undefined {
   const v = value.trim();
-  return /^\d+$/.test(v) ? Number(v) : undefined;
+  if (!/^\d+$/.test(v)) return undefined;
+  const n = Number(v);
+  return n >= 1 && n <= 150 ? n : undefined;
 }
 
 function gender(value: Gender): PersonInput["gender"] {
@@ -242,6 +244,8 @@ export function complainantBodies(c: Complainant, isSelf = false): PartyInput[] 
       ),
       ...(c.permSame === "no" && hasAddress(c.perm) ? { permanent_address: address(c.perm) } : {}),
       is_party_in_person,
+      // Without it the backend never asks for the PoA holder's identity proof (`DCM-10`).
+      poa_given: c.poa === "yes",
       ...affidavit(c),
       additional_details: {},
     },
@@ -482,6 +486,7 @@ export function patchFor(body: AnyPartyInput, before?: AnyPartyInput): Participa
     ...(body.institution ? institutionPatch(body.institution, previous?.institution) : {}),
     ...personPatch(body, previous, hasPermanentAddress),
     is_party_in_person: body.is_party_in_person,
+    ...(body.poa_given !== undefined ? { poa_given: body.poa_given } : {}),
     // Accused only. The participant-level declaration is the summoned person's own, so it is
     // sent only with a person; `false` withdraws one once their phone or email is added. An
     // institution with nobody summoned has none here — its own rides in `institution_contacts`.
@@ -694,7 +699,7 @@ export function poaHolderBody(c: Complainant, isSelf = false): PoaHolderBody | n
 }
 
 /** The case's copy of the holder: everything PATCH may change for them. */
-function poaHolderPatch(body: PoaHolderBody, before?: PoaHolderBody): ParticipantPatch {
+export function poaHolderPatch(body: PoaHolderBody, before?: PoaHolderBody): ParticipantPatch {
   return {
     // `null` clears a name cleared in the form; the backend takes null as "not given".
     name_at_filing: body.person?.name ?? null,

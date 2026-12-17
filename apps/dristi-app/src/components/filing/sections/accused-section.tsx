@@ -16,7 +16,8 @@ import { InfoIcon } from "lucide-react";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 
 import { blankAccused } from "@/lib/filing/blank";
-import { ACCUSED_ENTITY_TYPES, ACCUSED_TYPES } from "@/lib/filing/options";
+import { ACCUSED_TYPES } from "@/lib/filing/options";
+import { useDropDowns } from "@/lib/filing/use-drop-downs";
 import {
   accusedComplete,
   accusedContactUnknownDeclared,
@@ -53,7 +54,11 @@ import { FilingMain } from "@/components/filing/filing-shell";
 import { FormCard, FormRow, HalfWidth } from "@/components/filing/form-card";
 import { FormField } from "@/components/filing/form-field";
 import { useMobileConflictMessage } from "@/components/filing/mobile-field";
-import { CorrectionInstance } from "@/components/filing/posture";
+import {
+  CorrectionInstance,
+  useCorrectionInstanceRequest,
+  useInCorrection,
+} from "@/components/filing/posture";
 import { OptionSelect, TextField } from "@/components/filing/inputs";
 import { SectionNotice, UnsavedNotice } from "@/components/filing/notices";
 import {
@@ -67,11 +72,15 @@ import { useTranslations } from "next-intl";
 
 export function AccusedSection() {
   const t = useTranslations();
+  const dropDowns = useDropDowns();
   const { draft, update, hrefFor } = useFiling();
   const advocateMobile = filingAdvocateMobile(useProfile().profile);
   const router = useRouter();
   const { prev, next } = neighbours("accused");
-  const { unsaved, retryUnsaved, autosaveProps } = useCaseParties("accused");
+  const inCorrection = useInCorrection();
+  const { unsaved, retryUnsaved, autosaveProps } = useCaseParties("accused", {
+    skipAutosave: inCorrection,
+  });
   const { progress, dismiss } = useDraftProgress();
 
   // Tracked by id, so removing an accused cannot leave the tabs pointing at a stale index.
@@ -96,6 +105,11 @@ export function AccusedSection() {
 
   const confirmCheckboxId = React.useId();
   const confirmStatementId = React.useId();
+
+  useCorrectionInstanceRequest("accused", (instance) => {
+    const acc = draft.accused[instance];
+    if (acc) setActiveId(acc.id);
+  });
 
   const setField = <K extends keyof Accused>(key: K, value: Accused[K]) =>
     update((d) => {
@@ -245,7 +259,7 @@ export function AccusedSection() {
                   <OptionSelect
                     value={a.entType}
                     onValueChange={(v) => setField("entType", v)}
-                    options={ACCUSED_ENTITY_TYPES}
+                    options={dropDowns.entityType}
                     placeholder={t("accusedSection_selectType")}
                   />
                 </FormField>
@@ -315,6 +329,7 @@ export function AccusedSection() {
           <FormCard title={t("accusedSection_jurisdiction")}>
             <FormField
               asGroup
+              name="jurisdiction"
               label={t("accusedSection_doesTheAccusedResideWithinThe")}
               help={t("accusedSection_theCourtDecidesJurisdictionOnThe")}
             >

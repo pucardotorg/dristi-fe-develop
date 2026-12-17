@@ -2,8 +2,9 @@
 
 /**
  * Keep the draft caught up with its backend case (`applyCaseToDraft`), so every screen shows
- * what the case holds, including what was changed in another browser. Returns `true` once
- * the opening read is done, or once there is nothing to read.
+ * what the case holds, including what was changed in another browser. `ready` once the
+ * opening read is done, or once there is nothing to read; `failed` when the opening read
+ * could not reach the case, with `retry` to read it again.
  *
  * The case is read:
  *
@@ -20,8 +21,10 @@
  * opening read runs.
  *
  * Nothing to read: a draft without a `caseId` (sample and batch drafts), a case not
- * created yet, or a backend that has no case reads yet. A read that fails otherwise leaves
- * the browser's copy as it was, so the draft still opens.
+ * created yet, or a backend that has no case reads yet. An opening read that fails
+ * otherwise holds the draft back (`failed`): the browser keeps no documents of its own, so
+ * opening on its copy would show an empty checklist. A later read that fails leaves the
+ * draft as it was.
  *
  * A case out for e-signature also has its signing package read, so the Aadhaar signatures
  * show on every screen (preview, rail, dashboard) on any device, not only once Sign opens
@@ -43,10 +46,16 @@ import type { CaseRead } from "./data/cases-api";
 import { applyCaseToDraft, sectionOf } from "./draft-case-read";
 import { heldDocumentIds } from "./intake-read";
 import { useProfile } from "./profile";
-import { applySigningPackage, signsOnBackend } from "./signing-package";
+import {
+  applySigningPackage,
+  clearEarlierRound,
+  markFiledFromCase,
+  signsAgain,
+  signsOnBackend,
+} from "./signing-package";
 import { stepFromPathname } from "./steps";
 import { useFiling } from "./store";
-import type { FilingDraft, StepId } from "./types";
+import type { FilingDraft, SigningPackage, StepId } from "./types";
 import { savedParticipantIds } from "./use-case-parties";
 import { chequeEvidenceStateFor, seedChequeEvidenceState } from "./use-cheque-evidence";
 
@@ -55,7 +64,12 @@ const participantIdOf = (c: FilingDraft["complainants"][number]) => savedPartici
 type Sections = (step: StepId, draft: FilingDraft) => boolean;
 const EVERY_SECTION: Sections = () => true;
 
-export function useCaseCatchUp(standardAffidavit: (draft: FilingDraft) => string): boolean {
+/** Whether the draft has caught up, or its opening read failed and can be tried again. */
+export type CaseCatchUpState = { ready: boolean; failed: boolean; retry: () => void };
+
+export function useCaseCatchUp(
+  standardAffidavit: (draft: FilingDraft) => string,
+): CaseCatchUpState {
   const { draft, update, latest } = useFiling();
   const { profile, ready: profileReady } = useProfile();
   const caseId = draft.caseId;
@@ -63,6 +77,11 @@ export function useCaseCatchUp(standardAffidavit: (draft: FilingDraft) => string
   // The draft id this browser has caught up; a different draft reads its own case.
   const [doneFor, setDoneFor] = React.useState<string | null>(null);
   const ready = doneFor === caseId;
+  // The opening read that failed, as `<caseId>#<attempt>`: trying again reads as opening.
+  const [failedFor, setFailedFor] = React.useState<string | null>(null);
+  const [attempt, setAttempt] = React.useState(0);
+  const failed = !ready && !!caseId && failedFor === `${caseId}#${attempt}`;
+  const retry = React.useCallback(() => setAttempt((n) => n + 1), []);
 
   // Each step's part as the case last gave it, to tell whether the filer has typed there.
   const lastRead = React.useRef(new Map<StepId, string | null>());
@@ -71,17 +90,27 @@ export function useCaseCatchUp(standardAffidavit: (draft: FilingDraft) => string
     standardRef.current = standardAffidavit;
   });
 
-  /** Read the case and catch `sections` up with it. Resolves once done, or failed. */
+  /**
+   * Read the case and catch `sections` up with it. Resolves `false` when the case could not
+   * be read for a reason worth trying again, else `true` (done, or nothing to read).
+   */
   const catchUp = React.useCallback(
-    async (id: string, sections: Sections, signal: AbortSignal): Promise<void> => {
+    async (id: string, sections: Sections, signal: AbortSignal): Promise<boolean> => {
       const cases = getCaseFilingRepository();
-      // The signatures are extra: a package that can't be read leaves the draft's marks as
-      // they are, and the Sign step reads it again. A case still being drafted has none,
-      // so it is not asked for (the backend would answer 404 every time).
-      const signingPackage = (read: CaseRead) =>
-        signsOnBackend(latest()) && read.status !== "DRAFT_IN_PROGRESS"
-          ? cases.getSigningPackage(id, signal).catch(() => null)
-          : null;
+      // The signatures are extra: a package that can't be read (`undefined`) leaves the
+      // draft's marks as they are, and the Sign step reads it again. `null` is a real answer:
+      // the case has no package. A case still being drafted has none, so it is not asked
+      // for (the backend would answer 404 every time). A case being signed again is asked
+      // for even if this browser still shows it filed: the package says what is left.
+      const signingPackage = async (read: CaseRead): Promise<SigningPackage | null | undefined> => {
+        if (read.status === "DRAFT_IN_PROGRESS") return undefined;
+        if (!signsOnBackend(latest()) && !signsAgain(read)) return undefined;
+        try {
+          return await cases.getSigningPackage(id, signal);
+        } catch {
+          return undefined;
+        }
+      };
       const heldAtRead = heldDocumentIds(latest().intake);
       try {
         const [read, documents] = await Promise.all([
@@ -89,7 +118,7 @@ export function useCaseCatchUp(standardAffidavit: (draft: FilingDraft) => string
           cases.listDocuments(id, signal),
         ]);
         const pkg = await signingPackage(read);
-        if (signal.aborted) return;
+        if (signal.aborted) return true;
         // The steps caught up from this read, to remember what it gave them.
         const caught = new Set<StepId>();
         const context = {
@@ -107,8 +136,15 @@ export function useCaseCatchUp(standardAffidavit: (draft: FilingDraft) => string
         // Signatures after the case: a signer's slot is found by the participant ids the
         // case read gives the parties.
         const apply = (d: FilingDraft) => {
+          // Returned by scrutiny and corrected: the earlier round's signatures and payment
+          // no longer count, so Sign asks for them again. Only on a package read that
+          // answered: a failed one says nothing about this round.
+          if (signsAgain(read) && pkg !== undefined) clearEarlierRound(d, pkg);
           applyCaseToDraft(d, read, documents, context);
           if (pkg) applySigningPackage(d, pkg, at);
+          // Filed by the backend without a payment here (nothing more was due after a
+          // correction, or it was paid in another browser): Sign shows done.
+          markFiledFromCase(d, read);
         };
         const current = latest();
         const caughtUp = structuredClone(current);
@@ -119,10 +155,12 @@ export function useCaseCatchUp(standardAffidavit: (draft: FilingDraft) => string
         // Write only when the case adds something, so reading a draft that is already
         // current does not save it again.
         if (JSON.stringify(caughtUp) !== JSON.stringify(current)) update(apply);
+        return true;
       } catch (error) {
-        if (signal.aborted || isNotIntegratedError(error)) return;
-        if (isApiError(error) && (error.kind === "aborted" || error.status === 404)) return;
+        if (signal.aborted || isNotIntegratedError(error)) return true;
+        if (isApiError(error) && (error.kind === "aborted" || error.status === 404)) return true;
         console.warn("[filing] couldn't read the draft from its case", error);
+        return false;
       }
     },
     [profile, update, latest],
@@ -133,15 +171,18 @@ export function useCaseCatchUp(standardAffidavit: (draft: FilingDraft) => string
     lastRead.current.clear();
   }, [caseId]);
 
-  // As the draft opens: every section.
+  // As the draft opens: every section. A read that fails holds the draft back: the browser
+  // keeps no documents, so opening anyway would show the case's documents as missing.
   React.useEffect(() => {
     if (!caseId || !profileReady) return;
     const controller = new AbortController();
-    void catchUp(caseId, EVERY_SECTION, controller.signal).finally(() => {
-      if (!controller.signal.aborted) setDoneFor(caseId);
+    void catchUp(caseId, EVERY_SECTION, controller.signal).then((read) => {
+      if (controller.signal.aborted) return;
+      if (read) setDoneFor(caseId);
+      else setFailedFor(`${caseId}#${attempt}`);
     });
     return () => controller.abort();
-  }, [caseId, profileReady, catchUp]);
+  }, [caseId, profileReady, catchUp, attempt]);
 
   // As a step opens: that step. The opening read already covered the first one.
   const openedOnce = React.useRef(false);
@@ -181,5 +222,5 @@ export function useCaseCatchUp(standardAffidavit: (draft: FilingDraft) => string
     };
   }, [caseId, ready, step, catchUp]);
 
-  return !caseId || ready;
+  return { ready: !caseId || ready, failed, retry };
 }

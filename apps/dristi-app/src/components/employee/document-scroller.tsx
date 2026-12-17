@@ -44,6 +44,10 @@ export type ScrollerDoc = {
   kind: CaseDocumentKind;
   /** A scan to show in place of the facsimile. */
   src?: string;
+  /** The whole file, when `src` is only a picture of one page of it. */
+  fullSrc?: string;
+  /** The name Download saves `fullSrc` as. */
+  fileName?: string;
 };
 
 export type ScrollerAbsent = { key: string; title: string };
@@ -132,9 +136,14 @@ export function DocumentScroller({
                   large, in the same Full view. */}
               <DocumentPreviewActions
                 title={doc.title}
+                download={
+                  doc.fullSrc
+                    ? { href: doc.fullSrc.split("#")[0], filename: doc.fileName }
+                    : undefined
+                }
                 source={
                   doc.src
-                    ? { kind: "src", src: doc.src }
+                    ? { kind: "src", src: doc.fullSrc ?? doc.src }
                     : {
                         kind: "composed",
                         content: (

@@ -12,6 +12,7 @@ import { parseFieldRef } from "@/lib/filing/correction-targets";
 import {
   caseFilingErrorMessage,
   flushAllParties,
+  isCaseSubmitted,
   replaceFlaggedDocument,
   saveCorrectionField,
   type PartyRole,
@@ -51,6 +52,8 @@ type Loaded = {
   openAll: boolean;
   /** The judge's overall comment for a registration send-back, when present. */
   comment: string;
+  /** Form keys of auto-marked chain dates the backend opened for editing (spec 0024 §3.3). */
+  autoUnlocked: Set<string>;
 };
 type Status = "loading" | "ready" | "not-found" | "error" | "not-connected";
 
@@ -89,6 +92,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
   const { profile } = useProfile();
   const [status, setStatus] = React.useState<Status>("loading");
   const [loaded, setLoaded] = React.useState<Loaded | null>(null);
+  const [settled, setSettled] = React.useState(false);
 
   /**
    * What has already been persisted, by defect number, as a signature of its resolution.
@@ -168,9 +172,10 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           setStatus("not-found");
           return;
         }
+        if (!corrections.open) setSettled(true);
         const draft = await ensureCorrectionDraft(caseId, profile ?? null, corrections);
         if (cancelled) return;
-        const { defects, byN } = buildCorrectionDefects(corrections, draft, labels);
+        const { defects, byN, autoUnlocked } = buildCorrectionDefects(corrections, draft, labels);
         // What the backend already holds as answered, so a reload neither reopens it nor sends
         // it again: a keep's reason (needed to send it again after a party write overwrites it)
         // and the value a corrected field stands at.
@@ -186,6 +191,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
           byN,
           openAll: corrections.mode === "ALL",
           comment: corrections.comment,
+          autoUnlocked,
         });
         setStatus("ready");
       } catch (error) {
@@ -210,12 +216,15 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
     const { byN } = loaded;
     const committed = committedRef.current;
     const kept = keptRef.current;
-    const failed = (error: unknown) =>
-      // Show the backend's own reason (a validation or scope error the filer can fix, or a
-      // reachability message), not a blanket "couldn't save".
+    const failed = (error: unknown) => {
+      if (isCaseSubmitted(error)) {
+        setSettled(true);
+        return;
+      }
       notify.error(t("returnedCorrection_couldNotSaveTheCorrection"), {
         description: caseFilingErrorMessage(error),
       });
+    };
     const commitQueue = commitQueueRef;
     return {
       async commit(changes, draft, update) {
@@ -311,6 +320,7 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
                       fileId: replacement.fileId,
                     };
                   }),
+                flag.answerDocumentId,
               );
             } catch (error) {
               committed.delete(change.n);
@@ -489,6 +499,8 @@ export function BackendCorrectionScreen({ caseId }: { caseId: string }) {
         backend={backend}
         openAll={loaded.openAll}
         comment={loaded.comment}
+        settled={settled}
+        autoUnlocked={loaded.autoUnlocked}
       />
     </FilingProvider>
   );

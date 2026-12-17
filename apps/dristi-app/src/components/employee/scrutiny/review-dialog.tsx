@@ -139,6 +139,8 @@ export function ReviewDialog({
      up with the reason). Reset whenever a new decision opens the overlay. */
   const [submitting, setSubmitting] = React.useState(false);
   const [sendError, setSendError] = React.useState<SendBackError | null>(null);
+  /* The backend's own reason for the refusal, when it gave one. */
+  const [sendDetail, setSendDetail] = React.useState<string | null>(null);
   /* The registration type (`SCR-13`), by its index in the state's list. Nothing is
      pre-selected: a wrong default would classify the case without anyone deciding it. */
   const [typeIndex, setTypeIndex] = React.useState<string>("");
@@ -168,6 +170,7 @@ export function ReviewDialog({
       setCourtroomIndex(prefillIndex);
       setSubmitting(false);
       setSendError(null);
+      setSendDetail(null);
     },
   });
 
@@ -176,6 +179,7 @@ export function ReviewDialog({
   function confirm() {
     setSubmitting(true);
     setSendError(null);
+    setSendDetail(null);
     const call =
       decision === "forward"
         ? onForward(chosen?.code ?? "", chosenCourtroom?.id ?? null)
@@ -185,7 +189,10 @@ export function ReviewDialog({
     call
       .then((result) => {
         if (result.ok) flow.go("done");
-        else setSendError(result.error);
+        else {
+          setSendError(result.error);
+          setSendDetail(result.detail);
+        }
       })
       .finally(() => setSubmitting(false));
   }
@@ -227,7 +234,8 @@ export function ReviewDialog({
     decision === "send-back"
       ? {
           title: t("reviewDialog_sendBackToAdvocate"),
-          body: `Goes to ${party.advocate}.`,
+          // The backend does not always name the advocate; the filer is who it goes to.
+          body: party.advocate ? `Goes to ${party.advocate}.` : "Goes back to the filer.",
         }
       : decision === "forward"
         ? {
@@ -264,7 +272,7 @@ export function ReviewDialog({
   const settled =
     decision === "send-back"
       ? {
-          title: `Sent back to ${party.advocate}`,
+          title: party.advocate ? `Sent back to ${party.advocate}` : "Sent back to the filer",
           state: "Sent back",
           /* One short line. The long version explained that the file comes back and
              that nothing more is needed — reassurance for a first-timer, and this is a
@@ -272,7 +280,7 @@ export function ReviewDialog({
              this on a daily basis. They don't need more reassurance from the system"*).
              "Act on" rather than "correct", because a third of these are re-uploads and a
              third are confirmations. */
-          body: `${total} item${total > 1 ? "s" : ""} sent for the advocate to act on.`,
+          body: `${total} item${total > 1 ? "s" : ""} sent for the filer to act on.`,
           /* **A return is not a completion.** Green with a tick said the act succeeded
              where it had handed the file on, and this is the ordinary route — most files
              take it at least once — not a failure and not a win. So the mark wears the
@@ -411,7 +419,7 @@ export function ReviewDialog({
                     ? t("reviewDialog_notConnectedToTheBackendYet")
                     : sendError === "stale"
                       ? t("reviewDialog_theCaseChangedReloadAndTry")
-                      : t("reviewDialog_couldNotSendBackTryAgain")}
+                      : (sendDetail ?? t("reviewDialog_couldNotSendBackTryAgain"))}
                 </p>
               ) : null}
               {/* The gate on the primary, beside the button it gates. It had its own

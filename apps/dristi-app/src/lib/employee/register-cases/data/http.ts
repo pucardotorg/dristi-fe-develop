@@ -319,10 +319,21 @@ function fieldText(value: unknown): string {
   return "";
 }
 
-type ScrutinyFieldBody = { ref?: unknown; label?: unknown; value?: unknown };
+type ScrutinyFieldBody = {
+  source_document_id?: unknown;
+  ref?: unknown;
+  label?: unknown;
+  value?: unknown;
+};
 type ScrutinyGroupBody = { title?: unknown; fields?: unknown };
 type ScrutinySectionBody = { id?: unknown; title?: unknown; groups?: unknown };
-type ScrutinyDocBody = { document_id?: unknown; name?: unknown; no?: unknown };
+type ScrutinyDocBody = {
+  document_id?: unknown;
+  name?: unknown;
+  no?: unknown;
+  kind?: unknown;
+  page?: unknown;
+};
 type ScrutinyDetailBody = { sections?: unknown; bundle?: unknown };
 
 export class HttpRegistrationRepository implements RegistrationRepository {
@@ -382,6 +393,9 @@ export class HttpRegistrationRepository implements RegistrationRepository {
                         id: text(field.ref) || `${si}-${gi}-${fi}`,
                         label: text(field.label),
                         value: fieldText(field.value),
+                        ...(text(field.source_document_id)
+                          ? { sourceDocumentId: text(field.source_document_id) }
+                          : {}),
                       }))
                     : [],
                 }))
@@ -394,6 +408,8 @@ export class HttpRegistrationRepository implements RegistrationRepository {
             id: text(doc.document_id),
             name: text(doc.name),
             no: num(doc.no),
+            ...(text(doc.kind) === "GENERATED" ? { generated: true } : {}),
+            ...(num(doc.page) > 0 ? { page: num(doc.page) } : {}),
           }))
         : [];
 
@@ -402,5 +418,23 @@ export class HttpRegistrationRepository implements RegistrationRepository {
       if (isApiError(error) && error.kind === "http" && error.status === 404) return null;
       throw error;
     }
+  }
+
+  async getComplaintPdf(caseId: string): Promise<Blob> {
+    const pdf = await this.client.get<Blob>(`cases/${encodeURIComponent(caseId)}/complaint-pdf`, {
+      responseType: "blob",
+      headers: { accept: "application/pdf, application/json" },
+    });
+    if (!(pdf instanceof Blob)) throw new Error("The server did not return the complaint PDF.");
+    return pdf;
+  }
+
+  async openDocument(caseId: string, caseDocumentId: string): Promise<Blob> {
+    const file = await this.client.get<Blob>(
+      `cases/${encodeURIComponent(caseId)}/case-documents/${encodeURIComponent(caseDocumentId)}/stream`,
+      { responseType: "blob" },
+    );
+    if (!(file instanceof Blob)) throw new Error("The server did not return the document file.");
+    return file;
   }
 }

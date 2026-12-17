@@ -23,6 +23,7 @@ import type {
   DropDownEntry,
   DropDownName,
   IntakeDocType,
+  PaperFallbackReason,
 } from "../types";
 import { partyFieldMessage } from "./party-field-errors";
 
@@ -422,6 +423,12 @@ export type CaseRead = {
   affidavit: string | null;
   /** Where the case is in e-filing. Absent when the answer names no status this app knows. */
   status?: CaseStatus;
+  /**
+   * When the case was first filed (paid and sent to scrutiny); kept through a correction
+   * round, so a filed case back in `PENDING_SIGN` is one being signed again. Absent where
+   * the source does not say (the sandbox).
+   */
+  filed_at?: string | null;
 };
 
 /** One row of `GET /cases` (`CaseListItemSerializer`). */
@@ -443,6 +450,7 @@ export type CaseListItem = {
   /** A decimal string, "1250.00"; `null` unless pending payment with a bill raised. */
   amount_due?: string | null;
   filing_number?: string | null;
+  case_number?: string | null;
 };
 
 const CASE_ROLES: readonly CaseRole[] = ["FILER", "ADVOCATE", "POA_HOLDER", "COMPLAINANT"];
@@ -504,6 +512,7 @@ export function toCaseSummary(row: CaseListItem): CaseSummary | null {
     amountDue: amountOf(row.amount_due),
 
     filingNumber: row.filing_number ?? null,
+    caseNumber: row.case_number ?? null,
   };
 }
 
@@ -552,6 +561,15 @@ export function caseFilingErrorMessage(error: unknown): string {
  */
 export function isCaseNotYetSaved(error: unknown): boolean {
   return isApiError(error) && error.status === 404;
+}
+
+/**
+ * True when a write failed only because the case has already been submitted — someone else
+ * (another tab, a reload racing a resubmit already in flight) finished the correction round
+ * first. The caller treats this as the round having moved on, not a failed save.
+ */
+export function isCaseSubmitted(error: unknown): boolean {
+  return isApiError(error) && error.hasCode(E_CASE_SUBMITTED);
 }
 
 /**
@@ -686,3 +704,15 @@ export function toConfigBoolean(body: PublicConfigurationBody | null | undefined
   if (body?.value_type !== "boolean" || typeof body.config_value !== "string") return false;
   return ["true", "1", "yes", "on"].includes(body.config_value.trim().toLowerCase());
 }
+
+/**
+ * What stopped e-signing, as the paper upload names it (`PhysicalSignReason`, efiling
+ * SIG-10). Each of the app's reasons has one of the backend's.
+ */
+export const PAPER_REASON_CODES: Record<PaperFallbackReason, string> = {
+  "otp-not-received": "OTP_NOT_RECEIVED",
+  "dsc-not-working": "DSC_NOT_WORKING",
+  "party-cannot-esign": "OTHER_PARTY_CANNOT_SIGN",
+  "server-not-responding": "SERVICE_NOT_RESPONDING",
+  other: "OTHER",
+};

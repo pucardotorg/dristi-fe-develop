@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { useFlag } from "@/components/flags/flags-provider";
 import { useLocalStorageValue, writeLocalStorageValue } from "@/hooks/use-local-storage-value";
 
 /**
@@ -220,7 +221,9 @@ export function RailThemeProvider({ children }: { children: React.ReactNode }) {
   // second setState pass. In private mode the hook keeps the choice in memory —
   // it applies, it just does not persist.
   const stored = useLocalStorageValue(STORAGE_KEY);
-  const id = stored && RAIL_THEMES.some((t) => t.id === stored) ? stored : DEFAULT_ID;
+  // With the picker hidden, a plate chosen earlier would stay with no way to change it.
+  const picking = useFlag("FF_RAIL_PLATE_PICKER");
+  const id = picking && stored && RAIL_THEMES.some((t) => t.id === stored) ? stored : DEFAULT_ID;
 
   const setThemeId = React.useCallback((next: string) => {
     if (!RAIL_THEMES.some((t) => t.id === next)) return;

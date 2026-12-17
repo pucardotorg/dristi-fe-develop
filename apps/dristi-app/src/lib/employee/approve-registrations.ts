@@ -140,6 +140,12 @@ export type RegistrationRequest = {
   edits?: RegistrationEdit[];
   /** `REG-23`. Present only on a `resubmission`, oldest round first. */
   rejections?: RejectionRound[];
+  /**
+   * ISO date-time string from the backend (`created_at`). When present,
+   * `submissionDay()` uses it directly instead of computing from `daysWaiting`
+   * relative to the demo baseline.
+   */
+  submittedAt?: string;
 };
 
 /**
@@ -153,6 +159,7 @@ const DEMO_TODAY = "2026-09-10";
 
 /** The ISO day a request was submitted, derived from its age. */
 export function submissionDay(request: RegistrationRequest): string {
+  if (request.submittedAt) return request.submittedAt.slice(0, 10);
   return dayBefore(DEMO_TODAY, request.daysWaiting);
 }
 
@@ -1050,10 +1057,17 @@ export type DecidedRegistration = {
   daysAgo: number;
   /** `REG-22` — rejected only. */
   reason?: string;
+  /**
+   * ISO date-time string from the backend (`decided_at`). When present,
+   * `decisionDay()` uses it directly instead of computing from `daysAgo`
+   * relative to the demo baseline.
+   */
+  decidedAt?: string;
 };
 
 /** The ISO day a decision was taken. */
 export function decisionDay(decided: DecidedRegistration): string {
+  if (decided.decidedAt) return decided.decidedAt.slice(0, 10);
   return dayBefore(DEMO_TODAY, decided.daysAgo);
 }
 

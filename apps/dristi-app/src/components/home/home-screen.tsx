@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ArrowRightIcon, FilePlus2Icon, ScaleIcon } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -74,7 +75,7 @@ export function HomeScreen({
   const [autoOpened, setAutoOpened] = React.useState(openManualJoin || Boolean(joinHandoff));
   const [cases, setCases] = React.useState<HomeCase[]>([]);
   const linkedComplaints = useLinkedComplaints();
-  const [notice, setNotice] = React.useState<"file" | "case" | "nav" | null>(null);
+  const [notice, setNotice] = React.useState<"case" | "nav" | null>(null);
   const [linkOpen, setLinkOpen] = React.useState(pendingLink);
   const [linkDeclined, setLinkDeclined] = React.useState(false);
   // The demo party a PoA holder or advocate entered this number for (not yet joined).
@@ -224,9 +225,12 @@ export function HomeScreen({
                     {pick(home.fileBody, locale)}
                   </p>
                 </div>
-                <Button variant="outline" className="shrink-0" onClick={() => setNotice("file")}>
-                  {pick(home.fileAction, locale)}
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden />
+                {/* The same door as the rail's File a case: the filings dashboard. */}
+                <Button asChild variant="outline" className="shrink-0">
+                  <Link href="/filings">
+                    {pick(home.fileAction, locale)}
+                    <ArrowRightIcon data-icon="inline-end" aria-hidden />
+                  </Link>
                 </Button>
               </CardContent>
             </Card>
@@ -244,14 +248,7 @@ export function HomeScreen({
           <Alert variant="info">
             <AlertTitle>{pick(home.prototypeTitle, locale)}</AlertTitle>
             <AlertDescription>
-              {pick(
-                notice === "file"
-                  ? home.prototypeFile
-                  : notice === "nav"
-                    ? shell.prototypeNav
-                    : home.prototypeCase,
-                locale,
-              )}
+              {pick(notice === "nav" ? shell.prototypeNav : home.prototypeCase, locale)}
             </AlertDescription>
           </Alert>
         ) : null}

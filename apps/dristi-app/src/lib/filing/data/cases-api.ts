@@ -15,7 +15,16 @@
 import { isApiError } from "@/lib/api";
 
 import { caseFilingCopy as copy } from "../content";
-import type { CaseStatus, CaseSummary, IntakeDocType } from "../types";
+import type {
+  BankBranch,
+  CaseRole,
+  CaseStatus,
+  CaseSummary,
+  DropDownEntry,
+  DropDownName,
+  IntakeDocType,
+  PaperFallbackReason,
+} from "../types";
 import { partyFieldMessage } from "./party-field-errors";
 
 /** Registered case-filing error codes this file branches on (spec §7). */
@@ -112,6 +121,26 @@ export type UploadedCaseDocument = {
   documentType: string;
 };
 
+/**
+ * A saved document as the case lists it (`GET /cases/{id}/case-documents/`): what it is, what
+ * it is linked to, and the file's name and size — enough to show it and to find its place on
+ * the form, without fetching the file.
+ */
+export type CaseDocumentRead = {
+  caseDocumentId: string;
+  documentType: string;
+  /** The party it belongs to (an identity proof, a vakalatnama), or `null`. */
+  caseParticipantId: string | null;
+  /** The demand notice's evidence row it belongs to (its dispatch, delivery, reply), or `null`. */
+  caseEvidenceId: string | null;
+  fileName: string;
+  fileSize: number;
+  /** Whether the document was submitted as natively digital; `null` when unset. */
+  isDigital?: boolean | null;
+  /** A user-given name for the document, or `null` when none. */
+  displayName?: string | null;
+};
+
 /* Party bodies, as the backend reads them (dristi-be `cases/serializers.py`). */
 
 export type AddressInput = {
@@ -185,6 +214,11 @@ export type PartyInput = ContactLists & {
   /** An individual complainant's, only when it differs from their first address. */
   permanent_address?: Partial<AddressInput>;
   is_party_in_person: boolean;
+  /**
+   * Individual complainants only: whether a power of attorney was given (`LIT-10`). The
+   * backend's completeness check asks for the PoA holder's identity proof only when it is.
+   */
+  poa_given?: boolean;
   /** Accused only: does the accused reside within this court's jurisdiction. */
   resides_within_jurisdiction?: boolean;
   /**
@@ -262,6 +296,8 @@ export type ParticipantPatch = ContactLists & {
   permanent_address?: Partial<AddressInput> | null;
   /** Complainants and accused only. */
   is_party_in_person?: boolean;
+  /** Individual complainants only; `null` clears the answer. */
+  poa_given?: boolean | null;
   /** Accused only. */
   resides_within_jurisdiction?: boolean;
   /** Accused only. */
@@ -334,6 +370,8 @@ export type ParticipantRead = ContactListsRead & {
   /** Only when it differs from the first address. */
   permanent_address: AddressRead | null;
   is_party_in_person: boolean;
+  /** Individual complainants only: whether a power of attorney was given; `null` unanswered. */
+  poa_given?: boolean | null;
   resides_within_jurisdiction: boolean | null;
   contact_details_unknown_declared: boolean;
   party_in_person_affidavit: string | null;
@@ -385,20 +423,12 @@ export type CaseRead = {
   affidavit: string | null;
   /** Where the case is in e-filing. Absent when the answer names no status this app knows. */
   status?: CaseStatus;
-};
-
-/** A document on the case, as `GET /cases/{id}/documents` lists it (`CaseDocumentSerializer`). */
-export type CaseDocumentRead = {
-  case_document_id: string;
-  document_type: string;
-  /** The participant it belongs to: a complainant's, or their PoA holder's, own document. */
-  case_participant_id: string | null;
-  /** The demand notice it belongs to: its proof of dispatch, proof of delivery or reply. */
-  case_evidence_id: string | null;
-  file_name: string;
-  file_size: number;
-  is_digital: boolean | null;
-  display_name: string | null;
+  /**
+   * When the case was first filed (paid and sent to scrutiny); kept through a correction
+   * round, so a filed case back in `PENDING_SIGN` is one being signed again. Absent where
+   * the source does not say (the sandbox).
+   */
+  filed_at?: string | null;
 };
 
 /** One row of `GET /cases` (`CaseListItemSerializer`). */
@@ -411,7 +441,33 @@ export type CaseListItem = {
   created_at: string;
   updated_at: string;
   filed_at: string | null;
+  /** The caller's view of the case; absent from backends older than the involved list. */
+  my_role?: string | null;
+  filing_side?: boolean;
+  signatures_done?: number | null;
+  signatures_total?: number | null;
+  my_signature_owed?: boolean;
+  /** A decimal string, "1250.00"; `null` unless pending payment with a bill raised. */
+  amount_due?: string | null;
+  filing_number?: string | null;
+  case_number?: string | null;
 };
+
+const CASE_ROLES: readonly CaseRole[] = ["FILER", "ADVOCATE", "POA_HOLDER", "COMPLAINANT"];
+
+function caseRoleOf(value: unknown): CaseRole | null {
+  return CASE_ROLES.find((r) => r === value) ?? null;
+}
+
+const countOf = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+
+/** A decimal amount as rupees, or `null` when there is none or it can't be read. */
+export function amountOf(value: unknown): number | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 
 const CASE_STATUSES: readonly CaseStatus[] = [
   "DRAFT_IN_PROGRESS",
@@ -446,6 +502,17 @@ export function toCaseSummary(row: CaseListItem): CaseSummary | null {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     filedAt: row.filed_at,
+    myRole: caseRoleOf(row.my_role),
+    // A backend older than the involved list sends none of these and lists only the
+    // caller's own filings, so a missing `filing_side` is theirs.
+    filingSide: row.filing_side ?? true,
+    signaturesDone: countOf(row.signatures_done),
+    signaturesTotal: countOf(row.signatures_total),
+    mySignatureOwed: row.my_signature_owed === true,
+    amountDue: amountOf(row.amount_due),
+
+    filingNumber: row.filing_number ?? null,
+    caseNumber: row.case_number ?? null,
   };
 }
 
@@ -497,6 +564,15 @@ export function isCaseNotYetSaved(error: unknown): boolean {
 }
 
 /**
+ * True when a write failed only because the case has already been submitted — someone else
+ * (another tab, a reload racing a resubmit already in flight) finished the correction round
+ * first. The caller treats this as the round having moved on, not a failed save.
+ */
+export function isCaseSubmitted(error: unknown): boolean {
+  return isApiError(error) && error.hasCode(E_CASE_SUBMITTED);
+}
+
+/**
  * True when updating an evidence row failed because the row is no longer on the case — it was
  * removed elsewhere (another tab or device, or a reset). The id we held is stale; the caller
  * forgets it and recreates the row from the current fields rather than PATCHing it forever.
@@ -508,3 +584,135 @@ export function isEvidenceGone(error: unknown): boolean {
     (error.status === 404 || error.hasCode(E_EVIDENCE_NOT_ON_CASE))
   );
 }
+
+/** A location as the `/locations` routes return it: only the fields read here. */
+export type LocationBody = {
+  code?: unknown;
+  name?: unknown;
+  location_type?: unknown;
+};
+
+/** The district code in a pincode's ancestor chain, or `null` when it has none. */
+export function districtCodeOf(
+  ancestors: readonly LocationBody[] | null | undefined,
+): string | null {
+  const district = ancestors?.find((a) => a.location_type === "district");
+  return typeof district?.code === "string" ? district.code : null;
+}
+
+/** The stations' names, trimmed, without blanks or repeats, in alphabetical order. */
+export function stationNames(rows: readonly LocationBody[]): string[] {
+  const names = rows
+    .map((r) => (typeof r.name === "string" ? r.name.trim() : ""))
+    .filter((n) => n.length > 0);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
+/** A bank location as `GET /locations/code/{ifsc}` returns it (spec 0007 §8). */
+export type BankLocationBody = {
+  code?: unknown;
+  name?: unknown;
+  additional_attributes?: unknown;
+};
+
+/**
+ * A bank location read as a branch, or `null` when the body is not one. Its name is
+ * `<BANK> - <BRANCH>`, split at the first " - ": a branch name may hold one itself, a bank
+ * name does not. A name with no separator is all bank.
+ */
+export function toBankBranch(body: BankLocationBody | null | undefined): BankBranch | null {
+  if (typeof body?.code !== "string" || typeof body.name !== "string") return null;
+  const name = body.name.trim();
+  const at = name.indexOf(" - ");
+  const attributes =
+    body.additional_attributes && typeof body.additional_attributes === "object"
+      ? (body.additional_attributes as Record<string, unknown>)
+      : {};
+  return {
+    ifsc: body.code,
+    bank: at < 0 ? name : name.slice(0, at).trim(),
+    branch: at < 0 ? "" : name.slice(at + 3).trim(),
+    address: typeof attributes.address === "string" ? attributes.address : null,
+  };
+}
+
+/**
+ * Where each drop-down's options live in public configuration
+ * (`GET /public-configuration/{set}/{key}`; seeded by dristi-be
+ * `data/seed/core/public_configurations.toml`).
+ */
+export const DROP_DOWN_CONFIG: Record<DropDownName, { set: string; key: string }> = {
+  entityType: { set: "efiling", key: "entity_type_drop_down" },
+  returnReason: { set: "efiling_cheque_bounce", key: "return_reason_drop_down" },
+  natureOfDebt: { set: "efiling_cheque_bounce", key: "nature_of_debt_drop_down" },
+  modeOfService: { set: "efiling_cheque_bounce", key: "mode_of_service_drop_down" },
+  nonDeliveryReason: { set: "efiling_cheque_bounce", key: "non_delivery_reason_drop_down" },
+  paymentStatus: { set: "efiling_cheque_bounce", key: "payment_status_drop_down" },
+};
+
+export const DROP_DOWN_NAMES: readonly DropDownName[] = [
+  "entityType",
+  "returnReason",
+  "natureOfDebt",
+  "modeOfService",
+  "nonDeliveryReason",
+  "paymentStatus",
+];
+
+/** One public configuration entry (`PublicConfigurationSerializer`). */
+export type PublicConfigurationBody = {
+  value_type?: unknown;
+  config_value?: unknown;
+};
+
+/**
+ * A drop-down's options from its configuration entry: a JSON `{code: label}` object, in
+ * display order. `null` when the entry is not one, so the form keeps its own options.
+ */
+export function toDropDownEntries(
+  body: PublicConfigurationBody | null | undefined,
+): DropDownEntry[] | null {
+  if (body?.value_type !== "json" || typeof body.config_value !== "string") return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(body.config_value);
+  } catch {
+    return null;
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  // The codes are upper-case words, never integers, so the object keeps the backend's order.
+  const entries = Object.entries(value).flatMap(([code, label]) =>
+    typeof label === "string" && label.trim() ? [{ code, label: label.trim() }] : [],
+  );
+  return entries.length ? entries : null;
+}
+
+/**
+ * The switch for the "natively digital" question (dristi-be spec 0034): on for Kerala, and a
+ * state without the row has it off.
+ */
+export const NATIVELY_DIGITAL_CONFIG = {
+  set: "ui_efiling",
+  key: "natively_digital_document_submission_on",
+} as const;
+
+/**
+ * A boolean configuration entry read as on or off. Only a boolean entry saying so is on: any
+ * other value, like a missing row, is off.
+ */
+export function toConfigBoolean(body: PublicConfigurationBody | null | undefined): boolean {
+  if (body?.value_type !== "boolean" || typeof body.config_value !== "string") return false;
+  return ["true", "1", "yes", "on"].includes(body.config_value.trim().toLowerCase());
+}
+
+/**
+ * What stopped e-signing, as the paper upload names it (`PhysicalSignReason`, efiling
+ * SIG-10). Each of the app's reasons has one of the backend's.
+ */
+export const PAPER_REASON_CODES: Record<PaperFallbackReason, string> = {
+  "otp-not-received": "OTP_NOT_RECEIVED",
+  "dsc-not-working": "DSC_NOT_WORKING",
+  "party-cannot-esign": "OTHER_PARTY_CANNOT_SIGN",
+  "server-not-responding": "SERVICE_NOT_RESPONDING",
+  other: "OTHER",
+};

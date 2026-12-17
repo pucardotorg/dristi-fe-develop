@@ -8,6 +8,7 @@ import { ChevronDownIcon, LogOutIcon, RotateCcwIcon, SearchIcon, SettingsIcon } 
 import { useCourtRole, useCourtSession } from "@/components/employee/use-court-role";
 import { courtRoleLabel, type CourtRole } from "@/lib/employee/content";
 import { setCourtRole } from "@/lib/employee/court-role";
+import { getAuthService } from "@/lib/auth";
 import { clearCourtSession } from "@/lib/employee/session";
 import { COURT_ACCOUNTS, courtAccounts } from "@/lib/employee/sign-in";
 import { seatsIn } from "@/lib/employee/seat-roles";
@@ -16,21 +17,31 @@ import {
   COURT_NAV_TRAILING,
   courtNavRowsFor,
   courtNavGroupsFor,
+  courtNavGroupsForActions,
   courtNavGroupsForCourt,
   courtNavGroupsForSeat,
   courtNavItemsForSeat,
+  navRowAllowedByActions,
   seatHasNarrowRail,
   isCourtNavActive,
   isCourtNavCombinedActive,
   isCourtNavCombinedRow,
   type CourtNavGroup,
   type CourtNavItem,
+  courtNavGroupsForFlags,
+  courtNavItemsForFlags,
+  navRowShownByFlags,
 } from "@/lib/employee/navigation";
+import { useFlag, useFlags } from "@/components/flags/flags-provider";
 import { useCognizanceLayout } from "@/components/employee/use-cognizance-layout";
 import type { CognizanceLayout } from "@/lib/employee/cognizance-layout";
 import { useCourtNavLayout } from "@/components/employee/use-court-nav-layout";
 import { useCourtNavShown } from "@/components/employee/use-court-nav-shown";
+import { useCourtActions } from "@/lib/court-roles/use-court-actions";
 import { courtNavRowShown, OPTIONAL_COURT_NAV_ROWS } from "@/lib/employee/nav-shown";
+import { useApproveRegistrationsCount } from "@/lib/approve-registrations/use-approve-registrations";
+import { useScrutinyRegistryCount } from "@/lib/employee/scrutiny/use-scrutiny-queue";
+import { useRegisterQueueCount } from "@/lib/employee/register-cases/use-registration-queue";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -1222,9 +1233,15 @@ function CourtIdentityFooter() {
      though not the same element either side: see `focusChromeFoldTrigger`. The name's
      trigger stays on screen folded, so it has no focus to lose. */
   const handoff = useFoldFocusHandoff(useRailCollapsed(), focusChromeFoldTrigger);
+  const showSettings = useFlag("FF_COURT_SETTINGS");
 
   // Back to the court sign-in, with nobody seated.
-  function onSignOut() {
+  async function onSignOut() {
+    try {
+      await getAuthService().signOut();
+    } catch {
+      // Clear local state and leave regardless of the backend's answer.
+    }
     clearCourtSession();
     router.push("/employee/login");
   }
@@ -1262,7 +1279,7 @@ function CourtIdentityFooter() {
           </Button>
         </PopoverContent>
       </Popover>
-      <CourtSettingsControl />
+      {showSettings ? <CourtSettingsControl /> : null}
     </div>
   );
 }
@@ -1284,6 +1301,23 @@ function withPendingCount(groups: CourtNavGroup[], count: number | undefined): C
   );
 }
 
+/** Live counts by rail row id; a row whose count has not loaded is not in it. */
+type LiveCounts = Partial<Record<string, number>>;
+
+/** The row with its live count, when one has loaded. */
+function withLiveCount<T extends { id: string }>(item: T, counts: LiveCounts): T {
+  const count = counts[item.id];
+  return count === undefined ? item : { ...item, count };
+}
+
+/** Every row's live count, when one has loaded (the rest keep their own). */
+function withLiveCounts(groups: CourtNavGroup[], counts: LiveCounts): CourtNavGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => withLiveCount(item, counts)),
+  }));
+}
+
 /**
  * Groups, less the optional rows Court settings has hidden (`nav-shown.ts`) — and less
  * any group left empty.
@@ -1302,33 +1336,60 @@ export function EmployeeNav() {
   const [cognizanceLayout] = useCognizanceLayout();
   const seat = useCourtRole();
   const { court } = useCourt();
+  /* The backend actions the account holds, which gate the action-governed rows (RLE-08).
+     Read live from the court-roles repository, not the session. Empty when nobody signed
+     in through the backend — then the seat rules decide alone. */
+  const actions = useCourtActions();
   /* The split rows are the delay split's; a case-type deployment keeps its tabs. */
   const pendingCount = pendingOrderCountFor(seat, usePendingOrders(), useOrderSigning(), court);
   const [shown] = useCourtNavShown();
+  /* Features switched off for this deployment (`lib/flags/flags.ts`) leave the rail. */
+  const flags = useFlags();
   const groups = withShownRows(
     withPendingCount(
-      courtNavGroupsForSeat(
-        courtNavGroupsForCourt(
-          courtNavGroupsFor(
-            courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+      courtNavGroupsForFlags(
+        courtNavGroupsForActions(
+          courtNavGroupsForSeat(
+            courtNavGroupsForCourt(
+              courtNavGroupsFor(
+                courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+              ),
+              court,
+            ),
+            seat,
+            court,
           ),
-          court,
+          actions,
         ),
-        seat,
-        court,
+        flags,
       ),
       pendingCount,
     ),
     shown,
   );
-  const trailing = courtNavItemsForSeat(COURT_NAV_TRAILING, seat).filter((item) =>
-    courtNavRowShown(item.id, shown),
-  );
+  /* Live badge counts for action-gated rows — so the rail and the page agree instead of
+     standing on fixture counts. Only fetched when the row is actually shown. */
+  const shows = (id: string) => groups.some((group) => group.items.some((item) => item.id === id));
+  const scrutinyCount = useScrutinyRegistryCount(shows("scrutiny"));
+  const registerCount = useRegisterQueueCount(shows("register-cases"));
+  const approveRegistrationsCount = useApproveRegistrationsCount(shows("approve-registrations"));
+  const liveCounts: LiveCounts = {
+    ...(scrutinyCount !== null ? { scrutiny: scrutinyCount } : {}),
+    ...(registerCount !== null ? { "register-cases": registerCount } : {}),
+    ...(approveRegistrationsCount !== null
+      ? { "approve-registrations": approveRegistrationsCount }
+      : {}),
+  };
+  const displayGroups = withLiveCounts(groups, liveCounts);
+  const trailing = courtNavItemsForFlags(
+    courtNavItemsForSeat(COURT_NAV_TRAILING, seat),
+    flags,
+  ).filter((item) => courtNavRowShown(item.id, shown));
   const { openId, setOpenId, currentId } = useCourtNavDisclosure(groups);
   const [savedLayout] = useCourtNavLayout();
   /* A seat cut down to a few rows has nothing to fold into a combined row, so it shows
      them open whatever layout is saved. */
-  const layout = seatHasNarrowRail(seat) ? "open" : savedLayout;
+  const layout = seatHasNarrowRail(seat) || !flags.FF_COURT_COMBINED_VIEWS ? "open" : savedLayout;
   const pathname = usePathname();
   return (
     /* Rows that go nowhere explain themselves on hover and on focus; at the DS default of
@@ -1346,15 +1407,17 @@ export function EmployeeNav() {
             same vertical rhythm instead of each section padding itself. */}
         <SidebarGroup className="gap-1">
           <SidebarMenu className={RAIL_MENU}>
-            <CourtSearchRow />
-            {courtNavItemsForSeat(COURT_NAV_LINKS, seat).map((item) => (
-              <CourtNavRow key={item.id} item={item} />
-            ))}
+            {flags.FF_COURT_SEARCH ? <CourtSearchRow /> : null}
+            {courtNavItemsForFlags(courtNavItemsForSeat(COURT_NAV_LINKS, seat), flags).map(
+              (item) => (
+                <CourtNavRow key={item.id} item={item} />
+              ),
+            )}
           </SidebarMenu>
           {layout === "open" ? (
-            groups.map((group) => <CourtNavOpenSection key={group.id} group={group} />)
+            displayGroups.map((group) => <CourtNavOpenSection key={group.id} group={group} />)
           ) : layout === "grouped" ? (
-            groups.map((group) => (
+            displayGroups.map((group) => (
               <CourtNavGroupSection
                 key={group.id}
                 group={group}
@@ -1374,10 +1437,16 @@ export function EmployeeNav() {
                links above already use. */
             <SidebarMenu className={RAIL_MENU}>
               {courtNavRowsFor(layout, court, seat)
-                .filter((item) => courtNavRowShown(item.id, shown))
+                .filter(
+                  (item) =>
+                    courtNavRowShown(item.id, shown) &&
+                    navRowAllowedByActions(item.id, actions) &&
+                    navRowShownByFlags(item.id, flags),
+                )
                 .map((item) =>
                   item.id === "pending-orders" ? { ...item, count: pendingCount } : item,
                 )
+                .map((item) => withLiveCount(item, liveCounts))
                 .map((item) => (
                   <CourtNavRow
                     key={item.id}

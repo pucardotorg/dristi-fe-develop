@@ -244,19 +244,22 @@ function CaseFileReady({
     setMarking([...targets.values()]);
   }
 
-  const selectToggle = (
+  /* `full`: the side panel on phones and tablets, where it spans the panel under the
+     heading at full size (owner, Dec 17). On the desk it sits beside the heading. */
+  const selectToggle = (full = false) => (
     <Button
       type="button"
       variant="outline"
       /* A step down from sm, text with it (owner, 2026-12-16: it read too tall). On touch
          it keeps the DS's 40px target. */
-      size="xs"
-      className="pointer-coarse:h-10 pointer-coarse:px-3"
+      size={full ? "default" : "xs"}
+      className={full ? "w-full" : "pointer-coarse:h-10 pointer-coarse:px-3"}
       aria-pressed={selecting}
       onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
     >
       {/* The checklist says it picks several documents (owner, 2026-12-16: "Select" alone
-          didn't say what it did). */}
+          didn't say what it did), and the label now says it too: Make selection (owner,
+          Dec 17). */}
       {selecting ? null : <ListChecksIcon data-icon="inline-start" aria-hidden />}
       {selecting ? t("common_cancel") : t("casesCaseFile_select")}
     </Button>
@@ -351,14 +354,18 @@ function CaseFileReady({
         {/* Only the list scrolls: the heading, with Select beside it, stays put
             above it, and the close button with it (owner, Dec 10). */}
         <SheetContent side="left" className="w-full gap-0 overflow-hidden p-0 sm:max-w-sm">
-          <SheetHeader className="shrink-0 flex-row items-start justify-between gap-3 border-b border-hairline pr-14">
-            <div className="flex min-w-0 flex-col gap-0.5">
+          {/* Make selection sits under the heading at full width, not beside it: beside it,
+              in a phone's panel, it squeezed "Case file" onto two lines (owner, Dec 17). */}
+          <SheetHeader className="shrink-0 items-stretch gap-3 border-b border-hairline">
+            {/* Only the heading keeps clear of the close button; the button below spans
+                the panel, lining up with the list's rows. */}
+            <div className="flex min-w-0 flex-col gap-0.5 pr-10">
               <SheetTitle className="text-title-s font-semibold">
                 {t("casesCaseFile_caseFile")}
               </SheetTitle>
               <SheetDescription>{t("casesCaseFile_chooseADocumentToOpen")}</SheetDescription>
             </div>
-            <div className="shrink-0">{selectToggle}</div>
+            {selectToggle(true)}
           </SheetHeader>
           {/* Room under the last row while selecting, so the bar never covers it. */}
           <div
@@ -382,12 +389,15 @@ function CaseFileReady({
         variant="raised"
         className="flex min-h-0 flex-1 flex-col overflow-hidden py-0 hover:bg-card md:pointer-fine:flex-row md:landscape:flex-row md:pointer-fine:items-stretch md:landscape:items-stretch md:pointer-fine:gap-0 md:landscape:gap-0"
       >
-        <div className="hidden min-h-0 w-72 shrink-0 flex-col gap-2 overflow-hidden p-4 md:pointer-fine:flex md:landscape:flex">
+        {/* 20rem from 1280px, up from 18rem (owner, Dec 17): the list read cramped. The
+            document beside it gives up the 32px. Below 1280px it keeps 18rem: at 1024px
+            with the side menu open the document would be narrower than the list. */}
+        <div className="hidden min-h-0 w-72 shrink-0 xl:w-80 flex-col gap-2 overflow-hidden p-4 md:pointer-fine:flex md:landscape:flex">
           {/* The row height of the document's title bar beside it, so the two
               headings and the PDF/Digital switch share one centre line. */}
           <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 pl-2">
             <h2 className="text-body font-semibold">{t("casesCaseFile_caseFile")}</h2>
-            {selectToggle}
+            {selectToggle()}
           </div>
           <ScrollArea type="always" className="min-h-0 flex-1">
             <nav aria-label={t("casesCaseFile_caseFile")}>
@@ -823,22 +833,24 @@ function CaseFileSelectBar({
 }) {
   const t = useTranslations();
   const shown = count > 0 || Boolean(error);
-  /* Alone (no Mark as evidence), Download is as wide as the two buttons side by side, so
-     the bar is as easy to notice as the court's (owner, 2026-12-16). */
+  /* On the desk the bar has one width, 26rem, whatever it says (owner, Dec 17): sized to
+     its content, a long "can't be marked" message stretched it across the page. The
+     message wraps instead, and the buttons share the width, so Download alone is as wide
+     as the two side by side. */
   const download = (
     <Button
       type="button"
       variant={onMark ? "outline" : "default"}
       disabled={busy}
       onClick={onDownload}
-      className={cn(!onMark && "w-64")}
+      className="flex-1"
     >
       <DownloadIcon data-icon="inline-start" aria-hidden />
       {busy ? t("casesCaseFile_preparing") : t("casesCaseFile_download")}
     </Button>
   );
   const mark = onMark ? (
-    <Button type="button" onClick={onMark} className={cn(compact && "flex-1")}>
+    <Button type="button" onClick={onMark} className="flex-1">
       {t("casesCaseFile_markAsEvidence")}
     </Button>
   ) : null;
@@ -868,7 +880,7 @@ function CaseFileSelectBar({
       inert={!shown || undefined}
       className={cn(
         "pointer-events-auto flex flex-col gap-2 rounded-xl border border-hairline bg-card px-4 py-3 shadow-modal transition-[translate,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-opacity",
-        compact && "gap-3",
+        compact ? "gap-3" : "w-[min(100%,26rem)]",
         !shown &&
           "translate-y-[calc(100%+--spacing(8))] opacity-0 duration-200 motion-reduce:translate-y-0",
       )}

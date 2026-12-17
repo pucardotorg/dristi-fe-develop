@@ -63,8 +63,9 @@ import { useTranslations } from "next-intl";
 /** The shell top bar is `h-14`; the sticky rail hangs below it. */
 const TOP_BAR = "3.5rem";
 /** How far below the top bar the pending-tasks side tab hangs: centred on the
-    greeting block (greeting and title) on a desktop. */
-const TASK_TAB_TOP = 84;
+    greeting block (greeting and title) on a desktop. 68, up 16px with the page's
+    top space (owner, Dec 17), so it stays centred. */
+const TASK_TAB_TOP = 68;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -552,7 +553,8 @@ function HomeBody({
         {/* Header and board share one frame (HOME_FRAME), so the big date sits
             over the timeline rail and the title, strip and hearings share one
             left edge, as in the owner's wireframe. */}
-        <div className={cn("px-4 pt-6 pb-0 lg:pt-12 lg:pb-6", HOME_FRAME)}>
+        {/* 32px above the date on a desktop, as on Home (owner, Dec 17; it was 48px). */}
+        <div className={cn("px-4 pt-6 pb-0 lg:pt-8 lg:pb-6", HOME_FRAME)}>
           <HomeGreeting
             locale={locale}
             firstName={profileFirstName}

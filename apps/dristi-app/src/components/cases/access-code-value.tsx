@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 
 import { useCaseReader } from "@/components/cases/case-reader";
 import { Identifier } from "@/components/chrome/identifier";
-import { useCaseNumber } from "@/components/court/court-provider";
+import { useCaseNumber, useCourtText } from "@/components/court/court-provider";
 import { notify } from "@/components/feedback";
 import { useProfile } from "@/components/shell/profile";
 import { Button } from "@/components/ui/button";
@@ -113,6 +113,7 @@ function AccessCodeShareInfo({ code, record }: { code: string; record: CaseRecor
   const t = useTranslations();
   // What is copied is what is shown: the number in the selected state's terms.
   const caseNumber = useCaseNumber()(record.caseNumber);
+  const courtText = useCourtText();
   const hasParties = record.parties.complainant.length > 0 && record.parties.accused.length > 0;
   const caseName = hasParties ? partiesLabel(record) : undefined;
   const [copied, setCopied] = useState(false);
@@ -124,15 +125,22 @@ function AccessCodeShareInfo({ code, record }: { code: string; record: CaseRecor
     [],
   );
 
-  const message = [
-    t("accessCodeValue_messageJoinThisCase"),
+  /* Laid out like the invites other products copy (lead designer, Dec 17): the
+     invitation first, naming the state's own product (SARAS 2.0 in Gujarat,
+     DRISTI elsewhere), then the case's details, then how to join. A blank line
+     between the three parts, so it reads well pasted into a chat. */
+  const details = [
     caseName ? `${t("accessCodeValue_caseName")}: ${caseName}` : null,
     `${t("accessCodeValue_caseNumber")}: ${caseNumber}`,
     `${t("accessCodeValue_accessCode")}: ${code}`,
-    t("accessCodeValue_messageHowToJoin"),
   ]
     .filter(Boolean)
     .join("\n");
+  const message = [
+    courtText(t("accessCodeValue_messageJoinThisCase")),
+    details,
+    t("accessCodeValue_messageHowToJoin"),
+  ].join("\n\n");
 
   const copy = () => {
     void navigator.clipboard

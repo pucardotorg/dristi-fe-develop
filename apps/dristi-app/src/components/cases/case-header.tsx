@@ -67,15 +67,15 @@ export function CaseHeader({
             </span>
             {/* Without parties the title already *is* the number. Only the latest
                 number shows (DET-01); the older ones sit behind the icon. */}
-            {/* The number at 20px in full ink (PM and owner, Dec 17): name and
-                number carry almost equal weight, so the number is no longer a
-                small grey line. The name keeps 24px and the bolder weight. */}
+            {/* The number at 16px, up from 14px, in its grey (PM and owner,
+                Dec 17): the PM found it too small beside the name; 20px in full
+                ink read too loud. The name keeps 24px and the bolder weight. */}
             {hasParties ? (
               <div className="flex min-h-6 items-center">
                 <CaseNumberLine
                   caseNumber={record.caseNumber}
                   history={numberHistory}
-                  className="text-title-s text-foreground"
+                  className="text-body"
                 />
               </div>
             ) : (

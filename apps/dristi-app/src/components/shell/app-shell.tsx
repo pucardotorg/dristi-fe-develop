@@ -13,6 +13,7 @@ import { FeedbackToaster } from "@/components/ui/feedback-toaster";
 import { ProfileProvider } from "@/components/shell/profile";
 import { RailThemeProvider } from "@/components/shell/rail-theme";
 import { RequireSignIn } from "@/components/shell/require-sign-in";
+import { SessionEndedDialog } from "@/components/shell/session-ended-dialog";
 import { TopBar } from "@/components/shell/top-bar";
 
 /**
@@ -118,6 +119,7 @@ export function AppShell({
                         than by each layout — five layouts mounted one and the whole
                         /filings tree silently had none. */}
                       <FeedbackToaster />
+                      <SessionEndedDialog />
                     </div>
                   </SidebarProvider>
                 </ChromeRailFolds>

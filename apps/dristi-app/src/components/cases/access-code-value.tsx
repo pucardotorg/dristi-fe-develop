@@ -19,6 +19,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { canSeeAccessCode, maskAccessCode } from "@/lib/cases/access-code";
+import { appUrl } from "@/lib/config";
 import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { viewerAccess } from "@/lib/cases/viewer";
 
@@ -127,7 +128,9 @@ function AccessCodeShareInfo({ code, record }: { code: string; record: CaseRecor
 
   /* Laid out like the invites other products copy (lead designer, Dec 17): the
      invitation first, naming the state's own product (SARAS 2.0 in Gujarat,
-     DRISTI elsewhere), then the case's details, then how to join. A blank line
+     DRISTI elsewhere), with the link to the product's sign-in page (the
+     deployment's own address, `appUrl`), then the case's details, then how to
+     join. A blank line
      between the three parts, so it reads well pasted into a chat. */
   const details = [
     caseName ? `${t("accessCodeValue_caseName")}: ${caseName}` : null,
@@ -137,7 +140,10 @@ function AccessCodeShareInfo({ code, record }: { code: string; record: CaseRecor
     .filter(Boolean)
     .join("\n");
   const message = [
-    courtText(t("accessCodeValue_messageJoinThisCase")),
+    [
+      courtText(t("accessCodeValue_messageJoinThisCase")),
+      t("accessCodeValue_messageUseThisLink", { link: appUrl("/") }),
+    ].join("\n"),
     details,
     t("accessCodeValue_messageHowToJoin"),
   ].join("\n\n");

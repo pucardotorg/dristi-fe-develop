@@ -159,3 +159,15 @@ export class StaleVersionError extends Error {
 export function isStaleVersionError(error: unknown): error is StaleVersionError {
   return error instanceof StaleVersionError;
 }
+
+/** Thrown by the flag writes and `startScrutiny` when the case has no open scrutiny round. */
+export class NoOpenRoundError extends Error {
+  constructor() {
+    super("This case has no open scrutiny round.");
+    this.name = "NoOpenRoundError";
+  }
+}
+
+export function isNoOpenRoundError(error: unknown): error is NoOpenRoundError {
+  return error instanceof NoOpenRoundError;
+}

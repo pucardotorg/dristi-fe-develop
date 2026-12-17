@@ -322,7 +322,8 @@ export type CaseScrutiny = {
  * fact the court is reading, and an empty cell reads as a broken row.
  */
 export type CaseFact = {
-  term: CaseFactTerm;
+  /** One of `FACT_TERMS`, or the label a backend case file sends. */
+  term: CaseFactTerm | (string & {});
   value?: string;
   /**
    * The slot on this file the value would be read off — the fact's source (brief D27).
@@ -412,6 +413,8 @@ export type CaseDocumentKind =
  * whether something is in it.
  */
 export type CaseDocument = {
+  /** The page this document starts on, when it is part of a compiled PDF. */
+  page?: number;
   /**
    * Which slot this is — the key `CASE_SLOTS` declares it under.
    *
@@ -503,6 +506,8 @@ export type CaseGroupId =
 /** One block of the file — Cheque details, Advocate details, Witness details. */
 export type CaseGroup = {
   id: CaseGroupId;
+  /** Tells apart groups sharing an `id` (two complainants). Absent when `id` is unique. */
+  key?: string;
   title: string;
   icon: LucideIcon;
   records?: CaseRecord[];

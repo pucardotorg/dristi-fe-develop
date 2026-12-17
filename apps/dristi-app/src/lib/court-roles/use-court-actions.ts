@@ -1,14 +1,17 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 
 import {
+  clearCourtSession,
   readCourtSession,
   serverCourtSession,
   subscribeToCourtSession,
 } from "@/lib/employee/session";
 
 import { getCourtRolesRepository } from "./data";
+import { isSessionGone } from "./session-expiry";
 import type { CourtActionCode } from "./types";
 
 const NONE: CourtActionCode[] = [];
@@ -23,6 +26,11 @@ const NONE: CourtActionCode[] = [];
  * nobody is signed in — the state the rail treats as "actions unknown", leaving the seat
  * rules to decide the rows on their own.
  *
+ * When the backend says the session cookie is gone while the browser still holds a court
+ * session, the stored session is cleared and the person is sent to the court sign-in:
+ * the browser copy outlives the cookie, and showing someone as signed in over calls that
+ * all fail is worse than asking them to sign in again.
+ *
  * Re-read when the signed-in user changes (sign-in, sign-out, a seat the switcher picks
  * does not change the user, so it does not refetch), since the court rail outlives a
  * route change and would not otherwise.
@@ -33,6 +41,7 @@ export function useCourtActions(): CourtActionCode[] {
     () => readCourtSession().username,
     () => serverCourtSession().username,
   );
+  const router = useRouter();
   const [actions, setActions] = React.useState<CourtActionCode[]>(NONE);
 
   React.useEffect(() => {
@@ -41,7 +50,12 @@ export function useCourtActions(): CourtActionCode[] {
       try {
         const codes = await getCourtRolesRepository().currentActions();
         if (!cancelled) setActions(codes);
-      } catch {
+      } catch (error) {
+        if (!cancelled && username && isSessionGone(error)) {
+          clearCourtSession();
+          router.replace("/employee/login");
+          return;
+        }
         // No backend sign-in, or the read failed: leave the actions unknown so the seat
         // rules stand, rather than hiding rows on a guess.
         if (!cancelled) setActions(NONE);
@@ -50,7 +64,7 @@ export function useCourtActions(): CourtActionCode[] {
     return () => {
       cancelled = true;
     };
-  }, [username]);
+  }, [username, router]);
 
   return actions;
 }

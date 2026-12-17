@@ -450,6 +450,7 @@ export type CaseListItem = {
   /** A decimal string, "1250.00"; `null` unless pending payment with a bill raised. */
   amount_due?: string | null;
   filing_number?: string | null;
+  case_number?: string | null;
 };
 
 const CASE_ROLES: readonly CaseRole[] = ["FILER", "ADVOCATE", "POA_HOLDER", "COMPLAINANT"];
@@ -511,6 +512,7 @@ export function toCaseSummary(row: CaseListItem): CaseSummary | null {
     amountDue: amountOf(row.amount_due),
 
     filingNumber: row.filing_number ?? null,
+    caseNumber: row.case_number ?? null,
   };
 }
 
@@ -559,6 +561,15 @@ export function caseFilingErrorMessage(error: unknown): string {
  */
 export function isCaseNotYetSaved(error: unknown): boolean {
   return isApiError(error) && error.status === 404;
+}
+
+/**
+ * True when a write failed only because the case has already been submitted — someone else
+ * (another tab, a reload racing a resubmit already in flight) finished the correction round
+ * first. The caller treats this as the round having moved on, not a failed save.
+ */
+export function isCaseSubmitted(error: unknown): boolean {
+  return isApiError(error) && error.hasCode(E_CASE_SUBMITTED);
 }
 
 /**

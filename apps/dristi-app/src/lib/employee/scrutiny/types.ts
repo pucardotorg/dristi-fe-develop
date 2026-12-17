@@ -300,6 +300,11 @@ export interface ReturnedItem {
   reason?: string;
   /** "9 Jun 2026" — when the advocate answered it. */
   answered: string;
+  /**
+   * Set on a date the backend marked because an earlier date in the chain was flagged: the row
+   * of that source date. Such an item is shown for reading only and cannot be raised again.
+   */
+  chainedFrom?: string;
 }
 
 /**
@@ -317,6 +322,12 @@ export interface ReturnRound {
   resubmitted: string;
   resubmittedBy: string;
   items: ReturnedItem[];
+  /**
+   * Dates the backend marked down the chain from a flagged date, with what the advocate
+   * entered. Kept apart from `items`: the officer did not raise them, so they are not counted
+   * as errors marked or gated on.
+   */
+  chained?: ReturnedItem[];
 }
 
 /* ── one case, assembled ─────────────────────────────────────────────────── */

@@ -209,11 +209,12 @@ describe("terms are attributes the file names", () => {
     }
     assert.equal(
       rendered,
-      4,
+      3,
       "the file's fact row and the summary's fact and span rows — the documents' own " +
         "read-from row moved to the shared DocumentScroller when the panel became a " +
         "scroll (2026-09-14), and its terms are model-sourced there too; the " +
-        "registration file view's field row is the fourth, also model-sourced",
+        "registration screen's own field-group card went when it reconnected to the " +
+        "backend's case file, which draws its groups itself",
     );
   });
 

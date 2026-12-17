@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { isNotIntegratedError } from "@/lib/data/source";
+import { backendMessage } from "@/lib/employee/backend-message";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDownIcon,
@@ -46,19 +48,20 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
+import { CaseFileView } from "@/components/employee/register-case-file";
 import { CASE_REVIEW_STATUS, SUMMARY_TERMS, SYNOPSIS_FIELDS } from "@/lib/employee/case-review";
 import { causeTitle, formatListingDate } from "@/lib/employee/hearings";
 import type { RegisterCase } from "@/lib/employee/register-cases";
+import {
+  registrationCaseFileToReview,
+  registrationDocumentKey,
+} from "@/lib/employee/register-cases/case-file-to-review";
 import { getRegistrationRepository } from "@/lib/employee/register-cases/data";
 import { useRegistrationCase } from "@/lib/employee/register-cases/use-registration-case";
 import { useRegistrationCaseFile } from "@/lib/employee/register-cases/use-registration-case-file";
 import type {
-  RegistrationCaseFile,
   RegistrationCourtroom,
   RegistrationDetail,
-  RegistrationFileDoc,
-  RegistrationFileGroup,
-  RegistrationFileSection,
   RegistrationScrutiny,
   RegistrationTimelineStep,
 } from "@/lib/employee/register-cases/types";
@@ -1128,7 +1131,11 @@ function ActBody({
       }
       onSettle();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : t("registerCaseScreen_actionFailed"));
+      setActionError(
+        isNotIntegratedError(err)
+          ? t("registerCaseScreen_notConnectedYet")
+          : (backendMessage(err) ?? t("registerCaseScreen_actionFailed")),
+      );
       setPending(false);
     }
   }
@@ -1426,6 +1433,22 @@ function CaseStatusMessage({
 function CaseFileTab({ caseId }: { caseId: string }) {
   const { caseFile, status, reload } = useRegistrationCaseFile(caseId);
   const t = useTranslations();
+  const fetchDocument = React.useMemo(() => {
+    const generated = new Set(
+      caseFile?.bundle.filter((doc) => doc.generated).map(registrationDocumentKey),
+    );
+    /* The complaint and affidavit are pages of one file: fetch it once for both. */
+    let complaint: Promise<Blob> | null = null;
+    return (documentKey: string) => {
+      const repository = getRegistrationRepository();
+      if (!generated.has(documentKey)) return repository.openDocument(caseId, documentKey);
+      complaint ??= repository.getComplaintPdf(caseId).catch((error: unknown) => {
+        complaint = null; // so a retry asks again
+        throw error;
+      });
+      return complaint;
+    };
+  }, [caseId, caseFile]);
 
   if (status === "loading") {
     return (
@@ -1448,91 +1471,9 @@ function CaseFileTab({ caseId }: { caseId: string }) {
     );
   }
   if (!caseFile) return <TabNotConnected />;
-  return <RegistrationFileView caseFile={caseFile} />;
-}
 
-/** Read-only rendering of a case file for the registration screen. */
-function RegistrationFileView({ caseFile }: { caseFile: RegistrationCaseFile }) {
-  const t = useTranslations();
   return (
-    <div className="flex min-w-0 flex-col gap-8">
-      {caseFile.sections.map((section) => (
-        <RegistrationFileSection key={section.id} section={section} />
-      ))}
-      {caseFile.bundle.length > 0 ? (
-        <div className="flex min-w-0 flex-col gap-4">
-          <h2 className={EYEBROW}>{t("registerCaseFile_documents")}</h2>
-          <RegistrationFileDocList docs={caseFile.bundle} />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function RegistrationFileSection({ section }: { section: RegistrationFileSection }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-4">
-      {section.title ? <h2 className={EYEBROW}>{section.title}</h2> : null}
-      {section.groups.map((group) => (
-        <RegistrationFileGroupCard key={group.id} group={group} />
-      ))}
-    </div>
-  );
-}
-
-function RegistrationFileGroupCard({ group }: { group: RegistrationFileGroup }) {
-  const t = useTranslations();
-  return (
-    <Card variant="raised" className="@container gap-0 overflow-hidden py-0">
-      <div className="bg-surface-sunken px-6 py-4 md:px-8">
-        <h3 className="min-w-0 text-body font-semibold">{group.title}</h3>
-      </div>
-      <DescriptionList className="[&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 [&>*:not(:last-child)]:border-b [&>*:not(:last-child)]:border-hairline px-6 py-4 md:px-8">
-        {group.fields.map((field) => (
-          <DescriptionRow
-            key={field.id}
-            className="border-0 flex flex-col gap-1 @md:grid @md:grid-cols-[12rem_minmax(0,1fr)] @md:gap-6"
-          >
-            <DescriptionTerm className="text-body-compact text-muted-foreground">
-              {field.label}
-            </DescriptionTerm>
-            <DescriptionDetails className="min-w-0 text-body-compact">
-              {field.value ? (
-                <span className="block min-w-0 break-words font-medium whitespace-pre-line">
-                  {field.value}
-                </span>
-              ) : (
-                <span className="text-muted-foreground">{t("registerCaseFile_notProvided")}</span>
-              )}
-            </DescriptionDetails>
-          </DescriptionRow>
-        ))}
-      </DescriptionList>
-    </Card>
-  );
-}
-
-function RegistrationFileDocList({ docs }: { docs: RegistrationFileDoc[] }) {
-  const t = useTranslations();
-  return (
-    <Card variant="raised" className="gap-0 overflow-hidden py-0">
-      <div className="flex items-baseline justify-between gap-3 border-b border-hairline px-6 py-4 md:px-8">
-        <span className="text-body font-semibold">{t("registerCaseFile_documents")}</span>
-        <span className="text-body-compact tabular-nums text-muted-foreground">
-          {t("registerCaseFile_lengthFiled", { length: String(docs.length) })}
-        </span>
-      </div>
-      <ul className="[&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0 [&>*:not(:last-child)]:border-b [&>*:not(:last-child)]:border-hairline px-6 py-4 md:px-8">
-        {docs.map((doc) => (
-          <li key={doc.id} className="flex items-baseline gap-4 text-body-compact">
-            <span className="shrink-0 font-medium tabular-nums text-muted-foreground">
-              {doc.no}
-            </span>
-            <span>{doc.name}</span>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <CaseFileView review={registrationCaseFileToReview(caseFile)} fetchDocument={fetchDocument} />
   );
 }
 

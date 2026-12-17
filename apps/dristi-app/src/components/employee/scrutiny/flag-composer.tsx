@@ -153,7 +153,7 @@ export function FlagComposer({
         <p role="alert" className="text-body-compact text-destructive-ink">
           {saveError === "not-connected"
             ? t("flagComposer_notConnectedToTheBackendYet")
-            : t("flagComposer_couldNotSaveTheFlagTryAgain")}
+            : (controller.saveDetail ?? t("flagComposer_couldNotSaveTheFlagTryAgain"))}
         </p>
       ) : null}
 

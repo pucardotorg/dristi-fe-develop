@@ -194,6 +194,13 @@ function toDetail(complaint: RegisterCase): RegistrationDetail {
   };
 }
 
+/** A sample file this app serves, standing in for the case's own. */
+async function demoFile(path: string): Promise<Blob> {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error("The document could not be loaded.");
+  return response.blob();
+}
+
 export class SandboxRegistrationRepository implements RegistrationRepository {
   async listQueue(): Promise<RegisterCase[]> {
     return REGISTER_QUEUE;
@@ -267,5 +274,21 @@ export class SandboxRegistrationRepository implements RegistrationRepository {
     }));
 
     return { sections, bundle };
+  }
+
+  async openDocument(caseId: string, caseDocumentId: string): Promise<Blob> {
+    const review = caseReviewFor(caseId, isoDay(new Date()));
+    const doc = review && caseBundleFor(review).docs.find((item) => item.key === caseDocumentId);
+    if (!doc) throw new Error("Case document not found.");
+    if (doc.kind === "cheque") return demoFile("/employee/bundle/cheque.jpg");
+    if (doc.kind === "memo") return demoFile("/employee/bundle/memo.jpg");
+    if (doc.kind === "id") return demoFile("/employee/bundle/aadhaar.jpg");
+    if (/notice/i.test(doc.title)) return demoFile("/employee/bundle/notice.jpg");
+    return demoFile("/case-file/01-complaint.pdf");
+  }
+
+  async getComplaintPdf(caseId: string): Promise<Blob> {
+    if (!registerCaseById(caseId)) throw new Error("Case not found.");
+    return demoFile("/case-file/01-complaint.pdf");
   }
 }

@@ -9,8 +9,8 @@ import { chequeEvidenceInfo, demandNoticeEvidenceInfo, returnMemoEvidenceInfo } 
 import { slotForFlaggedDocument } from "./correction-documents";
 import { accusedRowForOrdinal, parseFieldRef } from "./correction-targets";
 import { adrPrayerDetails, jurisdictionDetails } from "./details";
-import { caseFilingErrorMessage, type PartyRole } from "./data/cases-api";
-export { caseFilingErrorMessage };
+import { caseFilingErrorMessage, isCaseSubmitted, type PartyRole } from "./data/cases-api";
+export { caseFilingErrorMessage, isCaseSubmitted };
 export type { PartyRole };
 import type { CaseFilingRepository } from "./data/repository";
 import { isCaseDocumentRefId } from "./files";
@@ -307,8 +307,9 @@ export async function replaceFlaggedDocument(
   draft: FilingDraft,
   readFile: (fileId: string) => Promise<Blob | null>,
   onReplaced: DocumentReplaced,
+  replacedWithId?: string | null,
 ): Promise<boolean> {
-  const slot = slotForFlaggedDocument(draft, flaggedDocumentId);
+  const slot = slotForFlaggedDocument(draft, flaggedDocumentId, replacedWithId);
   const file = slot?.file;
   const current = slot?.caseDocumentId;
   if (!slot || !file || !current) return false;

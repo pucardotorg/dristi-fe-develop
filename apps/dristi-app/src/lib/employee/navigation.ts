@@ -40,10 +40,10 @@ import { findCaseRecord } from "../cases/party-cases";
 import { courtProfile, type CourtId } from "../court/profiles";
 import { scrutinyRegistersIn } from "./court-role";
 import { APPROVE_REGISTRATIONS_TITLE } from "./approve-registrations";
-import { registerCaseById } from "./register-cases";
+import { registerCaseById, registerCaseRecord } from "./register-cases";
 import { readPendingOrders } from "./pending-orders";
 import { registerById, registerCrumb, REGISTERS_PAGE } from "./registers";
-import { findFiling } from "./scrutiny/queue";
+import { findFiling, scrutinyFilingRecord } from "./scrutiny/queue";
 import { SCHEDULING_QUEUE_COUNT } from "./schedule";
 import { A_DIARY_PENDING_COUNT } from "./sign-a-diary";
 import { SIGN_BAIL_BOND_QUEUE_COUNT } from "./sign-bail-bonds";
@@ -966,12 +966,14 @@ const NESTED_ROUTES: {
   {
     queue: "/employee/scrutiny",
     pattern: /^\/employee\/scrutiny\/([^/]+)\/?$/,
-    identify: scrutinyFilingNumber,
+    identify: (segment) => scrutinyFilingNumber(segment) ?? scrutinyFilingRecord(segment),
+    clientRecord: true,
   },
   {
     queue: "/employee/register-cases",
     pattern: /^\/employee\/register-cases\/([^/]+)\/?$/,
-    identify: (id) => registerCaseById(id)?.filingNumber,
+    identify: (id) => registerCaseById(id)?.filingNumber ?? registerCaseRecord(id),
+    clientRecord: true,
   },
   /* One pending order — named by its case, as the list recorded it (any order, not only
      a hearing's). */

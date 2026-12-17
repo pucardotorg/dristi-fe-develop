@@ -189,7 +189,7 @@ function toDetail(complaint: RegisterCase): RegistrationDetail {
     courtrooms: SANDBOX_COURTROOMS,
     registrationType: "SUMMARY",
     registrationTypes: ["SUMMARY"],
-    allowedActions: ["register", "send-back"],
+    allowedActions: ["register", "send_back"],
     workflowVersion: 1,
   };
 }

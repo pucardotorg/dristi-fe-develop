@@ -26,36 +26,27 @@ import { HISTORY_TYPES } from "@/lib/employee/order-case-history";
 import { CASE_SECTIONS, caseSectionHref, type CaseSection } from "@/lib/cases/sections";
 import { FIXTURE_TODAY } from "@/lib/cases/fixtures";
 import { type CaseRecord } from "@/lib/cases/types";
-import { BotdText } from "@/components/cases/botd-text";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
 /**
  * What each event is, for the filter: the event catalogue's categories, as the case
- * history beside an order has them (`HistoryTypeFilter`; owner, 2026-10-23), with the
- * cheque's chain before filing as one more.
+ * history beside an order has them (`HistoryTypeFilter`; owner, 2026-10-23).
  */
 const EVENT_CATEGORY: Record<CaseTimelineEventType, string> = {
   "application.submitted": "submissions",
   "case.disposed": "orders",
   "case.registered": "filing",
-  "cheque.dishonoured": "before-filing",
   "document.filed": "submissions",
   "hearing.appearance": "hearing",
   "hearing.held": "hearing",
   "hearing.part-heard": "hearing",
   "hearing.plea-recorded": "hearing",
-  "memo.received": "before-filing",
-  "notice.dispatch-proof": "before-filing",
-  "notice.issued": "before-filing",
   "order.cognizance": "orders",
   "order.hearing-scheduled": "orders",
   "summons.issued": "process",
 };
-const TYPE_OPTIONS: TypeOption[] = [
-  { value: "before-filing", label: "Before filing" },
-  ...HISTORY_TYPES,
-];
+const TYPE_OPTIONS: readonly TypeOption[] = HISTORY_TYPES;
 
 export function CaseTimeline({ record }: { record: CaseRecord }) {
   const t = useTranslations();
@@ -101,17 +92,12 @@ export function CaseTimeline({ record }: { record: CaseRecord }) {
           {/* The filter holds the heading's far end, as the Orders switch does
               on its tab; under a finger it drops to its own row (owner, Dec 7). */}
           <CardHeader className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <div className="flex w-full min-w-0 flex-col gap-1 md:pointer-fine:w-auto md:landscape:w-auto">
-              <h3 id="all-case-events-heading" className="text-body font-semibold">
-                {t("caseTimeline_allCaseEvents")}
-              </h3>
-              <p className="text-caption font-medium tabular-nums text-muted-foreground">
-                {t("caseTimeline_firstDateLabelToLatestDate", {
-                  firstDateLabel: translateText(t, model.firstDateLabel),
-                  latestDateLabel: translateText(t, model.latestDateLabel),
-                })}
-              </p>
-            </div>
+            <h3
+              id="all-case-events-heading"
+              className="w-full text-body font-semibold md:pointer-fine:w-auto md:landscape:w-auto"
+            >
+              {t("caseTimeline_allCaseEvents")}
+            </h3>
             {/* The same filter as every other case register (Documents,
                 Applications), so it reads as one: the chip box looked like a
                 search field (owner, Dec 7). A steady width, so it does not
@@ -174,44 +160,31 @@ function TimelineEvent({ caseId, event }: { caseId: string; event: CaseTimelineE
       <ItemTitle className="line-clamp-none font-normal">{translateText(t, event.label)}</ItemTitle>
     </ItemContent>
   );
-  /* A hearing's business of the day sits under it, as in the case peek
-     (owner, Oct 8). Outside the link, so Read more opens in place. */
-  const botd = event.botd ? (
-    <div className="pb-1">
-      <BotdText text={event.botd} />
-    </div>
-  ) : null;
 
   if (!event.ref) {
     return (
-      <>
-        <Item size="sm" role="listitem" className="-mx-2 w-auto px-2 py-1.5 hover:bg-transparent">
-          {title}
-        </Item>
-        {botd}
-      </>
+      <Item size="sm" role="listitem" className="-mx-2 w-auto px-2 py-1.5 hover:bg-transparent">
+        {title}
+      </Item>
     );
   }
 
   return (
-    <>
-      <Item asChild size="sm" className="-mx-2 w-auto px-2 py-1.5 hover:bg-surface-sunken">
-        <Link
-          href={caseSectionHref(caseId, event.ref)}
-          role="listitem"
-          aria-label={t("caseTimeline_labelOpenSectionLabel", {
-            label: translateText(t, event.label),
-            sectionLabel: sectionLabel(event.ref),
-          })}
-        >
-          {title}
-          <ItemActions aria-hidden>
-            <ChevronRightIcon className="size-4 text-muted-foreground" />
-          </ItemActions>
-        </Link>
-      </Item>
-      {botd}
-    </>
+    <Item asChild size="sm" className="-mx-2 w-auto px-2 py-1.5 hover:bg-surface-sunken">
+      <Link
+        href={caseSectionHref(caseId, event.ref)}
+        role="listitem"
+        aria-label={t("caseTimeline_labelOpenSectionLabel", {
+          label: translateText(t, event.label),
+          sectionLabel: sectionLabel(event.ref),
+        })}
+      >
+        {title}
+        <ItemActions aria-hidden>
+          <ChevronRightIcon className="size-4 text-muted-foreground" />
+        </ItemActions>
+      </Link>
+    </Item>
   );
 }
 

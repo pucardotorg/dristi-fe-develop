@@ -47,6 +47,15 @@ import {
 import type { CaseRecord } from "@/lib/cases/types";
 import { ParticipantGroup } from "@/components/cases/participant-group";
 import { isViewer } from "@/lib/cases/viewer";
+import {
+  addressLabels,
+  addressLines,
+  CONTACT_RULES,
+  litigantContactRole,
+  type AddressLabel,
+  type ContactRole,
+  type PersonContact,
+} from "@/lib/cases/party-contacts";
 import { cn } from "@/lib/utils";
 import { PartyDetailSlot } from "@/components/cases/party-detail-slot";
 import { displayName } from "@/lib/cases/names";
@@ -701,6 +710,7 @@ function LitigantDetail({
   const t = useTranslations();
   /* The court has no seat among the advocates, so nobody is "(you)" to it. */
   const isYou = (advocate: string) => viewerSide !== null && isViewer(advocate);
+  const role = litigantContactRole(litigant);
   const sections: { id: string; title: string; facts: ReactNode }[] = [];
 
   /* "Representation", not the mockup's "Assigned advocates": the section has
@@ -753,31 +763,6 @@ function LitigantDetail({
     ),
   });
 
-  if (litigant.powerOfAttorneyHolder) {
-    sections.push({
-      id: "participant-poa",
-      title: "Power of attorney",
-      /* Remove and Replace (scenarios 6/7) ride the holder's own well —
-         own side only, like the Representation wells, and vakalatnama
-         holders only, like every removal action. The takeover pool is
-         everyone attached to the case (PM, Sept 2) minus the granting
-         party themselves. */
-      facts:
-        litigant.side === viewerSide && viewerCanAct ? (
-          <PoaHolderWell
-            holder={litigant.powerOfAttorneyHolder}
-            partyName={litigant.name}
-            caseRef={caseRef}
-            existingPeople={casePeopleOptions(file, litigant.side).filter(
-              (person) => person.key !== `party:${litigant.id}`,
-            )}
-          />
-        ) : (
-          <FactWell primary={litigant.powerOfAttorneyHolder} />
-        ),
-    });
-  }
-
   /* §141: the officers whose liability derives from this company. The subline
      names only the one who speaks for it, so this is the only place the rest
      of them appear on this pane. */
@@ -795,6 +780,51 @@ function LitigantDetail({
     });
   }
 
+  /* PTY-39: the holder's own details, under the well their actions ride. A
+     row of its own, because a holder's details are a person's worth. */
+  const holder = litigant.powerOfAttorneyHolder;
+  const poaSection =
+    holder && litigant.powerOfAttorneyContact ? (
+      <DetailSection id="participant-poa" title={t("caseParticipants_powerOfAttorney")} wide>
+        <div className="grid min-w-0 items-start gap-2 @lg:grid-cols-2">
+          {/* Remove and Replace (scenarios 6/7) ride the holder's own well —
+              own side only, like the Representation wells, and vakalatnama
+              holders only, like every removal action. The takeover pool is
+              everyone attached to the case (PM, Sept 2) minus the granting
+              party themselves. */}
+          {litigant.side === viewerSide && viewerCanAct ? (
+            <PoaHolderWell
+              holder={holder}
+              partyName={litigant.name}
+              caseRef={caseRef}
+              existingPeople={casePeopleOptions(file, litigant.side).filter(
+                (person) => person.key !== `party:${litigant.id}`,
+              )}
+            />
+          ) : (
+            <FactWell primary={holder} />
+          )}
+        </div>
+        <ContactFacts role="poa-holder" contact={litigant.powerOfAttorneyContact} />
+      </DetailSection>
+    ) : null;
+
+  /* PTY-35: a complainant institution files through a representative who is
+     not a party, so this pane is the only place their details appear. */
+  const representative = litigant.entityRepresentative;
+  const representativeSection = representative?.contact ? (
+    <DetailSection
+      id="participant-representative"
+      title={t("caseParticipants_authorisedRepresentative")}
+      wide
+    >
+      <div className="grid min-w-0 items-start gap-2 @lg:grid-cols-2">
+        <FactWell primary={representative.name} secondary={representative.designation} />
+      </div>
+      <ContactFacts role="authorised-representative" contact={representative.contact} />
+    </DetailSection>
+  ) : null;
+
   /* What replaced the mockup's "Case timeline associations" — see the honesty
      notes at the head of this file. These are links, so a reader on a party
      can jump straight to the person giving evidence about them; it is the one
@@ -802,13 +832,7 @@ function LitigantDetail({
   /* 11a — the complainant's side may always give the court another address to
      try for an accused. A system action, so it lives inline on the opposing
      party's pane, exactly where every other action here would be forbidden. */
-  if (viewerSide !== null && litigant.side !== viewerSide) {
-    sections.push({
-      id: "participant-addresses",
-      title: "Addresses",
-      facts: <AlternateAddresses subjectName={litigant.name} />,
-    });
-  }
+  const canAddAddress = viewerSide !== null && litigant.side !== viewerSide;
 
   return (
     <div className="@container flex min-w-0 flex-col gap-6">
@@ -837,6 +861,20 @@ function LitigantDetail({
       />
 
       <div className="grid min-w-0 items-start gap-6 @lg:grid-cols-2">
+        {/* PTY-33–PTY-38: the person's own details first, a row each, then
+            who stands with them. */}
+        <DetailSection id="participant-record" title={t("caseParticipants_onTheRecord")} wide>
+          <ContactFacts
+            role={role}
+            contact={litigant.contact}
+            designation={role === "person-in-charge" ? litigant.designation : undefined}
+            withAddresses={false}
+          />
+        </DetailSection>
+        <DetailSection id="participant-addresses" title={t("caseParticipants_addresses")} wide>
+          <AddressFacts role={role} addresses={litigant.contact.addresses} />
+          {canAddAddress ? <AlternateAddresses subjectName={litigant.name} /> : null}
+        </DetailSection>
         {sections.map((section, index) => {
           const wide = sections.length % 2 === 1 && index === sections.length - 1;
           return (
@@ -845,6 +883,8 @@ function LitigantDetail({
             </DetailSection>
           );
         })}
+        {representativeSection}
+        {poaSection}
         {/* A PoA application this session sent for a party with no holder:
             the section the server could not render appears live, the named
             holder waiting on the order. Own side only, like the add flow
@@ -932,16 +972,16 @@ function WitnessDetail({
             term={t("caseParticipants_witnessNumberTerm")}
             value={<WitnessNumberText id={witness.id} />}
           />
+          <ContactFactRows role="witness" contact={witness.contact} />
         </DescriptionList>
       </DetailSection>
 
-      {/* 11b — the side that called the witness keeps the court's addresses
-          for them current; the demo viewer is complainant-side counsel. */}
-      {witness.side === viewerSide ? (
-        <DetailSection id="participant-witness-addresses" title={t("caseParticipants_addresses")}>
-          <AlternateAddresses subjectName={witness.name} />
-        </DetailSection>
-      ) : null}
+      <DetailSection id="participant-witness-addresses" title={t("caseParticipants_addresses")}>
+        <AddressFacts role="witness" addresses={witness.contact.addresses} />
+        {/* 11b — the side that called the witness keeps the court's addresses
+            for them current; the demo viewer is complainant-side counsel. */}
+        {witness.side === viewerSide ? <AlternateAddresses subjectName={witness.name} /> : null}
+      </DetailSection>
     </div>
   );
 }
@@ -1001,9 +1041,147 @@ function WitnessFact({ term, value }: { term: string; value?: ReactNode }) {
           labels, and caption is 12px — chrome weight for a label the reader is
           here to read. The same term treatment the service pane uses. */}
       <DescriptionTerm>{term}</DescriptionTerm>
-      <DescriptionDetails className="min-w-0 font-medium">
+      <DescriptionDetails className="min-w-0 font-medium wrap-break-word">
         {value ?? <span className="text-muted-foreground">{t("caseParticipants_none")}</span>}
       </DescriptionDetails>
     </DescriptionRow>
+  );
+}
+
+/** The grid a person's details sit in: a third of the pane each, two on a tablet. */
+const FACT_GRID = "grid min-w-0 items-start gap-2 @sm:grid-cols-2 @lg:grid-cols-3";
+
+/**
+ * A person's details (PTY-33–PTY-40), as the rows of a description list the
+ * caller owns, so a witness's side and number can sit in the same list.
+ * Which rows appear is the role's (`CONTACT_RULES`); a row the role shows
+ * but the record lacks says "Not given", and an accused's phone and email the
+ * filer declared unknown say "Not known".
+ */
+function ContactFactRows({
+  role,
+  contact,
+  designation,
+}: {
+  role: ContactRole;
+  contact: PersonContact;
+  designation?: string;
+}) {
+  const t = useTranslations();
+  const rule = CONTACT_RULES[role];
+  const notGiven = t("caseParticipants_notGiven");
+  const missing = contact.notKnown ? t("caseParticipants_notKnown") : notGiven;
+  const gender = contact.gender
+    ? t(
+        contact.gender === "male"
+          ? "caseParticipants_genderMale"
+          : contact.gender === "female"
+            ? "caseParticipants_genderFemale"
+            : "caseParticipants_genderOther",
+      )
+    : undefined;
+  return (
+    <>
+      {role === "person-in-charge" ? (
+        <WitnessFact term={t("caseParticipants_designation")} value={designation ?? notGiven} />
+      ) : null}
+      {rule.age ? (
+        <WitnessFact
+          term={t("caseParticipants_age")}
+          value={contact.age === undefined ? notGiven : String(contact.age)}
+        />
+      ) : null}
+      {rule.gender ? (
+        <WitnessFact term={t("caseParticipants_gender")} value={gender ?? notGiven} />
+      ) : null}
+      {rule.cinPan ? (
+        <WitnessFact term={t("caseParticipants_cinPan")} value={contact.cinPan ?? notGiven} />
+      ) : null}
+      <WitnessFact term={t("caseParticipants_phone")} value={contact.phone ?? missing} />
+      <WitnessFact term={t("caseParticipants_email")} value={contact.email ?? missing} />
+    </>
+  );
+}
+
+/** A person's details in a list of their own, addresses included unless placed apart. */
+function ContactFacts({
+  role,
+  contact,
+  designation,
+  withAddresses = true,
+}: {
+  role: ContactRole;
+  contact: PersonContact;
+  designation?: string;
+  withAddresses?: boolean;
+}) {
+  return (
+    <>
+      <DescriptionList className={FACT_GRID}>
+        <ContactFactRows role={role} contact={contact} designation={designation} />
+      </DescriptionList>
+      {withAddresses ? <AddressFacts role={role} addresses={contact.addresses} /> : null}
+    </>
+  );
+}
+
+function addressTerm(t: ReturnType<typeof useTranslations>, label: AddressLabel): string {
+  switch (label.kind) {
+    case "permanent-and-current":
+      return t("caseParticipants_permanentAndCurrentAddress");
+    case "permanent":
+      return t("caseParticipants_permanentAddress");
+    case "current":
+      return t("caseParticipants_currentAddress");
+    case "address":
+      return t("caseParticipants_address");
+    case "numbered":
+      return t("caseParticipants_addressNumbered", { number: label.number });
+  }
+}
+
+/**
+ * Every address on record (PTY-28), named the way e-filing asked for it, each
+ * with its police station where the role shows one (PTY-36–PTY-38). Two up
+ * on a wide pane: an address is too long for a third.
+ */
+function AddressFacts({
+  role,
+  addresses,
+}: {
+  role: ContactRole;
+  addresses: PersonContact["addresses"];
+}) {
+  const t = useTranslations();
+  const labels = addressLabels(role, addresses);
+  const showPolice = CONTACT_RULES[role].policeStation;
+  return (
+    <DescriptionList className="grid min-w-0 items-start gap-2 @lg:grid-cols-2">
+      {addresses.map((row, index) => {
+        const label = labels[index];
+        const [first, second] = addressLines(row.address);
+        return (
+          <WitnessFact
+            key={`${row.kind ?? "address"}-${index}`}
+            term={label ? addressTerm(t, label) : t("caseParticipants_address")}
+            value={
+              <>
+                <span className="block">{first}</span>
+                <span className="block text-caption font-medium text-muted-foreground">
+                  {second}
+                </span>
+                {showPolice ? (
+                  <span className="block text-caption font-medium text-muted-foreground">
+                    {t("caseParticipants_policeStationLine", {
+                      name: row.policeStation ?? t("caseParticipants_notGiven"),
+                    })}
+                  </span>
+                ) : null}
+              </>
+            }
+          />
+        );
+      })}
+    </DescriptionList>
   );
 }

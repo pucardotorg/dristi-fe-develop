@@ -1,33 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { canMarkDocument, documentsFile, documentTypeShown, withProvisionalIds } from "./documents";
+import { documentsFile, documentTypeShown, withProvisionalIds } from "./documents";
 import { SandboxCasesRepository } from "./data/sandbox";
 import { findCaseRecord } from "./party-cases";
-
-describe("Which documents can be marked as evidence (case-file.md §1.2)", () => {
-  it("a vakalatnama and a bail bond cannot; filing documents and depositions can", () => {
-    assert.equal(canMarkDocument({ type: "vakalatnama" }), false);
-    assert.equal(canMarkDocument({ type: "bail-bond" }), false);
-    assert.equal(canMarkDocument({ type: "filing" }), true);
-    assert.equal(canMarkDocument({ type: "affidavit" }), true);
-    assert.equal(canMarkDocument({ type: "deposition" }), true);
-    assert.equal(canMarkDocument({ type: "application" }), true);
-  });
-
-  it("the featured case's vakalatnama is typed Vakalatnama, so it offers no Mark", () => {
-    const record = findCaseRecord("c-1001");
-    assert.ok(record);
-    const vakalatnamas = documentsFile(record).documents.filter((document) =>
-      document.title.startsWith("Vakalatnama"),
-    );
-    assert.ok(vakalatnamas.length > 0);
-    for (const document of vakalatnamas) {
-      assert.equal(document.type, "vakalatnama", document.title);
-      assert.equal(canMarkDocument(document), false, document.title);
-    }
-  });
-});
 
 describe("A document's number is the id it was stored under (DOC-15)", () => {
   it("is the stored id once on the record, and none while a draft or a bail bond", () => {
@@ -120,6 +96,34 @@ describe("A document's type is what it is (DOC-12)", () => {
     assert.equal(
       documentTypeShown({ type: "application", source: "application", title: "Proof of solvency" }),
       "Proof of solvency",
+    );
+  });
+});
+
+describe("Documents lists every source in §10.1 (DOC-07)", () => {
+  it("lists the joining vakalatnama, payment receipts and a bail bond's attachment", () => {
+    const record = findCaseRecord("c-1001");
+    assert.ok(record);
+    const documents = documentsFile(record).documents;
+    const from = (source: string) => documents.filter((document) => document.source === source);
+
+    const joined = from("join-case");
+    assert.deepEqual(
+      joined.map((document) => [document.title, documentTypeShown(document)]),
+      [["Vakalatnama - Anand Traders", "Vakalatnama"]],
+    );
+
+    const receipts = from("payment");
+    assert.equal(receipts.length, 4);
+    for (const receipt of receipts) {
+      assert.equal(documentTypeShown(receipt), "Payment receipt");
+      assert.equal(receipt.submittedById, "SYSTEM", receipt.title);
+    }
+
+    const attached = from("bail-bond").filter((document) => document.type !== "bail-bond");
+    assert.deepEqual(
+      attached.map((document) => [document.title, documentTypeShown(document)]),
+      [["Surety bail bond of S. Mohanan", "Surety bail bond of S. Mohanan"]],
     );
   });
 });

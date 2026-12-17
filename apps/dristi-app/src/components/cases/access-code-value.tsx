@@ -1,15 +1,25 @@
 "use client";
 
-import { useState } from "react";
-import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CheckIcon, CopyIcon, EyeIcon, EyeOffIcon, InfoIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { useCaseReader } from "@/components/cases/case-reader";
 import { Identifier } from "@/components/chrome/identifier";
+import { useCaseNumber } from "@/components/court/court-provider";
+import { notify } from "@/components/feedback";
 import { useProfile } from "@/components/shell/profile";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { canSeeAccessCode, maskAccessCode } from "@/lib/cases/access-code";
-import type { CaseRecord } from "@/lib/cases/types";
+import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { viewerAccess } from "@/lib/cases/viewer";
 
 /**
@@ -66,5 +76,136 @@ export function AccessCodeValue({ code }: { code: string }) {
         )}
       </Button>
     </span>
+  );
+}
+
+/**
+ * The fact's label with the info button right after it (owner, Dec 17): the
+ * "i" explains the field, so it sits by its name, and the value keeps only
+ * its eye.
+ */
+export function AccessCodeLabel({
+  label,
+  code,
+  record,
+}: {
+  label: string;
+  code: string;
+  record: CaseRecord;
+}) {
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      {label}
+      <AccessCodeShareInfo code={code} record={record} />
+    </span>
+  );
+}
+
+/**
+ * What to pass on so someone can join: the case's name and number, the code,
+ * and one line on where they use them (PM, Dec 17: the code and a brief
+ * instruction). Copy details puts all of it, with the join steps, on the
+ * clipboard as a message ready to send. Built like the case number's history
+ * popover on the same strip. A popover, not a hover tooltip, so a tap opens it
+ * on a phone too.
+ */
+function AccessCodeShareInfo({ code, record }: { code: string; record: CaseRecord }) {
+  const t = useTranslations();
+  // What is copied is what is shown: the number in the selected state's terms.
+  const caseNumber = useCaseNumber()(record.caseNumber);
+  const hasParties = record.parties.complainant.length > 0 && record.parties.accused.length > 0;
+  const caseName = hasParties ? partiesLabel(record) : undefined;
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const message = [
+    t("accessCodeValue_messageJoinThisCase"),
+    caseName ? `${t("accessCodeValue_caseName")}: ${caseName}` : null,
+    `${t("accessCodeValue_caseNumber")}: ${caseNumber}`,
+    `${t("accessCodeValue_accessCode")}: ${code}`,
+    t("accessCodeValue_messageHowToJoin"),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const copy = () => {
+    void navigator.clipboard
+      ?.writeText(message)
+      .then(() => {
+        setCopied(true);
+        if (timer.current) window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setCopied(false), 1600);
+        notify.neutral(t("accessCodeValue_detailsCopied"), { icon: CopyIcon });
+      })
+      .catch(() => {
+        /* A refused clipboard is not worth a message: the details are on screen. */
+      });
+  };
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t("accessCodeValue_howToShare")}
+          className="relative -my-3 size-6 text-muted-foreground after:absolute after:-inset-2"
+        >
+          <InfoIcon aria-hidden className="size-3.5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="center"
+        sideOffset={8}
+        collisionPadding={16}
+        className="w-[calc(100vw-2rem)] gap-4 p-4 text-body-compact sm:w-80"
+      >
+        <PopoverHeader className="gap-1 border-b border-hairline pb-3">
+          <PopoverTitle className="text-body-compact font-semibold">
+            {t("accessCodeValue_letSomeoneJoinThisCase")}
+          </PopoverTitle>
+          <PopoverDescription className="text-caption">
+            {t("accessCodeValue_sendTheseDetailsToThePerson")}
+          </PopoverDescription>
+        </PopoverHeader>
+        <dl className="flex flex-col gap-3">
+          {caseName ? (
+            <div className="flex flex-col">
+              <dt className="text-caption text-muted-foreground">
+                {t("accessCodeValue_caseName")}
+              </dt>
+              <dd className="text-foreground">{caseName}</dd>
+            </div>
+          ) : null}
+          <div className="flex flex-col">
+            <dt className="text-caption text-muted-foreground">
+              {t("accessCodeValue_caseNumber")}
+            </dt>
+            <dd className="font-mono tabular-nums text-foreground">{caseNumber}</dd>
+          </div>
+          <div className="flex flex-col">
+            <dt className="text-caption text-muted-foreground">
+              {t("accessCodeValue_accessCode")}
+            </dt>
+            <dd className="font-mono tabular-nums text-foreground">{code}</dd>
+          </div>
+        </dl>
+        <Button type="button" variant="outline" size="sm" onClick={copy} className="w-full">
+          {copied ? (
+            <CheckIcon aria-hidden className="text-success-ink" />
+          ) : (
+            <CopyIcon aria-hidden />
+          )}
+          {copied ? t("accessCodeValue_copied") : t("accessCodeValue_copyDetails")}
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }

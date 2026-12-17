@@ -30,6 +30,7 @@ import {
   chequePresentedLate,
   chequePresentIssue,
   chequeReturnIssue,
+  futureDateIssue,
   isCinOrPan,
   limitationView,
   natureDebtOtherNeeded,
@@ -38,7 +39,7 @@ import {
   sameMobile,
   sectionComplete,
 } from "@/lib/filing/selectors";
-import { toLongDate } from "@/lib/filing/format";
+import { addDays, toLongDate, todayIso } from "@/lib/filing/format";
 import { ACCOUNT_NUMBER_PATTERN, normaliseAccountNumber } from "@/lib/filing/lookups";
 import type { Address, FilingDraft, StepId } from "@/lib/filing/types";
 
@@ -169,6 +170,17 @@ function dateFlag(
       at: path,
       message: `${label} "${value}" is not a date.`,
       fix: { kind: "date", path, label, value: "" },
+    });
+    return false;
+  }
+  // Every date checked here records something that has already happened (PRD v50.21).
+  if (futureDateIssue(value)) {
+    push({
+      ...base,
+      level: "hold",
+      at: path,
+      message: `${label} ${toLongDate(value)} is in the future.`,
+      fix: { kind: "date", path, label, value },
     });
     return false;
   }
@@ -1127,8 +1139,10 @@ export function caseFlags(bc: BatchCase): Flag[] {
   if (lim.filingIssue && lim.causeDate) {
     // Say what to enter, not only what is wrong: a service date in the future is a typing
     // slip; a real but recent one means the case waits, or the date allows filing today.
-    const today = new Date().toISOString().slice(0, 10);
-    const latest = new Date(Date.now() - 15 * 86_400_000).toISOString().slice(0, 10);
+    // The local day, as the form counts it: an ISO string is UTC, a day behind in India
+    // until 05:30.
+    const today = todayIso();
+    const latest = addDays(today, -15);
     const served =
       d.notices.map((n) => (n.delivered === "no" ? n.returnDate : n.deliveryDate)).find(Boolean) ??
       "";

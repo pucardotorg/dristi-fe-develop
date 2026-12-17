@@ -17,6 +17,7 @@ import { S138_SAFE_REASONS } from "@/lib/filing/options";
 import { useDropDowns } from "@/lib/filing/use-drop-downs";
 import {
   chequeComplete,
+  chequeDateIssue,
   chequeNumberIssue,
   chequePresentIssue,
   chequePresentedLate,
@@ -203,6 +204,7 @@ export function ChequeSection() {
                 name="dateOnCheque"
                 required
                 tip={t("chequeSection_asWrittenOnTheCheque")}
+                error={chequeDateIssue(cheque)}
               >
                 <DateField
                   value={cheque.dateOnCheque}

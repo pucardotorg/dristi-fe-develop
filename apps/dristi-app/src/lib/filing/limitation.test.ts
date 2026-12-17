@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { createBlankDraft } from "./blank";
+import { addDays, todayIso } from "./format";
 import {
+  chequeComplete,
+  chequeDateIssue,
   chequeFullyComplete,
   chequePresentIssue,
   chequePresentedLate,
+  chequeReturnIssue,
   chequeValidUntil,
   isDelayed,
   limitationDeadline,
@@ -175,5 +179,67 @@ describe("limitationDeadline — one calendar month, as the backend counts it", 
     assert.equal(lim.withinLimit, false);
     assert.equal(lim.overBy, 2);
     assert.equal(isDelayed(d), true);
+  });
+});
+
+describe("dates of past events cannot be in the future (PRD v50.21)", () => {
+  /** A day relative to today, in local time as the form counts it. */
+  const day = (offset: number) => addDays(todayIso(), offset);
+
+  it("accepts today and refuses tomorrow on the cheque's own date", () => {
+    const d = createBlankDraft("draft-future");
+    d.cheques[0].dateOnCheque = day(0);
+    assert.equal(chequeDateIssue(d.cheques[0]), undefined);
+    d.cheques[0].dateOnCheque = day(1);
+    assert.equal(chequeDateIssue(d.cheques[0]), "Cannot be in the future.");
+    assert.equal(
+      chequeComplete({ ...d.cheques[0], amount: "1000", chequeNumber: "123456" }),
+      false,
+    );
+  });
+
+  it("refuses a future presentation or return date before checking their order", () => {
+    const d = createBlankDraft("draft-future");
+    d.cheques[0].dateOnCheque = day(-10);
+    d.cheques[0].presentDate = day(2);
+    d.cheques[0].returnDate = day(1);
+    assert.equal(chequePresentIssue(d.cheques[0]), "Cannot be in the future.");
+    assert.equal(chequeReturnIssue(d.cheques[0]), "Cannot be in the future.");
+  });
+
+  it("refuses a future dispatch, delivery or notice return date", () => {
+    const d = createBlankDraft("draft-future");
+    d.cheques[0].returnDate = day(-20);
+    d.notices[0].dispatchDate = day(3);
+    assert.equal(noticeDispatchIssue(d, 0), "Cannot be in the future.");
+    d.notices[0].dispatchDate = day(-10);
+    d.notices[0].delivered = "yes";
+    d.notices[0].deliveryDate = day(1);
+    assert.equal(noticeServiceIssue(d.notices[0]), "Cannot be in the future.");
+    d.notices[0].delivered = "no";
+    d.notices[0].returnDate = day(1);
+    assert.equal(noticeServiceIssue(d.notices[0]), "Cannot be in the future.");
+    d.notices[0].returnDate = day(0);
+    assert.equal(noticeServiceIssue(d.notices[0]), undefined);
+  });
+
+  it("keeps a cheque with a future date from counting as complete", () => {
+    const d = dated();
+    const c = d.cheques[0];
+    Object.assign(c, {
+      dateOnCheque: day(5),
+      amount: "50000",
+      chequeNumber: "123456",
+      ifsc: "SBIN0000001",
+      bankName: "State Bank of India",
+      bankBranch: "MG Road",
+      accountNumber: "123456789012",
+      presentDate: day(-30),
+      returnDate: day(-25),
+      returnReason: "funds-insufficient",
+    });
+    assert.equal(chequeFullyComplete(c, 0), false);
+    c.dateOnCheque = day(-40);
+    assert.equal(chequeFullyComplete(c, 0), true);
   });
 });

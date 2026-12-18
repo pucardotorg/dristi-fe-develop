@@ -29,11 +29,22 @@ import type {
   ResubmissionDetails,
 } from "./types";
 
-type DemoAccount = { role: BackendRole; name: string; approval: ApprovalStatus | null };
+type DemoAccount = {
+  role: BackendRole;
+  name: string;
+  approval: ApprovalStatus | null;
+  /** The Bar (advocate) or clerk registration number, for roles that have one. */
+  number?: string;
+};
 
 const DEMO_ACCOUNTS: Record<string, DemoAccount> = {
   "7007663437": { role: "LITIGANT", name: "Rajan K. Nair", approval: null },
-  "8009460966": { role: "ADVOCATE", name: "Anjali Nair", approval: "ACCEPTED" },
+  "8009460966": {
+    role: "ADVOCATE",
+    name: "Anjali Nair",
+    approval: "ACCEPTED",
+    number: "K/1234/2020",
+  },
   "8888888888": { role: "ADVOCATE", name: "Arun Thomas", approval: "PENDING" },
   "9999999999": { role: "ADVOCATE", name: "Sreelakshmi Menonn", approval: "REJECTED" },
 };
@@ -116,7 +127,9 @@ export class SandboxAuthService implements AuthService {
       name: account.name,
       mobile: this.sessionMobile ?? "",
       email: null,
-      barNumber: null,
+      barNumber: account.role === "ADVOCATE" ? (account.number ?? null) : null,
+      clerkNumber: account.role === "CLERK" ? (account.number ?? null) : null,
+      approvalStatus: account.approval,
       hasCurrentTerms: true,
     };
   }

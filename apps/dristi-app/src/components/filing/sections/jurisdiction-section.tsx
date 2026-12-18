@@ -41,13 +41,15 @@ export function JurisdictionSection() {
   const t = useTranslations();
   const { draft, update, hrefFor } = useFiling();
   /* In a correction these rows are not flagged themselves: they are open only while a flagged
-     "other complaints pending?" answer asks for them, so the notice and the add / remove
-     buttons, which are not fields, follow the same rule instead of standing alone. */
+     "other complaints pending?" answer asks for them. The notice and the add / remove buttons,
+     which are not fields, follow that rule instead of standing alone; the rows themselves also
+     show, read-only, when the record shows the whole filing. */
   const correction = useCorrection();
   const otherCasesOpen =
     !correction ||
     !!correction.unlockAll ||
     !!correction.isAutoUnlocked?.(correction.step, 0, "otherCases.court");
+  const otherCasesShown = otherCasesOpen || !!correction?.showAll;
   const j = draft.jurisdiction;
   const { prev, next } = neighbours("jurisdiction");
   const { save, error, autosaveProps } = useDetailsSection(
@@ -209,11 +211,13 @@ export function JurisdictionSection() {
             />
           </FormField>
 
-          {j.otherPending === "yes" && otherCasesOpen ? (
+          {j.otherPending === "yes" && otherCasesShown ? (
             <>
-              <SectionNotice variant="neutral">
-                {t("jurisdictionSection_listEachOneTheCourtAnd")}
-              </SectionNotice>
+              {otherCasesOpen ? (
+                <SectionNotice variant="neutral">
+                  {t("jurisdictionSection_listEachOneTheCourtAnd")}
+                </SectionNotice>
+              ) : null}
               <div className="flex flex-col gap-4">
                 {j.otherCases.map((oc, i) => (
                   <div key={i} className="flex items-end gap-3">
@@ -249,7 +253,7 @@ export function JurisdictionSection() {
                         />
                       </FormField>
                     </FormRow>
-                    {j.otherCases.length > 1 ? (
+                    {otherCasesOpen && j.otherCases.length > 1 ? (
                       <RemoveButton
                         label={t("jurisdictionSection_removeCaseValue", { value: String(i + 1) })}
                         onClick={() =>
@@ -262,19 +266,21 @@ export function JurisdictionSection() {
                   </div>
                 ))}
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-fit"
-                onClick={() =>
-                  update((d) => {
-                    d.jurisdiction.otherCases.push({ court: "", caseNumber: "" });
-                  })
-                }
-              >
-                <PlusIcon data-icon="inline-start" aria-hidden />
-                {t("jurisdictionSection_addMore")}
-              </Button>
+              {otherCasesOpen ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-fit"
+                  onClick={() =>
+                    update((d) => {
+                      d.jurisdiction.otherCases.push({ court: "", caseNumber: "" });
+                    })
+                  }
+                >
+                  <PlusIcon data-icon="inline-start" aria-hidden />
+                  {t("jurisdictionSection_addMore")}
+                </Button>
+              ) : null}
             </>
           ) : null}
         </FormCard>

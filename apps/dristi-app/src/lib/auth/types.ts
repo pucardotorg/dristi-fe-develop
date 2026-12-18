@@ -53,6 +53,10 @@ export type CurrentAccount = {
   email: string | null;
   /** The advocate profile's Bar registration number; null for every other role. */
   barNumber: string | null;
+  /** The advocate's clerk's registration number; null or absent for every other role. */
+  clerkNumber?: string | null;
+  /** Court approval of an advocate or clerk; null or absent for the other roles. */
+  approvalStatus?: ApprovalStatus | null;
   /** False when updated terms are waiting to be accepted. */
   hasCurrentTerms: boolean;
 };

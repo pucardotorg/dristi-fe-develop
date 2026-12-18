@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ApiBatchRequest, ApiCase } from "./contract";
+import { addDays, todayIso } from "@/lib/filing/format";
 import type { StoredFileRef } from "@/lib/filing/types";
 
 import { attachToSlot } from "./actions.server";
@@ -270,4 +271,17 @@ test("a deposit or a reply the sender does not state holds the case, with the qu
   assert.ok(holds.includes("JUR-1"));
   assert.ok(holds.includes("LDN-9"));
   assert.ok(!caseFlags(stated).some((f) => f.field === "JUR-1" || f.field === "LDN-9"));
+});
+
+test("a cheque dated in the future is held on its date, with the date kept to fix", async () => {
+  // The local day after today: `iso` counts in UTC, which is still yesterday in India
+  // until 05:30.
+  const tomorrow = addDays(todayIso(), 1);
+  const batch = await batchOf([
+    goodCase("F-1", { cheques: [{ ...goodCase("x").cheques[0], date: tomorrow }] }),
+  ]);
+  const flag = caseFlags(batch.cases[0]).find((f) => f.rule === "chq-1");
+  assert.equal(flag?.level, "hold");
+  assert.match(flag?.message ?? "", /is in the future/);
+  assert.equal(flag?.fix?.kind === "date" ? flag.fix.value : undefined, tomorrow);
 });

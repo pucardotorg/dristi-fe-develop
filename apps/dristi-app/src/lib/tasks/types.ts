@@ -148,6 +148,13 @@ export type FieldTarget = {
    * value of its own to read or write.
    */
   explainOnly?: true;
+  /**
+   * A field that has a value but cannot be corrected on this screen yet (a power of attorney
+   * answered Yes needs a holder and documents). Unlike `explainOnly` it still reads and writes
+   * its value, so keeping the filed value restores it and Undo works; its card only offers
+   * Keep as filed.
+   */
+  keepOnly?: true;
 };
 
 /** A whole document, by the intake slot it fills ("n1ad" — the AD card for demand notice 1). */

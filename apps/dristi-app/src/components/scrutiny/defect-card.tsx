@@ -34,7 +34,13 @@ import { CircleCheckIcon, CircleDashedIcon, RefreshCwIcon, Undo2Icon } from "luc
 
 import { todayIso } from "@/lib/filing/format";
 import { GENDER_OPTIONS } from "@/lib/filing/options";
-import { decodeAddress, encodeAddress, targetControlKind } from "@/lib/filing/targets";
+import { useDropDowns } from "@/lib/filing/use-drop-downs";
+import {
+  decodeAddress,
+  encodeAddress,
+  targetControlKind,
+  targetDropDown,
+} from "@/lib/filing/targets";
 import { defectState, resolutionLabel } from "@/lib/tasks/defects";
 import type { Defect } from "@/lib/tasks/types";
 import type { Address, StoredFileRef } from "@/lib/filing/types";
@@ -129,6 +135,8 @@ function OwnValue({
   const t = useTranslations();
   const id = `own-${defect.n}`;
   const kind = targetControlKind(defect.target);
+  const dropDowns = useDropDowns();
+  const dropDownKey = targetDropDown(defect.target);
   const mark = focusTarget ? "" : undefined;
   if (kind === "none") {
     /* The form has no control to correct this, so the one thing to do is say why it stands. */
@@ -184,6 +192,15 @@ function OwnValue({
           value={value}
           onValueChange={onChange}
           options={GENDER_OPTIONS}
+          placeholder={t("complainantSection_select")}
+          ariaLabel={defect.target.label}
+        />
+      ) : kind === "dropdown" && dropDownKey ? (
+        <OptionSelect
+          id={id}
+          value={value}
+          onValueChange={onChange}
+          options={dropDowns[dropDownKey]}
           placeholder={t("complainantSection_select")}
           ariaLabel={defect.target.label}
         />
@@ -246,7 +263,8 @@ export function DefectCard({
   const resolved = defectState(defect, value) === "resolved";
   const isDoc = defect.target.kind === "doc";
   // Nothing here can be corrected: the one answer is to keep the filed value, with a reason.
-  const explainOnly = defect.target.kind === "field" && !!defect.target.explainOnly;
+  const explainOnly =
+    defect.target.kind === "field" && !!(defect.target.explainOnly || defect.target.keepOnly);
 
   /*
    * What the advocate is typing stays in the card until Save correction writes it to the

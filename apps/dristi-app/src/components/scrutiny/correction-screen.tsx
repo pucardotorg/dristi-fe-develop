@@ -25,6 +25,7 @@
  * history that gained a line per keystroke would be a log of the keyboard, not of the work.
  */
 
+import { isOpenedByFlaggedAnswer } from "@/lib/filing/correction-dependents";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -734,9 +735,9 @@ export function CorrectionScreen({
     instanceRequest,
     showAll: wholeStep,
     unlockAll: openAll,
-    isAutoUnlocked: autoUnlocked?.size
-      ? (s, instance, field) => autoUnlocked.has(`${s}:${instance}:${field}`)
-      : undefined,
+    isAutoUnlocked: (s, instance, field) =>
+      !!autoUnlocked?.has(`${s}:${instance}:${field}`) ||
+      isOpenedByFlaggedAnswer(defects, draft, s, instance, field),
     registerReplace,
     replaceFor,
   };

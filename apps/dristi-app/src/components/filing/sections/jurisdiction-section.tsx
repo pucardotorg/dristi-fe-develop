@@ -32,6 +32,7 @@ import { FormField } from "@/components/filing/form-field";
 import { IfscField } from "@/components/filing/ifsc-field";
 import { ReadOnlyValue, TextField } from "@/components/filing/inputs";
 import { SectionNotice } from "@/components/filing/notices";
+import { useCorrection } from "@/components/filing/posture";
 import { PoliceStationCombo, RemoveButton } from "@/components/filing/repeat-lists";
 import { YesNoSegmented } from "@/components/filing/segmented";
 import { useTranslations } from "next-intl";
@@ -39,6 +40,14 @@ import { useTranslations } from "next-intl";
 export function JurisdictionSection() {
   const t = useTranslations();
   const { draft, update, hrefFor } = useFiling();
+  /* In a correction these rows are not flagged themselves: they are open only while a flagged
+     "other complaints pending?" answer asks for them, so the notice and the add / remove
+     buttons, which are not fields, follow the same rule instead of standing alone. */
+  const correction = useCorrection();
+  const otherCasesOpen =
+    !correction ||
+    !!correction.unlockAll ||
+    !!correction.isAutoUnlocked?.(correction.step, 0, "otherCases.court");
   const j = draft.jurisdiction;
   const { prev, next } = neighbours("jurisdiction");
   const { save, error, autosaveProps } = useDetailsSection(
@@ -200,7 +209,7 @@ export function JurisdictionSection() {
             />
           </FormField>
 
-          {j.otherPending === "yes" ? (
+          {j.otherPending === "yes" && otherCasesOpen ? (
             <>
               <SectionNotice variant="neutral">
                 {t("jurisdictionSection_listEachOneTheCourtAnd")}
@@ -209,7 +218,11 @@ export function JurisdictionSection() {
                 {j.otherCases.map((oc, i) => (
                   <div key={i} className="flex items-end gap-3">
                     <FormRow className="flex-1">
-                      <FormField label={t("jurisdictionSection_court")} required>
+                      <FormField
+                        label={t("jurisdictionSection_court")}
+                        name="otherCases.court"
+                        required
+                      >
                         <TextField
                           value={oc.court}
                           onChange={(v) =>
@@ -220,7 +233,11 @@ export function JurisdictionSection() {
                           placeholder={t("jurisdictionSection_eGJmfcIi")}
                         />
                       </FormField>
-                      <FormField label={t("jurisdictionSection_caseNumber")} required>
+                      <FormField
+                        label={t("jurisdictionSection_caseNumber")}
+                        name="otherCases.caseNumber"
+                        required
+                      >
                         <TextField
                           value={oc.caseNumber}
                           onChange={(v) =>

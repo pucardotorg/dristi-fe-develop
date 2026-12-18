@@ -11,7 +11,7 @@ import { OptionSelect, TextField } from "@/components/filing/inputs";
 import { LookupStatus } from "@/components/filing/lookup-status";
 import { useTranslations } from "next-intl";
 
-/** Wait after the sixth digit before asking the PIN service, so typing isn't chased. */
+/** Wait after the sixth digit before looking the PIN up, so typing isn't chased. */
 const PIN_DEBOUNCE_MS = 400;
 
 /** What the PIN lookup filled on this address — cleared as soon as the person types over it. */
@@ -20,8 +20,8 @@ type PinFill = { pin: string; district: boolean; state: boolean };
 /**
  * Address line · pincode · city · district · state.
  *
- * The pincode is the fast path: once six digits are in, the postal service is asked for
- * the district and state. On a first load those two fill only while blank, so a saved
+ * The pincode is the fast path: once six digits are in, the district and state are
+ * looked up. On a first load those two fill only while blank, so a saved
  * address is left as it is; but *changing* the pincode to a different area refreshes both
  * to the new one (issue #58), since a changed pincode means the old district/state no
  * longer belong. A failed lookup says nothing — they just type.

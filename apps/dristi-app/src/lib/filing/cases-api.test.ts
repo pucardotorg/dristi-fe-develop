@@ -373,11 +373,14 @@ describe("getFilingSettings", () => {
     const { cases, calls } = setup(() =>
       Response.json({ value_type: "boolean", config_value: "true", meta: META }),
     );
-    assert.deepEqual(await cases.getFilingSettings(), { nativelyDigital: true });
-    assert.equal(
-      calls[0].url,
+    assert.deepEqual(await cases.getFilingSettings(), {
+      nativelyDigital: true,
+      paperSigningConfirmation: true,
+    });
+    assert.deepEqual(calls.map((call) => call.url).sort(), [
       "/api/v1/public-configuration/ui_efiling/natively_digital_document_submission_on",
-    );
+      "/api/v1/public-configuration/ui_efiling/paper_signing_confirmation_on",
+    ]);
   });
 
   it("reads a switch with no row as off", async () => {
@@ -387,7 +390,10 @@ describe("getFilingSettings", () => {
         { status: 404 },
       ),
     );
-    assert.deepEqual(await cases.getFilingSettings(), { nativelyDigital: false });
+    assert.deepEqual(await cases.getFilingSettings(), {
+      nativelyDigital: false,
+      paperSigningConfirmation: false,
+    });
   });
 });
 

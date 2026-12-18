@@ -20,7 +20,8 @@
  *   getDropDowns        GET    /public-configuration/{set}/{key}   → one drop-down's
  *                                                            {code: label}; 404 when unlisted
  *   getFilingSettings   GET    /public-configuration/ui_efiling/natively_digital_document_submission_on
- *                                                          → the switch; 404 means off
+ *                       GET    /public-configuration/ui_efiling/paper_signing_confirmation_on
+ *                                                          → each switch; 404 means off
  *   findBankBranch      GET    /locations/code/{ifsc}?location_type=bank&is_active=true
  *                                                          → the branch, or 404 when unknown
  *   listPoliceStations  GET    /locations/code/PIN_{pincode}/ancestors?is_active=true
@@ -98,6 +99,7 @@ import {
   DROP_DOWN_NAMES,
   NATIVELY_DIGITAL_CONFIG,
   PAPER_REASON_CODES,
+  PAPER_SIGNING_CONFIRMATION_CONFIG,
   toConfigBoolean,
   toBankBranch,
   toCaseSummary,
@@ -591,17 +593,23 @@ export function createCaseFilingApi(client: ApiClient = api) {
 
     /** The state's switches, from public configuration. A switch with no row (404) is off. */
     async getFilingSettings(signal?: AbortSignal): Promise<FilingSettings> {
-      const { set, key } = NATIVELY_DIGITAL_CONFIG;
-      try {
-        const body = await client.get<PublicConfigurationBody>(
-          `public-configuration/${encodeURIComponent(set)}/${encodeURIComponent(key)}`,
-          { signal },
-        );
-        return { nativelyDigital: toConfigBoolean(body) };
-      } catch (error) {
-        if (isApiError(error) && error.status === 404) return { nativelyDigital: false };
-        throw error;
-      }
+      const read = async ({ set, key }: { set: string; key: string }): Promise<boolean> => {
+        try {
+          const body = await client.get<PublicConfigurationBody>(
+            `public-configuration/${encodeURIComponent(set)}/${encodeURIComponent(key)}`,
+            { signal },
+          );
+          return toConfigBoolean(body);
+        } catch (error) {
+          if (isApiError(error) && error.status === 404) return false;
+          throw error;
+        }
+      };
+      const [nativelyDigital, paperSigningConfirmation] = await Promise.all([
+        read(NATIVELY_DIGITAL_CONFIG),
+        read(PAPER_SIGNING_CONFIRMATION_CONFIG),
+      ]);
+      return { nativelyDigital, paperSigningConfirmation };
     },
 
     /** A saved document's file, as the backend streams it (inline, with its own type). */

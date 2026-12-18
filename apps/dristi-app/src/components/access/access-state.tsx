@@ -4,6 +4,8 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 
 import type { ShellNotification } from "@/components/shell/notifications";
+import { PROFILE_ROLE_KEY } from "@/components/shell/profile";
+import { useLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { pick, type Locale } from "@/lib/onboarding/content";
 import {
   ACCESS_CASES,
@@ -367,9 +369,16 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
 
   /* Drafts are the advocate's own cases still being drafted, from the backend case
      list. Read on every page change, so a draft created since reaches everyone on All
-     cases (OFC-25) and the case picker (OFC-25a). */
+     cases (OFC-25) and the case picker (OFC-25a).
+
+     Only for a signed-in litigant or advocate (the sign-in hint, `PROFILE_ROLE_KEY`) and
+     off the court's pages: this provider wraps the whole app, and the backend refuses the
+     list (403) to court staff and to nobody signed in. */
   const pathname = usePathname();
+  const citizenSignedIn = useLocalStorageValue(PROFILE_ROLE_KEY) !== null;
+  const readsDrafts = citizenSignedIn && !pathname.startsWith("/employee");
   React.useEffect(() => {
+    if (!readsDrafts) return;
     let cancelled = false;
     (async () => {
       try {
@@ -395,7 +404,7 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [pathname, casesAdded]);
+  }, [pathname, casesAdded, readsDrafts]);
 
   const shareableCases = React.useMemo(
     () => ACCESS_CASES.filter((c) => viewerHoldsVakalat(c.id)),

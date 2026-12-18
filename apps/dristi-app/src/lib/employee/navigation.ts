@@ -610,6 +610,16 @@ export function navRowAllowedByActions(id: string, actions: readonly string[]): 
   return required.some((code) => actions.includes(code));
 }
 
+/**
+ * Whether the account's backend actions themselves grant this row: an action-gated row
+ * whose action the account holds. Unlike `navRowAllowedByActions`, unknown actions or an
+ * ungated row grant nothing.
+ */
+export function navRowGrantedByActions(id: string, actions: readonly string[]): boolean {
+  const required = ROW_REQUIRES_ACTION[id];
+  return required !== undefined && required.some((code) => actions.includes(code));
+}
+
 /** A list of rows, less the ones the account's backend actions do not allow. */
 export function courtNavItemsForActions(
   items: CourtNavItem[],

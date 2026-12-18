@@ -22,13 +22,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { isAuthError, isIndianMobile } from "@/lib/auth";
-import { deriveSeat } from "@/lib/court-roles/actions";
+import { allActions, deriveSeat } from "@/lib/court-roles/actions";
 import { getCourtRolesRepository } from "@/lib/court-roles/data";
 import { postingsOf, type Posting } from "@/lib/court-roles/postings";
 import type { CourtIdentity } from "@/lib/court-roles/types";
 import { IS_SANDBOX } from "@/lib/data/source";
 import { landingAfterSignIn } from "@/lib/employee/landing";
-import { useFlag } from "@/components/flags/flags-provider";
+import { useCourt } from "@/components/court/court-provider";
+import { useFlags } from "@/components/flags/flags-provider";
 import { setCourtSession } from "@/lib/employee/session";
 import { useTranslations } from "next-intl";
 
@@ -61,7 +62,7 @@ import { useTranslations } from "next-intl";
  * room behind it.
  *
  * Signing in lands on Today's hearings, which is where the court's day actually starts
- * (`landingAfterSignIn`; elsewhere while hearings are switched off).
+ * (`landingAfterSignIn`), or the first screen this person's rail offers when it does not.
  */
 
 /** What went wrong at the server, kept as a cause rather than a frozen message. */
@@ -70,10 +71,10 @@ type ServerError = "bad-credentials" | "no-access" | "unavailable";
 export function CourtSignInBlock() {
   const t = useTranslations();
   const router = useRouter();
-  /* Today's hearings and All cases may be switched off for this deployment; then signing
-     in lands elsewhere. */
-  const hearingsShown = useFlag("FF_COURT_HEARINGS");
-  const allCasesShown = useFlag("FF_COURT_ALL_CASES");
+  /* Screens switched off for this deployment are not landed on (`landingAfterSignIn`). */
+  const flags = useFlags();
+  /* The state this deployment serves, as the rail reads it: it decides which queues exist. */
+  const { court } = useCourt();
 
   const [mobile, setMobile] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -96,6 +97,19 @@ export function CourtSignInBlock() {
   /** Take the seat the account's actions describe and enter the chosen court. */
   function enter(account: CourtIdentity, posting: Posting): void {
     const role = deriveSeat(account.establishments);
+    const landing = landingAfterSignIn({
+      role,
+      court,
+      actions: [...allActions(account.establishments)],
+      flags,
+    });
+    if (!landing) {
+      // Nothing this account may open in this court is switched on here: say so on the
+      // form rather than land on a screen that is not there.
+      setIdentity(null);
+      setServerError("no-access");
+      return;
+    }
     setCourtSession({
       username: account.mobile,
       name: account.name,
@@ -103,7 +117,7 @@ export function CourtSignInBlock() {
       district: posting.district,
       court: posting.court,
     });
-    router.push(landingAfterSignIn(role, { hearings: hearingsShown, allCases: allCasesShown }));
+    router.push(landing);
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {

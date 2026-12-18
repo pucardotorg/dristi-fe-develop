@@ -26,7 +26,7 @@
  * but `rejections: []`. See docs/product/open-questions.md.
  */
 
-import { api, API_BASE_PATH, type Page } from "@/lib/api";
+import { api, toProxyUrl, type Page } from "@/lib/api";
 import type {
   DecidedRegistration,
   RegistrationOutcome,
@@ -36,24 +36,6 @@ import type {
 import type { ApproveRegistrationsRepository } from "./repository";
 
 const REGISTRATION_TYPE_CODES = new Set(["ADVOCATE_REGISTRATION", "CLERK_REGISTRATION"]);
-
-/**
- * The backend embeds absolute download URLs (http://localhost:8000/api/v1/...).
- * The browser client calls through the Next.js proxy at /api/v1/, so the session
- * cookie lives on the app's origin, not the backend's. Strip the backend origin
- * and rewrite to the proxy path so <img> and downloads go through the proxy.
- */
-function proxyUrl(raw: string): string {
-  try {
-    const url = new URL(raw);
-    const apiPrefix = "/api/v1/";
-    const idx = url.pathname.indexOf(apiPrefix);
-    if (idx !== -1) return `${API_BASE_PATH}/${url.pathname.slice(idx + apiPrefix.length)}`;
-  } catch {
-    // not a valid URL — fall through
-  }
-  return raw;
-}
 
 /** Minimal row from GET /dristi-requests/approvals/ */
 type ApprovalRow = {
@@ -137,6 +119,13 @@ export function toRegistrationRequest(detail: ApprovalDetail): RegistrationReque
             filename: "bar-id-card-not-uploaded.svg",
             contentType: "image/svg+xml",
           },
+    photo: {
+      src:
+        typeof doc?.download_url === "string"
+          ? toProxyUrl(doc.download_url)
+          : "/demo/bar-id-card-not-uploaded.svg",
+      filename: typeof doc?.filename === "string" ? doc.filename : "id-document.pdf",
+    },
     daysWaiting: createdAt ? computeDaysWaiting(createdAt) : 0,
     submittedAt: createdAt ?? undefined,
     registrantKind: isAdvocate ? "advocate" : "clerk",

@@ -32,6 +32,7 @@
 import * as React from "react";
 import { CircleCheckIcon, CircleDashedIcon, RefreshCwIcon, Undo2Icon } from "lucide-react";
 
+import { todayIso } from "@/lib/filing/format";
 import { GENDER_OPTIONS } from "@/lib/filing/options";
 import { decodeAddress, encodeAddress, targetControlKind } from "@/lib/filing/targets";
 import { defectState, resolutionLabel } from "@/lib/tasks/defects";
@@ -176,7 +177,7 @@ function OwnValue({
         {defect.target.label}
       </FieldLabel>
       {kind === "date" ? (
-        <DateField id={id} value={value} onChange={onChange} />
+        <DateField id={id} value={value} onChange={onChange} maxDate={todayIso()} />
       ) : kind === "gender" ? (
         <OptionSelect
           id={id}

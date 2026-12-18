@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 
+import { useFlags } from "@/components/flags/flags-provider";
 import type { ShellNotification } from "@/components/shell/notifications";
 import { PROFILE_ROLE_KEY } from "@/components/shell/profile";
 import { useLocalStorageValue } from "@/hooks/use-local-storage-value";
@@ -379,6 +380,14 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
   const readsDrafts = citizenSignedIn && !pathname.startsWith("/employee");
   React.useEffect(() => {
     if (!readsDrafts) return;
+     Only People, Cases and Join a case read what this fills (office access, sharing).
+     With all three switched off (`lib/flags/flags.ts`) nothing shows it, so the list is
+     not read at all: no call on every page change for screens that are hidden. */
+  const pathname = usePathname();
+  const flags = useFlags();
+  const draftsShown = flags.FF_PEOPLE || flags.FF_CASES || flags.FF_JOIN_CASE;
+  React.useEffect(() => {
+    if (!draftsShown) return;
     let cancelled = false;
     (async () => {
       try {
@@ -405,6 +414,7 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [pathname, casesAdded, readsDrafts]);
+  }, [pathname, casesAdded, draftsShown]);
 
   const shareableCases = React.useMemo(
     () => ACCESS_CASES.filter((c) => viewerHoldsVakalat(c.id)),

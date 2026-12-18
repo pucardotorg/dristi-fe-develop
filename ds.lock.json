@@ -1,6 +1,6 @@
 {
   "_comment": "The one design-system version this repo builds against. Everyone gets this exact commit; npm run setup:ds checks it out. Change it only via `npm run ds:bump`, on a dedicated upgrade branch into `main`, never by hand on a feature branch.",
   "remote": "pucardotorg/dristi-design-system",
-  "commit": "e2cce9b88c2f6443d8266429f0ad6cf32fefd22a",
-  "bumpedOn": "2026-10-30"
+  "commit": "9185a108a3735147d57b9819420309a4d6805b0a",
+  "bumpedOn": "2026-12-17"
 }

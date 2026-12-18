@@ -240,6 +240,7 @@ export function FilingsQueue({
   const here = `${pathname}${writeView(view)}`;
 
   const rows = data[view.tab];
+  const returnedCount = ready ? data.returned.length : 0;
   const layout = TAB_LAYOUT[view.tab];
   const courts = React.useMemo(() => courtsOf(rows), [rows]);
   const sort = sortOptionFor(view.tab, view.sort);
@@ -767,11 +768,15 @@ export function FilingsQueue({
             }}
             className="h-10 w-full justify-start rounded-none"
             triggerClassName="h-10 flex-none gap-2 text-body-compact"
+            attentionLabel={t("filingsQueue_returnedNeedYou", { count: returnedCount })}
             items={QUEUE_TABS.map((entry) => {
               const count = ready ? String(data[entry.id].length) : "–";
               return {
                 value: entry.id,
                 measure: count,
+                // Returned filings are due back the day after they were sent back (FLS-18),
+                // so they must not hide behind More unmarked when the row is narrow.
+                attention: entry.id === "returned" ? returnedCount : 0,
                 label: (
                   <>
                     {translateText(t, entry.label)}

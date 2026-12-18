@@ -10,6 +10,7 @@ import { courtRoleLabel, type CourtRole } from "@/lib/employee/content";
 import { setCourtRole } from "@/lib/employee/court-role";
 import { getAuthService } from "@/lib/auth";
 import { clearCourtSession } from "@/lib/employee/session";
+import { useProcessWorkCount } from "@/lib/process/use-process-work-count";
 import { COURT_ACCOUNTS, courtAccounts } from "@/lib/employee/sign-in";
 import { seatsIn } from "@/lib/employee/seat-roles";
 import {
@@ -1319,6 +1320,21 @@ function withLiveCounts(groups: CourtNavGroup[], counts: LiveCounts): CourtNavGr
 }
 
 /**
+ * A row's live count, set on it: for rows whose work lives in this browser's data rather
+ * than the rail's own (Process management reads its line through a repository).
+ */
+function withRowCount(
+  groups: CourtNavGroup[],
+  id: string,
+  count: number | undefined,
+): CourtNavGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => (item.id === id ? { ...item, count } : item)),
+  }));
+}
+
+/**
  * Groups, less the optional rows Court settings has hidden (`nav-shown.ts`) — and less
  * any group left empty.
  */
@@ -1342,28 +1358,33 @@ export function EmployeeNav() {
   const actions = useCourtActions();
   /* The split rows are the delay split's; a case-type deployment keeps its tabs. */
   const pendingCount = pendingOrderCountFor(seat, usePendingOrders(), useOrderSigning(), court);
+  const processCount = useProcessWorkCount(seat, court);
   const [shown] = useCourtNavShown();
   /* Features switched off for this deployment (`lib/flags/flags.ts`) leave the rail. */
   const flags = useFlags();
   const groups = withShownRows(
-    withPendingCount(
-      courtNavGroupsForFlags(
-        courtNavGroupsForActions(
-          courtNavGroupsForSeat(
-            courtNavGroupsForCourt(
-              courtNavGroupsFor(
-                courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+    withRowCount(
+      withPendingCount(
+        courtNavGroupsForFlags(
+          courtNavGroupsForActions(
+            courtNavGroupsForSeat(
+              courtNavGroupsForCourt(
+                courtNavGroupsFor(
+                  courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+                ),
+                court,
               ),
+              seat,
               court,
             ),
-            seat,
-            court,
+            actions,
           ),
-          actions,
+          flags,
         ),
-        flags,
+        pendingCount,
       ),
-      pendingCount,
+      "sign-process",
+      processCount,
     ),
     shown,
   );
@@ -1444,7 +1465,11 @@ export function EmployeeNav() {
                     navRowShownByFlags(item.id, flags),
                 )
                 .map((item) =>
-                  item.id === "pending-orders" ? { ...item, count: pendingCount } : item,
+                  item.id === "pending-orders"
+                    ? { ...item, count: pendingCount }
+                    : item.id === "sign-process"
+                      ? { ...item, count: processCount }
+                      : item,
                 )
                 .map((item) => withLiveCount(item, liveCounts))
                 .map((item) => (

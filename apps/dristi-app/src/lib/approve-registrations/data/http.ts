@@ -110,7 +110,7 @@ export function toRegistrationRequest(detail: ApprovalDetail): RegistrationReque
     photo:
       typeof doc?.download_url === "string"
         ? {
-            src: proxyUrl(doc.download_url),
+            src: toProxyUrl(doc.download_url),
             filename: typeof doc.filename === "string" ? doc.filename : "id-document",
             ...(typeof doc.content_type === "string" ? { contentType: doc.content_type } : {}),
           }
@@ -119,13 +119,6 @@ export function toRegistrationRequest(detail: ApprovalDetail): RegistrationReque
             filename: "bar-id-card-not-uploaded.svg",
             contentType: "image/svg+xml",
           },
-    photo: {
-      src:
-        typeof doc?.download_url === "string"
-          ? toProxyUrl(doc.download_url)
-          : "/demo/bar-id-card-not-uploaded.svg",
-      filename: typeof doc?.filename === "string" ? doc.filename : "id-document.pdf",
-    },
     daysWaiting: createdAt ? computeDaysWaiting(createdAt) : 0,
     submittedAt: createdAt ?? undefined,
     registrantKind: isAdvocate ? "advocate" : "clerk",

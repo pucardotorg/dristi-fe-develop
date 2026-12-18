@@ -372,22 +372,20 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
      list. Read on every page change, so a draft created since reaches everyone on All
      cases (OFC-25) and the case picker (OFC-25a).
 
-     Only for a signed-in litigant or advocate (the sign-in hint, `PROFILE_ROLE_KEY`) and
+     Only People, Cases and Join a case read what this fills (office access, sharing).
+     With all three switched off (`lib/flags/flags.ts`) nothing shows it, so the list is
+     not read at all: no call on every page change for screens that are hidden.
+
+     And only for a signed-in litigant or advocate (the sign-in hint, `PROFILE_ROLE_KEY`),
      off the court's pages: this provider wraps the whole app, and the backend refuses the
      list (403) to court staff and to nobody signed in. */
   const pathname = usePathname();
-  const citizenSignedIn = useLocalStorageValue(PROFILE_ROLE_KEY) !== null;
-  const readsDrafts = citizenSignedIn && !pathname.startsWith("/employee");
-  React.useEffect(() => {
-    if (!readsDrafts) return;
-     Only People, Cases and Join a case read what this fills (office access, sharing).
-     With all three switched off (`lib/flags/flags.ts`) nothing shows it, so the list is
-     not read at all: no call on every page change for screens that are hidden. */
-  const pathname = usePathname();
   const flags = useFlags();
   const draftsShown = flags.FF_PEOPLE || flags.FF_CASES || flags.FF_JOIN_CASE;
+  const citizenSignedIn = useLocalStorageValue(PROFILE_ROLE_KEY) !== null;
+  const readsDrafts = draftsShown && citizenSignedIn && !pathname.startsWith("/employee");
   React.useEffect(() => {
-    if (!draftsShown) return;
+    if (!readsDrafts) return;
     let cancelled = false;
     (async () => {
       try {
@@ -414,7 +412,6 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [pathname, casesAdded, readsDrafts]);
-  }, [pathname, casesAdded, draftsShown]);
 
   const shareableCases = React.useMemo(
     () => ACCESS_CASES.filter((c) => viewerHoldsVakalat(c.id)),

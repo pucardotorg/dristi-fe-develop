@@ -9,7 +9,8 @@ import { useLocale } from "@/components/shell/locale";
 import { ACCOUNT_NAME_KEY, useProfile } from "@/components/shell/profile";
 import { writeLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { VIEWER_CLERK_NAME } from "@/lib/cases/viewer";
-import { useAccountDetails } from "@/lib/settings/use-account-details";
+import { AUTH_SOURCE } from "@/lib/data/source";
+import { useAccountDetails, type UseAccountDetails } from "@/lib/settings/use-account-details";
 import { useRegistrationDocument } from "@/lib/settings/use-registration-document";
 
 /**
@@ -28,7 +29,23 @@ export default function Page() {
     enableAdvocateProfile,
   } = useProfile();
   const canSwitchProfile = useFlag("FF_SWITCH_PROFILE");
-  const account = useAccountDetails();
+  const fetched = useAccountDetails();
+  /* The sandbox keeps its sign-in in memory, so after a reload it answers "session
+     expired" (as `returning-session.ts` allows for). There, Settings trusts what sign-in
+     stored instead of showing an error: the role and the name, without a number. */
+  const account: UseAccountDetails =
+    AUTH_SOURCE === "sandbox" && fetched.status === "error" && fetched.sessionExpired
+      ? {
+          status: "ready",
+          details: {
+            kind: profileRole,
+            name: accountName,
+            registrationNumber: null,
+            approvalStatus: null,
+          },
+          retry: fetched.retry,
+        }
+      : fetched;
   const freshName = account.status === "ready" ? account.details.name : null;
   // Only an advocate or clerk registered with a bar ID; a litigant never asks for one.
   const registrationDocument = useRegistrationDocument(

@@ -66,9 +66,14 @@ function db(): Promise<IDBPDatabase> {
 
 export class IndexedDbSettingsRepository implements SettingsRepository {
   async getRegistrationDocument(): Promise<RegistrationDocument | null> {
-    // Like the backend: only an advocate's or clerk's registration carries a bar ID.
-    const { role } = await getAuthService().getCurrentAccount();
-    return role === "ADVOCATE" || role === "CLERK" ? DEMO_BAR_ID : null;
+    // Like the backend: only an advocate's or clerk's registration carries a bar ID. The
+    // sandbox's sign-in is in memory and gone after a reload; Settings asks only for an
+    // advocate or clerk, so without it the demo card is the answer.
+    const role = await getAuthService()
+      .getCurrentAccount()
+      .then((account) => account.role)
+      .catch(() => null);
+    return role === "LITIGANT" || role === "POWER_OF_ATTORNEY" ? null : DEMO_BAR_ID;
   }
 
   async clear(): Promise<void> {

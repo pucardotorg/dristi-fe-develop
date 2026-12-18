@@ -2,12 +2,15 @@
 
 import * as React from "react";
 
-import { getAuthService } from "@/lib/auth";
+import { getAuthService, isAuthError } from "@/lib/auth";
 
 import { accountDetailsOf, type AccountDetails } from "./account-details";
 
 export type AccountDetailsState =
-  { status: "loading" } | { status: "ready"; details: AccountDetails } | { status: "error" };
+  | { status: "loading" }
+  | { status: "ready"; details: AccountDetails }
+  /** `sessionExpired`: no sign-in to answer for (the sandbox's, after a reload). */
+  | { status: "error"; sessionExpired: boolean };
 
 export type UseAccountDetails = AccountDetailsState & { retry: () => void };
 
@@ -30,8 +33,10 @@ export function useAccountDetails(): UseAccountDetails {
       .then((account) => {
         if (!cancelled) setState({ status: "ready", details: accountDetailsOf(account), attempt });
       })
-      .catch(() => {
-        if (!cancelled) setState({ status: "error", attempt });
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        const sessionExpired = isAuthError(error) && error.code === "session-expired";
+        setState({ status: "error", sessionExpired, attempt });
       });
     return () => {
       cancelled = true;
@@ -42,5 +47,8 @@ export function useAccountDetails(): UseAccountDetails {
   // A retry shows loading until its own answer lands, without a setState in the effect.
   if (state.attempt !== attempt) return { status: "loading", retry };
   if (state.status === "ready") return { status: "ready", details: state.details, retry };
-  return { status: state.status, retry };
+  if (state.status === "error") {
+    return { status: "error", sessionExpired: state.sessionExpired, retry };
+  }
+  return { status: "loading", retry };
 }

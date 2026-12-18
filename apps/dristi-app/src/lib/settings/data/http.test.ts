@@ -48,6 +48,18 @@ describe("HttpSettingsRepository.getRegistrationDocument", () => {
     assert.equal(urls[0], "/api/v1/dristi-requests");
   });
 
+  it("gives the card on file now after a resubmission: the last one", async () => {
+    const resubmitted = {
+      ...ADVOCATE_REQUEST,
+      documents: [
+        { ...ADVOCATE_REQUEST.documents[0], filename: "rejected-card.jpeg" },
+        { ...ADVOCATE_REQUEST.documents[0], filename: "new-card.jpeg" },
+      ],
+    };
+    const document = await setup([resubmitted]).repository.getRegistrationDocument();
+    assert.equal(document?.filename, "new-card.jpeg");
+  });
+
   it("is null without a registration or a document", async () => {
     assert.equal(await setup([]).repository.getRegistrationDocument(), null);
     assert.equal(

@@ -32,7 +32,7 @@ function text(value: unknown): string | null {
 
 /**
  * The registration whose document Settings shows: the approved one if there is one,
- * else the latest (a resubmission may leave an older request behind).
+ * else the latest. (A resubmission keeps the same request; this covers more than one.)
  */
 export function registrationRequestOf(rows: readonly RequestRow[]): RequestRow | null {
   const registrations = rows
@@ -47,8 +47,9 @@ export class HttpSettingsRepository implements Partial<SettingsRepository> {
   async getRegistrationDocument(): Promise<RegistrationDocument | null> {
     const page = await this.client.get<Page<RequestRow>>("dristi-requests");
     const request = registrationRequestOf(Array.isArray(page?.results) ? page.results : []);
-    // A registration carries one document today: the bar ID.
-    const document = Array.isArray(request?.documents) ? request.documents[0] : undefined;
+    // The bar ID. A resubmission adds its new card to the same request, and the backend
+    // lists documents oldest first, so the last one is the card on file now.
+    const document = Array.isArray(request?.documents) ? request.documents.at(-1) : undefined;
     const url = text(document?.download_url);
     if (!url) return null;
     return {

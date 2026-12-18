@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*create_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-pre-pr-hook.mjs\"",
+            "timeout": 900,
+            "statusMessage": "Running CI checks before opening the PR"
+          }
+        ]
+      }
+    ]
+  }
+}

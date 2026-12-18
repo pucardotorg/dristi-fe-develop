@@ -313,7 +313,7 @@ function HeaderActs({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const canSendBack = !resolved && (!allowedActions || allowedActions.includes("send-back"));
+  const canSendBack = !resolved && (!allowedActions || allowedActions.includes("send_back"));
   const canRegister = !resolved && (!allowedActions || allowedActions.includes("register"));
 
   if (!canSendBack && !canRegister) return null;

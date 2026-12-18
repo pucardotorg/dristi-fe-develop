@@ -15,6 +15,7 @@ export {
   type RequestOptions,
 } from "./client";
 export { type Page, type ResponseMeta } from "./envelope";
+export { toProxyUrl } from "./paths";
 export {
   ApiError,
   isApiError,

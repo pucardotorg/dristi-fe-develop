@@ -605,11 +605,22 @@ export function createCaseFilingApi(client: ApiClient = api) {
           throw error;
         }
       };
-      const [nativelyDigital, paperSigningConfirmation] = await Promise.all([
+      /* Each switch on its own: one that cannot be read is off, and leaves the other as the
+         backend has it. Only when none can be read does the whole read fail, so the caller
+         tries again later (`useFilingSettings`). */
+      const [nativelyDigital, paperSigningConfirmation] = await Promise.allSettled([
         read(NATIVELY_DIGITAL_CONFIG),
         read(PAPER_SIGNING_CONFIRMATION_CONFIG),
       ]);
-      return { nativelyDigital, paperSigningConfirmation };
+      if (nativelyDigital.status === "rejected" && paperSigningConfirmation.status === "rejected") {
+        throw nativelyDigital.reason;
+      }
+      const on = (result: PromiseSettledResult<boolean>) =>
+        result.status === "fulfilled" && result.value;
+      return {
+        nativelyDigital: on(nativelyDigital),
+        paperSigningConfirmation: on(paperSigningConfirmation),
+      };
     },
 
     /** A saved document's file, as the backend streams it (inline, with its own type). */

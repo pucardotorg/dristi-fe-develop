@@ -395,6 +395,31 @@ describe("getFilingSettings", () => {
       paperSigningConfirmation: false,
     });
   });
+
+  it("keeps one switch when the other cannot be read", async () => {
+    const { cases } = setup((call) =>
+      call.url.endsWith("/paper_signing_confirmation_on")
+        ? Response.json(
+            { errors: [{ code: "E00500", message: "Server error." }], meta: META },
+            { status: 500 },
+          )
+        : Response.json({ value_type: "boolean", config_value: "true", meta: META }),
+    );
+    assert.deepEqual(await cases.getFilingSettings(), {
+      nativelyDigital: true,
+      paperSigningConfirmation: false,
+    });
+  });
+
+  it("fails when neither switch can be read, so the caller tries again", async () => {
+    const { cases } = setup(() =>
+      Response.json(
+        { errors: [{ code: "E00500", message: "Server error." }], meta: META },
+        { status: 500 },
+      ),
+    );
+    await assert.rejects(cases.getFilingSettings());
+  });
 });
 
 describe("toConfigBoolean", () => {

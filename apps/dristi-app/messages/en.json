@@ -2877,6 +2877,7 @@
   "courtSignInBlock_hidePassword": "Hide password",
   "courtSignInBlock_mobileNumber": "Mobile number",
   "courtSignInBlock_noCourtAccessForThisAccount": "This account has no court access. Ask your establishment to assign your role.",
+  "courtSignInBlock_noFeaturesForYourRoleYet": "Your account has court access, but none of the features for your court role are available in this release yet.",
   "courtSignInBlock_password": "Password",
   "courtSignInBlock_pickTheCourtRoomYouAreWorkingIn": "Pick the court room you are working in today.",
   "courtSignInBlock_privacy": "Privacy",

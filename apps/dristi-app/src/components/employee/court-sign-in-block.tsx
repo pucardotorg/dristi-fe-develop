@@ -66,7 +66,7 @@ import { useTranslations } from "next-intl";
  */
 
 /** What went wrong at the server, kept as a cause rather than a frozen message. */
-type ServerError = "bad-credentials" | "no-access" | "unavailable";
+type ServerError = "bad-credentials" | "no-access" | "no-features" | "unavailable";
 
 export function CourtSignInBlock() {
   const t = useTranslations();
@@ -104,10 +104,11 @@ export function CourtSignInBlock() {
       flags,
     });
     if (!landing) {
-      // Nothing this account may open in this court is switched on here: say so on the
-      // form rather than land on a screen that is not there.
+      // The account has court access, but no screen its role uses in this court is switched
+      // on in this release: say so on the form rather than land on a screen that is not
+      // there (intended for RC1).
       setIdentity(null);
-      setServerError("no-access");
+      setServerError("no-features");
       return;
     }
     setCourtSession({
@@ -310,7 +311,9 @@ export function CourtSignInBlock() {
                       ? t("courtSignInBlock_thatNumberOrPasswordIsNotRight")
                       : serverError === "no-access"
                         ? t("courtSignInBlock_noCourtAccessForThisAccount")
-                        : t("courtSignInBlock_couldNotReachTheCourtService")}
+                        : serverError === "no-features"
+                          ? t("courtSignInBlock_noFeaturesForYourRoleYet")
+                          : t("courtSignInBlock_couldNotReachTheCourtService")}
                   </p>
                 ) : null}
 

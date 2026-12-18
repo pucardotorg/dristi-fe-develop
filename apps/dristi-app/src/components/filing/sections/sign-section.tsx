@@ -442,6 +442,7 @@ export function SignSection() {
    * the flag is on again (reviewer, 2026-12-15).
    */
   const paperOffered = useFlag("FF_SIGNED_COPY_UPLOAD");
+  const copyLinkShown = useFlag("FF_FILING_COPY_LINK");
   /** A filing left on paper while paper signing is off: none of its acts are shown. */
   const paperShelved = onPaper && !paperOffered;
 
@@ -1160,10 +1161,12 @@ export function SignSection() {
       </dl>
 
       <div className="flex flex-col gap-2">
-        <Button type="button" variant="outline" onClick={copyLink}>
-          <CopyIcon data-icon="inline-start" aria-hidden />
-          {copied ? tr("signSection_copied") : tr("signSection_copyLink")}
-        </Button>
+        {copyLinkShown ? (
+          <Button type="button" variant="outline" onClick={copyLink}>
+            <CopyIcon data-icon="inline-start" aria-hidden />
+            {copied ? tr("signSection_copied") : tr("signSection_copyLink")}
+          </Button>
+        ) : null}
         {pdf.download ? (
           <DownloadPdfButton
             variant="ghost"
@@ -1964,10 +1967,12 @@ export function SignSection() {
                     ) : (
                       <span className="tabular-nums">—</span>
                     )}
-                    <Button type="button" variant="ghost" onClick={copyLink}>
-                      <CopyIcon data-icon="inline-start" aria-hidden />
-                      {copied ? tr("signSection_copied") : tr("signSection_copyLink")}
-                    </Button>
+                    {copyLinkShown ? (
+                      <Button type="button" variant="ghost" onClick={copyLink}>
+                        <CopyIcon data-icon="inline-start" aria-hidden />
+                        {copied ? tr("signSection_copied") : tr("signSection_copyLink")}
+                      </Button>
+                    ) : null}
                   </DescriptionDetails>
                 </DescriptionRow>
                 <DescriptionRow className="border-hairline">

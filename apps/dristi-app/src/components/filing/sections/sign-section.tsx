@@ -1958,7 +1958,7 @@ export function SignSection() {
               <DescriptionList>
                 <DescriptionRow className="items-center border-hairline">
                   <DescriptionTerm>{tr("signSection_caseFileNumber")}</DescriptionTerm>
-                  <DescriptionDetails className="flex flex-wrap items-center justify-end gap-2">
+                  <DescriptionDetails className="flex flex-wrap items-center gap-2">
                     {sign.caseFileNumber ? (
                       <Identifier
                         value={sign.caseFileNumber}

@@ -92,6 +92,24 @@ export function pinLookupFill(
   };
 }
 
+/**
+ * What to do with the district and state when the pincode now in the field is unknown to the
+ * backend. A value the *previous* lookup filled belonged to that pincode, so it is cleared;
+ * one the filer typed or picked (or a saved address's, which no lookup filled) is theirs and
+ * stays. `null` when there is nothing to clear.
+ */
+export function pinMissClear(
+  current: { district: string; state: string },
+  filled: { pin: string; district: boolean; state: boolean } | null,
+  pin: string,
+): { district: string; state: string } | null {
+  if (!filled || filled.pin === pin) return null;
+  const district = filled.district ? "" : current.district;
+  const state = filled.state ? "" : current.state;
+  if (district === current.district && state === current.state) return null;
+  return { district, state };
+}
+
 const pinCache = new Map<string, Promise<PinResult | null>>();
 
 /** District and state for a 6-digit PIN, `null` when unknown. Throws on network error. */

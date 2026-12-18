@@ -21,7 +21,7 @@
 import * as React from "react";
 import { Maximize2Icon } from "lucide-react";
 
-import { isCaseDocumentRefId, parseCaseDocumentRefId, useFilePreview } from "@/lib/filing/files";
+import { useFilePreview } from "@/lib/filing/files";
 import type { StoredFileRef } from "@/lib/filing/types";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,40 +73,40 @@ export function ThumbnailButton({
 export function SlotThumbnail({
   file,
   label,
-  caseId,
   onPreview,
 }: {
   file: StoredFileRef | undefined;
   /** What this document is, for the accessible name when the file has no name. */
   label: string;
-  /**
-   * The id of the case this draft belongs to. When the draft was hydrated from the backend
-   * the slot's file ref is a case-document ref (`case-document:<id>`), which has no local
-   * blob; `caseId` lets `useFilePreview` stream the file from the backend instead.
-   */
-  caseId?: string | null;
   onPreview: () => void;
 }) {
   const t = useTranslations();
-  const docId = file && isCaseDocumentRefId(file.id) ? parseCaseDocumentRefId(file.id) : null;
-  const source = caseId && docId ? { caseId, caseDocumentId: docId } : null;
-  const preview = useFilePreview(file, source);
   return (
     <ThumbnailButton
       label={t("thumbnail_previewValue", { value: file?.name ?? label })}
       onPreview={onPreview}
     >
-      {preview.status === "loading" ? (
-        <Skeleton className="size-full rounded-md" />
-      ) : preview.status === "ready" && preview.imageUrl ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={preview.imageUrl} alt="" className="size-full object-cover" />
-      ) : (
-        <span className="flex size-full items-center justify-center text-caption font-semibold text-muted-foreground">
-          {file?.ext ?? t("thumbnail_file")}
-        </span>
-      )}
+      <SlotPicture file={file} />
     </ThumbnailButton>
+  );
+}
+
+/**
+ * The file's first page and nothing else: for a caller whose whole row is already the
+ * control that opens it (a slot row), where a second button inside would be nested.
+ */
+export function SlotPicture({ file }: { file: StoredFileRef | undefined }) {
+  const t = useTranslations();
+  const preview = useFilePreview(file);
+  return preview.status === "loading" ? (
+    <Skeleton className="size-full rounded-md" />
+  ) : preview.status === "ready" && preview.imageUrl ? (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img src={preview.imageUrl} alt="" className="size-full object-cover" />
+  ) : (
+    <span className="flex size-full items-center justify-center text-caption font-semibold text-muted-foreground">
+      {file?.ext ?? t("thumbnail_file")}
+    </span>
   );
 }
 

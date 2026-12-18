@@ -755,14 +755,15 @@ function CardPhoto({ request }: { request: RegistrationRequest }) {
 
   return (
     <div className="border-t border-hairline bg-surface-sunken p-3">
-      {/* A PDF card is drawn first; the band keeps its height meanwhile. */}
+      {/* A PDF card is drawn first; the band keeps its height meanwhile. The band shows the
+          card's first page only: the review stage shows every page. */}
       {image.status === "loading" ? (
         <Skeleton className="mx-auto h-40 w-full max-w-64 rounded-md" />
       ) : (
         /* eslint-disable-next-line @next/next/no-img-element -- a served court document,
            not a site asset: it has no build-time dimensions and must not be re-encoded. */
         <img
-          src={image.src}
+          src={image.pages[0]}
           alt={t("approveRegistrationsDialog_idPhotoLabelUploadedByFull", {
             idPhotoLabel: idPhotoLabel(request.registrantKind),
             fullName: request.fullName,
@@ -1187,19 +1188,44 @@ function IdCardPhoto({
       {/* The well keeps its height while the file is on its way. A well that collapses
           and then jumps to full height moves the decision under the officer's cursor. */}
       {status === "loading" ? <Skeleton className="h-64 w-full rounded-md" /> : null}
+      {/* A card in several pages (its front, then its back) stacks them full width and
+          the well scrolls; one page fits the well as before. The first page decides
+          whether the card opened. */}
       {image.status === "ready" ? (
-        /* eslint-disable-next-line @next/next/no-img-element -- a served court document,
-           not a site asset: it has no build-time dimensions and must not be re-encoded. */
-        <img
-          src={image.src}
-          alt={alt}
-          onLoad={() => setStatus("ready")}
-          onError={() => setStatus("failed")}
+        <div
           className={cn(
-            "m-auto block h-auto max-h-full w-auto max-w-full rounded-md object-contain",
+            "flex flex-col gap-3",
+            image.pages.length === 1 && "m-auto max-h-full",
             status !== "ready" && "hidden",
           )}
-        />
+        >
+          {image.pages.map((src, index) => (
+            /* eslint-disable-next-line @next/next/no-img-element -- a served court document,
+               not a site asset: it has no build-time dimensions and must not be re-encoded. */
+            <img
+              // The pages of one card, in order: they never reorder.
+              key={`page-${index + 1}`}
+              src={src}
+              alt={
+                image.pages.length === 1
+                  ? alt
+                  : t("approveRegistrationsDialog_photographPageOf", {
+                      photo: alt,
+                      page: String(index + 1),
+                      count: String(image.pages.length),
+                    })
+              }
+              onLoad={index === 0 ? () => setStatus("ready") : undefined}
+              onError={index === 0 ? () => setStatus("failed") : undefined}
+              className={cn(
+                "block rounded-md object-contain",
+                image.pages.length === 1
+                  ? "h-auto max-h-full w-auto max-w-full"
+                  : "h-auto w-full border border-hairline",
+              )}
+            />
+          ))}
+        </div>
       ) : null}
     </div>
   );

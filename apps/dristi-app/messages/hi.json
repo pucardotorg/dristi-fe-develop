@@ -1299,6 +1299,7 @@
   "approveRegistrationsDialog_lengthEarlierRounds": "{length} पिछले दौर",
   "approveRegistrationsDialog_noMoreRequestsAreWaiting": "अब कोई और अनुरोध प्रतीक्षा में नहीं है।",
   "approveRegistrationsDialog_photographOfTheIdCardName": "{fullName} द्वारा अपलोड की गई {idCardName} की फ़ोटो",
+  "approveRegistrationsDialog_photographPageOf": "{photo}, पृष्ठ {page} / {count}",
   "approveRegistrationsDialog_registrationNumber": "पंजीकरण संख्या",
   "approveRegistrationsDialog_reject": "अस्वीकार करें",
   "approveRegistrationsDialog_request": "अनुरोध",

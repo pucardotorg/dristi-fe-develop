@@ -62,7 +62,7 @@ type ApprovalRow = {
 };
 
 /** Full shape from GET /dristi-requests/approvals/{id}/ */
-type ApprovalDetail = {
+export type ApprovalDetail = {
   id?: unknown;
   status?: unknown;
   comments?: unknown;
@@ -92,7 +92,8 @@ function computeDaysWaiting(createdAt: string): number {
   return Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / msPerDay));
 }
 
-function toRegistrationRequest(detail: ApprovalDetail): RegistrationRequest | null {
+/** One approval as the queue shows it; exported for its tests. */
+export function toRegistrationRequest(detail: ApprovalDetail): RegistrationRequest | null {
   const approvalId = typeof detail.id === "string" ? detail.id : null;
   if (!approvalId) return null;
 

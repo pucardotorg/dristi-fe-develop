@@ -34,6 +34,7 @@ import { aiModeFrom } from "@/lib/bulk/ai-review";
 import { BULK_CASE_SAVED, BulkCaseRepository } from "@/lib/bulk/case-repository";
 import { BULK_CASE_STEPS, firstFlaggedStep, flagPlace } from "@/lib/bulk/flag-place";
 import type { Flag, FlagFix } from "@/lib/bulk/scrutiny";
+import { todayIso } from "@/lib/filing/format";
 import { draftTitle } from "@/lib/filing/selectors";
 import { getStep, stepFromPathname } from "@/lib/filing/steps";
 import { FilingProvider, useFiling } from "@/lib/filing/store";
@@ -598,6 +599,8 @@ function BatchFix({
           <Input
             id={id}
             type={fix.kind === "date" ? "date" : "text"}
+            /* Every date bulk scrutiny asks for is a past event (cheque, notice): no future days. */
+            max={fix.kind === "date" ? todayIso() : undefined}
             inputMode={fix.kind === "text" ? fix.inputMode : undefined}
             value={value}
             onChange={(e) => setValue(e.target.value)}

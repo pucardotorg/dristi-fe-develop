@@ -17,11 +17,11 @@ import { S138_SAFE_REASONS } from "@/lib/filing/options";
 import { useDropDowns } from "@/lib/filing/use-drop-downs";
 import {
   chequeComplete,
+  chequeDateIssue,
   chequeNumberIssue,
   chequePresentIssue,
   chequePresentedLate,
   chequeReturnIssue,
-  chequeSourceSlot,
 } from "@/lib/filing/selectors";
 import { neighbours } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
@@ -48,11 +48,13 @@ import { OptionSelect, PrefixInput, TextField } from "@/components/filing/inputs
 import { InfoWell, SectionNotice } from "@/components/filing/notices";
 import { SectionTabs } from "@/components/filing/section-tabs";
 import { YesNoSegmented } from "@/components/filing/segmented";
+import { useSectionDocuments } from "@/components/filing/documents/use-section-documents";
 import {
   SourcePanel,
   ViewSourceButton,
   useSourceOpenState,
 } from "@/components/filing/source-panel";
+import { todayIso } from "@/lib/filing/format";
 import { useTranslations } from "next-intl";
 
 /** Tab ids are cheque ids; `null` when a stale id arrives after a removal. */
@@ -79,31 +81,14 @@ export function ChequeSection() {
    * there; below that it is a sheet over the form, opened by "View source document".
    */
   const [sourceOpen, setSourceOpen] = useSourceOpenState();
-  /** Which of this cheque's two documents the rail shows. */
-  const [sourceDoc, setSourceDoc] = React.useState<"front" | "memo">("front");
-
   const index = Math.min(active, cheques.length - 1);
   const cheque = cheques[index];
 
   /* A scrutiny defect on "Cheque 2 › Bank branch" selects that tab before it takes focus. */
   useCorrectionInstanceRequest("cheque", setActive);
 
-  const frontSlot = chequeSourceSlot(draft, index, "cheque-front");
-  const memoSlot = chequeSourceSlot(draft, index, "return-memo");
-  /* Nothing uploaded for this cheque means there is no source document to show at all. */
-  const sourceDocs = [
-    {
-      key: "front" as const,
-      slot: frontSlot,
-      fallbackLabel: t("chequeSection_chequeFrontSide"),
-    },
-    {
-      key: "memo" as const,
-      slot: memoSlot,
-      fallbackLabel: t("chequeSection_chequeReturnMemo"),
-    },
-  ].filter((d) => d.slot?.file);
-  const sourceSlot = sourceDoc === "front" ? frontSlot : memoSlot;
+  // This cheque's own documents, beside its form: the same slots the Documents step shows.
+  const documents = useSectionDocuments("cheque", index);
 
   const editField = (key: ChequeField, value: string) =>
     update((d) => {
@@ -203,8 +188,10 @@ export function ChequeSection() {
                 name="dateOnCheque"
                 required
                 tip={t("chequeSection_asWrittenOnTheCheque")}
+                error={chequeDateIssue(cheque)}
               >
                 <DateField
+                  maxDate={todayIso()}
                   value={cheque.dateOnCheque}
                   onChange={(v) => editField("dateOnCheque", v)}
                   ariaLabel={t("chequeSection_dateOnCheque")}
@@ -353,6 +340,7 @@ export function ChequeSection() {
                 error={chequePresentIssue(cheque)}
               >
                 <DateField
+                  maxDate={todayIso()}
                   value={cheque.presentDate}
                   onChange={(v) => editField("presentDate", v)}
                   ariaLabel={t("chequeSection_dateOfPresentationOrDeposit")}
@@ -366,6 +354,7 @@ export function ChequeSection() {
                 error={chequeReturnIssue(cheque)}
               >
                 <DateField
+                  maxDate={todayIso()}
                   value={cheque.returnDate}
                   onChange={(v) => editField("returnDate", v)}
                   ariaLabel={t("chequeSection_dateOfReturn")}
@@ -430,26 +419,9 @@ export function ChequeSection() {
         onConfirm={confirmRemove}
       />
 
-      <SourcePanel
-        open={sourceOpen}
-        onOpenChange={setSourceOpen}
-        title={
-          sourceSlot?.label ??
-          (sourceDoc === "front"
-            ? t("chequeSection_chequeFrontSide")
-            : t("chequeSection_chequeReturnMemo"))
-        }
-        chips={sourceDocs.map((d) => ({
-          id: d.key,
-          label: d.slot?.file?.name ?? d.slot?.label ?? d.fallbackLabel,
-          active: d.key === sourceDoc,
-          onClick: () => setSourceDoc(d.key),
-        }))}
-        file={sourceSlot?.file ?? null}
-        uploadHref={hrefFor("upload")}
-        imageAlt={sourceDoc === "front" ? "Uploaded cheque" : "Uploaded cheque return memo"}
-        note={t("chequeSection_shownFromYourUploadedDocument")}
-      />
+      {documents.slots.input}
+      {documents.slots.live}
+      <SourcePanel {...documents} open={sourceOpen} onOpenChange={setSourceOpen} />
     </>
   );
 }

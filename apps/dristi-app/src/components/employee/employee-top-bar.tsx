@@ -13,6 +13,8 @@ import {
 } from "@/components/chrome/app-chrome";
 import { useApplicationsReady, useLifecycleApplications } from "@/lib/applications/store";
 import { courtTrail, type CourtCrumb, type CourtRecordResolver } from "@/lib/employee/navigation";
+import { registerCaseRecord, registerRecordStore } from "@/lib/employee/register-cases";
+import { scrutinyFilingRecord, filingRecordStore } from "@/lib/employee/scrutiny/queue";
 import { cn } from "@/lib/utils";
 import {
   Breadcrumb,
@@ -81,16 +83,31 @@ function CourtTopBar({ query }: { query: string }) {
  * agree on the shorter trail and the number arrives after hydration.
  */
 function useClientRecordResolver(): CourtRecordResolver | undefined {
-  const ready = useApplicationsReady();
+  const appsReady = useApplicationsReady();
   const apps = useLifecycleApplications();
+  const filingVersion = React.useSyncExternalStore(
+    filingRecordStore.subscribe,
+    filingRecordStore.getSnapshot,
+    filingRecordStore.getServerSnapshot,
+  );
+  const registerVersion = React.useSyncExternalStore(
+    registerRecordStore.subscribe,
+    registerRecordStore.getSnapshot,
+    registerRecordStore.getServerSnapshot,
+  );
   return React.useMemo(() => {
-    if (!ready) return undefined;
     return (queue, segment) => {
-      if (queue !== "/employee/applications") return undefined;
-      const app = apps.find((item) => item.id === segment);
-      return app ? (app.applicationNumber ?? app.temporaryId) : undefined;
+      if (queue === "/employee/scrutiny") return scrutinyFilingRecord(segment);
+      if (queue === "/employee/register-cases") return registerCaseRecord(segment);
+      if (queue === "/employee/applications" && appsReady) {
+        const app = apps.find((item) => item.id === segment);
+        return app ? (app.applicationNumber ?? app.temporaryId) : undefined;
+      }
+      return undefined;
     };
-  }, [ready, apps]);
+    // filingVersion/registerVersion are not read directly but their change signals a new snapshot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appsReady, apps, filingVersion, registerVersion]);
 }
 
 /**

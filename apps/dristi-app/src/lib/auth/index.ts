@@ -22,6 +22,11 @@ export function getAuthService(): AuthService {
 export { AuthError, isAuthError, type AuthErrorCode } from "./errors";
 export { isIndianMobile } from "./mobile";
 export type { AuthService } from "./service";
+export {
+  checkReturningSession,
+  type ReturningSession,
+  type ReturningSessionCheck,
+} from "./returning-session";
 export { signOutCitizen, type SignOutSteps } from "./sign-out";
 export type {
   AccountState,
@@ -39,3 +44,11 @@ export type {
   RejectedRegistration,
   ResubmissionDetails,
 } from "./types";
+export {
+  isSessionEndedError,
+  isSessionEndedResponse,
+  RETURN_PATH_PARAM,
+  safeReturnPath,
+  signInAgainPath,
+  watchSessionEnd,
+} from "./session-ended";

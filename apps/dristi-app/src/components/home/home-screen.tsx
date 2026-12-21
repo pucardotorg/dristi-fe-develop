@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { ArrowRightIcon, FilePlus2Icon, ScaleIcon } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -27,6 +29,7 @@ import { DEMO_JOIN_CASE, fill, home, shell, type JoinCase } from "@/lib/join/con
 import { Identifier } from "@/components/chrome/identifier";
 import { LinkedComplaintCard, useLinkedComplaints } from "@/components/home/linked-complaint-cards";
 import { useTranslations } from "next-intl";
+import { returnFromJoinHandoff } from "@/lib/join/handoff";
 
 type HomeCase = { joinCase: JoinCase; status: "joined" };
 type VisibleHomeCase = HomeCase | { joinCase: JoinCase; status: "summons" };
@@ -64,7 +67,8 @@ export function HomeScreen({
 }) {
   const t = useTranslations();
   const { locale } = useLocale();
-  const { displayName } = useProfile();
+  const { displayName, profileRole, switchProfile } = useProfile();
+  const router = useRouter();
   // Hidden from the release build (`lib/flags/flags.ts`): only the welcome and the File a
   // case card are left.
   const showCases = useFlag("FF_HOME_CASES");
@@ -74,7 +78,7 @@ export function HomeScreen({
   const [autoOpened, setAutoOpened] = React.useState(openManualJoin || Boolean(joinHandoff));
   const [cases, setCases] = React.useState<HomeCase[]>([]);
   const linkedComplaints = useLinkedComplaints();
-  const [notice, setNotice] = React.useState<"file" | "case" | "nav" | null>(null);
+  const [notice, setNotice] = React.useState<"case" | "nav" | null>(null);
   const [linkOpen, setLinkOpen] = React.useState(pendingLink);
   const [linkDeclined, setLinkDeclined] = React.useState(false);
   // The demo party a PoA holder or advocate entered this number for (not yet joined).
@@ -224,9 +228,12 @@ export function HomeScreen({
                     {pick(home.fileBody, locale)}
                   </p>
                 </div>
-                <Button variant="outline" className="shrink-0" onClick={() => setNotice("file")}>
-                  {pick(home.fileAction, locale)}
-                  <ArrowRightIcon data-icon="inline-end" aria-hidden />
+                {/* The same door as the rail's File a case: the filings dashboard. */}
+                <Button asChild variant="outline" className="shrink-0">
+                  <Link href="/filings">
+                    {pick(home.fileAction, locale)}
+                    <ArrowRightIcon data-icon="inline-end" aria-hidden />
+                  </Link>
                 </Button>
               </CardContent>
             </Card>
@@ -244,14 +251,7 @@ export function HomeScreen({
           <Alert variant="info">
             <AlertTitle>{pick(home.prototypeTitle, locale)}</AlertTitle>
             <AlertDescription>
-              {pick(
-                notice === "file"
-                  ? home.prototypeFile
-                  : notice === "nav"
-                    ? shell.prototypeNav
-                    : home.prototypeCase,
-                locale,
-              )}
+              {pick(notice === "nav" ? shell.prototypeNav : home.prototypeCase, locale)}
             </AlertDescription>
           </Alert>
         ) : null}
@@ -307,6 +307,19 @@ export function HomeScreen({
             initialKind={dialogMode === "handoff" ? joinHandoff : undefined}
             locale={locale}
             onJoined={handleJoined}
+            onSwitchBack={
+              dialogMode === "handoff"
+                ? (reason) => {
+                    /* Back to the advocate profile and the page the join started on;
+                       after Back, that page reopens the advocate pop-up where it left off
+                       (row 164). A dialog never changes the page under it otherwise. */
+                    const to = returnFromJoinHandoff(reason);
+                    setDialogOpen(false);
+                    if (profileRole === "litigant") switchProfile();
+                    router.push(to);
+                  }
+                : undefined
+            }
           />
         </>
       ) : null}

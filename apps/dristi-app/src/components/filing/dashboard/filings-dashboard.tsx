@@ -8,19 +8,24 @@ import { StatusLine } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import {
   caseDraftRows,
-  pendingPaymentRows,
-  pendingSignatureRows,
-  registeredRows,
-  returnedRows,
-  scrutinyRows,
+  pendingRows,
+  registeredSummaryRows,
+  returnedFilingRows,
+  scrutinySummaryRows,
   type QueueRow,
   type QueueTab,
 } from "@/lib/filing/queue";
 import { firstNameOf, useProfile } from "@/lib/filing/profile";
 import { useMounted } from "@/lib/filing/store";
-import { DRAFTING, useCaseList } from "@/lib/filing/use-case-list";
+import {
+  DRAFTING,
+  REGISTERED_STATUSES,
+  SCRUTINY_STATUSES,
+  SIGNING_AND_PAYING,
+  useCaseList,
+} from "@/lib/filing/use-case-list";
 import { useDrafts } from "@/lib/filing/use-drafts";
-import { useTasks } from "@/lib/tasks/store";
+import { useReturnedFilings } from "@/lib/filing/use-returned-filings";
 import { ConfirmDialog } from "@/components/filing/confirm-dialog";
 
 import { BatchFilingDialog } from "./batch-filing-dialog";
@@ -87,8 +92,8 @@ function BulkImportPanel() {
  * Two decisions shape this screen. The entry points sit above the fold and are the only
  * place a new filing starts; below them, one work queue answers "where has everything I
  * filed got to", with the status carried by the tab rather than repeated on every row.
- * Nothing here holds its own data: drafts, cases and returned-defect tasks all come from
- * the stores that already own them.
+ * Nothing here holds its own data: drafts come from the filing store, returned-from-scrutiny
+ * filings from the filing repository, and scrutiny/registered rows from the cases fixtures.
  */
 export function FilingsDashboard() {
   const t = useTranslations();
@@ -97,11 +102,19 @@ export function FilingsDashboard() {
   const bulkFiling = useFlag("FF_BULK_EFILING");
   const mounted = useMounted();
   const { profile } = useProfile();
-  // Drafts come from the backend case list. Signing and payment still read this browser's
-  // copy, which is the only place their progress is kept today.
+  // Drafts, signing and payment come from every case the person is on the complainant's
+  // side of, so a co-complainant, a PoA holder or an advocate sees the filing too, from its
+  // first draft. This browser's drafts fill in what the backend does not list (a draft
+  // signed on paper is still a draft to it), and everything while that list can't be read.
   const { ready, error, notConnected, readAt, drafts, discard, reload } = useDrafts();
-  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING);
-  const { tasks, cases: taskCases } = useTasks();
+  // The "Returned from scrutiny" tab, from the filing repository (not the tasks store).
+  const { returnedFilings, status: returnedStatus, reload: reloadReturned } = useReturnedFilings();
+  // "involved": every case the person is on the complainant's side of, not only the ones
+  // they started, so a co-complainant or PoA holder sees it at every stage.
+  const { state: caseList, reload: reloadCases } = useCaseList(DRAFTING, "involved");
+  const { state: involved, reload: reloadInvolved } = useCaseList(SIGNING_AND_PAYING, "involved");
+  const { state: scrutinyCaseList } = useCaseList(SCRUTINY_STATUSES, "involved");
+  const { state: registeredCaseList } = useCaseList(REGISTERED_STATUSES, "involved");
   // The drafts awaiting a discard confirmation — one from a row's bin, several from
   // the selection. Empty means the dialog is closed.
   const [confirmIds, setConfirmIds] = React.useState<string[]>([]);
@@ -109,17 +122,26 @@ export function FilingsDashboard() {
   // never restated. Empty (null) means the dialog is closed.
   const [batch, setBatch] = React.useState<{ kind: "sign" | "pay"; rows: QueueRow[] } | null>(null);
 
-  const showData = mounted && ready && caseList.status !== "loading";
+  const showData =
+    mounted && ready && caseList.status !== "loading" && involved.status !== "loading";
   const firstName = firstNameOf(profile?.name ?? "");
   const today = new Date(readAt).toISOString().slice(0, 10);
 
   const data = React.useMemo<QueueData>(() => {
-    const pendingSignature = pendingSignatureRows(drafts, profile);
-    const pendingPayment = pendingPaymentRows(drafts, profile, courtFees);
+    const cases = caseList.status === "ready" ? caseList.cases : [];
+    const listed = involved.status === "ready" ? involved.cases : null;
+    const { pendingSignature, pendingPayment } = pendingRows({
+      listed,
+      drafting: cases,
+      drafts,
+      profile,
+      schedule: courtFees,
+    });
     // A draft signed on paper is still a draft to the backend; it belongs on the tab that
     // shows its signing, not twice.
     const later = new Set([...pendingSignature, ...pendingPayment].map((row) => row.id));
-    const cases = caseList.status === "ready" ? caseList.cases : [];
+    const scrutinyCases = scrutinyCaseList.status === "ready" ? scrutinyCaseList.cases : [];
+    const registeredCases = registeredCaseList.status === "ready" ? registeredCaseList.cases : [];
     return {
       drafts: caseDraftRows(
         cases.filter((c) => !later.has(c.id)),
@@ -127,11 +149,21 @@ export function FilingsDashboard() {
       ),
       pendingSignature,
       pendingPayment,
-      scrutiny: scrutinyRows(today),
-      returned: returnedRows(tasks, taskCases),
-      registered: registeredRows(today),
+      scrutiny: scrutinySummaryRows(scrutinyCases, today),
+      returned: returnedFilingRows(returnedFilings),
+      registered: registeredSummaryRows(registeredCases),
     };
-  }, [drafts, caseList, profile, courtFees, tasks, taskCases, today]);
+  }, [
+    drafts,
+    caseList,
+    involved,
+    scrutinyCaseList,
+    registeredCaseList,
+    profile,
+    courtFees,
+    returnedFilings,
+    today,
+  ]);
 
   return (
     <div className={cn("flex w-full flex-1 flex-col gap-6", PAGE_GROUND, PAGE_GUTTER)}>
@@ -144,8 +176,9 @@ export function FilingsDashboard() {
         <p className={PAGE_SUBTITLE}>{t("filingsDashboard_startANewFilingImportMany")}</p>
       </header>
 
-      {/* Not connected is a known state, not a failure: neutral (AGENTS.md, Data). */}
-      {caseList.status === "not-connected" ? (
+      {/* Not connected is a known state, not a failure: neutral (AGENTS.md, Data). Both
+          lists come from the one method, so it is said once. */}
+      {caseList.status === "not-connected" || involved.status === "not-connected" ? (
         <StatusLine tone="neutral" icon={UnplugIcon}>
           {t("useDrafts_draftsArentConnectedYet")}
         </StatusLine>
@@ -160,6 +193,17 @@ export function FilingsDashboard() {
         >
           {t("filingsDashboard_weCouldntReadYourDrafts")}
         </StatusLine>
+      ) : involved.status === "failed" ? (
+        <StatusLine
+          tone="error"
+          action={
+            <Button variant="outline" size="sm" onClick={reloadInvolved}>
+              {t("filingsDashboard_tryAgain")}
+            </Button>
+          }
+        >
+          {t("filingsDashboard_weCouldntReadSigningAndPayment")}
+        </StatusLine>
       ) : null}
       {error ? (
         notConnected ? (
@@ -170,15 +214,31 @@ export function FilingsDashboard() {
           <StatusLine tone="error">{error}</StatusLine>
         )
       ) : null}
+      {returnedStatus === "not-connected" ? (
+        <StatusLine tone="neutral" icon={UnplugIcon}>
+          {t("filingsDashboard_returnedFilingsArentConnectedYet")}
+        </StatusLine>
+      ) : returnedStatus === "error" ? (
+        <StatusLine
+          tone="error"
+          action={
+            <Button variant="outline" size="sm" onClick={reloadReturned}>
+              {t("filingsDashboard_tryAgain")}
+            </Button>
+          }
+        >
+          {t("filingsDashboard_weCouldntReadYourReturnedFilings")}
+        </StatusLine>
+      ) : null}
 
       <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
         <StartFilingCard />
         {bulkFiling ? <BulkImportPanel /> : null}
       </div>
 
-      {/* Gated on the drafts read only. Cases are a static import and the tasks store
-          fills the "returned" tab whenever it finishes; waiting for all three would blank
-          the whole table because one tab is not ready yet. */}
+      {/* Gated on the drafts read only. Cases are a static import and the returned-filings
+          hook fills the "returned" tab whenever it finishes; waiting for all three would
+          blank the whole table because one tab is not ready yet. */}
       <FilingsQueue
         data={data}
         ready={showData}
@@ -227,6 +287,7 @@ export function FilingsDashboard() {
           setBatch(null);
           reload();
           reloadCases();
+          reloadInvolved();
         }}
       />
     </div>

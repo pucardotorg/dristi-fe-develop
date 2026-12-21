@@ -47,6 +47,7 @@ import {
   rejectionRows,
   requestRows,
   roleLabel,
+  type RegistrationPhoto,
   type RegistrationRequest,
   type ComparisonBlock,
   type FactRow,
@@ -58,6 +59,8 @@ import { Identifier } from "@/components/chrome/identifier";
 import { StatusLine } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
+import { backendMessage } from "@/lib/employee/backend-message";
+import { useIdCardImage } from "@/lib/approve-registrations/use-id-card-image";
 
 /**
  * One registration request, verified and then approved or rejected — the whole decision,
@@ -110,14 +113,14 @@ export function RegistrationDialog({
    */
   next: RegistrationRequest | null;
   onOpenChange: (request: RegistrationRequest | null) => void;
-  /** Commit the demo act. Must **not** close the overlay: the end state renders after it. */
-  onApprove: (request: RegistrationRequest) => void;
+  /** Commit the act. Must **not** close the overlay: the end state renders after it. */
+  onApprove: (request: RegistrationRequest) => Promise<void>;
   /**
    * The reason comes back so the Rejected tab can show it (owner, 2026-10-07). It still
    * goes nowhere else: no notification channel is decided (`approve-registrations.md`
    * §12.1). **ENGINEERING SEAM:** when the registration service exists, it travels from here.
    */
-  onReject: (request: RegistrationRequest, reason: string) => void;
+  onReject: (request: RegistrationRequest, reason: string) => Promise<void>;
   /** Open `next` in this same overlay. */
   onNext: (request: RegistrationRequest) => void;
   onReturnFocus: () => void;
@@ -252,8 +255,8 @@ function RequestBody({
 }: {
   request: RegistrationRequest;
   next: RegistrationRequest | null;
-  onApprove: (request: RegistrationRequest) => void;
-  onReject: (request: RegistrationRequest, reason: string) => void;
+  onApprove: (request: RegistrationRequest) => Promise<void>;
+  onReject: (request: RegistrationRequest, reason: string) => Promise<void>;
   onNext: (request: RegistrationRequest) => void;
   onReturnFocus: () => void;
   onClose: () => void;
@@ -261,6 +264,8 @@ function RequestBody({
   const t = useTranslations();
   const [reason, setReason] = React.useState("");
   const [touched, setTouched] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const reasonRef = React.useRef<HTMLTextAreaElement>(null);
   /* Where the overlay lands on open, and where a newly arrived request lands too — see
      `onOpenAutoFocus` below, and `landing` on the flow. */
@@ -291,6 +296,7 @@ function RequestBody({
     onRecordChange: () => {
       setReason("");
       setTouched(false);
+      setSubmitError(null);
     },
   });
   const { stage, go } = flow;
@@ -365,6 +371,14 @@ function RequestBody({
           </>
         ) : stage === "reject" ? (
           <>
+            {submitError ? (
+              <p
+                role="alert"
+                className="text-body-compact text-destructive sm:mr-auto sm:self-center"
+              >
+                {submitError}
+              </p>
+            ) : null}
             <Button type="button" variant="ghost" onClick={() => go("review")}>
               {t("common_back")}
             </Button>
@@ -374,10 +388,20 @@ function RequestBody({
             <Button
               type="button"
               variant="destructive"
-              disabled={empty}
-              onClick={() => {
-                onReject(request, reason.trim());
-                go("rejected");
+              disabled={empty || submitting}
+              onClick={async () => {
+                setSubmitting(true);
+                setSubmitError(null);
+                try {
+                  await onReject(request, reason.trim());
+                  go("rejected");
+                } catch (error) {
+                  setSubmitError(
+                    backendMessage(error) ?? t("approveRegistrationsDialog_actionFailed"),
+                  );
+                } finally {
+                  setSubmitting(false);
+                }
               }}
             >
               {t("approveRegistrationsDialog_confirmRejection")}
@@ -385,14 +409,33 @@ function RequestBody({
           </>
         ) : stage === "approve" ? (
           <>
+            {submitError ? (
+              <p
+                role="alert"
+                className="text-body-compact text-destructive sm:mr-auto sm:self-center"
+              >
+                {submitError}
+              </p>
+            ) : null}
             <Button type="button" variant="ghost" onClick={() => go("review")}>
               {t("common_back")}
             </Button>
             <Button
               type="button"
-              onClick={() => {
-                onApprove(request);
-                go("approved");
+              disabled={submitting}
+              onClick={async () => {
+                setSubmitting(true);
+                setSubmitError(null);
+                try {
+                  await onApprove(request);
+                  go("approved");
+                } catch (error) {
+                  setSubmitError(
+                    backendMessage(error) ?? t("approveRegistrationsDialog_actionFailed"),
+                  );
+                } finally {
+                  setSubmitting(false);
+                }
               }}
             >
               {t("approveRegistrationsDialog_confirmApproval")}
@@ -527,7 +570,7 @@ function EvidenceColumn({ request }: { request: RegistrationRequest }) {
         kind: "composed",
         content: (
           <IdCardPhoto
-            src={request.photo.src}
+            photo={request.photo}
             alt={t("approveRegistrationsDialog_photographOfTheIdCardName", {
               idCardName: idCardName(request.registrantKind),
               fullName: request.fullName,
@@ -707,21 +750,28 @@ function DecisionStage({
 function CardPhoto({ request }: { request: RegistrationRequest }) {
   const t = useTranslations();
   const [failed, setFailed] = React.useState(false);
-  if (failed) return null;
+  const image = useIdCardImage(request.photo);
+  if (failed || image.status === "failed") return null;
 
   return (
     <div className="border-t border-hairline bg-surface-sunken p-3">
-      {/* eslint-disable-next-line @next/next/no-img-element -- a served court document,
-          not a site asset: it has no build-time dimensions and must not be re-encoded. */}
-      <img
-        src={request.photo.src}
-        alt={t("approveRegistrationsDialog_idPhotoLabelUploadedByFull", {
-          idPhotoLabel: idPhotoLabel(request.registrantKind),
-          fullName: request.fullName,
-        })}
-        onError={() => setFailed(true)}
-        className="mx-auto block h-40 w-auto max-w-full rounded-md object-contain"
-      />
+      {/* A PDF card is drawn first; the band keeps its height meanwhile. The band shows the
+          card's first page only: the review stage shows every page. */}
+      {image.status === "loading" ? (
+        <Skeleton className="mx-auto h-40 w-full max-w-64 rounded-md" />
+      ) : (
+        /* eslint-disable-next-line @next/next/no-img-element -- a served court document,
+           not a site asset: it has no build-time dimensions and must not be re-encoded. */
+        <img
+          src={image.pages[0]}
+          alt={t("approveRegistrationsDialog_idPhotoLabelUploadedByFull", {
+            idPhotoLabel: idPhotoLabel(request.registrantKind),
+            fullName: request.fullName,
+          })}
+          onError={() => setFailed(true)}
+          className="mx-auto block h-40 w-auto max-w-full rounded-md object-contain"
+        />
+      )}
     </div>
   );
 }
@@ -1103,9 +1153,21 @@ function EarlierRejections({ rounds }: { rounds: FactRow[] }) {
  * decision**: the officer may hold the card another way, and an empty box that left them
  * to infer what happened would be worse than a sentence.
  */
-function IdCardPhoto({ src, alt, noun }: { src: string; alt: string; noun: string }) {
+function IdCardPhoto({
+  photo,
+  alt,
+  noun,
+}: {
+  photo: RegistrationPhoto;
+  alt: string;
+  noun: string;
+}) {
   const t = useTranslations();
-  const [status, setStatus] = React.useState<"loading" | "ready" | "failed">("loading");
+  const [imageStatus, setStatus] = React.useState<"loading" | "ready" | "failed">("loading");
+  /* A PDF card is drawn as a picture first (`useIdCardImage`); until then the well waits,
+     and if it cannot be drawn it fails the way a photo that will not load does. */
+  const image = useIdCardImage(photo);
+  const status = image.status === "ready" ? imageStatus : image.status;
 
   return (
     /* `flex-1` so the card scan takes the height the frame gives it rather than sitting
@@ -1126,18 +1188,45 @@ function IdCardPhoto({ src, alt, noun }: { src: string; alt: string; noun: strin
       {/* The well keeps its height while the file is on its way. A well that collapses
           and then jumps to full height moves the decision under the officer's cursor. */}
       {status === "loading" ? <Skeleton className="h-64 w-full rounded-md" /> : null}
-      {/* eslint-disable-next-line @next/next/no-img-element -- a served court document,
-          not a site asset: it has no build-time dimensions and must not be re-encoded. */}
-      <img
-        src={src}
-        alt={alt}
-        onLoad={() => setStatus("ready")}
-        onError={() => setStatus("failed")}
-        className={cn(
-          "m-auto block h-auto max-h-full w-auto max-w-full rounded-md object-contain",
-          status !== "ready" && "hidden",
-        )}
-      />
+      {/* A card in several pages (its front, then its back) stacks them full width and
+          the well scrolls; one page fits the well as before. The first page decides
+          whether the card opened. */}
+      {image.status === "ready" ? (
+        <div
+          className={cn(
+            "flex flex-col gap-3",
+            image.pages.length === 1 && "m-auto max-h-full",
+            status !== "ready" && "hidden",
+          )}
+        >
+          {image.pages.map((src, index) => (
+            /* eslint-disable-next-line @next/next/no-img-element -- a served court document,
+               not a site asset: it has no build-time dimensions and must not be re-encoded. */
+            <img
+              // The pages of one card, in order: they never reorder.
+              key={`page-${index + 1}`}
+              src={src}
+              alt={
+                image.pages.length === 1
+                  ? alt
+                  : t("approveRegistrationsDialog_photographPageOf", {
+                      photo: alt,
+                      page: String(index + 1),
+                      count: String(image.pages.length),
+                    })
+              }
+              onLoad={index === 0 ? () => setStatus("ready") : undefined}
+              onError={index === 0 ? () => setStatus("failed") : undefined}
+              className={cn(
+                "block rounded-md object-contain",
+                image.pages.length === 1
+                  ? "h-auto max-h-full w-auto max-w-full"
+                  : "h-auto w-full border border-hairline",
+              )}
+            />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -79,15 +79,15 @@ describe("who the viewer is", () => {
 });
 
 describe("visibility (ALC-17, Users and actions)", () => {
-  it("hides the other side's application until the court onboards it", () => {
+  it("shows the other side's application from submission (ALC-17)", () => {
     const seen = visibleIds("c-1001", "advocate");
-    assert.ok(!seen.has("sub-1001-accused-review"), "pending review");
+    assert.ok(seen.has("sub-1001-accused-review"), "pending review");
     assert.ok(seen.has("sub-1001-accused-advance"), "pending decision");
     assert.ok(seen.has("sub-1001-bail"), "accepted");
   });
 
-  it("never shows the other side a dismissed application", () => {
-    assert.ok(!visibleIds("c-1001", "advocate").has("sub-1001-accused-dismissed"));
+  it("keeps showing the other side's application once the court dismisses it", () => {
+    assert.ok(visibleIds("c-1001", "advocate").has("sub-1001-accused-dismissed"));
   });
 
   it("shows the other side's filed objection", () => {
@@ -107,7 +107,7 @@ describe("visibility (ALC-17, Users and actions)", () => {
     assert.ok(!seen.has("sub-lt-2202-draft"));
     assert.ok(!seen.has("sub-lt-2202-sign"));
     assert.ok(seen.has("sub-lt-2202-review"), "submitted on their side");
-    assert.ok(!seen.has("sub-lt-2202-complainant-review"), "other side, not onboarded");
+    assert.ok(seen.has("sub-lt-2202-complainant-review"), "other side, from submission");
   });
 });
 
@@ -180,6 +180,17 @@ describe("objections (ALC-11 to ALC-13, ALC-24)", () => {
 });
 
 describe("the register", () => {
+  it("lists applications newest created first (APP-08)", () => {
+    const record = findCaseRecord("c-1001")!;
+    const { applications } = applicationsRegister(record, {
+      viewer: viewerFor("c-1001", "advocate"),
+      today: FIXTURE_TODAY,
+    });
+    const created = applications.map((item) => item.createdOn);
+    assert.ok(created.length > 2);
+    assert.deepEqual(created, [...created].sort().reverse());
+  });
+
   it("submits a paid application for review and allots a temporary ID", () => {
     const record = findCaseRecord("c-1001")!;
     const register = applicationsRegister(record, {

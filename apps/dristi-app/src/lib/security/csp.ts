@@ -19,7 +19,8 @@ export type CspOptions = {
 };
 
 /** The reference lookups the filing forms call from the browser
- * (`lib/filing/lookups.ts`, `lib/bulk/reference.ts`). */
+ * (the filing sandbox's IFSC lookup, and the PIN
+ * lookup in `lib/bulk/reference.ts`). */
 export const LOOKUP_ORIGINS: readonly string[] = [
   "https://ifsc.razorpay.com",
   "https://api.postalpincode.in",

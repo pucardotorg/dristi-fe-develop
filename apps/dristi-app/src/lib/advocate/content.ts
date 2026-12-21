@@ -378,6 +378,18 @@ export const advHome = {
   causeListEmpty: t("advocate_noMattersListedForThisSearch", "ഈ തിരയലിന് കേസുകളൊന്നുമില്ല"),
   causeListMine: t("advocate_youAppear", "നിങ്ങൾ ഹാജരാകുന്നു"),
   causeListMineCount: t("advocate_nOfTheseMattersAreYours", "ഇവയിൽ {n} കേസുകൾ നിങ്ങളുടേതാണ്"),
+  /* The All matters / My matters filter beside the court filter. */
+  causeListScopeMine: t("advocate_myMatters", "എന്റെ കേസുകൾ"),
+  causeListScopeAll: t("advocate_allMatters", "എല്ലാ കേസുകളും"),
+  causeListMineEmptyTitle: t(
+    "advocate_noneOfYourMattersAreListed",
+    "നിങ്ങളുടെ കേസുകളൊന്നും ലിസ്റ്റ് ചെയ്തിട്ടില്ല",
+  ),
+  causeListMineEmptyBody: t(
+    "advocate_switchToAllMattersToSee",
+    "ബാക്കി ലിസ്റ്റ് കാണാൻ എല്ലാ കേസുകളും തിരഞ്ഞെടുക്കുക.",
+  ),
+  causeListShowAll: t("advocate_showAllMatters", "എല്ലാ കേസുകളും കാണിക്കുക"),
   colItem: t("advocate_item", "ഇനം"),
   colCase: t("advocate_case", "കേസ്"),
   colCourt: t("advocate_court", "കോടതി"),
@@ -578,12 +590,6 @@ export const advDialog = {
   /* lookup */
   lookupBody: t("advocate_enterTheCaseNumberOrFiling", "കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക."),
   findAndJoin: t("advocate_findCaseAndJoin", "കേസ് കണ്ടെത്തി ചേരുക"),
-  /* Closing partway through asks first (owner, 2026-10-13). Malayalam drafted. */
-  /* The product's one discard question (`DiscardQuestion`), in this window's chrome. */
-  leaveTitle: t("advocate_doYouWantToDiscardYour", "ഇതുവരെ നൽകിയത് ഉപേക്ഷിക്കണോ?"),
-  leaveBody: t("advocate_whatYouveEnteredHereWillNot", "ഇതുവരെ നൽകിയ വിവരങ്ങൾ സൂക്ഷിക്കില്ല."),
-  leaveStay: t("advocate_keepEditing", "തിരുത്തൽ തുടരുക"),
-  leaveGo: t("advocate_discard", "ഉപേക്ഷിക്കുക"),
   lookupSandboxTip: t("advocate_sandboxWhoYouAreOnThis", "സാൻഡ്‌ബോക്സ്: ഈ കേസിൽ നിങ്ങൾ ആര്"),
   lookupSandboxLabel: t("advocate_forTheCaseYouLookUp", "നിങ്ങൾ തിരയുന്ന കേസിന്"),
   lookupSandboxNew: t("advocate_youAreNotOnItYet", "നിങ്ങൾ ഇതുവരെ ഇതിലില്ല"),
@@ -618,8 +624,30 @@ export const advDialog = {
   accountPoa: t("advocate_poAHolder", "പവർ ഓഫ് അറ്റോർണി ഉടമ"),
   accountNote: t(
     "advocate_ifYouChooseLitigantOrPo",
-    "കക്ഷി അല്ലെങ്കിൽ പവർ ഓഫ് അറ്റോർണി ഉടമ തിരഞ്ഞെടുക്കുകയാണെങ്കിൽ, തുടരുന്നതിന് മുൻപ് നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറും. പ്രൊഫൈൽ മെനുവിൽ നിന്ന് എപ്പോൾ വേണമെങ്കിലും പ്രൊഫൈൽ മാറ്റാം.",
+    "കക്ഷി അല്ലെങ്കിൽ പവർ ഓഫ് അറ്റോർണി ഉടമ തിരഞ്ഞെടുക്കുകയാണെങ്കിൽ, തുടരുന്നതിന് മുൻപ് നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറും.",
   ),
+  /* Asked in this window before the switch, never a second modal (field feedback row
+     164: make it obvious it is switching). Malayalam drafted, needs review. */
+  accountConfirmTitle: t(
+    "advocate_switchToYourLitigantProfileQuestion",
+    "നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറണോ?",
+  ),
+  /* One home for "switch back" (row 164, owner 2026-11-27): the step before only
+     says the switch will happen. */
+  accountConfirmBody: t(
+    "advocate_youCanSwitchBackAnyTimeFrom",
+    "പ്രൊഫൈൽ മെനുവിൽ നിന്ന് എപ്പോൾ വേണമെങ്കിലും തിരികെ മാറാം.",
+  ),
+  /* Under "Litigant profile" in the switch picture: the profile changes, the role
+     chosen stays. */
+  accountConfirmPoaNote: t(
+    "advocate_joiningAsPoaHolderBracketed",
+    "(പവർ ഓഫ് അറ്റോർണി ഉടമയായി ചേരുന്നു)",
+  ),
+  accountConfirmGo: t("advocate_switchToLitigantProfile", "കക്ഷി പ്രൊഫൈലിലേക്ക് മാറുക"),
+  accountConfirmLabel: t("advocate_fromProfileToProfile", "നിങ്ങളുടെ {from} നിന്ന് {to} ലേക്ക് മാറുന്നു"),
+  accountConfirmAdvocateProfile: t("advocate_advocateProfile", "അഭിഭാഷക പ്രൊഫൈൽ"),
+  accountConfirmLitigantProfile: t("advocate_litigantProfile", "കക്ഷി പ്രൊഫൈൽ"),
   accountSwitchTitle: t(
     "advocate_switchingToYourLitigantProfile",
     "നിങ്ങളുടെ കക്ഷി പ്രൊഫൈലിലേക്ക് മാറുന്നു",

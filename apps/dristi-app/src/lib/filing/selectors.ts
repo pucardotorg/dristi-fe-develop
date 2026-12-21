@@ -106,25 +106,6 @@ export function documentGroupForParty(
   return groups.find((g) => g.docs.some((d) => !!d.intakeKey && keys.has(d.intakeKey)));
 }
 
-/** Required-document progress for the intake step (supporting docs are optional). */
-export function intakeProgress(intake: Intake) {
-  const required = [
-    ...intake.cheques.flatMap((g) => g.slots),
-    ...intake.notices.flatMap((g) => g.slots),
-    ...intake.parties.flatMap((g) => g.slots),
-  ].filter((s) => s.required);
-  const done = required.filter((s) => s.file).length;
-  const total = required.length;
-  const remaining = total - done;
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  return { done, total, remaining, pct };
-}
-
-/** Files already uploaded at intake — feeds the sidebar count and the documents drawer. */
-export function uploadedIntakeSlots(intake: Intake): IntakeSlot[] {
-  return intakeSlots(intake).filter((s) => !!s.file);
-}
-
 /* ───────────────────────────── Parties ─────────────────────────────── */
 
 export function complainantLabel(c: Complainant, index: number): string {
@@ -328,7 +309,22 @@ export function complainantComplete(c: Complainant): boolean {
 /* ───────────────────────────── Case details ────────────────────────── */
 
 export function chequeComplete(c: ChequeDetails): boolean {
-  return !!(c.dateOnCheque && c.amount && c.chequeNumber);
+  return !!(c.dateOnCheque && c.amount && c.chequeNumber) && !chequeDateIssue(c);
+}
+
+/**
+ * What is wrong with the date of something that has already happened, if it is after
+ * today (PRD v50.21: `CHQ-1`, `CHQ-8`, `CHQ-9`, `LDN-2`, `LDN-6`, `LDN-7`). Today itself is
+ * fine. The picker greys out later days, but a date can still arrive from a draft saved
+ * earlier, a document read on upload or a bulk import, so the rule is checked as well.
+ */
+export function futureDateIssue(date: ISODate): string | undefined {
+  return date && date > todayIso() ? "Cannot be in the future." : undefined;
+}
+
+/** What is wrong with the date on the cheque, if anything. */
+export function chequeDateIssue(c: ChequeDetails): string | undefined {
+  return futureDateIssue(c.dateOnCheque);
 }
 
 /** A cheque amount the backend would accept — a positive number (`exclusiveMinimum: 0`). */
@@ -355,6 +351,7 @@ export function chequeFullyComplete(c: ChequeDetails, index: number): boolean {
       ACCOUNT_NUMBER_PATTERN.test(normaliseAccountNumber(c.accountNumber)));
   return (
     !!c.dateOnCheque &&
+    !chequeDateIssue(c) &&
     chequeAmountFilled(c.amount) &&
     CHEQUE_NUMBER_PATTERN.test(c.chequeNumber.trim()) &&
     bankOk &&
@@ -374,10 +371,12 @@ export function chequeValidUntil(c: ChequeDetails): ISODate {
 
 /**
  * What is wrong with the presentation date, if anything. The first link of the
- * limitation chain: a cheque cannot be presented before the date on it. Presentation
+ * limitation chain: a cheque cannot be presented in the future or before the date on it. Presentation
  * after the three-month validity is not an error — see `chequePresentedLate`.
  */
 export function chequePresentIssue(c: ChequeDetails): string | undefined {
+  const future = futureDateIssue(c.presentDate);
+  if (future) return future;
   if (!c.presentDate || !c.dateOnCheque) return undefined;
   if (c.presentDate < c.dateOnCheque) return "Cannot be before the date on the cheque.";
   return undefined;
@@ -395,8 +394,10 @@ export function chequePresentedLate(c: ChequeDetails): string | undefined {
   return `Presented after the cheque's validity. It was valid for presentation until ${toLongDate(lastDay)}, ${CHEQUE_VALIDITY_MONTHS} months from its date. Check that S-138 still applies before filing.`;
 }
 
-/** What is wrong with the return date, if anything: it cannot predate presentation. */
+/** What is wrong with the return date, if anything: it cannot be in the future or predate presentation. */
 export function chequeReturnIssue(c: ChequeDetails): string | undefined {
+  const future = futureDateIssue(c.returnDate);
+  if (future) return future;
   if (!c.returnDate || !c.presentDate || c.returnDate >= c.presentDate) return undefined;
   return "Cannot be before the date of presentation.";
 }
@@ -825,6 +826,7 @@ export function phoneConfirmers(draft: FilingDraft): PhoneConfirmer[] {
         name: c.poaHolder.name.trim() || `PoA holder for ${label}`,
         role: `PoA holder for ${label}`,
         mobile: c.poaHolder.mobile.trim(),
+        actsFor: { capacity: "poa", name: label },
       });
     } else if (c.type === "institution") {
       // An entity cannot hold a phone; the person who answers for it does.
@@ -833,6 +835,7 @@ export function phoneConfirmers(draft: FilingDraft): PhoneConfirmer[] {
         name: c.rep.name.trim() || "Authorised representative",
         role: `Complainant ${n} · for ${label}`,
         mobile: c.rep.mobile.trim() || c.entPhone.trim(),
+        actsFor: { capacity: "representative", name: label },
       });
     } else {
       rows.push({
@@ -890,12 +893,11 @@ export function draftTitle(draft: FilingDraft): string {
 }
 
 /**
- * The sections that hold Preview back, not complete yet, in walk order. The upload intake
- * is not one: it never blocks, and the Documents section is where a missing required
- * document holds the filing (e-filing PRD §22, §14).
+ * The sections that hold signing back, not complete yet, in walk order. The Documents
+ * section is where a missing required document holds the filing (e-filing PRD §22, §14).
  */
 export function incompleteSections(draft: FilingDraft): StepId[] {
-  return WALK_ORDER.filter((s) => s !== "upload" && s !== "preview" && s !== "sign").filter(
+  return WALK_ORDER.filter((s) => s !== "preview" && s !== "sign").filter(
     (s) => !sectionComplete(draft, s),
   );
 }
@@ -919,8 +921,6 @@ export function caseTitle(summary: CaseSummary): string {
 /** Whether a section has everything it needs — drives the sidebar progress. */
 export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
   switch (step) {
-    case "upload":
-      return intakeProgress(draft.intake).remaining === 0;
     case "complainant":
       return draft.complainants.length > 0 && draft.complainants.every(complainantComplete);
     case "advocate":
@@ -950,6 +950,8 @@ export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
       // Optional — a witness with nothing entered is no witness — but any witness the
       // filer has started must be complete.
       return draft.witnesses.filter(witnessEntered).every(witnessComplete);
+    // "upload" is the intake screen's old id, now the Documents step (`getStep`).
+    case "upload":
     case "documents":
       return documentsProgress(draft.documents).remaining === 0;
     case "affidavit":
@@ -970,9 +972,10 @@ export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
 
 /**
  * Where a section stands in the rail: `done` once it is complete and has been opened,
- * `started` once opened but not complete, and `untouched` before anyone opens it — a
- * section that happens to be complete by default (the pre-written prayer, the optional
- * witnesses) is not done until the person has seen it.
+ * `started` once opened but not complete (or, after Preview, unfinished at all), and
+ * `untouched` before anyone opens it — a section that happens to be complete by default
+ * (the pre-written prayer, the optional witnesses) is not done until the person has seen
+ * it.
  */
 export type SectionState = "done" | "started" | "untouched";
 
@@ -982,15 +985,26 @@ export function sectionState(
   progress: DraftProgress,
 ): SectionState {
   if (step === "sign" && draft.status === "filed") return "done";
-  if (!sectionOpened(progress, step)) return "untouched";
+  // Preview reads everything else and is not a section to finish: beside the count of
+  // what is left, an "in progress" mark on it read as one more thing to do. A tick once
+  // everything is complete, otherwise no mark.
+  if (step === "preview") {
+    return sectionOpened(progress, step) && sectionComplete(draft, step) ? "done" : "untouched";
+  }
+  if (!sectionOpened(progress, step)) {
+    // Once Preview has been opened, every unfinished section is part of what is left (the
+    // dialog lists it), so the rail marks it in progress, not as not yet seen.
+    const listedAsLeft =
+      sectionOpened(progress, "preview") && incompleteSections(draft).includes(step);
+    return listedAsLeft ? "started" : "untouched";
+  }
   return sectionComplete(draft, step) ? "done" : "started";
 }
 
 /**
  * The sections progress is counted over: the ones that ask the person for something.
- * Left out are the intake upload (a shortcut the person may skip — the Documents section
- * holds the same requirements), witnesses (optional), the affidavit (composed for them),
- * and the preview (a reading of everything else, so counting it would count twice).
+ * Left out are witnesses (optional), the affidavit (composed for them), and the preview
+ * (a reading of everything else, so counting it would count twice).
  */
 export const PROGRESS_STEPS: StepId[] = [
   "complainant",
@@ -1292,6 +1306,12 @@ export function feeBill(draft: FilingDraft, schedule: FeeSchedule = KERALA_FEES)
 /** Days the drawer has to pay after the demand notice reaches them. */
 export const PAYMENT_WINDOW_DAYS = 15;
 /**
+ * The cause of action arises the day after those 15 days run out: service + 16 days
+ * (PRD `JUR-9` v50.38: served 25 Oct, cause of action 10 Nov). The backend derives the
+ * same date (dristi-be `CAUSE_OF_ACTION_DAYS_AFTER_SERVICE`) and replaces whatever is sent.
+ */
+export const CAUSE_OF_ACTION_DAYS_AFTER_SERVICE = PAYMENT_WINDOW_DAYS + 1;
+/**
  * The last day to file without condonation: one calendar month after the cause of action
  * (NI Act §142(1)(b)) — the same date next month, or that month's last day when it is
  * shorter (31 January gives 28 or 29 February). The backend applies the same rule
@@ -1310,6 +1330,8 @@ export const NOTICE_WINDOW_DAYS = 30;
  */
 export function noticeDispatchIssue(draft: FilingDraft, index: number): string | undefined {
   const dispatch = draft.notices[index]?.dispatchDate;
+  const future = futureDateIssue(dispatch ?? "");
+  if (future) return future;
   const returns = draft.cheques
     .map((c) => c.returnDate)
     .filter(Boolean)
@@ -1335,9 +1357,11 @@ export function noticeDispatchLate(draft: FilingDraft, index: number): boolean {
   return gap !== null && gap > NOTICE_WINDOW_DAYS;
 }
 
-/** What is wrong with a notice's delivery or return date, if anything. */
+/** What is wrong with a notice's delivery or return date, if anything: in the future, or before dispatch. */
 export function noticeServiceIssue(n: DemandNotice): string | undefined {
   const served = noticeServiceDate(n);
+  const future = futureDateIssue(served);
+  if (future) return future;
   if (!served || !n.dispatchDate || served >= n.dispatchDate) return undefined;
   return `Cannot be before the notice was dispatched on ${toLongDate(n.dispatchDate)}.`;
 }
@@ -1352,14 +1376,14 @@ export function noticeServiceDate(n: DemandNotice): ISODate {
 }
 
 /**
- * When the cause of action arose on one notice: fifteen days after it was served.
+ * When the cause of action arose on one notice: the day after the drawer's fifteen days
+ * to pay ran out, sixteen days after it was served.
  *
- * The drawer has that window to pay; the offence is complete when it closes without
- * payment. Empty until the notice records a service date, because a limitation date
+ * The offence is complete when that window closes without payment. Empty until the notice records a service date, because a limitation date
  * guessed from nothing is worse than no date at all.
  */
 export function noticeCauseDate(n: DemandNotice): ISODate {
-  return addDays(noticeServiceDate(n), PAYMENT_WINDOW_DAYS);
+  return addDays(noticeServiceDate(n), CAUSE_OF_ACTION_DAYS_AFTER_SERVICE);
 }
 
 /**
@@ -1413,7 +1437,7 @@ export function limitationView(draft: FilingDraft): LimitationView {
   // The cause of action cannot arise before the drawer's 15 days to pay have run out.
   const causeIssue =
     draft.jurisdiction.causeDate && derivedCause && draft.jurisdiction.causeDate < derivedCause
-      ? `Cannot be before ${toLongDate(derivedCause)}, ${PAYMENT_WINDOW_DAYS} days after the demand notice was served.`
+      ? `Cannot be before ${toLongDate(derivedCause)}, ${CAUSE_OF_ACTION_DAYS_AFTER_SERVICE} days after the demand notice was served.`
       : undefined;
   const filingIssue =
     causeDate && filingDate && filingDate < causeDate

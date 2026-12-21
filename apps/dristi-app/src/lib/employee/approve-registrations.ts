@@ -123,8 +123,11 @@ export type RegistrationRequest = {
   mobile: string;
   /** `REG-15` — optional. Absent, not empty: the claim block omits the row entirely. */
   email?: string;
-  /** `REG-14` — the photograph the whole approval turns on. */
-  photo: { src: string; filename: string };
+  /**
+   * `REG-14` — the photograph the whole approval turns on. Registration also takes the card
+   * as a PDF; `contentType`, when the backend gives it, says which this is.
+   */
+  photo: RegistrationPhoto;
   /**
    * How long this request has been waiting, in days.
    *
@@ -140,6 +143,12 @@ export type RegistrationRequest = {
   edits?: RegistrationEdit[];
   /** `REG-23`. Present only on a `resubmission`, oldest round first. */
   rejections?: RejectionRound[];
+  /**
+   * ISO date-time string from the backend (`created_at`). When present,
+   * `submissionDay()` uses it directly instead of computing from `daysWaiting`
+   * relative to the demo baseline.
+   */
+  submittedAt?: string;
 };
 
 /**
@@ -153,6 +162,7 @@ const DEMO_TODAY = "2026-09-10";
 
 /** The ISO day a request was submitted, derived from its age. */
 export function submissionDay(request: RegistrationRequest): string {
+  if (request.submittedAt) return request.submittedAt.slice(0, 10);
   return dayBefore(DEMO_TODAY, request.daysWaiting);
 }
 
@@ -188,6 +198,18 @@ export function registrationIdLabel(kind: RegistrantKind): string {
      (`verificationSteps.advocate.numberLabel`), and which now reads as a pair with the
      clerk's "Clerk registration number" rather than as a different kind of thing. */
   return kind === "clerk" ? "Clerk registration number" : "Bar registration number";
+}
+
+/** The uploaded ID card: where it is served, its file name, and its type when known. */
+export type RegistrationPhoto = { src: string; filename: string; contentType?: string };
+
+/**
+ * Whether the ID card was uploaded as a PDF, which an `<img>` cannot show. The type the
+ * backend sent decides; without one, the file name does.
+ */
+export function photoIsPdf(photo: RegistrationPhoto): boolean {
+  if (photo.contentType) return photo.contentType.split(";")[0].trim() === "application/pdf";
+  return /\.pdf$/i.test(photo.filename);
 }
 
 /** What the photograph is called (`REG-14` / `REG-14a`). */
@@ -1050,10 +1072,17 @@ export type DecidedRegistration = {
   daysAgo: number;
   /** `REG-22` — rejected only. */
   reason?: string;
+  /**
+   * ISO date-time string from the backend (`decided_at`). When present,
+   * `decisionDay()` uses it directly instead of computing from `daysAgo`
+   * relative to the demo baseline.
+   */
+  decidedAt?: string;
 };
 
 /** The ISO day a decision was taken. */
 export function decisionDay(decided: DecidedRegistration): string {
+  if (decided.decidedAt) return decided.decidedAt.slice(0, 10);
   return dayBefore(DEMO_TODAY, decided.daysAgo);
 }
 

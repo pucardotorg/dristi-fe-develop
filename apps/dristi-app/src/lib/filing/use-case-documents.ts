@@ -29,18 +29,21 @@ import {
   type SavedIds,
   type UnsavedDocument,
 } from "./case-documents";
+import { isCorrectionDraft } from "./correction-draft";
 import { caseFilingErrorMessage, documentPatch, type CaseDocumentMeta } from "./data/cases-api";
 import { getCaseFilingRepository } from "./data";
 import {
+  discardStoredFile,
   forgetFile,
   getCaseDocumentBlob,
   getFileBlob,
   holdUpload,
+  isCaseDocumentRefId,
   rememberCaseDocument,
 } from "./files";
 import { heldDocumentIds, rivalsInSlot } from "./intake-read";
 import { readability } from "./readability";
-import { findDocumentRow } from "./selectors";
+import { findDocumentRow, findIntakeSlot } from "./selectors";
 import { useFiling } from "./store";
 import type { FilingDraft, StoredFileRef, SyncedFile } from "./types";
 
@@ -118,9 +121,10 @@ const linking = new Set<string>();
  * reported on the document; trying it again uploads it with the link.
  */
 async function linkDocument(latest: () => FilingDraft, update: DraftUpdate, link: PendingLink) {
+  const caseId = latest().caseId;
+  if (!caseId) return;
   const key = `${link.caseDocumentId}:${link.participantId ?? link.evidenceId}`;
   // A saved document means the case exists; without one there is nothing to link.
-  const caseId = latest().caseId;
   if (!caseId || linking.has(key)) return;
   linking.add(key);
   // Only the copy that was linked: a replaced file goes up with its own link.
@@ -190,8 +194,10 @@ export function discardDocuments(draft: DocumentsDraft, targets: DocumentTarget[
     nextRun(draft, target);
     const record = findSynced(draft, target);
     if (!record) continue;
-    if (record.file) forgetFile(record.file.id);
-    removeFromCase(draft.caseId, [record]);
+    if (record.file && !isCaseDocumentRefId(record.file.id)) discardStoredFile(record.file.id);
+    // A correction never takes a document off the case: the backend opens only the flagged
+    // one, and only to be replaced.
+    removeFromCase(isCorrectionDraft(draft) ? undefined : draft.caseId, [record]);
   }
 }
 
@@ -202,6 +208,7 @@ function clearCaseDocument(record: SyncedFile) {
   record.syncError = undefined;
   record.linkedParticipantId = undefined;
   record.linkedEvidenceId = undefined;
+  record.correctionReplacement = undefined;
 }
 
 /**
@@ -331,10 +338,25 @@ export function useCaseDocuments(): CaseDocuments {
       // keeps uploading. The file is held in memory only, and sent to the case.
       const isLatestPick = turn(picks, turnKey(latest(), target));
       const ref = holdUpload(file);
-      // A slot's file is checked at intake; a custom row's is checked here.
-      const quality = target.kind === "row" ? await readability(file) : null;
+      // Is it legible? An advisory only: a poor scan is kept and warned about, never refused.
+      const quality = await readability(file);
       if (!isLatestPick()) {
         forgetFile(ref.id);
+        return null;
+      }
+      if (isCorrectionDraft(latest())) {
+        // A correction replaces the flagged document on the case itself, from the screen's
+        // commit (`replaceDocument`). Taking the old one off and uploading a new one — what
+        // follows for any other draft — is refused outside the flagged scope, so here the chosen
+        // file is only held on the slot, which keeps the id of the document it will replace.
+        const previous = findSynced(latest(), target)?.file;
+        if (previous && !isCaseDocumentRefId(previous.id) && previous.id !== ref.id) {
+          discardStoredFile(previous.id);
+        }
+        patchSynced(update, target, (record) => {
+          record.file = ref;
+          record.syncError = undefined;
+        });
         return null;
       }
       discard([target]);
@@ -346,6 +368,10 @@ export function useCaseDocuments(): CaseDocuments {
         if (target.kind === "row") {
           const row = findDocumentRow(d.documents, target.id);
           if (row) row.quality = quality;
+        } else {
+          // A slot keeps it as `poor`, which its list row reads (`buildDocumentGroups`).
+          const slot = findIntakeSlot(d.intake, target.key);
+          if (slot) slot.poor = quality === "bad";
         }
       });
       void upload(target, ref, file);
@@ -365,6 +391,9 @@ export function useCaseDocuments(): CaseDocuments {
         if (target.kind === "row") {
           const row = findDocumentRow(d.documents, target.id);
           if (row) row.quality = null;
+        } else {
+          const slot = findIntakeSlot(d.intake, target.key);
+          if (slot) slot.poor = undefined;
         }
       });
     },

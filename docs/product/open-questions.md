@@ -25,6 +25,21 @@ in orientation docs until PUCAR confirms them.
   backend case. A draft does not follow the filer to another device, and clearing the
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
+- Case access code on the case page: the lead designer asked that a case's parties and the
+  advocates on its vakalatnama see the code, hidden until shown and copyable, and that
+  office staff and the court do not (2026-12-07). Not yet known: whether the backend gives
+  the code to them, whether one code serves the whole case or each side has its own, and
+  when a case first gets one. The design assumes one code per case, as the join flow does
+  (JOIN-13), and shows the card only when the case has a code.
+- Service outages (Settings → Integrations): the banner names another way to do the job
+  where the app has one (owner, 2026-12-07). It tells people to use the SMS OTP while email
+  is down, and the email OTP while SMS is down, assuming sign-in sends the OTP both ways:
+  is that true? e-Payment and iCoPS name no other way. Is there one the banner should name
+  (paying at the court counter, serving summons on paper)?
+- SMS and email updates (Settings → Preferences): turning one off now asks first and says
+  "Hearing and court updates will no longer be sent by SMS" (stakeholder review, 9 Dec
+  2026). Which messages actually stop? Summons, notices and OTPs may have to go out
+  regardless; if so, the warning should name only what stops. Draft copy until answered.
 - Filing Preview on an incomplete filing: the e-filing PRD (§5 Gating, §16) opens Preview
   only once every mandatory field is filled, so the complaint PDF is never rendered from
   incomplete data. The app keeps Preview open (owner, 2026-11-30): its summary is drawn
@@ -42,6 +57,48 @@ in orientation docs until PUCAR confirms them.
   built) or edits void the signatures (§20.2). Proof of reasons for delay (`DCM-8`) has
   no upload slot yet, so the Documents step cannot ask for it. `FIL-06`'s wording on
   Preview is a placeholder until the PRD's text is used.
+- E-filing payment that fails or stays pending: the PRD leaves failure, timeout and
+  reconciliation to engineering (`efiling.md` §19.4, §21). The front end uses these draft
+  rules until they are confirmed. Failed: the window opens on "Payment didn't go through. If any amount was debited, it will be refunded. You can try again.", and Try again returns to the bill. It does not promise nothing was taken: e-GRAS sometimes debits and refunds later (engineering, 9 Dec). When
+  the gateway gives a reason (the payment's `failure_message`), it is shown as given, under
+  "Reason"; it is the provider's text and is not translated. Cancelled (the payer backed out on the bank's
+  page): told the same as failed. e-GRAS does not report a cancel; the backend's
+  `CANCELLED` comes only from Dristi's own cancel call, so in practice a cancel stays
+  pending. No internet (the app cannot reach our server): "Couldn't connect. Check your
+  internet connection and try again. No money was debited.", with Try again. Gateway down
+  (E06015, our server cannot reach e-GRAS; the payer's connection is fine): "Payment
+  service isn't available right now. No money was debited. Try again in a few minutes.",
+  with Try again. If only a status check gets no answer, the pending window stays and
+  says which of the two it was, in place.
+  Refused (E06014: the gateway rejected the request over our own setup, such as department
+  codes, scheme mapping or the amount; also the server returning no bank page, or a bank
+  page address we cannot trust): "Payment couldn't be started. No money was debited. Try
+  again later, or contact support if it keeps happening.", with no reason line (the reason
+  is technical) and Contact support instead of Try again, since a retry fails the same way
+  until the backend is fixed. Open: the backend also saves a refusal as a `FAILED` payment
+  with e-GRAS's technical message as its reason, so a reopened attempt would read "Payment
+  didn't go through" with that message under Reason. Engineering is asking which
+  `failure_code` a refusal carries, so it can be shown as refused instead (9 Dec). Open: whether e-GRAS ever turns a cancelled payment into
+  failed, and after how long; until it does, the payer sees pending and cannot pay again. Pending: the draft keeps the attempt (reference,
+  amount, last checked), Pay stays closed so the fee cannot be taken twice, and the filer
+  can only check its status. Paid but not filed (the gateway confirmed the payment, but
+  the backend could not send the case to scrutiny, for example its court-routing rules are
+  missing): told as "Payment received, case not filed yet", info, with the facts, Check again and a link to
+  Support. The copy promises nothing automatic, because the backend retries the filing
+  only about three times, within minutes of the payment (`notify_payment_completed`,
+  `max_retries=3`); after that only `submit-for-scrutiny` (what Check again calls) files
+  it. The filing date stays the payment's time either way (`_settled_at`). Pay stays
+  closed, and the Pending payment tab shows the row as paid, outside bulk payment. Open:
+  how long a payment may stay pending before the gateway
+  calls it failed; whether the filer can edit or delete the draft while it is pending;
+  whether the payment-pending notification (batch 17) also covers this case; and the
+  copy, which needs PM sign-off.
+- Sessions and inactivity: should a signed-in session end after a period of inactivity,
+  and after how long, per role (citizen, court staff)? The backend sets no idle limit
+  today, so a session lasts as long as its cookie. The app shows "Your session has ended"
+  only once the backend refuses a call. A warning before expiry ("Still there?", the DS
+  `SessionTimeout`) needs that limit and a way to extend the session, neither of which
+  exists yet.
 - Filing drafts, where the filer is: the step they were last on, the steps they have
   opened and the notices they have dismissed are kept in this browser's localStorage, one
   key per draft (issue #79). Discarding a draft in this browser removes its key; nothing
@@ -49,6 +106,16 @@ in orientation docs until PUCAR confirms them.
   expires. How long should this be kept, and should it be cleared when the filing leaves
   the draft stage? Another device starts from the first step, with no ticks and nothing
   dismissed.
+- Case stages and outcomes: the app has 7 stages (Scrutiny to Reserved for judgment) and
+  shows Compounded as an outcome. The Case Lifecycle PRD (dristi-be `case-lifecycle.md`)
+  has 17 primary stages and lists Settled, Transferred and Abated, with no Compounded.
+  View Case now shows a closed case as Post-Judgement or Post-Disposal with its outcome
+  beside it (2026-12-10), counting Compounded as Post-Disposal. Should Compounded read as
+  Settled, and should the full stage list be aligned now? Asked of the PM.
+- Which courts leave out the one-PDF case file download (case-file.md CFL-15 lets a court
+  choose)? No state has said. The prototype turns it off for Punjab & Haryana only so both
+  ways can be shown (`caseFileSinglePdf` in `lib/court/profiles.ts`, 2026-12-10); that
+  is not a decision about the state.
 
 - Process management (feature/process-management-edit, iteration 6). Choices made so the
   screen could be built, each the smallest that fits; confirm or correct:
@@ -82,6 +149,84 @@ in orientation docs until PUCAR confirms them.
     (v10.16) are still held in `lib/employee/seat-roles.ts`, because screens still read
     them (Mark as evidence reads Evidence marker; `EVM-26` gives it to Order drafter and
     Order signer).
+- Paper signing, the complainant's OTP (`SIG-05`): how long does it stay valid, and how
+  often can it be resent? The PRD does not say. The upload screen sends it from the
+  complainant's row when they are ready to read it out, shows when it was sent and offers
+  Resend, but shows no countdown until the backend sets a validity (2026-12-10).
+- Paper signing, a confirmation's scope (`SIG-05`): does the OTP confirm the signature on
+  one uploaded copy, or the person, for any copy? The window assumes the copy: replacing
+  it clears every confirmation, and none is taken before a copy is attached. The backend
+  would need to record which copy each confirmation was made on.
+
+## Registration send-back correction screen (REF-02 / SCR-08)
+
+- **"Show full filing" toggle in mode="ALL".** When a case is returned at Registration the
+  entire filing is open for editing — there is no "flagged only" vs "full" distinction. The
+  current correction screen still shows the toggle, implying the advocate can switch to a
+  partial view that does not exist. Should the toggle be hidden when `mode = "ALL"`, or
+  does it serve a purpose here (e.g. reviewing what changed)?
+
+- **Right-side "Corrections" panel in mode="ALL".** The panel normally tracks per-flag
+  progress (N of M done). With no individual flags it shows "0 of 0 done / All 0
+  corrected." — accurate but misleading, since the backend (`E09012`) still requires at
+  least one field change before it accepts the resubmission. Options:
+  - Replace the queue with the judge's overall comment + the submit button only.
+  - Keep the queue but show the judge's comment above it and suppress the "All 0 corrected"
+    banner.
+  - Leave as-is (current state).
+    Needs a product / design decision before implementation.
+
+## Scrutiny review (detail integration)
+
+- **No endpoint serves a document's content yet.** `GET /scrutiny/{case_id}/` names a
+  filing's bundle documents (`document_id`, `poor_scan`) and the field each was read from,
+  but the backend has no route that returns an uploaded document's bytes, and the document
+  metadata carries no file or download URL. (The filing screens preview uploads from a
+  copy in the uploader's own browser — IndexedDB — which the scrutiny officer, a different
+  person on a different machine, does not have.) Smallest reasonable choice, pending a
+  backend decision: the scrutiny workbench shows what the detail payload carries (header,
+  fields, bundle list, checklist) and the document viewer says "preview not available yet"
+  where there is no content. The real viewer (scans, read regions, poor-scan warnings)
+  needs either a `GET` that streams a document by id or a signed/download URL on the
+  document metadata — to confirm with the backend team.
+- **The detail's field view is only the §138 date facts.** The backend's
+  `scrutiny/ports.py` `fields()` builds its catalogue solely from cheque / return-memo /
+  legal-demand-notice evidence dates plus jurisdiction & limitation dates (`CHQ`/`LDN`/
+  `JUR`) — it emits **no** Litigant/Advocate/Accused (Parties), Prayer, Witnesses or
+  Documents (`DCM`) field sections, even when the case has complainant/accused
+  participants (confirmed against a real `UNDER_SCRUTINY` case: catalogue `{CHQ, LDN, JUR}`
+  only, yet 2 participants exist). So against the backend:
+  - **Case details** is built from the `CHQ`/`LDN`/`JUR` fields.
+  - **Evidence › Documents** is built from the detail's `bundle` (every case document),
+    not from a field section — each row links to its bundle page.
+  - **Parties** and **Affidavit** have no source in the response (only `case.parties`, a
+    `"A v. B"` string; no affidavit field, bundle item or `case` key), so those tabs do
+    not appear. Surfacing Parties from `CaseParticipant`, and the generated affidavit in
+    the bundle (spec 0024), is a backend change — tracked in the backend note. The sandbox
+    still shows all four tabs from the full e-filing draft.
+- **The detail payload omits header fields the queue row carries** — case type, stage, the
+  holding officer, the reason and age — and gives the parties as one `"A v. B"` string
+  rather than a structured complainant/accused. The backend-built case leaves these empty
+  for now; whether the detail should grow them (or the screen should read them from the
+  queue row) is open.
+- **Flagging and send-back are wired; forward, register and re-scrutiny are not yet.**
+  The officer's flags now persist as they are raised (`POST /scrutiny/{id}/flags/`, with
+  the composer's "Save both" mapping to the backend's `document_issue`), an edit or a
+  withdrawal reaches the backend, and "Send back to advocate" raises every draft and sends
+  the case to the filer (`POST …/send-back`, guarded by the detail's `workflow_version` as
+  `If-Match`; a stale case asks the officer to reload). Reopening a case shows the drafts
+  already on the round. Still deferred to later slices: Forward and Register (they still
+  settle in the UI without a backend call), the re-scrutiny "accept / raise again" path
+  against carried flags, and any UI for the detail's advisory `alerts`. The sandbox mirrors
+  the write path in memory for `npm run dev:sandbox`.
+  - Small product decision, pending confirmation: the officer **claims the case on their
+    first flag** (the workbench calls `start` lazily before the first draft), not on merely
+    opening it — so reading a file does not take it off another officer's desk. The
+    backend's `start` is idempotent, so this is safe to repeat.
+  - Known edge: a document issue _added while editing_ an already-saved field flag is
+    posted as its own document flag (the backend's "Save both" links the two only when both
+    are drafted together), so after a reload that pair shows unlinked. Raising both at once
+    links them correctly.
 
 - Order screen (court side), from the design review of 10 Dec 2026:
   - **Sign now beside Send for signing.** The designer asked for Send for signing to

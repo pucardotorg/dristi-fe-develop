@@ -1,5 +1,6 @@
 "use client";
 
+import { BranchElbow, BranchStem } from "@/components/chrome/tree-branch";
 import * as React from "react";
 import {
   ChevronDown,
@@ -384,7 +385,7 @@ function CourtFilter({
           className={cn(FILTER_ITEM, BOX_ITEM)}
         >
           <MenuBox checked={all} />
-          {courts.length ? <BranchStem /> : null}
+          {courts.length ? <BranchStem x={BRANCH_X} top="calc(50% + 0.5rem)" /> : null}
           <span className="flex-1">{pick(advHome.courtFilterAll, locale)}</span>
         </DropdownMenuCheckboxItem>
         {courts.map((option, i) => (
@@ -395,7 +396,7 @@ function CourtFilter({
             onCheckedChange={() => toggle(option.court)}
             className={cn(FILTER_ITEM, BOX_ITEM, "pl-8")}
           >
-            <BranchElbow last={i === courts.length - 1} />
+            <BranchElbow x={BRANCH_X} reach="2rem" last={i === courts.length - 1} />
             <MenuBox checked={isOn(option.court)} />
             <span className="flex-1 truncate">{option.label}</span>
             <span className="ml-auto tabular-nums text-muted-foreground">{option.count}</span>
@@ -502,37 +503,6 @@ const ACCESS_KINDS = [
 const BOX_ITEM = "pr-2.5 [&>[data-slot=dropdown-menu-checkbox-item-indicator]]:hidden";
 /** The x of the branch line: the centre of the parent's box (10px inset + 8px). */
 const BRANCH_X = 17;
-
-/** In a parent row: the branch line from under its box to the row's foot. */
-function BranchStem() {
-  return (
-    <span
-      aria-hidden="true"
-      style={{ left: BRANCH_X, top: "calc(50% + 0.5rem)" }}
-      className="pointer-events-none absolute bottom-0 border-l border-border"
-    />
-  );
-}
-
-/** In a child row: the elbow into its box, and the line on to the next child. */
-function BranchElbow({ last }: { last: boolean }) {
-  return (
-    <>
-      <span
-        aria-hidden="true"
-        style={{ left: BRANCH_X, width: `calc(2rem - ${BRANCH_X}px)` }}
-        className="pointer-events-none absolute top-0 h-1/2 rounded-bl-md border-b border-l border-border"
-      />
-      {last ? null : (
-        <span
-          aria-hidden="true"
-          style={{ left: BRANCH_X }}
-          className="pointer-events-none absolute top-1/2 bottom-0 border-l border-border"
-        />
-      )}
-    </>
-  );
-}
 
 function MenuBox({ checked }: { checked: boolean }) {
   // The menu item recolours everything inside it while highlighted; the tick
@@ -704,7 +674,7 @@ function AccessMenu({
           className={cn(FILTER_ITEM, BOX_ITEM)}
         >
           <MenuBox checked={scope === "all" && !custom} />
-          <BranchStem />
+          <BranchStem x={BRANCH_X} top="calc(50% + 0.5rem)" />
           <span className="flex-1">{pick(advHome.accessAll, locale)}</span>
         </DropdownMenuCheckboxItem>
         {/* The two kinds hang off it: both ticked is "all", unticking one
@@ -717,7 +687,7 @@ function AccessMenu({
             onCheckedChange={() => setKind(kind.value)}
             className={cn(FILTER_ITEM, BOX_ITEM, "pl-8")}
           >
-            <BranchElbow last={i === ACCESS_KINDS.length - 1} />
+            <BranchElbow x={BRANCH_X} reach="2rem" last={i === ACCESS_KINDS.length - 1} />
             <MenuBox checked={!custom && on[kind.value]} />
             <OptionLabel label={pick(kind.label, locale)} tip={pick(kind.tip, locale)} />
             <InfoTip text={pick(kind.tip, locale)} />

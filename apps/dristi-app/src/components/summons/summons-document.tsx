@@ -25,15 +25,25 @@ import { ArrowRightIcon } from "lucide-react";
 
 import { localizeCourtText } from "@/lib/court/localize";
 import type { CourtId } from "@/lib/court/profiles";
-import { SUMMONS_COURT, SUMMONS_FACTS } from "@/lib/summons/content";
+import { SUMMONS_COURT, type SummonsFacts } from "@/lib/summons/content";
 import { useTranslations } from "next-intl";
 
-type Props = { court: CourtId };
+/** "A", "A and B", "A, B and C": commas, with the last pair joined by `and`. */
+function listNames(names: string[], and: string) {
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} ${and} ${names[names.length - 1]}`;
+}
 
-export function SummonsDocument({ court }: Props) {
+type Props = {
+  court: CourtId;
+  /** The case as this summons states it, from the summons repository. */
+  facts: SummonsFacts;
+};
+
+export function SummonsDocument({ court, facts }: Props) {
   const tr = useTranslations();
   const t = (text: string) => localizeCourtText(text, court);
-  const f = SUMMONS_FACTS;
+  const f = facts;
   const local = SUMMONS_COURT[court];
 
   /** An address on the portal, written in full. A placeholder is not a link. */
@@ -86,12 +96,23 @@ export function SummonsDocument({ court }: Props) {
               <td style={{ width: "98mm", verticalAlign: "middle" }}>
                 <div className="label">{tr("summonsDocument_caseNumber")}</div>
                 <div className="pt1 big">{caseNumber}</div>
+                {f.filingDate ? (
+                  <div className="t2 pt1 muted">
+                    {tr("summonsDocument_filedOnDate", { date: f.filingDate })}
+                  </div>
+                ) : null}
                 <div className="s4" />
                 <div className="label">{tr("summonsDocument_inTheMatterOf")}</div>
                 <div className="pt1 big" style={{ lineHeight: 1.3 }}>
                   {t(f.complainant)}
                   <br />
-                  {tr("summonsDocument_versusT", { t: t(f.accused) })}
+                  {/* Every accused in the complaint, the person served first (row 95). */}
+                  {tr("summonsDocument_versusT", {
+                    t: listNames(
+                      [f.accused, ...(f.otherAccused ?? [])].map(t),
+                      tr("summonsDocument_and"),
+                    ),
+                  })}
                 </div>
               </td>
               <td style={{ paddingBottom: "2mm" }}>
@@ -137,13 +158,24 @@ export function SummonsDocument({ court }: Props) {
         <div className="s2" />
 
         <p className="last">
-          {tr.rich("summonsDocument_tHasFiledAComplaintAgainst", {
-            t: t(f.complainant),
-            chequeNumber: f.chequeNumber,
-            amount: f.amount,
-            hearingDate: f.hearingDate,
-            b: (chunks) => <b>{chunks}</b>,
-          })}
+          {/* Without a cheque date (a backend that cannot say it yet), the sentence
+              main had before row 93, translations included. */}
+          {f.chequeDate
+            ? tr.rich("summonsDocument_tHasFiledAComplaintAgainst", {
+                t: t(f.complainant),
+                chequeNumber: f.chequeNumber,
+                chequeDate: f.chequeDate,
+                amount: f.amount,
+                hearingDate: f.hearingDate,
+                b: (chunks) => <b>{chunks}</b>,
+              })
+            : tr.rich("summonsDocument_tHasFiledAComplaintAgainstUndated", {
+                t: t(f.complainant),
+                chequeNumber: f.chequeNumber,
+                amount: f.amount,
+                hearingDate: f.hearingDate,
+                b: (chunks) => <b>{chunks}</b>,
+              })}
         </p>
 
         <div className="s2" />
@@ -276,8 +308,8 @@ export function SummonsDocument({ court }: Props) {
               hearingDate: f.hearingDate,
               b: (chunks) => <b>{chunks}</b>,
             })}{" "}
-            {portal()} {tr("summonsDocument_forYourNewDateOrCall")} {phone(local.helpline)}{" "}
-            {tr("summonsDocument_first")}
+            {/* The date is on the portal; no helpline for it (field feedback row 155). */}
+            {portal()} {tr("summonsDocument_forYourNewDateOrCall")}
           </p>
         </div>
 
@@ -331,12 +363,12 @@ export function SummonsDocument({ court }: Props) {
                   {tr("summonsDocument_youCanAgreeAPaymentPlan", {
                     t: t(f.complainantAdvocate),
                     t2: t(f.complainant),
-                  })}
+                  })}{" "}
                   {phone(local.complainantAdvocate)}.
                 </p>
                 <p className="last">
-                  {tr("summonsDocument_youCanAlsoAskTheCourt")}
-                  {portal("/lokadalat")}
+                  {/* The catalog trims the space before a link; it is layout. */}
+                  {tr("summonsDocument_youCanAlsoAskTheCourt")} {portal("/lokadalat")}
                   {tr("summonsDocument_applyOnThePortalWhereYou")}
                 </p>
               </td>
@@ -357,14 +389,11 @@ export function SummonsDocument({ court }: Props) {
                 <div className="t4 pt1">{tr("summonsDocument_contestTheCase")}</div>
                 <div className="s1" />
                 <p>{tr("summonsDocument_defendTheCaseWithALawyer")}</p>
-                {/* Bail sits with contesting, the choice that needs it (owner, 2026-10-14). */}
-                <p>
-                  {tr.rich("summonsDocument_ifYouContestTheCaseYour", {
-                    suretyAmount: f.suretyAmount,
-                    b: (chunks) => <b>{chunks}</b>,
-                  })}{" "}
-                  {portal()}.
-                </p>
+                {/* Bail sits with contesting, the choice that needs it (owner, 2026-10-14).
+                    No bail application: be ready to give bail as the court may require,
+                    with sureties, ID proof and solvency documents (field feedback rows
+                    136, 137). */}
+                <p>{tr("summonsDocument_ifYouContestTheCaseYour")}</p>
                 <p className="last aid">
                   <span className="aidlabel">{tr("summonsDocument_freeLegalAid")}</span>
                   {t(f.legalAid)} &nbsp;·&nbsp; {phone(local.legalAid)}
@@ -380,8 +409,8 @@ export function SummonsDocument({ court }: Props) {
         <div className="rule-mid" />
 
         <p>
-          {tr("summonsDocument_atTheHearingYouCanRespond")} {portal()}{" "}
-          {tr("summonsDocument_andOpenYourCaseTheVideo")}
+          {/* First hearing in person; no video line (field feedback row 140). */}
+          {tr("summonsDocument_atTheHearingYouCanRespond")}
         </p>
         <p>{tr("summonsDocument_cannotAttendThatDayApplyOn", { hearingDate: f.hearingDate })}</p>
         <p className="last">

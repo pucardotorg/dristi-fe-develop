@@ -8,31 +8,64 @@ import { formatCaseDate, type CaseRecord } from "./types";
  * case, grouped by the person it was issued to, then by round, then by the
  * channels each round went out on.
  *
- * The channel types and their status words are not specified yet (SVC-15,
- * open question Q-3). What is here is a working guess taken from the legacy
- * product, kept in one place so it is one edit to correct.
+ * The channels and statuses are process.md's (SVC-15: §6.2 and §10.1).
  */
-export type ProcessType = "Notice" | "Summons" | "Warrant" | "Proclamation" | "Attachment";
+/** The process types of process.md §2 (SVC-05). */
+export type ProcessType =
+  "Notice" | "Summons" | "Warrant" | "Proclamation" | "Attachment" | "Custom process";
 
-export type ChannelType = "Registered post" | "Police" | "SMS" | "Email";
+/** The channels of process.md §6.2 (SVC-15). */
+export type ChannelType =
+  | "SMS"
+  | "Email"
+  | "RPAD"
+  | "e-Post"
+  | "Police (RPAD)"
+  | "Police (NSTEP)"
+  | "Police (iCOPS)"
+  | "By hand";
 
-export type ChannelStatus = "pending-dispatch" | "sent" | "delivered" | "not-delivered";
+/** The statuses of process.md §10.1 (SVC-15). */
+export type ChannelStatus =
+  | "pending-steps"
+  | "pending-signature"
+  | "signed"
+  | "sent"
+  | "delivered"
+  | "not-delivered"
+  | "errored"
+  | "expired"
+  | "recalled";
 
-const CHANNEL_STATUS: Record<
-  ChannelStatus,
-  { label: string; variant: "secondary" | "info" | "success" | "warning" }
-> = {
-  "pending-dispatch": { label: "Pending dispatch", variant: "secondary" },
-  sent: { label: "Sent", variant: "info" },
-  delivered: { label: "Delivered", variant: "success" },
-  "not-delivered": { label: "Not delivered", variant: "warning" },
+const CHANNEL_STATUS_LABEL: Record<ChannelStatus, string> = {
+  "pending-steps": "Pending steps",
+  "pending-signature": "Pending signature",
+  signed: "Signed",
+  sent: "Sent",
+  delivered: "Delivered",
+  "not-delivered": "Not delivered",
+  errored: "Errored",
+  expired: "Expired",
+  recalled: "Recalled",
 };
 
-export function channelStatusView(status: ChannelStatus) {
-  return CHANNEL_STATUS[status];
+/** "For warrant, proclamation and attachment, Delivered is labelled Executed
+ *  and Not delivered is labelled Not executed" (process.md §10.1). */
+const EXECUTED: ReadonlySet<ProcessType> = new Set(["Warrant", "Proclamation", "Attachment"]);
+
+/** A process's status in the words process.md gives it, for its type. */
+export function channelStatusLabel(status: ChannelStatus, process: ProcessType): string {
+  if (EXECUTED.has(process)) {
+    if (status === "delivered") return "Executed";
+    if (status === "not-delivered") return "Not executed";
+  }
+  return CHANNEL_STATUS_LABEL[status];
 }
 
 export type ProcessChannel = {
+  /** Which of the round's process types this one is (SVC-10). Absent where
+   *  the round holds only one type. */
+  process?: ProcessType;
   type: ChannelType;
   /** Postal address, mobile number or email, by channel type (SVC-11). */
   destination: string;
@@ -48,6 +81,9 @@ export type ProcessChannel = {
   feePaidOn?: string;
   /** Delivery confirmation or any other note (SVC-14). */
   remarks?: string;
+  /** The process itself, as sent: its final PDF (SVC-22). Absent until the
+   *  process has been signed. */
+  document?: { href: string };
   /** The executing agency's report, when one has been filed (owner, Oct 6). */
   executionReport?: { href: string; fileName: string };
 };
@@ -62,6 +98,25 @@ export type ProcessRound = {
   order?: { id?: string; title: string; on: string };
   channels: ProcessChannel[];
 };
+
+/** One process type of a round and the processes of that type. */
+export type ProcessGroup = { type: ProcessType; channels: ProcessChannel[] };
+
+/**
+ * A round's processes, one group per type, in the round's order (SVC-19:
+ * "Round 3 — Proclamation" and "Round 3 — Attachment"). A process with no
+ * type of its own belongs to the round's first type. A type with no
+ * process under it is left out.
+ */
+export function processGroups(round: ProcessRound): ProcessGroup[] {
+  const [first] = round.processes;
+  return round.processes
+    .map((type) => ({
+      type,
+      channels: round.channels.filter((channel) => (channel.process ?? first) === type),
+    }))
+    .filter((group) => group.channels.length > 0);
+}
 
 export type ProcessPerson = {
   id: string;
@@ -86,6 +141,10 @@ type ProcessPersonSeed = {
   rounds: ProcessRound[];
 };
 
+/* A stand-in: the prototype has no PDF of each process, so every signed
+   process opens the case file's compiled processes. */
+const PROCESS_PDF = { href: "/case-file/23-processes.pdf" };
+
 const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
   "c-1001": [
     {
@@ -98,12 +157,23 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
           order: { title: "Proclamation", on: "2 July 2026" },
           channels: [
             {
-              type: "Police",
+              process: "Proclamation",
+              type: "Police (RPAD)",
               destination: "Punalur police station",
               status: "sent",
               statusOn: "3 July 2026",
               feePaidOn: "1 July 2026",
+              document: PROCESS_PDF,
               remarks: "Affixture at the address is recorded. The public reading is awaited.",
+            },
+            {
+              process: "Attachment",
+              type: "Police (RPAD)",
+              destination: "Punalur police station",
+              status: "sent",
+              statusOn: "3 July 2026",
+              feePaidOn: "1 July 2026",
+              document: PROCESS_PDF,
             },
           ],
         },
@@ -114,12 +184,13 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
           order: { title: "Warrant", on: "10 May 2026" },
           channels: [
             {
-              type: "Police",
+              type: "Police (RPAD)",
               destination: "Punalur police station",
               status: "not-delivered",
               statusOn: "14 June 2026",
               nonDeliveryReason: "The accused was not found at the address on record.",
               feePaidOn: "8 May 2026",
+              document: PROCESS_PDF,
               remarks: "Returned unexecuted.",
               /* A placeholder file: the prototype has no real report. */
               executionReport: {
@@ -136,12 +207,13 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
           order: { title: "Summons", on: "2 March 2026" },
           channels: [
             {
-              type: "Registered post",
+              type: "RPAD",
               destination: "14 Market Road, Punalur 691305",
               status: "not-delivered",
               statusOn: "20 March 2026",
               nonDeliveryReason: "Addressee left.",
               feePaidOn: "1 March 2026",
+              document: PROCESS_PDF,
               remarks: "Returned to sender.",
             },
             {
@@ -150,6 +222,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
               status: "delivered",
               statusOn: "3 March 2026",
               feePaidOn: "1 March 2026",
+              document: PROCESS_PDF,
             },
             {
               type: "Email",
@@ -157,6 +230,7 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
               status: "delivered",
               statusOn: "3 March 2026",
               feePaidOn: "1 March 2026",
+              document: PROCESS_PDF,
             },
           ],
         },
@@ -172,16 +246,16 @@ const PACK: Partial<Record<string, ProcessPersonSeed[]>> = {
           order: { title: "Summons", on: "24 July 2026" },
           channels: [
             {
-              type: "Registered post",
+              type: "RPAD",
               destination: "South Kerala Bank",
-              status: "pending-dispatch",
+              status: "pending-steps",
               statusOn: "24 July 2026",
               remarks: "Waiting for the process fee.",
             },
             {
               type: "Email",
               destination: "priya.nair@southkeralabank.example",
-              status: "pending-dispatch",
+              status: "pending-steps",
               statusOn: "24 July 2026",
             },
           ],
@@ -206,11 +280,13 @@ export function processStatus(record: CaseRecord): ProcessPerson[] {
   const hearingIdByDate = new Map(
     hearingRecords(record).map((hearing) => [hearing.date, hearing.id]),
   );
-  const orderIdByDate = new Map<string, string>();
+  /* The order's title comes from the orders register, so a round names its
+     order the way Orders & Notifications does (SVC-08). */
+  const orderByDate = new Map<string, { id: string; title: string }>();
   try {
     for (const order of ordersFile(record).orders) {
       if (order.status === "published") {
-        orderIdByDate.set(formatCaseDate(order.issuedOn), order.id);
+        orderByDate.set(formatCaseDate(order.issuedOn), { id: order.id, title: order.title });
       }
     }
   } catch {
@@ -227,7 +303,7 @@ export function processStatus(record: CaseRecord): ProcessPerson[] {
       },
       order: round.order && {
         ...round.order,
-        id: orderIdByDate.get(round.order.on),
+        ...orderByDate.get(round.order.on),
       },
     })),
   }));
@@ -258,7 +334,8 @@ function withParticipants(record: CaseRecord, seeds: ProcessPersonSeed[]): Proce
     );
   }
   for (const witness of file.witnesses) {
-    roleOf.set(witness.id, { name: witness.name, role: witness.number });
+    /* A witness with no number yet is still a witness on the record. */
+    roleOf.set(witness.id, { name: witness.name, role: witness.number ?? "Witness" });
   }
   return seeds.flatMap((seed) => {
     const participant = roleOf.get(seed.participantId);

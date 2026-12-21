@@ -7,7 +7,7 @@
  * them once.
  */
 
-import type { TargetableStep } from "@/lib/filing/targets";
+import type { ExplainOnlyStep, TargetableStep } from "@/lib/filing/targets";
 import type { StepId as FilingStepId } from "@/lib/filing/types";
 
 export type PersonId = string;
@@ -135,12 +135,26 @@ export type StoredFileRef = {
  */
 export type FieldTarget = {
   kind: "field";
-  step: TargetableStep;
+  step: TargetableStep | ExplainOnlyStep;
   instance?: number;
   field: string;
   label: string;
   sectionLabel: string;
   instanceLabel?: string;
+  /**
+   * A flag the form has no control to correct (the advocate's own details, the prayer's texts,
+   * a mobile number that was verified by OTP …). Its card shows the officer's note and can only
+   * keep the filed value, with a reason — scrutiny then reads that as contested. It has no
+   * value of its own to read or write.
+   */
+  explainOnly?: true;
+  /**
+   * A field that has a value but cannot be corrected on this screen yet (a power of attorney
+   * answered Yes needs a holder and documents). Unlike `explainOnly` it still reads and writes
+   * its value, so keeping the filed value restores it and Undo works; its card only offers
+   * Keep as filed.
+   */
+  keepOnly?: true;
 };
 
 /** A whole document, by the intake slot it fills ("n1ad" — the AD card for demand notice 1). */
@@ -293,6 +307,11 @@ export type Task = {
    * correction posture, so the defects can point at real fields rather than at prose.
    */
   draftId?: string;
+  /**
+   * A File objection task (application lifecycle ALC-12): the other side's
+   * application it objects to. Act opens the objection form against it.
+   */
+  objectionToId?: string;
   /** Set while status is `archived`. */
   archived?: Archived;
   completion?: Completion;

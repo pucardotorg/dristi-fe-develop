@@ -11,6 +11,7 @@ import {
   type CaseRecord,
   type CounselSide,
 } from "./types";
+import type { TaskKind } from "../tasks/types";
 
 export type ApplicationStatus = "sent-back" | "accepted" | "allowed" | "allowed-for-the-day";
 
@@ -32,6 +33,9 @@ export type CaseApplication = {
 export type CaseTask = {
   id: string;
   title: string;
+  /** What the task asks for, from the task catalogue (sign, pay, file …). Decides
+   *  its icon, as on the Pending tasks page. */
+  kind?: TaskKind;
   dueOn: string;
   /** Who holds the task. Shown in place of the due date when known. */
   assignedTo?: string;
@@ -399,6 +403,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-1001-1",
         title: "Pay process fee for PW-2",
+        kind: "pay",
         dueOn: "2026-08-17",
         assignedTo: "Sunil Varghese",
         markedOn: "2026-08-14",
@@ -408,6 +413,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-1001-2",
         title: "Upload chief affidavit of PW-2",
+        kind: "file",
         dueOn: "2026-08-18",
         assignedTo: "Adv. Ramesh Menon",
         markedOn: "2026-08-14",
@@ -418,6 +424,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-1001-3",
         title: "Produce original bank return memo",
+        kind: "file",
         dueOn: "2026-08-19",
         assignedTo: "Sunil Varghese",
         note: "To be produced during the next hearing",
@@ -445,6 +452,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-1003-1",
         title: "Fix 2 defects: condonation of delay application",
+        kind: "returned",
         dueOn: "2026-08-08",
       },
     ],
@@ -464,6 +472,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-1005-1",
         title: "File execution papers for the non-bailable warrant",
+        kind: "file",
         dueOn: "2026-08-06",
       },
     ],
@@ -482,6 +491,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-tw412-1",
         title: "Produce the original cheque and return memo",
+        kind: "file",
         dueOn: "2026-09-01",
         note: "To be produced during the next hearing",
         consequence:
@@ -497,6 +507,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-tw88-1",
         title: "File proof of service of the demand notice",
+        kind: "file",
         dueOn: "2026-08-30",
         consequence:
           "If it is not filed, the plea cannot be recorded on the next posting, subject to the court's direction.",
@@ -512,6 +523,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-twhd3-1",
         title: "Pay the process fee for the summons to the accused",
+        kind: "pay",
         dueOn: "2026-09-14",
         consequence:
           "If it is not paid, the summons cannot issue and the matter may be adjourned, subject to the court's direction.",
@@ -525,6 +537,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-twhd5-1",
         title: "File the chief affidavit of PW-1 before the evidence posting",
+        kind: "file",
         dueOn: "2026-09-14",
         consequence:
           "If it is not filed, evidence cannot be led on the next posting, subject to the court's direction.",
@@ -538,6 +551,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
       {
         id: "t-twhd8-1",
         title: "Produce the postal acknowledgement of the demand notice",
+        kind: "file",
         dueOn: "2026-09-14",
         consequence:
           "If it is not produced, service may remain unproved on the next posting, subject to the court's direction.",

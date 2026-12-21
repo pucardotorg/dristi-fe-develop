@@ -4,7 +4,7 @@
  *   requestOtp              POST /auth/otp/request   { mobile_number, purpose }
  *   verifyRegistrationOtp   POST /users              { mobile_number, otp }          → session
  *   signIn                  POST /sessions           { mobile_number, otp | password } → session
- *   getCurrentAccount       GET  /users/me           role, name, terms
+ *   getCurrentAccount       GET  /users/me           role, name, numbers, approval, terms
  *   completeRegistration    POST /litigants          JSON
  *                           POST /power-of-attorneys JSON, same body as litigants
  *                           POST /advocates          multipart (bar ID document required)
@@ -105,6 +105,12 @@ const text = (value: unknown): string => (typeof value === "string" ? value : ""
 const textOrNull = (value: unknown): string | null =>
   typeof value === "string" && value ? value : null;
 
+/** A known approval status, or null for anything else (litigants carry none). */
+function approvalStatusOf(value: unknown): ApprovalStatus | null {
+  // The cast only narrows for `includes`; the check is what makes the value safe.
+  return APPROVAL_STATUSES.includes(value as ApprovalStatus) ? (value as ApprovalStatus) : null;
+}
+
 function toAccountState(body: AccountStateBody, name: string | null = null): AccountState {
   if (typeof body?.user_id !== "string" || typeof body.registration_status !== "string") {
     throw new AuthError("unavailable", { message: "Unexpected account response." });
@@ -113,9 +119,7 @@ function toAccountState(body: AccountStateBody, name: string | null = null): Acc
     userId: body.user_id,
     registrationStatus: body.registration_status as RegistrationStatus,
     next: typeof body.next === "string" ? body.next : null,
-    approvalStatus: APPROVAL_STATUSES.includes(body.approval_status as ApprovalStatus)
-      ? (body.approval_status as ApprovalStatus)
-      : null,
+    approvalStatus: approvalStatusOf(body.approval_status),
     role: BACKEND_ROLES.includes(body.role as BackendRole) ? (body.role as BackendRole) : null,
     name,
   };
@@ -239,7 +243,11 @@ export class HttpAuthService implements AuthService {
       mobile_number?: unknown;
       email?: unknown;
       has_current_terms?: unknown;
-      profile?: { bar_registration_id?: unknown } | null;
+      profile?: {
+        bar_registration_id?: unknown;
+        clerk_registration_number?: unknown;
+        approval_status?: unknown;
+      } | null;
     };
     try {
       body = await this.client.get("users/me");
@@ -257,6 +265,8 @@ export class HttpAuthService implements AuthService {
       mobile: toNationalMobile(text(body.mobile_number)),
       email: textOrNull(body.email),
       barNumber: textOrNull(body.profile?.bar_registration_id),
+      clerkNumber: textOrNull(body.profile?.clerk_registration_number),
+      approvalStatus: approvalStatusOf(body.profile?.approval_status),
       hasCurrentTerms: body.has_current_terms !== false,
     };
   }

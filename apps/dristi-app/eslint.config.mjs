@@ -77,12 +77,9 @@ const LIB_STILL_USE_STORAGE = [
   "src/lib/employee/browser-record.ts",
   "src/lib/employee/cognizance-layout.ts",
   "src/lib/employee/demo-seed.ts",
-  "src/lib/employee/deposition-shortcuts.ts",
   "src/lib/employee/nav-layout.ts",
   "src/lib/employee/next-hearing-entry.ts",
-  "src/lib/employee/order-shortcuts.ts",
   "src/lib/employee/session.ts",
-  "src/lib/filing/details-formats.ts",
   "src/lib/filing/linked-complaints.ts",
   "src/lib/filing/profile.tsx",
   "src/lib/filing/sample-drafts.ts",
@@ -104,7 +101,6 @@ const STILL_IMPORT_FIXTURES = [
   "src/components/cases/case-detail.tsx",
   "src/components/cases/case-timeline.tsx",
   "src/components/cases/submit-documents-form.tsx",
-  "src/components/employee/scrutiny/scrutiny-queue.tsx",
 ];
 const STILL_USE_STORAGE = [
   "src/app/join/*/join-flow.tsx",

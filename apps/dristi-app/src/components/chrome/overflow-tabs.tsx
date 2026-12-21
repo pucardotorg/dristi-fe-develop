@@ -18,7 +18,18 @@ export type OverflowTab = {
   label: React.ReactNode;
   /** Anything that changes the tab's width (a count, a locale), so it is measured again. */
   measure?: string;
+  /**
+   * How many things on this tab need the person; 0 or none for nothing. While the tab is
+   * folded away and not the current one, More carries the number on a red badge, and the
+   * tab's row in the menu a red dot beside its own count.
+   */
+  attention?: number;
 };
+
+/** The notification bell's marks, for a row on white: the unread dot and the count badge. */
+const ATTENTION_DOT = "size-2 shrink-0 rounded-full bg-destructive";
+const ATTENTION_BADGE =
+  "flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-destructive px-1 text-caption font-semibold leading-none tabular-nums text-destructive-foreground";
 
 /** Never a real tab's value. Radix calls `onValueChange` with it when More is
  *  pressed while it stands for no tab; callers ignore values they do not know. */
@@ -51,6 +62,7 @@ export function OverflowTabsList({
   dividerClassName,
   chevronClassName,
   moreLabel = "More",
+  attentionLabel,
   "aria-label": ariaLabel,
 }: {
   items: OverflowTab[];
@@ -63,10 +75,14 @@ export function OverflowTabsList({
   dividerClassName?: string;
   chevronClassName?: string;
   moreLabel?: string;
+  /** Read out with More while its badge shows, since the badge itself is silent. */
+  attentionLabel?: string;
   "aria-label"?: string;
 }) {
   const listRef = React.useRef<HTMLDivElement>(null);
-  const measureKey = items.map((item) => `${item.value}:${item.measure ?? ""}`).join("|");
+  const measureKey = items
+    .map((item) => `${item.value}:${item.measure ?? ""}:${item.attention ?? 0}`)
+    .join("|");
   const [measured, setMeasured] = React.useState<{
     key: string;
     tabs: number[];
@@ -122,6 +138,13 @@ export function OverflowTabsList({
   const shown = measuring ? items : items.slice(0, fit);
   const folded = measuring ? [] : items.slice(fit);
   const currentFolded = folded.some((item) => item.value === value);
+  // The current tab is already in view, so it raises nothing.
+  const flagged = (item: OverflowTab) => !!item.attention && item.value !== value;
+  const sum = (list: OverflowTab[]) =>
+    list.filter(flagged).reduce((total, item) => total + (item.attention ?? 0), 0);
+  // While measuring nothing is folded yet: draw the badge any tab could raise, so More's
+  // width is kept with it and the badge never pushes the row over.
+  const moreCount = measuring ? sum(items) : sum(folded);
 
   return (
     <TabsList
@@ -159,13 +182,22 @@ export function OverflowTabsList({
                 className={triggerClassName}
               >
                 {moreLabel}
+                {moreCount > 0 ? (
+                  <>
+                    <span aria-hidden className={ATTENTION_BADGE}>
+                      {moreCount > 9 ? "9+" : moreCount}
+                    </span>
+                    {attentionLabel ? <span className="sr-only">, {attentionLabel}</span> : null}
+                  </>
+                ) : null}
                 <ChevronDownIcon
                   aria-hidden
                   className={cn("self-center text-muted-foreground", chevronClassName)}
                 />
               </TabsTrigger>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-48">
+            {/* The DS menu takes More's width; this one fits its longest row instead. */}
+            <DropdownMenuContent align="end" className="w-max min-w-48">
               {folded.map((item) => {
                 const current = item.value === value;
                 return (
@@ -174,12 +206,16 @@ export function OverflowTabsList({
                     aria-current={current ? "true" : undefined}
                     onSelect={() => onSelect(item.value)}
                     className={cn(
-                      "relative min-h-10 gap-1.5 pl-3 text-body-compact",
+                      // One line per tab, so a long label never wraps beside its count.
+                      "relative min-h-10 gap-1.5 pl-3 text-body-compact whitespace-nowrap",
                       current &&
                         "font-semibold before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-brand-accent",
                     )}
                   >
                     {item.label}
+                    {flagged(item) ? (
+                      <span aria-hidden className={cn(ATTENTION_DOT, "ml-auto")} />
+                    ) : null}
                   </DropdownMenuItem>
                 );
               })}

@@ -37,8 +37,14 @@ export type CaseSummary = {
   courtAddress?: string;
   hearingDate?: string;
   complainant?: string;
+  /** Every accused named in the complaint, the person served first (row 95). */
+  filedAgainst?: string[];
+  /** When the complaint was filed (row 95). */
+  filingDate?: string;
   chequeAmount?: string;
   chequeNumber?: string;
+  /** A summons can arrive months late; the date pins which cheque it is (row 93). */
+  chequeDate?: string;
 };
 
 export type StepId = "papers" | "choices" | "date" | "help" | "join";
@@ -71,6 +77,18 @@ export const ui = {
     "ഈ കേസിൽ ചേരരുത്. 0000 000000 എന്ന നമ്പറിൽ കോടതിയെ വിളിച്ച് സമൻസ് തെറ്റായ ആൾക്ക് എത്തിയെന്ന് അറിയിക്കുക.",
   ),
   missingCase: t("onboarding_weCouldNotLoadYourCase", "കേസ് കാണാൻ കഴിഞ്ഞില്ല"),
+  /* The backend does not answer the summons case yet: a known state, not a failure.
+     Malayalam drafted, needs review. */
+  caseNotConnected: t(
+    "onboarding_caseDetailsArentConnectedYet",
+    "കേസ് വിവരങ്ങൾ ഇതുവരെ ബന്ധിപ്പിച്ചിട്ടില്ല",
+  ),
+  /* "A, B, C and 4 others": past four accused the rest open from the count (owner,
+     2026-11-26). Malayalam drafted, needs review. */
+  and: t("onboarding_and", "കൂടാതെ"),
+  oneOther: t("onboarding_oneOther", "മറ്റൊരാൾ"),
+  countOthers: t("onboarding_countOthers", "മറ്റ് {count} പേർ"),
+  otherAccused: t("onboarding_otherAccused", "മറ്റ് പ്രതികൾ"),
   missingCaseBody: t(
     "onboarding_yourCaseNumberAndHearingDate",
     "കേസ് നമ്പറും ഹിയറിംഗ് തീയതിയും സമൻസിൽ ഉണ്ട്.",
@@ -87,9 +105,33 @@ export const summaryFields: {
     label: t("onboarding_caseNumber", "കേസ് നമ്പർ"),
     fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
   },
+  /* The court on the first screen after the QR scan (field feedback row 81).
+     Malayalam drafted, needs review. */
+  {
+    key: "court",
+    label: t("onboarding_court", "കോടതി"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
   {
     key: "complainant",
     label: t("onboarding_filedBy", "പരാതി നൽകിയത്"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
+  /* Filed against and filed on (field feedback row 95). Malayalam drafted. */
+  {
+    key: "filedAgainst",
+    label: t("onboarding_filedAgainst", "ആർക്കെതിരെ"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
+  {
+    key: "filingDate",
+    label: t("onboarding_filedOn", "ഫയൽ ചെയ്ത തീയതി"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
+  /* The hearing date on the first page (field feedback row 94). Malayalam drafted. */
+  {
+    key: "hearingDate",
+    label: t("onboarding_hearingDate", "ഹിയറിംഗ് തീയതി"),
     fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
   },
   {
@@ -100,6 +142,12 @@ export const summaryFields: {
   {
     key: "chequeNumber",
     label: t("onboarding_chequeNumber", "ചെക്ക് നമ്പർ"),
+    fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
+  },
+  /* The cheque date (field feedback row 93). Malayalam drafted. */
+  {
+    key: "chequeDate",
+    label: t("onboarding_chequeDate", "ചെക്കിന്റെ തീയതി"),
     fallback: t("onboarding_onYourSummons", "സമൻസിൽ"),
   },
 ];
@@ -181,10 +229,7 @@ export const dateStep = {
   heading: t("onboarding_whenAndWhereYouMustAppear", "എപ്പോൾ, എവിടെ ഹാജരാകണം"),
   dateLabel: t("onboarding_yourHearingDate", "ഹിയറിംഗ് തീയതി"),
   noDate: t("onboarding_onYourSummons", "സമൻസിൽ ഉണ്ട്"),
-  attendBody: t(
-    "onboarding_comeInPersonSendYourLawyer",
-    "നേരിട്ട് വരാം, അഭിഭാഷകനെ അയക്കാം, അല്ലെങ്കിൽ വീഡിയോ വഴി ചേരാം.",
-  ),
+  attendBody: t("onboarding_comeInPersonSendYourLawyer", "നേരിട്ട് വരാം, അല്ലെങ്കിൽ അഭിഭാഷകനെ അയക്കാം."),
   cantCome: t(
     "onboarding_cannotMakeItAskTheCourt",
     "വരാൻ കഴിയില്ലേ? അതിന് മുൻപ് കോടതിയോട് പുതിയ തീയതി ചോദിക്കുക. വെറുതെ വിട്ടുനിൽക്കരുത്.",
@@ -204,10 +249,10 @@ export const help = {
     "നിങ്ങളുടെ സ്വന്തം വരുമാന സത്യവാങ്മൂലം മതി. സർട്ടിഫിക്കറ്റ് വേണ്ട.",
   ),
   primary: {
-    name: t("onboarding_districtLegalServicesAuthority", "ജില്ലാ ലീഗൽ സർവീസസ് അതോറിറ്റി"),
+    name: t("onboarding_districtLegalServicesAuthority", "ജില്ലാ നിയമ സമിതി"),
     detail: t(
       "onboarding_askAboutFreeLegalAdviceOr",
-      "സൗജന്യ നിയമോപദേശമോ കോടതിയിലെ പ്രതിനിധാനമോ ചോദിക്കാം. നിങ്ങൾക്ക് അർഹതയുണ്ടെങ്കിൽ അപേക്ഷിക്കാൻ DLSA സഹായിക്കുകയും ഒരു അഭിഭാഷകനെ നിയോഗിക്കുകയും ചെയ്തേക്കാം.",
+      "സൗജന്യ നിയമോപദേശമോ കോടതിയിലെ പ്രതിനിധാനമോ ചോദിക്കാം. നിങ്ങൾക്ക് അർഹതയുണ്ടെങ്കിൽ അപേക്ഷിക്കാൻ ജില്ലാ നിയമ സമിതി സഹായിക്കുകയും ഒരു അഭിഭാഷകനെ നിയോഗിക്കുകയും ചെയ്തേക്കാം.",
     ),
     href: "tel:0000000000",
     linkLabel: t("0000 000 000", "0000 000 000"),
@@ -220,7 +265,7 @@ export const join = {
   heading: t("onboarding_joinYourCaseByLoggingIn", "ലോഗിൻ ചെയ്തോ രജിസ്റ്റർ ചെയ്തോ കേസിൽ ചേരുക"),
   body: t(
     "onboarding_signInToReadTheFull",
-    "പൂർണ്ണ പരാതി വായിക്കാനും, പണം അടയ്ക്കാനും, പുതിയ തീയതി ചോദിക്കാനും, ജാമ്യത്തിന് അപേക്ഷിക്കാനും, അഭിഭാഷകനെ ചേർക്കാനും സൈൻ ഇൻ ചെയ്യുക.",
+    "പൂർണ്ണ പരാതി വായിക്കാനും, പണം അടയ്ക്കാനും, പുതിയ തീയതി ചോദിക്കാനും, അഭിഭാഷകനെ ചേർക്കാനും സൈൻ ഇൻ ചെയ്യുക.",
   ),
   safety: t(
     "onboarding_yourAccessCodeIsOnYour",
@@ -281,7 +326,7 @@ export const helpPanel: Record<StepId, HelpEntry[]> = {
       q: t("onboarding_whatIsALokAdalat", "ലോക് അദാലത്ത് എന്നാൽ എന്ത്?"),
       a: t(
         "onboarding_aSettlementSittingRunByThe",
-        "ലീഗൽ സർവീസസ് അതോറിറ്റി നടത്തുന്ന ഒത്തുതീർപ്പ് സഭ. ഇരുകക്ഷികളും സമ്മതിച്ചാൽ കേസ് അവിടെ അവസാനിക്കും. തീരുമാനം അന്തിമമാണ്, അപ്പീൽ ഇല്ല, കോടതി ഫീസ് തിരികെ കിട്ടും.",
+        "ജില്ലാ നിയമ സമിതി നടത്തുന്ന ഒത്തുതീർപ്പ് സഭ. ഇരുകക്ഷികളും സമ്മതിച്ചാൽ കേസ് അവിടെ അവസാനിക്കും. തീരുമാനം അന്തിമമാണ്, അപ്പീൽ ഇല്ല, കോടതി ഫീസ് തിരികെ കിട്ടും.",
       ),
     },
     {
@@ -309,7 +354,7 @@ export const helpPanel: Record<StepId, HelpEntry[]> = {
       q: t("onboarding_whatIsTheWorstOutcome", "ഏറ്റവും മോശം ഫലം എന്താണ്?"),
       a: t(
         "onboarding_ifTheCaseRunsToThe",
-        "കേസ് അവസാനം വരെ പോയി എതിരായാൽ: രണ്ട് വർഷം വരെ തടവ്, അല്ലെങ്കിൽ ചെക്ക് തുകയുടെ ഇരട്ടി വരെ പിഴ, അല്ലെങ്കിൽ രണ്ടും. പകരം പ്രൊബേഷനും അനുവദിക്കാം. മിക്ക കേസുകളും തടവിലല്ല, പണം അടച്ചാണ് അവസാനിക്കുന്നത്.",
+        "കേസ് അവസാനം വരെ പോയി എതിരായാൽ: രണ്ട് വർഷം വരെ തടവ്, അല്ലെങ്കിൽ ചെക്ക് തുകയുടെ ഇരട്ടി വരെ പിഴ, അല്ലെങ്കിൽ രണ്ടും. പകരം പ്രൊബേഷനും അനുവദിക്കാം.",
       ),
     },
     {
@@ -325,15 +370,12 @@ export const helpPanel: Record<StepId, HelpEntry[]> = {
       q: t("onboarding_canIAttendFromHome", "വീട്ടിൽ നിന്ന് ഹാജരാകാമോ?"),
       a: t(
         "onboarding_yesByVideoYouCanAlso",
-        "അതെ, വീഡിയോ വഴി. നേരിട്ട് ഹാജരാകുന്നതിൽ നിന്ന് ഒഴിവാക്കി അഭിഭാഷകൻ ഹാജരായാൽ മതിയെന്നും ചോദിക്കാം. ചെക്ക് കേസുകളിൽ ഇത് സാധാരണമാണ്.",
+        "ഇല്ല. ആദ്യ ഹിയറിംഗിൽ കോടതിയിൽ നേരിട്ട് ഹാജരാകണം. നേരിട്ട് ഹാജരാകുന്നതിൽ നിന്ന് ഒഴിവാക്കി അഭിഭാഷകൻ ഹാജരായാൽ മതിയെന്നും ചോദിക്കാം. ചെക്ക് കേസുകളിൽ ഇത് സാധാരണമാണ്.",
       ),
     },
     {
       q: t("onboarding_whatIfMyDateHasPassed", "തീയതി കഴിഞ്ഞുപോയെങ്കിൽ?"),
-      a: t(
-        "onboarding_doNotIgnoreItSignIn",
-        "അവഗണിക്കരുത്. പുതിയ തീയതി അറിയാൻ സൈൻ ഇൻ ചെയ്യുക, അല്ലെങ്കിൽ 0000 000000 വിളിക്കുക.",
-      ),
+      a: t("onboarding_doNotIgnoreItSignIn", "അവഗണിക്കരുത്. പുതിയ തീയതി അറിയാൻ സൈൻ ഇൻ ചെയ്യുക."),
     },
     {
       q: t("onboarding_whatIfINeitherComeNor", "ഹാജരാകാതെയും അപേക്ഷിക്കാതെയും ഇരുന്നാൽ?"),
@@ -382,7 +424,7 @@ export const helpPanel: Record<StepId, HelpEntry[]> = {
       q: t("onboarding_aVolunteerLawyerThroughAnApp", "ആപ്പ് വഴി സന്നദ്ധ അഭിഭാഷകൻ"),
       a: t(
         "onboarding_nyayaBandhuMatchesYouWithAn",
-        "ന്യായ ബന്ധു സന്നദ്ധ സേവനം ചെയ്യുന്ന അഭിഭാഷകനെ കണ്ടെത്തിത്തരും. probono-doj.in-ൽ രജിസ്റ്റർ ചെയ്യുക. ലീഗൽ സർവീസസ് അതോറിറ്റിയേക്കാൾ സമയമെടുക്കും.",
+        "ന്യായ ബന്ധു സന്നദ്ധ സേവനം ചെയ്യുന്ന അഭിഭാഷകനെ കണ്ടെത്തിത്തരും. probono-doj.in-ൽ രജിസ്റ്റർ ചെയ്യുക. ജില്ലാ നിയമ സമിതിയേക്കാൾ സമയമെടുക്കും.",
       ),
       links: [
         {
@@ -437,13 +479,7 @@ export const helpPanel: Record<StepId, HelpEntry[]> = {
         "കോടതി അതിലേക്ക് ഒറ്റത്തവണ കോഡ് അയക്കും, ഹിയറിംഗ് തീയതികളും ഉത്തരവുകളും അറിയിക്കാൻ ഉപയോഗിക്കും. ഇമെയിൽ നിർബന്ധമല്ല.",
       ),
     },
-    {
-      q: t("onboarding_canIJoinLaterInstead", "പിന്നീട് ചേരാമോ?"),
-      a: t(
-        "onboarding_yesAtAnyStageButThe",
-        "അതെ, ഏത് ഘട്ടത്തിലും. പക്ഷേ എത്ര നേരത്തെയോ അത്രയും കൂടുതൽ വഴികൾ തുറന്നിരിക്കും.",
-      ),
-    },
+    /* "Can I join later instead?" removed (field feedback row 160). */
     {
       q: t("onboarding_isMyInformationPrivate", "എന്റെ വിവരങ്ങൾ രഹസ്യമാണോ?"),
       a: t(

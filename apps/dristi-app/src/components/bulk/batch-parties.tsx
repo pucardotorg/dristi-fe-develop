@@ -82,7 +82,7 @@ export function BatchParties({
         <FieldDescription>
           {t("batchParties_eachCaseGetsTheFormatsText")}
           <Link
-            href="/filings/formats"
+            href="/settings?section=templates"
             target="_blank"
             rel="noopener"
             className="inline-flex items-center gap-1 text-foreground underline underline-offset-3"

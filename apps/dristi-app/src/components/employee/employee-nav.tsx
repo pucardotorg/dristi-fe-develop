@@ -37,7 +37,7 @@ import { useCognizanceLayout } from "@/components/employee/use-cognizance-layout
 import type { CognizanceLayout } from "@/lib/employee/cognizance-layout";
 import { useCourtNavLayout } from "@/components/employee/use-court-nav-layout";
 import { useCourtNavShown } from "@/components/employee/use-court-nav-shown";
-import { useCourtActions } from "@/lib/court-roles/use-court-actions";
+import { useCourtActionsState } from "@/lib/court-roles/use-court-actions";
 import { courtNavRowShown, OPTIONAL_COURT_NAV_ROWS } from "@/lib/employee/nav-shown";
 import { useApproveRegistrationsCount } from "@/lib/approve-registrations/use-approve-registrations";
 import { useScrutinyRegistryCount } from "@/lib/employee/scrutiny/use-scrutiny-queue";
@@ -1339,7 +1339,7 @@ export function EmployeeNav() {
   /* The backend actions the account holds, which gate the action-governed rows (RLE-08).
      Read live from the court-roles repository, not the session. Empty when nobody signed
      in through the backend — then the seat rules decide alone. */
-  const actions = useCourtActions();
+  const { actions, settled: actionsSettled } = useCourtActionsState();
   /* The split rows are the delay split's; a case-type deployment keeps its tabs. */
   const pendingCount = pendingOrderCountFor(seat, usePendingOrders(), useOrderSigning(), court);
   const [shown] = useCourtNavShown();
@@ -1369,7 +1369,10 @@ export function EmployeeNav() {
   );
   /* Live badge counts for action-gated rows — so the rail and the page agree instead of
      standing on fixture counts. Only fetched when the row is actually shown. */
-  const shows = (id: string) => groups.some((group) => group.items.some((item) => item.id === id));
+  /* Only once the actions are read: before that the action-gated rows stand on the seat
+     alone, and asking for a queue the account may not read is refused (403). */
+  const shows = (id: string) =>
+    actionsSettled && groups.some((group) => group.items.some((item) => item.id === id));
   const scrutinyCount = useScrutinyRegistryCount(shows("scrutiny"));
   const registerCount = useRegisterQueueCount(shows("register-cases"));
   const approveRegistrationsCount = useApproveRegistrationsCount(shows("approve-registrations"));

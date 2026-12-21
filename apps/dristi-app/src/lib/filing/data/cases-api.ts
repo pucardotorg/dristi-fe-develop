@@ -17,6 +17,7 @@ import { isApiError } from "@/lib/api";
 import { caseFilingCopy as copy } from "../content";
 import type {
   BankBranch,
+  PinArea,
   CaseRole,
   CaseStatus,
   CaseSummary,
@@ -600,6 +601,17 @@ export function districtCodeOf(
   return typeof district?.code === "string" ? district.code : null;
 }
 
+/** The district and state named in a pincode's ancestor chain, or `null` without both. */
+export function pinAreaOf(ancestors: readonly LocationBody[]): PinArea | null {
+  const nameOf = (type: string) => {
+    const name = ancestors.find((a) => a.location_type === type)?.name;
+    return typeof name === "string" ? name.trim() : "";
+  };
+  const district = nameOf("district");
+  const state = nameOf("state");
+  return district && state ? { district, state } : null;
+}
+
 /** The stations' names, trimmed, without blanks or repeats, in alphabetical order. */
 export function stationNames(rows: readonly LocationBody[]): string[] {
   const names = rows
@@ -694,6 +706,15 @@ export function toDropDownEntries(
 export const NATIVELY_DIGITAL_CONFIG = {
   set: "ui_efiling",
   key: "natively_digital_document_submission_on",
+} as const;
+
+/**
+ * The switch for confirming a paper-signed complaint by OTP (dristi-be `conf.py`). Off
+ * until a state turns it on, and a state without the row has it off.
+ */
+export const PAPER_SIGNING_CONFIRMATION_CONFIG = {
+  set: "ui_efiling",
+  key: "paper_signing_confirmation_on",
 } as const;
 
 /**

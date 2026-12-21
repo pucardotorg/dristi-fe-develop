@@ -610,6 +610,16 @@ export function navRowAllowedByActions(id: string, actions: readonly string[]): 
   return required.some((code) => actions.includes(code));
 }
 
+/**
+ * Whether the account's backend actions themselves grant this row: an action-gated row
+ * whose action the account holds. Unlike `navRowAllowedByActions`, unknown actions or an
+ * ungated row grant nothing.
+ */
+export function navRowGrantedByActions(id: string, actions: readonly string[]): boolean {
+  const required = ROW_REQUIRES_ACTION[id];
+  return required !== undefined && required.some((code) => actions.includes(code));
+}
+
 /** A list of rows, less the ones the account's backend actions do not allow. */
 export function courtNavItemsForActions(
   items: CourtNavItem[],
@@ -631,11 +641,12 @@ export function courtNavGroupsForActions(
 /**
  * Rail rows behind a feature flag (`lib/flags/flags.ts`): with the flag off the row is
  * not offered, and its route answers "not found". A row not listed here is not flagged —
- * All cases, Register cases, Scrutinise cases and Approve registrations, the screens
- * connected to the backend.
+ * Register cases, Scrutinise cases and Approve registrations, the screens connected to
+ * the backend.
  */
 const ROW_FLAG: Readonly<Record<string, FlagName>> = {
   dashboard: "FF_COURT_DASHBOARD",
+  "all-cases": "FF_COURT_ALL_CASES",
   registers: "FF_COURT_REGISTERS",
   "todays-hearings": "FF_COURT_HEARINGS",
   "schedule-hearing": "FF_COURT_HEARINGS",

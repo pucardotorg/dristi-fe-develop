@@ -36,20 +36,36 @@ const NONE: CourtActionCode[] = [];
  * route change and would not otherwise.
  */
 export function useCourtActions(): CourtActionCode[] {
+  return useCourtActionsState().actions;
+}
+
+export type CourtActionsState = {
+  actions: CourtActionCode[];
+  /**
+   * The read for the current user has finished, answered or not. Until then the rail's
+   * action-gated rows stand on the seat rules alone, so nothing that asks the backend for
+   * one of their queues should go out yet: an account without the action is refused.
+   */
+  settled: boolean;
+};
+
+/** `useCourtActions`, and whether its read for the current user has finished. */
+export function useCourtActionsState(): CourtActionsState {
   const username = React.useSyncExternalStore(
     subscribeToCourtSession,
     () => readCourtSession().username,
     () => serverCourtSession().username,
   );
   const router = useRouter();
-  const [actions, setActions] = React.useState<CourtActionCode[]>(NONE);
+  // Whose read this is, so a change of user reads as unsettled until its own answer lands.
+  const [read, setRead] = React.useState<{ for: string; actions: CourtActionCode[] } | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const codes = await getCourtRolesRepository().currentActions();
-        if (!cancelled) setActions(codes);
+        if (!cancelled) setRead({ for: username, actions: codes });
       } catch (error) {
         if (!cancelled && username && isSessionGone(error)) {
           clearCourtSession();
@@ -58,7 +74,7 @@ export function useCourtActions(): CourtActionCode[] {
         }
         // No backend sign-in, or the read failed: leave the actions unknown so the seat
         // rules stand, rather than hiding rows on a guess.
-        if (!cancelled) setActions(NONE);
+        if (!cancelled) setRead({ for: username, actions: NONE });
       }
     })();
     return () => {
@@ -66,5 +82,6 @@ export function useCourtActions(): CourtActionCode[] {
     };
   }, [username, router]);
 
-  return actions;
+  const settled = read?.for === username;
+  return { actions: settled ? read.actions : NONE, settled };
 }

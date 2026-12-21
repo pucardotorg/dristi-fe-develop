@@ -443,6 +443,8 @@ export function signingFailure(error: unknown): SigningFailure {
   if (error.hasCode("E03005")) return "not-permitted";
   if (error.status === 401) return "session-ended";
   if (error.status === 403) return "not-permitted";
+  // The backend down (the proxy's 502), overloaded (503) or too slow (the proxy's 504).
+  if (error.status === 502 || error.status === 503 || error.status === 504) return "unavailable";
   return "other";
 }
 

@@ -332,6 +332,14 @@ describe("signingFailure", () => {
     assert.equal(signingFailure(http(403, "E03005")), "not-permitted");
   });
 
+  it("reads a server that is down or too slow as unavailable, not as a failure to start", () => {
+    // The proxy's own answers when the backend can't be reached or takes too long.
+    assert.equal(signingFailure(http(502, "upstream_unreachable")), "unavailable");
+    assert.equal(signingFailure(http(504, "upstream_timeout")), "unavailable");
+    assert.equal(signingFailure(http(503)), "unavailable");
+    assert.equal(signingFailure(http(500)), "other");
+  });
+
   it("reads the DSC completion's codes", () => {
     assert.equal(signingFailure(http(400, "E03028")), "unavailable");
     // A 403, but its own reason rather than the generic "not permitted".

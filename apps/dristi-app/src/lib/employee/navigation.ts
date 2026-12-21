@@ -29,11 +29,11 @@ import { courtProfile, type CourtId } from "../court/profiles";
 import type { FlagName } from "../flags/flags";
 import { shownBy, type Flags } from "../flags/resolve";
 import { scrutinyRegistersIn } from "./court-role";
-import { APPROVE_REGISTRATIONS_TITLE, REGISTRATIONS_QUEUE_COUNT } from "./approve-registrations";
-import { registerCaseById, REGISTER_QUEUE_COUNT } from "./register-cases";
+import { APPROVE_REGISTRATIONS_TITLE } from "./approve-registrations";
+import { registerCaseById, registerCaseRecord } from "./register-cases";
 import { readPendingOrders } from "./pending-orders";
 import { registerById, registerCrumb, REGISTERS_PAGE } from "./registers";
-import { findFiling, SCRUTINY_QUEUE_COUNT } from "./scrutiny/queue";
+import { findFiling, scrutinyFilingRecord } from "./scrutiny/queue";
 import { A_DIARY_PENDING_COUNT } from "./sign-a-diary";
 import { SCHEDULING_QUEUE_COUNT } from "./schedule";
 import type { CourtRole } from "./content";
@@ -110,9 +110,13 @@ export type CourtNavItem = {
    */
   activeUnder?: readonly string[];
   /**
-   * The feature flag that shows this row. A row the Navigation PRD lists as coming after
-   * launch (`navigation.md` §3.1, second table) carries one: it shows in the alpha
-   * deployment and the design sandbox, and nowhere else (`lib/flags`).
+   * The feature flag that shows this row: **the same flag its page checks**
+   * (`requireFlag` in the route's `layout.tsx` or `page.tsx`), so a row and its page
+   * appear and disappear together — never a row that opens "Page not found". A screen
+   * not yet connected to the backend carries one: it shows in the alpha deployment and
+   * the design sandbox (`FF_ALPHA_RELEASE`), and nowhere else (`lib/flags`). A row with
+   * no flag is connected and always shown, subject to the seat and the backend's actions.
+   * `navigation-flags.test.ts` holds every row to its page's flag.
    */
   flag?: FlagName;
 };
@@ -204,6 +208,7 @@ export const COURT_NAV_LINKS: CourtNavItem[] = [
     label: COURT_CASES_PAGE.label,
     href: COURT_CASES_PAGE.href,
     icon: FolderIcon,
+    flag: "FF_COURT_ALL_CASES",
   },
 ];
 
@@ -216,7 +221,9 @@ export const COURT_REGISTERS_TAB: CourtNavItem = {
   id: "registers",
   label: REGISTERS_PAGE.label,
   href: REGISTERS_PAGE.href,
-  flag: "FF_COURT_DASHBOARD",
+  /* The Registers page's own flag, not the Dashboard's: with one on and the other off,
+     the tab would open "Page not found". */
+  flag: "FF_COURT_REGISTERS",
 };
 
 /**
@@ -230,6 +237,18 @@ export const COURT_CONFIGURATIONS: CourtNavItem = {
   label: "Configurations",
   href: "/employee/configurations",
   flag: "FF_COURT_CONFIGURATIONS",
+};
+
+/**
+ * Court Settings, at the foot of the rail above the person — not one of the rail's rows
+ * of work. The rail names it in the reader's language (`employeeNav_settings`), so the
+ * label here is only for search and the trail.
+ */
+export const COURT_SETTINGS: CourtNavItem = {
+  id: "settings",
+  label: "Settings",
+  href: "/employee/settings",
+  flag: "FF_COURT_SETTINGS",
 };
 
 /**
@@ -260,6 +279,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         icon: CalendarClockIcon,
         href: "/employee/hearings",
         count: TODAYS_HEARING_COUNT,
+        flag: "FF_COURT_HEARINGS",
       },
       /* Every order not yet through — being typed, waiting for a signature, or signed
          with its workflows still to trigger — for the magistrate and the steno alike, so
@@ -272,6 +292,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         label: "Pending orders",
         icon: FileClockIcon,
         href: "/employee/pending-orders",
+        flag: "FF_COURT_PENDING_ORDERS",
       },
       /* Cases with no next hearing date (`NAV-69`). A rail item at launch; it moves into
          the registers later. */
@@ -281,6 +302,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         icon: CalendarIcon,
         href: "/employee/hearings/schedule",
         count: SCHEDULING_QUEUE_COUNT,
+        flag: "FF_COURT_HEARINGS",
       },
       /* After launch (`NAV-67`). No count: it opens on a range the bench chooses, not a
          queue with a size. */
@@ -289,7 +311,8 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         label: "Bulk reschedule hearings",
         icon: RefreshCwIcon,
         href: "/employee/hearings/bulk-reschedule",
-        flag: "FF_BULK_RESCHEDULE",
+        /* Its page sits under /employee/hearings, which needs Hearings. */
+        flag: "FF_COURT_HEARINGS",
       },
     ],
   },
@@ -300,21 +323,20 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
     items: [
       /* Scrutiny comes first because it comes first: a complaint an advocate files
          lands here, and only what survives scrutiny reaches the register below it.
-         The row's count is the registry's own half of the queue — see
-         `lib/employee/scrutiny/queue.ts`. */
+         These three connected rows carry no count of their own: the rail reads each
+         queue's real size from the backend (`employee-nav.tsx`, live counts) and shows
+         none until it has loaded, rather than a demo number. */
       {
         id: "scrutiny",
         label: "Scrutinise submitted cases",
         icon: ScanIcon,
         href: "/employee/scrutiny",
-        count: SCRUTINY_QUEUE_COUNT,
       },
       {
         id: "register-cases",
         label: "Register cases",
         icon: FilePlusIcon,
         href: "/employee/register-cases",
-        count: REGISTER_QUEUE_COUNT,
       },
       /* Straight after the register, because that is the order a complaint meets them:
          the registry numbers it, and hours later the magistrate decides whether the case
@@ -339,6 +361,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         icon: StampIcon,
         href: "/employee/cognizance",
         count: COGNIZANCE_QUEUE_COUNT,
+        flag: "FF_COURT_COGNIZANCE",
       },
       /* The one application queue (`NAV-59`). No count here: the rail sets it live from
          the applications store, once it has loaded (`applicationWorkCount`). */
@@ -347,6 +370,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         label: "Review Applications",
         icon: InboxIcon,
         href: "/employee/applications",
+        flag: "FF_COURT_APPLICATIONS",
       },
       /* Last in the group, and deliberately so. The three rows above it are a complaint's
          own progression — scrutiny, then the register, then what the office does for a
@@ -358,7 +382,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         label: APPROVE_REGISTRATIONS_TITLE,
         icon: UserCheckIcon,
         href: "/employee/approve-registrations",
-        count: REGISTRATIONS_QUEUE_COUNT,
+        count: 0,
       },
     ],
   },
@@ -377,6 +401,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         icon: SendIcon,
         href: "/employee/sign-process",
         /* No count here: the rail sets it live from the line (`useProcessWorkCount`). */
+        flag: "FF_COURT_SIGNING",
       },
       {
         // The A-Diary is the court's own register — a proper name, so it keeps its case.
@@ -388,6 +413,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
            once it is over (`a-diary.md` `ADY-12`, `ADY-12b`). The page's own count line
            agrees with this number. */
         count: A_DIARY_PENDING_COUNT,
+        flag: "FF_COURT_SIGNING",
       },
     ],
   },
@@ -401,12 +427,14 @@ function cognizanceChildren(): CourtNavItem[] {
       label: "Without delay",
       href: "/employee/cognizance/without-delay",
       count: cognizanceTabCount("without-delay"),
+      flag: "FF_COURT_COGNIZANCE",
     },
     {
       id: "cognizance-with-delay",
       label: "With delay",
       href: "/employee/cognizance/with-delay",
       count: cognizanceTabCount("with-delay"),
+      flag: "FF_COURT_COGNIZANCE",
     },
   ];
 }
@@ -494,10 +522,18 @@ export function courtNavItemsShown(items: CourtNavItem[], flags: Flags): CourtNa
   return shownBy(items, flags);
 }
 
-/** Groups, less the rows whose flag is off — and less any group left empty. */
+/**
+ * Groups, less the rows whose flag is off — a row's own rows too (Take cognizance's split)
+ * — and less any group left empty.
+ */
 export function courtNavGroupsShown(groups: CourtNavGroup[], flags: Flags): CourtNavGroup[] {
   return groups
-    .map((group) => ({ ...group, items: shownBy(group.items, flags) }))
+    .map((group) => ({
+      ...group,
+      items: shownBy(group.items, flags).map((item) =>
+        item.children ? { ...item, children: shownBy(item.children, flags) } : item,
+      ),
+    }))
     .filter((group) => group.items.length > 0);
 }
 
@@ -553,12 +589,28 @@ export const courtNavItemsForFlags = courtNavItemsShown;
 /** Main's name for `courtNavGroupsShown`. */
 export const courtNavGroupsForFlags = courtNavGroupsShown;
 
+/**
+ * Every row the court side can list, wherever it is listed: the standalone links, the
+ * Registers tab, Configurations, Settings, every group's rows, Take cognizance's split
+ * rows and the combined layouts' one row. One list, so a row's flag is looked up in one
+ * place by every list that only has its id.
+ */
+export function courtNavRowIndex(): CourtNavItem[] {
+  return [
+    ...COURT_NAV_LINKS,
+    COURT_REGISTERS_TAB,
+    COURT_CONFIGURATIONS,
+    COURT_SETTINGS,
+    ...COURT_NAV_GROUPS.flatMap((group) => group.items),
+    ...cognizanceChildren(),
+    ...Object.values(COURT_NAV_COMBINED_ROW),
+  ];
+}
+
 /** Whether this row's feature is on, by its per-row `flag`. A row with no flag always is. */
 export function navRowShownByFlags(id: string, flags: Flags): boolean {
-  const row = [...COURT_NAV_LINKS, ...COURT_NAV_GROUPS.flatMap((group) => group.items)].find(
-    (item) => item.id === id,
-  );
-  return courtNavItemsShown(row ? [row] : [], flags).length > 0 || !row;
+  const flag = courtNavRowIndex().find((item) => item.id === id)?.flag;
+  return flag === undefined || flags[flag];
 }
 
 /** Groups, less the rows this seat does not see — and less any group left empty. */
@@ -649,17 +701,23 @@ const COURT_NAV_KEPT_APART: Record<
  * Every group's rows the deployment has, in the rail's own order — the one pass every
  * function below shares. Given a seat, less the rows that seat is not offered.
  */
-function courtNavAllItems(court: CourtId, role?: CourtRole): CourtNavItem[] {
+function courtNavAllItems(court: CourtId, role?: CourtRole, flags?: Flags): CourtNavItem[] {
   const items = courtNavItemsForCourt(
     COURT_NAV_GROUPS.flatMap((group) => group.items),
     court,
   );
-  return role ? courtNavItemsForSeat(items, role) : items;
+  const seated = role ? courtNavItemsForSeat(items, role) : items;
+  return flags ? shownBy(seated, flags) : seated;
 }
 
 /** The rows named by a list of ids, in the order the ids were given — not the source's. */
-function courtNavItemsByIds(ids: string[], court: CourtId, role?: CourtRole): CourtNavItem[] {
-  const all = courtNavAllItems(court, role);
+function courtNavItemsByIds(
+  ids: string[],
+  court: CourtId,
+  role?: CourtRole,
+  flags?: Flags,
+): CourtNavItem[] {
+  const all = courtNavAllItems(court, role, flags);
   return ids
     .map((id) => all.find((item) => item.id === id))
     .filter((item): item is CourtNavItem => item !== undefined);
@@ -674,22 +732,25 @@ export function courtNavKeptApart(
   layout: CombinedCourtNavLayout,
   court: CourtId,
   role?: CourtRole,
+  flags?: Flags,
 ): CourtNavItem[] {
   const spec = COURT_NAV_KEPT_APART[layout];
-  return courtNavItemsByIds([...spec.leading, ...spec.trailing], court, role);
+  return courtNavItemsByIds([...spec.leading, ...spec.trailing], court, role, flags);
 }
 
 /**
  * Everything a layout folds into its one row — every `COURT_NAV_GROUPS` item except
- * what that layout keeps apart, still in the source's own order.
+ * what that layout keeps apart, still in the source's own order. Given flags, less the
+ * rows whose feature is off, so the combined screen never lists a queue the rail hides.
  */
 export function courtNavClubbed(
   layout: CombinedCourtNavLayout,
   court: CourtId,
   role?: CourtRole,
+  flags?: Flags,
 ): CourtNavItem[] {
   const apart = new Set(courtNavKeptApart(layout, court, undefined).map((item) => item.id));
-  return courtNavAllItems(court, role).filter((item) => !apart.has(item.id));
+  return courtNavAllItems(court, role, flags).filter((item) => !apart.has(item.id));
 }
 
 /** The combined row's own count — every clubbed item's, summed, never restated by hand. */
@@ -697,8 +758,12 @@ export function courtNavClubbedTotal(
   layout: CombinedCourtNavLayout,
   court: CourtId,
   role?: CourtRole,
+  flags?: Flags,
 ): number {
-  return courtNavClubbed(layout, court, role).reduce((total, item) => total + (item.count ?? 0), 0);
+  return courtNavClubbed(layout, court, role, flags).reduce(
+    (total, item) => total + (item.count ?? 0),
+    0,
+  );
 }
 
 /** A layout that folds work into one row, rather than the rail's default four groups. */
@@ -710,11 +775,13 @@ const COURT_NAV_COMBINED_ROW: Record<CombinedCourtNavLayout, CourtNavItem> = {
     id: "todays-actions",
     label: "Today’s actions",
     href: "/employee/todays-actions",
+    flag: "FF_COURT_COMBINED_VIEWS",
   },
   schedule: {
     id: "todays-schedule",
     label: "Today’s schedule",
     href: "/employee/todays-schedule",
+    flag: "FF_COURT_COMBINED_VIEWS",
   },
 };
 
@@ -728,6 +795,7 @@ export function courtNavRowsFor(
   layout: CombinedCourtNavLayout,
   court: CourtId,
   role?: CourtRole,
+  flags?: Flags,
 ): CourtNavItem[] {
   const spec = COURT_NAV_KEPT_APART[layout];
   /* A promoted row keeps the mark it already carries in its group. It used to be given a
@@ -737,12 +805,12 @@ export function courtNavRowsFor(
   const combined: CourtNavItem = {
     ...COURT_NAV_COMBINED_ROW[layout],
     icon: CalendarDaysIcon,
-    count: courtNavClubbedTotal(layout, court, role),
+    count: courtNavClubbedTotal(layout, court, role, flags),
   };
   return [
-    ...courtNavItemsByIds(spec.leading, court, role),
-    combined,
-    ...courtNavItemsByIds(spec.trailing, court, role),
+    ...courtNavItemsByIds(spec.leading, court, role, flags),
+    ...(flags ? shownBy([combined], flags) : [combined]),
+    ...courtNavItemsByIds(spec.trailing, court, role, flags),
   ];
 }
 
@@ -862,12 +930,14 @@ const NESTED_ROUTES: {
   {
     queue: "/employee/scrutiny",
     pattern: /^\/employee\/scrutiny\/([^/]+)\/?$/,
-    identify: scrutinyFilingNumber,
+    identify: (segment) => scrutinyFilingNumber(segment) ?? scrutinyFilingRecord(segment),
+    clientRecord: true,
   },
   {
     queue: "/employee/register-cases",
     pattern: /^\/employee\/register-cases\/([^/]+)\/?$/,
-    identify: (id) => registerCaseById(id)?.filingNumber,
+    identify: (id) => registerCaseById(id)?.filingNumber ?? registerCaseRecord(id),
+    clientRecord: true,
   },
   /* One pending order — named by its case, as the list recorded it (any order, not only
      a hearing's). */

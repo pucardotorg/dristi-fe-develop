@@ -15,6 +15,7 @@
 
 /* Type-only: a value import would drag a client component into a module node tests read. */
 import type { ApplicationOutcome } from "@/lib/employee/application-outcome";
+import type { Adjournment } from "@/lib/employee/adjournment";
 import type { RichTextValue } from "@/components/cases/rich-text-field";
 
 import { CURRENT_STAFF } from "./content";
@@ -160,6 +161,11 @@ export type OrderDraft = {
    */
   aDiarySame?: boolean;
   aDiaryText?: string;
+  /**
+   * A hearing's order: was the hearing adjourned, and why (`adjournment.ts`). Left out
+   * until the order data filler first answers.
+   */
+  adjournment?: Adjournment;
   /**
    * The order's type (`order-type.ts`). Left out, it follows how the order was opened:
    * a hearing's or an application's is the state's alternative type, any other regular.

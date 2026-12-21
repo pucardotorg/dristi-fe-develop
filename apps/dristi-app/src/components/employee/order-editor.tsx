@@ -74,6 +74,8 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { appendShortcut } from "@/lib/employee/order-shortcuts";
+import { OrderAdjournment } from "@/components/employee/order-adjournment";
+import { adjournmentGaps, EMPTY_ADJOURNMENT } from "@/lib/employee/adjournment";
 import { derivedOrderTitle, orderTitle } from "@/lib/employee/order-title";
 import { unsignedCount } from "@/lib/employee/hearing-evidence";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
@@ -759,9 +761,12 @@ export function OrderWorkflowFields({
   orderKey,
   refusal,
   applicationRefusal = 0,
+  adjournmentRefusal = 0,
 }: {
   /** Send for signing refused over the Application item's gaps: its questions open. */
   applicationRefusal?: number;
+  /** Send for signing refused over the Adjournment question: it says what is missing. */
+  adjournmentRefusal?: number;
   /** The order's draft key, which its type defaults from (`order-type.ts`). */
   orderKey: string;
   /**
@@ -917,6 +922,17 @@ export function OrderWorkflowFields({
               }))
             }
           />
+
+          {/* A hearing's order asks whether the hearing was adjourned, under the items
+              (PRDs/tickets/adjournment-reasons.md). Never pre-answered. */}
+          {inHearing ? (
+            <OrderAdjournment
+              value={draft.adjournment ?? EMPTY_ADJOURNMENT}
+              onChange={(adjournment) => setDraft((current) => ({ ...current, adjournment }))}
+              disabled={disabled}
+              refusal={adjournmentRefusal}
+            />
+          ) : null}
 
           {/* Pending applications, under the items (owner, 2026-10-14). */}
           {applications && applications.length > 0 ? (
@@ -1261,6 +1277,9 @@ export function OrderEditorComposer({
       ),
       Boolean(applicationItem.workflow),
     ).length > 0;
+  /* A hearing's order holds the send until the Adjournment question is answered. */
+  const adjournmentGap =
+    appearances !== undefined && adjournmentGaps(draft.adjournment ?? EMPTY_ADJOURNMENT).length > 0;
   const [refusedOn, setRefusedOn] = React.useState<OrderSendGap | "items" | null>(null);
   /* What the PRD holds Send for signing on, in page order (`SND-02`, `SND-03`, `ATT-04`). */
   const sendGaps = orderSendGaps(draft, appearances);
@@ -1473,6 +1492,11 @@ export function OrderEditorComposer({
                 applicationRefusal={
                   refusedOn === "items" && !gapItem && applicationGaps ? refusal.attempt : 0
                 }
+                adjournmentRefusal={
+                  refusedOn === "items" && !gapItem && !applicationGaps && adjournmentGap
+                    ? refusal.attempt
+                    : 0
+                }
               />
             </div>
           </div>
@@ -1667,7 +1691,7 @@ export function OrderEditorComposer({
                     return;
                   }
                   /* Then the items' mandatory details (owner, 2026-11-27). */
-                  if (gapItem || applicationGaps) {
+                  if (gapItem || applicationGaps || adjournmentGap) {
                     setRefusedOn("items");
                     setView("workflow");
                     refusal.refuse();

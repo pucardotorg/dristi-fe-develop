@@ -71,6 +71,7 @@ import {
   listSigningMethods,
   readEsignAttempt,
   retryCaseEsign,
+  retryStartsAnew,
   signCaseWithDsc,
 } from "@/lib/filing/case-esign";
 import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
@@ -141,7 +142,7 @@ import {
 import { postProviderForm } from "@/components/esign/post-provider-form";
 import { useFlag } from "@/components/flags/flags-provider";
 import { Spinner } from "@/components/ui/spinner";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 /** Where the window opens, decided by what has happened to the complaint so far. */
 export type SignFlowStart =
@@ -419,6 +420,7 @@ function SignFlowBody({
   onRefreshPackage?: () => Promise<SigningPackage | null>;
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const { draft, update, hrefFor, flush } = useFiling();
   const { profile } = useProfile();
   const router = useRouter();
@@ -809,12 +811,12 @@ function SignFlowBody({
   };
 
   /*
-   * "Try again" on an attempt C-DAC closed without a signature: the same transaction, sent
-   * to C-DAC again through the backend's retry, so the backend keeps one attempt per
-   * signature rather than a new one each time (backend team, 2026-12-02). Signed at C-DAC
-   * but not added to the case: only the recording is tried again. An attempt left by the
-   * browser's Back (still PENDING, which the retry refuses), a lapsed one, or a backend
-   * without the retry connected yet starts a new attempt (`retriesSameAttempt`).
+   * "Try again" on a failed or expired attempt: the same transaction, sent to C-DAC again
+   * through the backend's retry, so the backend keeps one attempt per signature rather
+   * than a new one each time (backend team, 2026-12-02). Signed at C-DAC but not added to
+   * the case: only the recording is tried again. An attempt left by the browser's Back
+   * (still PENDING, which the retry refuses) starts a new attempt (`retriesSameAttempt`),
+   * and so does a retry the backend refuses as not retryable (`retryStartsAnew`).
    */
   const tryAgain = async () => {
     const id = sign.esignAttempt?.transactionId;
@@ -829,20 +831,30 @@ function SignFlowBody({
         await openAttempt();
         return;
       }
-      let form: Awaited<ReturnType<typeof retryCaseEsign>>;
+      let retried: Awaited<ReturnType<typeof retryCaseEsign>>;
       try {
-        form = await retryCaseEsign(id);
+        retried = await retryCaseEsign(id);
       } catch (error) {
-        if (!isNotIntegratedError(error)) throw error;
+        // Not retryable after all (still open, replaced, gone), or no retry here: a new one.
+        if (!isNotIntegratedError(error) && !retryStartsAnew(error)) throw error;
         await openAttempt();
         return;
       }
-      if (!form) {
+      if (!retried) {
         setEsign({ status: "blocked", problem: "bad-provider", instrument: "aadhaar" });
         return;
       }
-      // The attempt on the draft is still this one; kept "opening" while the page leaves.
-      postProviderForm(form);
+      // The same attempt, with the new time limit the retry gave it.
+      update((d) => {
+        d.sign.esignAttempt = {
+          transactionId: retried.transactionId,
+          startedAt: new Date().toISOString(),
+          expiresAt: retried.expiresAt,
+        };
+      });
+      await flush();
+      // Kept "opening" while the browser leaves for the provider.
+      postProviderForm(retried.form);
     } catch (error) {
       blockedBy(error);
     }
@@ -879,10 +891,10 @@ function SignFlowBody({
   };
 
   /*
-   * Left by the browser's Back: the attempt stays open at the backend, which refuses a new
-   * one for the same signer until it expires (backend, 2026-12-11). Until then the window
-   * says when Aadhaar e-sign reopens; at that time it reads the attempt again, which by
-   * then has usually lapsed ("expired", with its own Try again).
+   * Left by the browser's Back: the attempt stays open at the backend, which replaces it
+   * with a new one for the same signer once it is 30 seconds old (dristi-be #533). Until
+   * then the window says when Aadhaar e-sign reopens; at that time it reads the attempt
+   * again, in case C-DAC reported meanwhile.
    */
   const [now, setNow] = React.useState(() => new Date());
   const reopen = attemptOutcome ? reopensAt(attemptOutcome, sign.esignAttempt, now) : null;
@@ -1302,7 +1314,7 @@ function SignFlowBody({
           >
             {esign.status === "opening" ? <Spinner data-icon="inline-start" aria-hidden /> : null}
             {attemptOutcome === "unfinished"
-              ? t("esignOutcome_continueWithAadhaarESign")
+              ? t("esignOutcome_tryAgainWithAadhaarESign")
               : t("esignOutcome_tryAgain")}
           </Button>
         </>
@@ -1350,20 +1362,24 @@ function SignFlowBody({
               body={
                 reopen
                   ? t("esignOutcome_unfinishedWaitBody", {
-                      time: new Intl.DateTimeFormat("en-IN", { timeStyle: "short" }).format(reopen),
+                      // In the page's language, so a Hindi page doesn't say "9:29 pm".
+                      time: new Intl.DateTimeFormat(`${locale}-IN`, { timeStyle: "short" }).format(
+                        reopen,
+                      ),
                     })
                   : attemptCopy(t, attemptOutcome).body
               }
               surface="card"
             />
+            {/* The press failed, not the attempt: said on its own line under the outcome. */}
             {esign.status === "blocked" ? (
-              <div className="mx-auto w-full max-w-xl px-4 pb-4 sm:px-6 sm:pb-6">
-                <SectionNotice variant="warning" announce="polite" still={false}>
+              <div className="mx-auto w-full max-w-xl p-4 sm:p-6">
+                <StatusLine tone="error">
                   {esignProblemMessage(t, esign.problem, {
                     instrument: esign.instrument,
                     detail: esign.detail,
                   })}
-                </SectionNotice>
+                </StatusLine>
               </div>
             ) : null}
           </>

@@ -10,6 +10,7 @@ import {
   draftForCase,
   lockForSigning,
   readyForSigning,
+  retryStartsAnew,
   signCaseWithDsc,
   type DscAttempt,
   type SigningCases,
@@ -286,5 +287,25 @@ describe("paperProgress", () => {
     const done = { ...waiting, signatories: [signer("a", true), signer("b", true)] };
     assert.equal(paperProgress(done).complete, true);
     assert.equal(paperProgress({ ...done, paperUpload: null }).complete, false);
+  });
+});
+
+describe("retryStartsAnew", () => {
+  const refused = (status: number, code: string) =>
+    new ApiError({ kind: "http", status, message: "x", codes: [code] });
+
+  it("starts a new attempt when the backend can't retry this one", () => {
+    // Still open, signed, or replaced by a newer attempt.
+    assert.equal(retryStartsAnew(refused(409, "E03023")), true);
+    assert.equal(retryStartsAnew(refused(409, "E03016")), true);
+    // The backend no longer knows the attempt.
+    assert.equal(retryStartsAnew(refused(404, "E00105")), true);
+  });
+
+  it("says any other refusal as it is", () => {
+    assert.equal(retryStartsAnew(refused(409, "E03011")), false);
+    assert.equal(retryStartsAnew(refused(403, "E03005")), false);
+    assert.equal(retryStartsAnew(refused(503, "E03026")), false);
+    assert.equal(retryStartsAnew(new Error("boom")), false);
   });
 });

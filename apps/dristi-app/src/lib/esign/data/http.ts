@@ -9,6 +9,7 @@
  *   listSigningMethods GET /esign/methods                  → the methods offered (cdac, dsc)
  *   startSigning     POST  /esign/_esign                    → transaction, form or DSC fields
  *   getTransaction   GET   /esign/transactions/{id}         → status, signed_file_id
+ *   retrySigning     POST  /esign/transactions/{id}/_retry  → the same attempt's form again
  *   completeSigning  POST  /esign/transactions/{id}/_complete { pkcs7 } → the attempt
  *   signWithDscAgent POST  {action_url} on this computer    → the DSC utility's pkcs7
  *
@@ -54,6 +55,14 @@ export class HttpEsignRepository implements Partial<EsignRepository> {
       { signal },
     );
     return toTransaction(body);
+  }
+
+  /** A failed or expired attempt only; anything else is refused with E03023. No body. */
+  async retrySigning(transactionId: string): Promise<SigningRequest> {
+    const body = await this.client.post<SigningRequestResponse>(
+      `esign/transactions/${encodeURIComponent(transactionId)}/_retry`,
+    );
+    return toSigningRequest(body);
   }
 
   async signWithDscAgent(request: SigningRequest, signal?: AbortSignal): Promise<string> {

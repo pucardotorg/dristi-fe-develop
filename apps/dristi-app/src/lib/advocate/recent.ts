@@ -63,7 +63,7 @@ export function recentItems(src: Source): RecentItem[] {
     ref: !row.ref || row.ref === row.id.toUpperCase() ? "" : row.ref,
     parties: row.parties,
     on,
-    href: row.action.href,
+    href: row.action?.href ?? "",
     bookmarked: Boolean(src.bookmarked[row.id]),
   });
   const filed = (rows: QueueRow[], kind: RecentKind) =>

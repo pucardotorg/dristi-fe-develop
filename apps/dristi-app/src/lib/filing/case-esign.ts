@@ -36,7 +36,7 @@ import {
 
 import { getCaseFilingRepository, getRepository } from "./data";
 import { outcomeOnArrival, type EsignOutcome } from "./esign-outcome";
-import type { CaseFilingRepository } from "./data/repository";
+import type { CaseFilingRepository, FilingRepository } from "./data/repository";
 import {
   mySignatories,
   nextSignature,
@@ -269,7 +269,12 @@ export async function signCaseWithDsc(
 }
 
 export type EsignFinish =
-  | { kind: "signed"; draftId: string | null }
+  | {
+      kind: "signed";
+      draftId: string | null;
+      /** The case signed, to open its Sign step when this browser holds no draft for it. */
+      caseId?: string;
+    }
   | {
       kind: "failed";
       draftId: string | null;
@@ -280,10 +285,18 @@ export type EsignFinish =
   /** Still not settled after waiting: the person can look again later. */
   | { kind: "pending"; draftId: string | null };
 
-/** The local draft for a case, if this browser holds one. */
-export async function draftForCase(caseId: string): Promise<FilingDraft | null> {
+/** The local draft for a case, if this browser holds one. `store` is for tests. */
+export async function draftForCase(
+  caseId: string,
+  store: Pick<FilingRepository, "getDraft" | "listDrafts"> = getRepository(),
+): Promise<FilingDraft | null> {
   if (!caseId) return null;
-  const drafts = await getRepository().listDrafts();
+  // A backend draft is named by its case id, and that is the copy the Sign step opened,
+  // whoever started it in this browser. The list below shows only drafts the signed-in
+  // person started, so a co-complainant signing on the filer's browser is found here.
+  const named = await store.getDraft(caseId);
+  if (named && named.caseId === caseId) return named;
+  const drafts = await store.listDrafts();
   // A draft with no backend case is named by its own id: only the sandbox's sample
   // attempts do that, so against the backend only a draft on that case matches.
   return (
@@ -347,7 +360,7 @@ export async function finishCaseEsign(
   const cases = getCaseFilingRepository();
   const pkg = await cases.getSigningPackage(caseId, signal);
   // Recorded already (the page was reloaded): the signed copy is the current one.
-  if (pkg?.currentFileId === transaction.signedFileId) return { kind: "signed", draftId };
+  if (pkg?.currentFileId === transaction.signedFileId) return { kind: "signed", draftId, caseId };
   const signer = pkg && draft ? (nextSignature(pkg, draft, profile)?.signatory ?? null) : null;
   // Without the draft, the only safe guess is a package with one signature left.
   const unsigned = pkg?.signatories.filter((s) => !s.hasSigned) ?? [];
@@ -360,5 +373,5 @@ export async function finishCaseEsign(
   } catch (error) {
     return { kind: "failed", draftId, reason: "not-recorded", failure: signingFailure(error) };
   }
-  return { kind: "signed", draftId };
+  return { kind: "signed", draftId, caseId };
 }

@@ -42,6 +42,7 @@ import {
   ViewSourceButton,
   useSourceOpenState,
 } from "@/components/filing/source-panel";
+import { todayIso } from "@/lib/filing/format";
 import { useTranslations } from "next-intl";
 
 /** Tab ids are notice ids; `null` when a stale id arrives after a removal. */
@@ -199,6 +200,7 @@ export function DemandNoticeSection() {
                 tip={t("demandNoticeSection_theNoticeMustBeSentWithin")}
               >
                 <DateField
+                  maxDate={todayIso()}
                   value={notice.dispatchDate}
                   onChange={(v) => editField("dispatchDate", v)}
                   ariaLabel={t("demandNoticeSection_dateOfDispatchOfDemandNotice")}
@@ -262,6 +264,7 @@ export function DemandNoticeSection() {
                     help={t("demandNoticeSection_the15DayPaymentWindowRuns")}
                   >
                     <DateField
+                      maxDate={todayIso()}
                       value={notice.deliveryDate}
                       onChange={(v) => editField("deliveryDate", v)}
                       ariaLabel={t("demandNoticeSection_dateOfDelivery")}
@@ -290,6 +293,7 @@ export function DemandNoticeSection() {
                     error={noticeServiceIssue(notice)}
                   >
                     <DateField
+                      maxDate={todayIso()}
                       value={notice.returnDate}
                       onChange={(v) => set("returnDate", v)}
                       ariaLabel={t("demandNoticeSection_dateOfReturnAsNotDelivered")}

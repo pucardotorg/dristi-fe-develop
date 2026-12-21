@@ -433,8 +433,10 @@ function NavGroup({
  * ordinary light-scope DS; only the swatches carry the plates.
  */
 function RailThemePicker() {
+  const shown = useFlag("FF_RAIL_PLATE_PICKER");
   const tr = useTranslations();
   const { theme, setThemeId } = useRailTheme();
+  if (!shown) return null;
   return (
     <div className="mt-1 border-t border-hairline pt-1">
       <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">
@@ -488,6 +490,7 @@ function ProfileFooter() {
   const tr = useTranslations();
   const { state, people, user, setUser, resetSandbox } = useTasks();
   const { profileRole, advocateProfileAvailable, displayName, setProfileRole } = useProfile();
+  const canSwitchProfile = useFlag("FF_SWITCH_PROFILE");
   const router = useRouter();
   const showProvakil = useFlag("FF_PROVAKIL_DEMO");
   const roleLabel = PROFILE_LABEL[profileRole];
@@ -583,7 +586,7 @@ function ProfileFooter() {
               {/* A switch needs two profiles. A litigant has one until an advocate
                     profile is approved (Settings → request), so until then the
                     section does not appear at all. */}
-              {advocateProfileAvailable ? (
+              {advocateProfileAvailable && canSwitchProfile ? (
                 <>
                   <p className="px-2 py-1.5 text-caption font-semibold text-muted-foreground">
                     {tr("appSidebar_switchProfile")}

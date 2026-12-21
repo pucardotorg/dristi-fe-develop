@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { REGISTRATION_ACTIONS, SCRUTINY_ACTIONS } from "@/lib/court-roles/actions";
 import { seatHolds, type StaffRole } from "./seat-roles";
 import { COGNIZANCE_QUEUE_COUNT, cognizanceCaseById, cognizanceTabCount } from "./cognizance";
 import { type CognizanceLayout, readCognizanceLayout } from "./cognizance-layout";
@@ -498,6 +499,66 @@ export function courtNavGroupsShown(groups: CourtNavGroup[], flags: Flags): Cour
   return groups
     .map((group) => ({ ...group, items: shownBy(group.items, flags) }))
     .filter((group) => group.items.length > 0);
+}
+
+/* ── From main (#141): the backend's actions and the flag names main's code calls ──── */
+
+/**
+ * Rail rows the backend gates by the account's court actions (RLE-08): one shows only when
+ * the signed-in account holds the action, never from the seat name.
+ */
+const ROW_REQUIRES_ACTION: Record<string, readonly string[]> = {
+  scrutiny: SCRUTINY_ACTIONS,
+  "register-cases": REGISTRATION_ACTIONS,
+  "approve-registrations": ["requests.approve_registration"],
+};
+
+/**
+ * Whether the account's backend actions allow this row. With no actions known (sandbox,
+ * first paint, tests) nothing is gated and the seat rules stand.
+ */
+export function navRowAllowedByActions(id: string, actions: readonly string[]): boolean {
+  if (actions.length === 0) return true;
+  const required = ROW_REQUIRES_ACTION[id];
+  if (required === undefined) return true;
+  return required.some((code) => actions.includes(code));
+}
+
+/** Whether the account's backend actions themselves grant this row. */
+export function navRowGrantedByActions(id: string, actions: readonly string[]): boolean {
+  const required = ROW_REQUIRES_ACTION[id];
+  return required !== undefined && required.some((code) => actions.includes(code));
+}
+
+/** A list of rows, less the ones the account's backend actions do not allow. */
+export function courtNavItemsForActions(
+  items: CourtNavItem[],
+  actions: readonly string[],
+): CourtNavItem[] {
+  return items.filter((item) => navRowAllowedByActions(item.id, actions));
+}
+
+/** Groups, less the rows the account's backend actions do not allow, and empty groups. */
+export function courtNavGroupsForActions(
+  groups: CourtNavGroup[],
+  actions: readonly string[],
+): CourtNavGroup[] {
+  return groups
+    .map((group) => ({ ...group, items: courtNavItemsForActions(group.items, actions) }))
+    .filter((group) => group.items.length > 0);
+}
+
+/** Main's name for `courtNavItemsShown`: one flag system, the per-row `flag`. */
+export const courtNavItemsForFlags = courtNavItemsShown;
+/** Main's name for `courtNavGroupsShown`. */
+export const courtNavGroupsForFlags = courtNavGroupsShown;
+
+/** Whether this row's feature is on, by its per-row `flag`. A row with no flag always is. */
+export function navRowShownByFlags(id: string, flags: Flags): boolean {
+  const row = [...COURT_NAV_LINKS, ...COURT_NAV_GROUPS.flatMap((group) => group.items)].find(
+    (item) => item.id === id,
+  );
+  return courtNavItemsShown(row ? [row] : [], flags).length > 0 || !row;
 }
 
 /** Groups, less the rows this seat does not see — and less any group left empty. */

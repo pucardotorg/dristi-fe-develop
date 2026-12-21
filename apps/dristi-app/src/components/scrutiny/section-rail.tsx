@@ -44,6 +44,7 @@ export const CORRECTION_STEPS: FilingStep[] = FILING_STEPS;
 export function SectionRail({
   step,
   countFor,
+  hasAutoUnlocked,
   onSelect,
   onlyFlagged = false,
   className,
@@ -51,6 +52,8 @@ export function SectionRail({
   step: StepId;
   /** How many defects scrutiny raised on that step. */
   countFor: (id: StepId) => number;
+  /** Whether a step has auto-unlocked chain dates (spec 0024 §3.3). */
+  hasAutoUnlocked?: (id: StepId) => boolean;
   onSelect: (id: StepId) => void;
   /**
    * Show only the sections scrutiny flagged. Follows the header's "show full filing"
@@ -64,7 +67,7 @@ export function SectionRail({
   const t = useTranslations();
   const groups: { group: string; steps: FilingStep[] }[] = [];
   for (const s of CORRECTION_STEPS) {
-    if (onlyFlagged && countFor(s.id) === 0) continue;
+    if (onlyFlagged && countFor(s.id) === 0 && !hasAutoUnlocked?.(s.id)) continue;
     const g = groups.find((x) => x.group === s.group);
     if (g) g.steps.push(s);
     else groups.push({ group: s.group, steps: [s] });

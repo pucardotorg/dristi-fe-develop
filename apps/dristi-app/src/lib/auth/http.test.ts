@@ -694,7 +694,7 @@ describe("HttpAuthService.getCurrentAccount", () => {
         role: "ADVOCATE",
         registration_status: "COMPLETE",
         has_current_terms: true,
-        profile: { bar_registration_id: "K/1234/2020" },
+        profile: { bar_registration_id: "K/1234/2020", approval_status: "ACCEPTED" },
         meta: META,
       }),
     );
@@ -704,10 +704,60 @@ describe("HttpAuthService.getCurrentAccount", () => {
       mobile: "9876543210",
       email: null,
       barNumber: "K/1234/2020",
+      clerkNumber: null,
+      approvalStatus: "ACCEPTED",
       hasCurrentTerms: true,
     });
     assert.equal(calls[0].url, "/api/v1/users/me");
     assert.equal(calls[0].method, "GET");
+  });
+
+  it("reads a clerk's registration number and approval", async () => {
+    const { auth } = setup(() =>
+      Response.json({
+        id: "u3",
+        mobile_number: "+919769000012",
+        name: "Virat Kohli",
+        role: "CLERK",
+        profile: { clerk_registration_number: "VK/0001", approval_status: "ACCEPTED" },
+        meta: META,
+      }),
+    );
+    const account = await auth.getCurrentAccount();
+    assert.equal(account.clerkNumber, "VK/0001");
+    assert.equal(account.barNumber, null);
+    assert.equal(account.approvalStatus, "ACCEPTED");
+  });
+
+  it("gives a litigant no numbers and no approval", async () => {
+    const { auth } = setup(() =>
+      Response.json({
+        id: "u4",
+        mobile_number: "+919769000001",
+        name: "Ashish Acharekar",
+        role: "LITIGANT",
+        profile: { id: "p4" },
+        meta: META,
+      }),
+    );
+    const account = await auth.getCurrentAccount();
+    assert.equal(account.barNumber, null);
+    assert.equal(account.clerkNumber, null);
+    assert.equal(account.approvalStatus, null);
+  });
+
+  it("drops an approval status it does not know", async () => {
+    const { auth } = setup(() =>
+      Response.json({
+        id: "u2",
+        mobile_number: "+919876543210",
+        name: "Anjali Nair",
+        role: "ADVOCATE",
+        profile: { bar_registration_id: "K/1234/2020", approval_status: "ON_HOLD" },
+        meta: META,
+      }),
+    );
+    assert.equal((await auth.getCurrentAccount()).approvalStatus, null);
   });
 
   it("refuses a missing or unknown role instead of defaulting a home", async () => {

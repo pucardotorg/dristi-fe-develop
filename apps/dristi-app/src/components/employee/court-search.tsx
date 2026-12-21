@@ -198,8 +198,8 @@ export function CourtSearchProvider({ children }: { children: React.ReactNode })
   const t = useTranslations();
   const [open, setOpen] = React.useState(false);
   const shortcut = useShortcutLabel();
-  // Off (`FF_SEARCH`, after launch per `NAV-50`): no shortcut and no dialog.
-  const enabled = useFlag("FF_SEARCH");
+  /* Search switched off for this deployment (`FF_COURT_SEARCH`): no shortcut, no dialog. */
+  const enabled = useFlag("FF_COURT_SEARCH");
 
   React.useEffect(() => {
     if (!enabled) return;

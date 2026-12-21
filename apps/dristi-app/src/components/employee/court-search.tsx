@@ -19,6 +19,7 @@ import { useFlag, useFlags } from "@/components/flags/flags-provider";
 import type { Flags } from "@/lib/flags/resolve";
 import { useCourt } from "@/components/court/court-provider";
 import { useCourtRole } from "@/components/employee/use-court-role";
+import { useCourtActions } from "@/lib/court-roles/use-court-actions";
 import { useModifierKey } from "@/hooks/use-modifier-key";
 import type { CourtRole } from "@/lib/employee/content";
 import type { CourtId } from "@/lib/court/profiles";
@@ -67,7 +68,12 @@ type CourtSearchRow = {
   family: string | null;
 };
 
-function courtSearchRows(court: CourtId, seat: CourtRole, flags: Flags): CourtSearchRow[] {
+function courtSearchRows(
+  court: CourtId,
+  seat: CourtRole,
+  flags: Flags,
+  actions: readonly string[],
+): CourtSearchRow[] {
   /* The Registers tab and Configurations are not rail rows, but they are still places a
      seat can go, so search finds them for the seats that have them, where they are on. */
   const extras: CourtSearchRow[] = [
@@ -90,7 +96,7 @@ function courtSearchRows(court: CourtId, seat: CourtRole, flags: Flags): CourtSe
       ...courtNavGroupsForCourt(COURT_NAV_GROUPS, court).flatMap((group) =>
         group.items.map((item) => ({ item, family: group.label })),
       ),
-    ].filter((row) => seatHasNavRow(seat, row.item.id, court)),
+    ].filter((row) => seatHasNavRow(seat, row.item.id, court, actions)),
     ...extras,
   ].filter((row) => shown.has(row.item.id));
 }
@@ -115,7 +121,8 @@ function Results({ onNavigate }: { onNavigate: () => void }) {
   const { court } = useCourt();
   const seat = useCourtRole();
   const flags = useFlags();
-  const rows = courtSearchRows(court, seat, flags).filter(
+  const actions = useCourtActions();
+  const rows = courtSearchRows(court, seat, flags, actions).filter(
     (row) => row.item.href !== undefined && haystack(row).includes(needle),
   );
 

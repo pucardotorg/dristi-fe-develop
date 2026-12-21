@@ -22,7 +22,9 @@ import {
   isCourtNavCombinedActive,
   isCourtNavCombinedRow,
   isCourtNavItemActive,
+  navRowDecidedByBackend,
   seatHasConfigurations,
+  seatHasNavRow,
   seatHasRegistersTab,
 } from "./navigation";
 import { REGISTERS_PAGE } from "./registers";
@@ -31,6 +33,8 @@ import { FLAGS_OFF, resolveFlags, type Flags } from "../flags/resolve";
 import type { CourtRole } from "./content";
 import type { CourtId } from "../court/profiles";
 import { translateMessage } from "@/i18n/messages";
+import { IS_SANDBOX } from "@/lib/data/source";
+import { REGISTRATION_ACTIONS, SCRUTINY_ACTIONS } from "@/lib/court-roles/actions";
 
 /** A message key read back as its English, so expectations read the way the screen does. */
 const inEnglish = (text: string) => translateMessage("en", text);
@@ -676,5 +680,44 @@ describe("court Settings trail", () => {
   it("names Settings in the bar, since the page shows no title of its own", () => {
     assert.deepEqual(courtTrail("/employee/settings"), [{ label: "Settings" }]);
     assert.deepEqual(courtTrail("/employee/settingsx"), []);
+  });
+});
+
+/**
+ * Register cases: outside the sandbox the backend decides who sees it (agreed with
+ * engineering, 2026-12-21); in the sandbox the seat rules do, `NAV-57` included.
+ */
+describe("Register cases follows the backend outside the sandbox", () => {
+  const scrutinises = [...SCRUTINY_ACTIONS];
+  const scrutinisesAndRegisters = [...SCRUTINY_ACTIONS, ...REGISTRATION_ACTIONS];
+
+  it("is the backend's to decide only outside the sandbox, once actions are known", () => {
+    assert.equal(navRowDecidedByBackend("register-cases", scrutinisesAndRegisters, false), true);
+    assert.equal(navRowDecidedByBackend("register-cases", scrutinisesAndRegisters, true), false);
+    assert.equal(navRowDecidedByBackend("register-cases", [], false), false);
+    assert.equal(navRowDecidedByBackend("scrutiny", scrutinisesAndRegisters, false), false);
+  });
+
+  it("shows to a scrutiny officer the backend lets register, and not to one it does not", () => {
+    // The test build reads the backend (`api`), the case this rule is for.
+    assert.equal(IS_SANDBOX, false);
+    assert.equal(
+      seatHasNavRow("scrutiny-officer", "register-cases", "kerala", scrutinisesAndRegisters),
+      true,
+    );
+    assert.equal(seatHasNavRow("scrutiny-officer", "register-cases", "kerala", scrutinises), false);
+    assert.equal(seatHasNavRow("magistrate", "register-cases", "kerala", scrutinises), false);
+  });
+
+  it("leaves the seat rules to decide when no actions are known", () => {
+    assert.equal(seatHasNavRow("scrutiny-officer", "register-cases", "kerala"), false);
+    assert.equal(seatHasNavRow("magistrate", "register-cases", "kerala"), true);
+  });
+
+  it("reaches the rail's groups", () => {
+    const ids = courtNavGroupsForSeat(COURT_NAV_GROUPS, "scrutiny-officer", "kerala", [
+      ...scrutinisesAndRegisters,
+    ]).flatMap((group) => group.items.map((item) => item.id));
+    assert.ok(ids.includes("register-cases"));
   });
 });

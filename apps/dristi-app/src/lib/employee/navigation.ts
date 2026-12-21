@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { REGISTRATION_ACTIONS, SCRUTINY_ACTIONS } from "@/lib/court-roles/actions";
+import { IS_SANDBOX } from "@/lib/data/source";
 import { seatHolds, type StaffRole } from "./seat-roles";
 import { COGNIZANCE_QUEUE_COUNT, cognizanceCaseById, cognizanceTabCount } from "./cognizance";
 import { type CognizanceLayout, readCognizanceLayout } from "./cognizance-layout";
@@ -477,8 +478,32 @@ const ROW_ROLES: Readonly<Record<string, readonly StaffRole[]>> = {
 /** Seats whose rail is a handful of rows, shown open whatever layout is saved. */
 const NARROW_RAIL_SEATS: ReadonlySet<CourtRole> = new Set(["scrutiny-officer", "post-officer"]);
 
-/** Whether this seat is offered this row — the one test every seat filter below shares. */
-export function seatHasNavRow(role: CourtRole, id: string, court: CourtId = "kerala"): boolean {
+/**
+ * Whether the backend alone decides this row: Register cases, outside the sandbox, once the
+ * account's actions are known (agreed with engineering, 2026-12-21). The row then shows
+ * exactly when the actions grant registering, whatever the seat holds, so someone who both
+ * scrutinises and registers keeps it, as on main. In the sandbox the seat rules below
+ * decide, including `NAV-57`'s "not to someone who also holds Scrutiny officer".
+ */
+export function navRowDecidedByBackend(
+  id: string,
+  actions: readonly string[],
+  sandbox: boolean = IS_SANDBOX,
+): boolean {
+  return id === "register-cases" && !sandbox && actions.length > 0;
+}
+
+/**
+ * Whether this seat is offered this row — the one test every seat filter below shares.
+ * Given the account's backend actions, a row the backend decides follows them instead.
+ */
+export function seatHasNavRow(
+  role: CourtRole,
+  id: string,
+  court: CourtId = "kerala",
+  actions: readonly string[] = [],
+): boolean {
+  if (navRowDecidedByBackend(id, actions)) return navRowGrantedByActions(id, actions);
   const roles = ROW_ROLES[id];
   if (!roles?.some((held) => seatHolds(role, court, held))) return false;
   /* Someone who holds both registers while scrutinising (`NAV-57`, `SCR-11`). */
@@ -513,8 +538,9 @@ export function courtNavItemsForSeat(
   items: CourtNavItem[],
   role: CourtRole,
   court: CourtId = "kerala",
+  actions: readonly string[] = [],
 ): CourtNavItem[] {
-  return items.filter((item) => seatHasNavRow(role, item.id, court));
+  return items.filter((item) => seatHasNavRow(role, item.id, court, actions));
 }
 
 /** Rows, less those whose flag is off (`CourtNavItem.flag`). */
@@ -618,9 +644,10 @@ export function courtNavGroupsForSeat(
   groups: CourtNavGroup[],
   role: CourtRole,
   court: CourtId = "kerala",
+  actions: readonly string[] = [],
 ): CourtNavGroup[] {
   return groups
-    .map((group) => ({ ...group, items: courtNavItemsForSeat(group.items, role, court) }))
+    .map((group) => ({ ...group, items: courtNavItemsForSeat(group.items, role, court, actions) }))
     .filter((group) => group.items.length > 0);
 }
 

@@ -30,30 +30,46 @@ const OUTCOMES: readonly EsignOutcome[] = [
 
 /**
  * Whether "Try again" sends the same attempt back to C-DAC (the backend's `_retry`) rather
- * than starting a new one. Only an attempt C-DAC closed without a signature can be
- * retried. One left by the browser's Back stays PENDING, because C-DAC sends no callback,
- * so `_retry` refuses it; and a lapsed one is past its time limit (15 minutes by default,
- * configurable). Both start a new attempt (backend, 2026-12-11).
+ * than starting a new one. `_retry` takes a failed or expired attempt (E03023 otherwise).
+ * One left by the browser's Back stays PENDING, because C-DAC sends no callback, so it
+ * starts a new attempt, which replaces the open one (dristi-be #533).
  */
 export function retriesSameAttempt(outcome: EsignOutcome): boolean {
-  return outcome === "failed";
+  return outcome === "failed" || outcome === "expired";
 }
 
 /**
+ * How long after starting an attempt the same signer may start a new one in its place: the
+ * backend's `ESIGN_RESTART_COOLDOWN_SECONDS`, 30 by default (dristi-be #533). It refuses
+ * sooner with E03011, so a backend set to wait longer is still answered, only less kindly.
+ */
+export const ESIGN_RESTART_COOLDOWN_MS = 30_000;
+
+/**
  * When Aadhaar e-sign can be started again after the person left C-DAC's page, or `null`
- * if it can be now. The attempt they left is still open, and the backend refuses a new one
- * for the same signer until the old one expires (backend, 2026-12-11). An attempt saved
- * without an expiry (before the draft kept it) gets no wait: the backend's answer decides.
+ * if it can be now. The attempt they left is still open, and the backend replaces it with
+ * a new one once it is `ESIGN_RESTART_COOLDOWN_MS` old (dristi-be #533).
  */
 export function reopensAt(
   outcome: EsignOutcome,
   attempt: EsignAttempt | null | undefined,
   now: Date,
 ): Date | null {
-  if (outcome !== "unfinished" || !attempt?.expiresAt) return null;
-  const at = new Date(attempt.expiresAt);
-  if (Number.isNaN(at.getTime())) return null;
+  if (outcome !== "unfinished" || !attempt) return null;
+  const started = Date.parse(attempt.startedAt);
+  if (Number.isNaN(started)) return null;
+  const at = new Date(started + ESIGN_RESTART_COOLDOWN_MS);
   return at.getTime() > now.getTime() ? at : null;
+}
+
+/**
+ * Whether the remembered attempt was started after this page opened: the person is on
+ * their way to C-DAC with it, not back from it, so there is nothing to tell them yet.
+ */
+export function startedSince(attempt: EsignAttempt | null | undefined, openedAt: Date): boolean {
+  if (!attempt) return false;
+  const started = Date.parse(attempt.startedAt);
+  return !Number.isNaN(started) && started >= openedAt.getTime();
 }
 
 /** The `?esign=` the landing route sends back to Sign, or `null` for anything else. */

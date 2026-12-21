@@ -7,6 +7,7 @@ import {
   parseEsignOutcome,
   reopensAt,
   retriesSameAttempt,
+  startedSince,
 } from "./esign-outcome";
 
 test("reads only the outcomes Sign knows from ?esign=", () => {
@@ -36,30 +37,38 @@ test("an attempt still open on arrival is one the person left unfinished", () =>
   assert.equal(outcomeOnArrival("SUCCESS"), "finish");
 });
 
-test("retries only an attempt C-DAC closed; Back and a lapsed attempt start a new one", () => {
+test("retries a failed or expired attempt; one left by Back starts a new one", () => {
   assert.equal(retriesSameAttempt("failed"), true);
+  assert.equal(retriesSameAttempt("expired"), true);
   // Left by the browser's Back: C-DAC sends no callback, so it stays PENDING and _retry refuses it.
   assert.equal(retriesSameAttempt("unfinished"), false);
-  assert.equal(retriesSameAttempt("expired"), false);
 });
 
-test("after Back, Aadhaar e-sign reopens only when the open attempt expires", () => {
-  const now = new Date("2026-12-11T10:05:00.000Z");
+test("after Back, Aadhaar e-sign reopens once the attempt is 30 seconds old, not at its expiry", () => {
   const attempt = {
     transactionId: "t1",
     startedAt: "2026-12-11T10:00:00.000Z",
     expiresAt: "2026-12-11T10:15:00.000Z",
   };
-  assert.deepEqual(reopensAt("unfinished", attempt, now), new Date(attempt.expiresAt));
-  // Past its expiry, or another outcome: the backend no longer holds an open attempt.
-  assert.equal(reopensAt("unfinished", attempt, new Date("2026-12-11T10:15:00.000Z")), null);
-  assert.equal(reopensAt("failed", attempt, now), null);
-  assert.equal(reopensAt("expired", attempt, now), null);
-  // Saved before the draft kept the expiry, or unreadable: no wait; the backend decides.
-  assert.equal(
-    reopensAt("unfinished", { transactionId: "t1", startedAt: attempt.startedAt }, now),
-    null,
-  );
-  assert.equal(reopensAt("unfinished", { ...attempt, expiresAt: "soon" }, now), null);
-  assert.equal(reopensAt("unfinished", null, now), null);
+  const soon = new Date("2026-12-11T10:00:10.000Z");
+  assert.deepEqual(reopensAt("unfinished", attempt, soon), new Date("2026-12-11T10:00:30.000Z"));
+  // Past the wait, or another outcome: a new attempt can start now.
+  assert.equal(reopensAt("unfinished", attempt, new Date("2026-12-11T10:00:30.000Z")), null);
+  assert.equal(reopensAt("unfinished", attempt, new Date("2026-12-11T10:05:00.000Z")), null);
+  assert.equal(reopensAt("failed", attempt, soon), null);
+  assert.equal(reopensAt("expired", attempt, soon), null);
+  // Unreadable, or nothing remembered: no wait; the backend decides.
+  assert.equal(reopensAt("unfinished", { ...attempt, startedAt: "soon" }, soon), null);
+  assert.equal(reopensAt("unfinished", null, soon), null);
+});
+
+test("an attempt started after the page opened is on its way to C-DAC, not back", () => {
+  const openedAt = new Date("2026-12-11T10:00:00.000Z");
+  const attempt = (startedAt: string) => ({ transactionId: "t1", startedAt });
+  assert.equal(startedSince(attempt("2026-12-11T10:00:05.000Z"), openedAt), true);
+  assert.equal(startedSince(attempt("2026-12-11T10:00:00.000Z"), openedAt), true);
+  // Remembered from before: the person came back without finishing.
+  assert.equal(startedSince(attempt("2026-12-11T09:58:00.000Z"), openedAt), false);
+  assert.equal(startedSince(attempt("soon"), openedAt), false);
+  assert.equal(startedSince(null, openedAt), false);
 });

@@ -1352,6 +1352,7 @@ export function EmployeeNav() {
               ),
               seat,
               court,
+              actions,
             ),
             actions,
           ),

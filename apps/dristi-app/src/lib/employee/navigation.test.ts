@@ -495,8 +495,17 @@ describe("Register cases by who registers", () => {
   });
 });
 
+const ALPHA = resolveFlags({ FF_ALPHA_RELEASE: "true" });
+
+/**
+ * The PRD's launch items: every feature on but the Dashboard, which comes after launch
+ * (`NAV-51`). Bulk reschedule hearings (`NAV-67`) shares Hearings' flag, as its page does,
+ * so it shows wherever Today's hearings does.
+ */
+const LAUNCH: Flags = { ...ALPHA, FF_COURT_DASHBOARD: false };
+
 /** Every row a seat's rail renders, standalone and grouped, in rail order. */
-function railIds(court: CourtId, seat: CourtRole, flags: Flags = FLAGS_OFF): string[] {
+function railIds(court: CourtId, seat: CourtRole, flags: Flags = LAUNCH): string[] {
   return [
     ...courtNavItemsShown(courtNavItemsForSeat(COURT_NAV_LINKS, seat, court), flags),
     ...courtNavGroupsShown(
@@ -506,31 +515,29 @@ function railIds(court: CourtId, seat: CourtRole, flags: Flags = FLAGS_OFF): str
   ].map((item) => item.id);
 }
 
-const ALPHA = resolveFlags({ FF_ALPHA_RELEASE: "true" });
-
 /**
  * The Navigation PRD's court-side items (`navigation.md` §3.1, v0.87), shown by the roles
- * each seat holds (court-roles §3, v10.19). At launch, with every flag off.
+ * each seat holds (court-roles §3, v10.19), with the launch items' features on.
  */
 describe("rows per seat at launch", () => {
   const TABLE: Record<CourtId, Partial<Record<CourtRole, number>>> = {
     kerala: {
-      magistrate: 9,
-      "bench-clerk": 7,
+      magistrate: 10,
+      "bench-clerk": 8,
       "scrutiny-officer": 3,
       typist: 6,
       "post-officer": 1,
     },
     gujarat: {
-      magistrate: 7,
-      "bench-clerk": 7,
+      magistrate: 8,
+      "bench-clerk": 8,
       "scrutiny-officer": 3,
       typist: 6,
       "post-officer": 1,
     },
     "punjab-haryana": {
-      magistrate: 7,
-      "bench-clerk": 7,
+      magistrate: 8,
+      "bench-clerk": 8,
       typist: 6,
       ahlmad: 6,
       "post-officer": 1,
@@ -552,6 +559,7 @@ describe("rows per seat at launch", () => {
       "todays-hearings",
       "pending-orders",
       "schedule-hearing",
+      "bulk-reschedule",
       "register-cases",
       "cognizance",
       "applications",
@@ -592,18 +600,25 @@ describe("rows per seat at launch", () => {
 });
 
 describe("rows that come after launch", () => {
-  it("show only with their flags on: Dashboard, and Bulk reschedule for its holders", () => {
+  it("show only with their flags on: the Dashboard for its viewers", () => {
     assert.deepEqual(railIds("kerala", "magistrate", ALPHA), [
       "dashboard",
-      ...railIds("kerala", "magistrate").slice(0, 4),
-      "bulk-reschedule",
-      ...railIds("kerala", "magistrate").slice(4),
+      ...railIds("kerala", "magistrate"),
     ]);
     assert.deepEqual(railIds("kerala", "typist", ALPHA), [
       "dashboard",
       ...railIds("kerala", "typist"),
     ]);
     assert.deepEqual(railIds("kerala", "post-officer", ALPHA), ["sign-process"]);
+  });
+
+  it("leave only the connected queues with every flag off, as in production today", () => {
+    assert.deepEqual(railIds("kerala", "magistrate", FLAGS_OFF), ["register-cases"]);
+    assert.deepEqual(railIds("kerala", "scrutiny-officer", FLAGS_OFF), [
+      "scrutiny",
+      "approve-registrations",
+    ]);
+    assert.deepEqual(railIds("kerala", "typist", FLAGS_OFF), []);
   });
 
   it("offers Configurations, in the profile menu, to every seat but the post officer", () => {

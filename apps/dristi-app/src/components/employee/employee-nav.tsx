@@ -19,12 +19,19 @@ import { todayIsoDay } from "@/lib/employee/sign-orders";
 import { useCourtRole, useCourtSession } from "@/components/employee/use-court-role";
 import { courtRoleLabel, type CourtRole } from "@/lib/employee/content";
 import { setCourtRole } from "@/lib/employee/court-role";
+import { getAuthService } from "@/lib/auth";
 import { clearCourtSession } from "@/lib/employee/session";
+import { useCourtActionsState } from "@/lib/court-roles/use-court-actions";
+import { useApproveRegistrationsCount } from "@/lib/approve-registrations/use-approve-registrations";
+import { useScrutinyRegistryCount } from "@/lib/employee/scrutiny/use-scrutiny-queue";
+import { useRegisterQueueCount } from "@/lib/employee/register-cases/use-registration-queue";
 import { useProcessWorkCount } from "@/lib/process/use-process-work-count";
 import { seatsIn } from "@/lib/employee/seat-roles";
 import {
   COURT_NAV_LINKS,
   COURT_CONFIGURATIONS,
+  COURT_SETTINGS,
+  courtNavGroupsForActions,
   courtNavGroupsShown,
   courtNavItemsShown,
   courtNavRowsFor,
@@ -32,6 +39,7 @@ import {
   courtNavGroupsForCourt,
   courtNavGroupsForSeat,
   courtNavItemsForSeat,
+  navRowAllowedByActions,
   seatHasConfigurations,
   seatHasNarrowRail,
   isCourtNavActive,
@@ -1157,15 +1165,21 @@ function CourtIdentityFooter() {
   /* The username alone (owner, 2026-10-14) — the live seat's, so switching the seat
      in settings changes it too. In P&H it is the seat's own name ("reader"). */
   const { username } = useCourtAccount();
+  /* Settings shows with its page (`FF_COURT_SETTINGS`), never one without the other. */
+  const showSettings = useFlag("FF_COURT_SETTINGS");
   const settings: CourtNavItem = {
-    id: "settings",
+    ...COURT_SETTINGS,
     label: t("employeeNav_settings"),
     icon: SettingsIcon,
-    href: "/employee/settings",
   };
 
-  // Back to the court sign-in, with nobody seated.
-  function onSignOut() {
+  // Back to the court sign-in, with nobody seated — the backend session ended too.
+  async function onSignOut() {
+    try {
+      await getAuthService().signOut();
+    } catch {
+      // Clear local state and leave regardless of the backend's answer.
+    }
     clearCourtSession();
     router.push("/employee/login");
   }
@@ -1177,9 +1191,11 @@ function CourtIdentityFooter() {
       {/* `px-2`, the nav groups' inset, so the Settings glyph lines up with the rows above
           it. Both rows stay on screen folded, so neither has focus to lose (see
           `useFoldFocusHandoff`). */}
-      <SidebarMenu className={RAIL_MENU}>
-        <CourtNavRow item={settings} />
-      </SidebarMenu>
+      {showSettings ? (
+        <SidebarMenu className={RAIL_MENU}>
+          <CourtNavRow item={settings} />
+        </SidebarMenu>
+      ) : null}
       {/* A rule under Settings keeps the place apart from the person (owner, 2026-12-16).
           Full width like the footer's own top rule; folded, it shrinks to the square's
           width, as the nav groups' rules do. */}
@@ -1285,6 +1301,23 @@ function withRowCount(
   }));
 }
 
+/** Live counts by rail row id; a row whose count has not loaded is not in it. */
+type LiveCounts = Partial<Record<string, number>>;
+
+/** The row with its live count, when one has loaded. */
+function withLiveCount<T extends { id: string }>(item: T, counts: LiveCounts): T {
+  const count = counts[item.id];
+  return count === undefined ? item : { ...item, count };
+}
+
+/** Every row's live count, when one has loaded (the rest keep their own). */
+function withLiveCounts(groups: CourtNavGroup[], counts: LiveCounts): CourtNavGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    items: group.items.map((item) => withLiveCount(item, counts)),
+  }));
+}
+
 export function EmployeeNav() {
   const t = useTranslations();
   const [cognizanceLayout] = useCognizanceLayout();
@@ -1298,20 +1331,29 @@ export function EmployeeNav() {
   const applicationCount = applicationsReady
     ? applicationWorkCount(applications, today())
     : undefined;
+  /* The backend actions the account holds, which gate the action-governed rows (RLE-08).
+     Read live from the court-roles repository, not the session. Empty when nobody signed
+     in through the backend — then the seat rules decide alone. A row shows only when the
+     seat has it, its flag is on and the actions allow it. */
+  const { actions, settled: actionsSettled } = useCourtActionsState();
+  /* Features switched off for this deployment (`lib/flags/flags.ts`) leave the rail. */
   const flags = useFlags();
   const groups = courtNavGroupsShown(
     withRowCount(
       withRowCount(
         withPendingCount(
-          courtNavGroupsForSeat(
-            courtNavGroupsForCourt(
-              courtNavGroupsFor(
-                courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+          courtNavGroupsForActions(
+            courtNavGroupsForSeat(
+              courtNavGroupsForCourt(
+                courtNavGroupsFor(
+                  courtProfile(court).cognizanceSplit === "delay" ? cognizanceLayout : "tabs",
+                ),
+                court,
               ),
+              seat,
               court,
             ),
-            seat,
-            court,
+            actions,
           ),
           pendingCount,
         ),
@@ -1323,11 +1365,28 @@ export function EmployeeNav() {
     ),
     flags,
   );
+  /* Live badge counts for the action-gated rows, so the rail and the page agree instead
+     of standing on fixture counts. Only once the actions are read and the row is shown:
+     before that, asking for a queue the account may not read is refused (403). */
+  const shows = (id: string) =>
+    actionsSettled && groups.some((group) => group.items.some((item) => item.id === id));
+  const scrutinyCount = useScrutinyRegistryCount(shows("scrutiny"));
+  const registerCount = useRegisterQueueCount(shows("register-cases"));
+  const approveRegistrationsCount = useApproveRegistrationsCount(shows("approve-registrations"));
+  const liveCounts: LiveCounts = {
+    ...(scrutinyCount !== null ? { scrutiny: scrutinyCount } : {}),
+    ...(registerCount !== null ? { "register-cases": registerCount } : {}),
+    ...(approveRegistrationsCount !== null
+      ? { "approve-registrations": approveRegistrationsCount }
+      : {}),
+  };
+  const displayGroups = withLiveCounts(groups, liveCounts);
   const { openId, setOpenId, currentId } = useCourtNavDisclosure(groups);
   const [savedLayout] = useCourtNavLayout();
   /* A seat cut down to a few rows has nothing to fold into a combined row, so it shows
-     them open whatever layout is saved. */
-  const layout = seatHasNarrowRail(seat) ? "open" : savedLayout;
+     them open whatever layout is saved — and so does every seat while the combined
+     layouts are switched off, since their one row would be hidden with them. */
+  const layout = seatHasNarrowRail(seat) || !flags.FF_COURT_COMBINED_VIEWS ? "open" : savedLayout;
   const pathname = usePathname();
   return (
     /* Rows that go nowhere explain themselves on hover and on focus; at the DS default of
@@ -1345,7 +1404,7 @@ export function EmployeeNav() {
             same vertical rhythm instead of each section padding itself. */}
         <SidebarGroup className="gap-1">
           <SidebarMenu className={RAIL_MENU}>
-            {flags.FF_SEARCH ? <CourtSearchRow /> : null}
+            {flags.FF_COURT_SEARCH ? <CourtSearchRow /> : null}
             {courtNavItemsShown(courtNavItemsForSeat(COURT_NAV_LINKS, seat, court), flags).map(
               (item) => (
                 <CourtNavRow key={item.id} item={item} />
@@ -1353,9 +1412,9 @@ export function EmployeeNav() {
             )}
           </SidebarMenu>
           {layout === "open" ? (
-            groups.map((group) => <CourtNavOpenSection key={group.id} group={group} />)
+            displayGroups.map((group) => <CourtNavOpenSection key={group.id} group={group} />)
           ) : layout === "grouped" ? (
-            groups.map((group) => (
+            displayGroups.map((group) => (
               <CourtNavGroupSection
                 key={group.id}
                 group={group}
@@ -1374,7 +1433,8 @@ export function EmployeeNav() {
                into (`courtNavRowsFor`), flat — the same list primitive the standalone
                links above already use. */
             <SidebarMenu className={RAIL_MENU}>
-              {courtNavRowsFor(layout, court, seat)
+              {courtNavRowsFor(layout, court, seat, flags)
+                .filter((item) => navRowAllowedByActions(item.id, actions))
                 .map((item) =>
                   item.id === "pending-orders"
                     ? { ...item, count: pendingCount }
@@ -1382,6 +1442,7 @@ export function EmployeeNav() {
                       ? { ...item, count: processCount }
                       : item,
                 )
+                .map((item) => withLiveCount(item, liveCounts))
                 .map((item) => (
                   <CourtNavRow
                     key={item.id}

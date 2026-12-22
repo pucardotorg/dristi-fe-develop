@@ -20,6 +20,25 @@ export function caseTypeShort(code: CaseTypeCode): string {
 }
 
 /**
+ * Whether a court's screens name the case type at all: one that hears a single type
+ * (Kerala) has nothing to tell apart.
+ */
+export function showsCaseType(offered: readonly CaseTypeCode[]): boolean {
+  return offered.length > 1;
+}
+
+/**
+ * Whether a search names the type: "pss", "ni act", "s-25". Only from the start of the
+ * section or the Act, three characters or more, and never digits alone, so typing a
+ * number like 138 still finds case numbers rather than every Section 138 case.
+ */
+export function searchNamesCaseType(label: string, needle: string): boolean {
+  if (needle.length < 3 || !/[a-z]/.test(needle)) return false;
+  const whole = label.toLowerCase();
+  return [whole, ...whole.split(", ")].some((part) => part.startsWith(needle));
+}
+
+/**
  * What a court's screens call the record's type, or `null` where they name none.
  *
  * A court that hears one type (Kerala) has nothing to tell apart, so its screens stay as
@@ -29,6 +48,6 @@ export function caseTypeLabel(
   record: { caseType?: CaseTypeCode },
   offered: readonly CaseTypeCode[],
 ): string | null {
-  if (offered.length < 2) return null;
+  if (!showsCaseType(offered)) return null;
   return caseTypeShort(record.caseType ?? CASE_TYPE.code);
 }

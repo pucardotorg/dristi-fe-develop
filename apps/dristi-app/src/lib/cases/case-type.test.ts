@@ -3,7 +3,10 @@ import { describe, it } from "node:test";
 
 import { COURT_PROFILES } from "@/lib/court/profiles";
 
-import { caseTypeLabel, caseTypeShort } from "./case-type";
+import { CASES as TASK_CASES } from "@/lib/tasks/sandbox";
+
+import { caseTypeLabel, caseTypeShort, searchNamesCaseType } from "./case-type";
+import { CASES } from "./fixtures";
 
 describe("case type (PSS-01, PSS-02)", () => {
   it("names each type by its short title", () => {
@@ -23,9 +26,25 @@ describe("case type (PSS-01, PSS-02)", () => {
     assert.equal(caseTypeLabel({ caseType: "pss25" }, caseTypes), "S-25, PSS Act");
   });
 
+  it("answers a search for the section or the Act, and leaves numbers to case numbers", () => {
+    const pss = caseTypeShort("pss25");
+    for (const needle of ["pss", "pss act", "s-25", "s-25, pss act"])
+      assert.equal(searchNamesCaseType(pss, needle), true, needle);
+    for (const needle of ["25", "138", "ps", "act", "ni act"])
+      assert.equal(searchNamesCaseType(pss, needle), false, needle);
+  });
+
   it("names no type where the court hears only one", () => {
     const { caseTypes } = COURT_PROFILES.kerala;
     assert.equal(caseTypeLabel({}, caseTypes), null);
     assert.equal(caseTypeLabel({ caseType: "pss25" }, caseTypes), null);
+  });
+
+  it("gives a case the same type in the Cases list and on Take action", () => {
+    for (const kase of TASK_CASES) {
+      const record = CASES.find((entry) => entry.id === `tw-${kase.id}`);
+      if (record) assert.equal(record.caseType, kase.caseType, kase.id);
+    }
+    assert.ok(TASK_CASES.some((kase) => kase.caseType === "pss25"));
   });
 });

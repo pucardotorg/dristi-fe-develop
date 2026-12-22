@@ -4,6 +4,7 @@ import { viewerAccess, viewerRepresentation } from "@/lib/cases/viewer";
 
 import { CaseAdvocatesPair } from "./case-advocates";
 import { CaseDate, CaseIdentity, CasePlain, CaseStage, CaseTitle } from "./case-identity";
+import { useCaseTypeLabel } from "./use-case-type-label";
 import { useTranslations } from "next-intl";
 
 /** Shared field body for the table cell and the stacked list. */
@@ -21,6 +22,7 @@ export function CaseField({
 }) {
   const t = useTranslations();
   const list = presentation === "list";
+  const caseType = useCaseTypeLabel(record);
 
   switch (id) {
     case "caseNumber":
@@ -31,6 +33,8 @@ export function CaseField({
           hideLongPendingFlag={hideLongPendingFlag}
         />
       );
+    case "caseType":
+      return <CasePlain>{caseType}</CasePlain>;
     case "caseName":
       return <CaseTitle record={record} />;
     case "advocates":
@@ -72,6 +76,7 @@ export function CaseField({
 export function caseFieldIsEmpty(record: CaseRecord, id: TableColumnId): boolean {
   switch (id) {
     case "caseNumber":
+    case "caseType":
     case "caseName":
     case "stage":
     case "representation":

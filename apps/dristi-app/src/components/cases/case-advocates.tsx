@@ -106,7 +106,7 @@ function NoCounsel({ side }: { side: CounselSide }) {
  * The close is delayed so the pointer can travel from the chip onto the list, and
  * a hover-open does not steal focus the way a click-open should.
  */
-function useHoverPopover() {
+export function useHoverPopover() {
   const [open, setOpen] = React.useState(false);
   const closeTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const openedByHover = React.useRef(false);

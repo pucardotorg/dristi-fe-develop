@@ -42,10 +42,11 @@ export function CasesTableColumnsMenu({
   compact?: boolean;
 }) {
   const t = useTranslations();
-  const { isVisible, toggle, showAll, reset, isDefault, isAllVisible, order } =
+  const { isOffered, isVisible, toggle, showAll, reset, isDefault, isAllVisible, order } =
     useCasesTableColumns();
   const columns = canonicalOrder(order)
     .map((id) => TABLE_COLUMNS.find((column) => column.id === id)!)
+    .filter((column) => isOffered(column.id))
     .filter((column) => !(hideStage && column.id === "stage"));
 
   return (

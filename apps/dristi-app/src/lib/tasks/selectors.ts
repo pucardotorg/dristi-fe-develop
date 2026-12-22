@@ -240,7 +240,7 @@ export const DUE_BUCKET_LABELS: Record<DueBucket, string> = {
  * Waiting on others was banded too for an afternoon, and the bands lied: a filing that
  * has been with the court since 14 Aug is not binding, so it is not overdue and its own
  * Due cell prints a bare "Due 14 Aug" — under a band reading "Due today". Nothing there
- * is this viewer's move, the "Waiting on" column already says whose it is, and a band
+ * is this viewer's move, the "Who can act" column already says whose it is, and a band
  * has to be able to say something true about every row beneath it.
  */
 export const BANDED_VIEWS: ReadonlySet<TaskView> = new Set<TaskView>(["needs-action"]);

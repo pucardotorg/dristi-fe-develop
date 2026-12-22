@@ -16,8 +16,9 @@
  * preference); `/cases/folders/[bucket]` is the cases in that folder. Search
  * with no folder stays on `/cases`.
  */
-import { CASE_TYPE } from "@/lib/filing/options";
+import { CASE_TYPE, PSS_CASE_TYPE } from "@/lib/filing/options";
 
+import { caseTypeLabel, caseTypeShort, searchNamesCaseType, type CaseTypeCode } from "./case-type";
 import { CASES } from "./fixtures";
 import {
   ACTIVE_STAGES,
@@ -87,17 +88,21 @@ export function statusOf(record: CaseRecord): CaseStatus {
 }
 
 /**
- * One case type today. The filter exists so the second type, when it comes, is a
- * data change rather than a screen change — and so the sheet says what the list
- * holds, which "everything is §138" otherwise leaves unsaid.
+ * The case types the filter offers, by short title (PSS-02). A court that hears one
+ * type offers that one, in full, ticked and locked: it says what the list holds.
  */
-export const CASE_TYPES: { value: string; label: string }[] = [
-  { value: CASE_TYPE.code, label: CASE_TYPE.title },
-];
+export function caseTypeOptions(
+  offered: readonly CaseTypeCode[],
+): { value: CaseTypeCode; label: string }[] {
+  if (offered.length < 2) return [{ value: CASE_TYPE.code, label: CASE_TYPE.title }];
+  return offered.map((code) => ({ value: code, label: caseTypeShort(code) }));
+}
 
-/** Every case on the list is the one type, until the record carries its own. */
-export function caseTypeOf(): string {
-  return CASE_TYPE.code;
+const CASE_TYPE_CODES: readonly string[] = [CASE_TYPE.code, PSS_CASE_TYPE.code];
+
+/** A record that carries no type is a Section 138 case (`case-type.ts`). */
+export function caseTypeOf(record: CaseRecord): CaseTypeCode {
+  return record.caseType ?? CASE_TYPE.code;
 }
 
 /** Review-only switch for states that need a backend to occur naturally. */
@@ -213,9 +218,8 @@ function viewFrom(params: RawParams, rawStatus: readonly string[], bucket: strin
 }
 
 function normalizeTypes(values: readonly string[]): string[] {
-  const known = CASE_TYPES.map((type) => type.value);
-  const unique = [...new Set(values.filter((value) => known.includes(value)))];
-  if (unique.length === known.length) return [];
+  const unique = [...new Set(values.filter((value) => CASE_TYPE_CODES.includes(value)))];
+  if (unique.length === CASE_TYPE_CODES.length) return [];
   return unique;
 }
 
@@ -315,14 +319,7 @@ export function buildCasesHref(query: CasesQuery, patch: Partial<CasesQuery> = {
 export function countAppliedFilters(
   query: Pick<CasesQuery, "status" | "type" | "stage" | "advocates">,
 ): number {
-  return (
-    query.status.length +
-    /* With one case type the box is shown ticked and locked; it is a statement about
-       the list, not a filter the person applied, so it never counts. */
-    (CASE_TYPES.length > 1 ? query.type.length : 0) +
-    query.stage.length +
-    query.advocates.length
-  );
+  return query.status.length + query.type.length + query.stage.length + query.advocates.length;
 }
 
 /** Whether anything narrows the list beyond a folder — status, type, stage, advocate, bookmark or search. */
@@ -361,9 +358,16 @@ export function advocateOptions(source: CaseRecord[] = CASES): string[] {
   return [...names].sort((a, b) => a.localeCompare(b, "en-IN"));
 }
 
-function matchesSearch(record: CaseRecord, search: string): boolean {
+/** `offered` is the case types the court hears: search names the type where the list does. */
+function matchesSearch(
+  record: CaseRecord,
+  search: string,
+  offered: readonly CaseTypeCode[] = [],
+): boolean {
   if (!search) return true;
   const needle = caseSearchKey(search);
+  const type = caseTypeLabel(record, offered);
+  if (type && searchNamesCaseType(type, needle)) return true;
   const haystack = [
     record.caseNumber,
     partiesLabel(record),
@@ -395,7 +399,7 @@ function matchesStatus(record: CaseRecord, query: ViewScope): boolean {
 
 function matchesType(record: CaseRecord, type: string[]): boolean {
   if (type.length === 0) return true;
-  return type.includes(caseTypeOf());
+  return type.includes(caseTypeOf(record));
 }
 
 function matchesAdvocates(record: CaseRecord, advocates: string[]): boolean {
@@ -464,13 +468,14 @@ export function selectCases(options: {
   bookmarks: ReadonlySet<string>;
   now: number;
   source?: CaseRecord[];
+  caseTypes?: readonly CaseTypeCode[];
 }): CasesSelection {
-  const { query, bookmarks, now } = options;
+  const { query, bookmarks, now, caseTypes } = options;
   const source = options.source ?? CASES;
 
   const matched = applySheetFilters(source, query, now, bookmarks).filter((record) => {
     if (query.bucket && !inBucket(record, query.bucket)) return false;
-    if (!matchesSearch(record, query.search)) return false;
+    if (!matchesSearch(record, query.search, caseTypes)) return false;
     if (query.stage.length > 0 && !query.stage.some((key) => inBucket(record, key))) {
       return false;
     }
@@ -527,11 +532,12 @@ export function countCasesByView(options: {
   bookmarks: ReadonlySet<string>;
   now: number;
   source: CaseRecord[];
+  caseTypes?: readonly CaseTypeCode[];
 }): Record<CasesView, number> {
-  const { query, bookmarks, now, source } = options;
+  const { query, bookmarks, now, source, caseTypes } = options;
   const count = (view: CasesView) =>
     applySheetFilters(source, { ...query, view, status: [] }, now, bookmarks).filter((record) =>
-      matchesSearch(record, query.search),
+      matchesSearch(record, query.search, caseTypes),
     ).length;
   return { active: count("active"), disposed: count("disposed") };
 }

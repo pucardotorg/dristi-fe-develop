@@ -3,6 +3,8 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+import { useCourt } from "@/components/court/court-provider";
+import { showsCaseType } from "@/lib/cases/case-type";
 import { buildCasesHref, type CasesQuery } from "@/lib/cases/query";
 
 /**
@@ -24,7 +26,13 @@ export function useCasesNavigation(query: CasesQuery) {
     }
   }, [query.search]);
 
-  const effective = React.useMemo<CasesQuery>(() => ({ ...query, search }), [query, search]);
+  /* A court that hears one case type has no type to filter by, so a type in a link from
+     another court is dropped rather than emptying the list. */
+  const typed = showsCaseType(useCourt().profile.caseTypes);
+  const effective = React.useMemo<CasesQuery>(
+    () => ({ ...query, search, type: typed ? query.type : [] }),
+    [query, search, typed],
+  );
 
   const goTo = React.useCallback(
     (href: string) => {

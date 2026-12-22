@@ -63,6 +63,19 @@ export function reopensAt(
 }
 
 /**
+ * Whether closing the outcome window may forget the attempt. Not while it is inside its
+ * 30-second cooldown: a press then is refused for it (E03011), and only the remembered
+ * attempt tells the window that refusal is this person's own, not someone else signing.
+ */
+export function forgetsAttemptOnClose(
+  outcome: EsignOutcome,
+  attempt: EsignAttempt | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  return reopensAt(outcome, attempt, now) === null;
+}
+
+/**
  * Whether this browser started an attempt so recently that the backend's "a signing is in
  * progress" (E03011) is its own, inside the restart cooldown, rather than someone else's.
  */

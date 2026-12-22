@@ -64,7 +64,12 @@ import {
   readEsignAttempt,
   returnCaseToDraft as reopenCaseOnBackend,
 } from "@/lib/filing/case-esign";
-import { parseEsignOutcome, startedSince, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import {
+  forgetsAttemptOnClose,
+  parseEsignOutcome,
+  startedSince,
+  type EsignOutcome,
+} from "@/lib/filing/esign-outcome";
 import { lockForPaperSigning } from "@/lib/filing/case-paper-signing";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { useComplaintPdfDownload } from "@/lib/filing/use-complaint-pdf-download";
@@ -1594,8 +1599,9 @@ export function SignSection() {
           if (!open) {
             setReturnOutcome(false);
             // Closing the window on an attempt's outcome is how the person stops: it is
-            // not asked about again.
-            if (esignOutcome) {
+            // not asked about again. Inside its first 30 seconds it is kept, so a press
+            // refused for it reads as their own attempt, not someone else signing.
+            if (esignOutcome && forgetsAttemptOnClose(esignOutcome, sign.esignAttempt)) {
               update((d) => {
                 d.sign.esignAttempt = null;
               });

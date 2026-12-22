@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  forgetsAttemptOnClose,
   outcomeOfFinish,
   outcomeOnArrival,
   parseEsignOutcome,
@@ -83,4 +84,23 @@ test("a refusal inside this browser's own 30-second cooldown is its own attempt,
   assert.equal(ownAttemptInCooldown(attempt, new Date("2026-12-11T10:00:20.000Z")), true);
   assert.equal(ownAttemptInCooldown(attempt, new Date("2026-12-11T10:00:30.000Z")), false);
   assert.equal(ownAttemptInCooldown(null, new Date("2026-12-11T10:00:20.000Z")), false);
+});
+
+test("closing the outcome keeps an attempt left by Back until its 30 seconds are up", () => {
+  const attempt = {
+    transactionId: "t-1",
+    startedAt: "2026-12-11T10:00:00.000Z",
+    expiresAt: "2026-12-11T10:15:00.000Z",
+  };
+  const soon = new Date("2026-12-11T10:00:20.000Z");
+  // Kept: a press within the cooldown is refused for it, and it shows that refusal is theirs.
+  assert.equal(forgetsAttemptOnClose("unfinished", attempt, soon), false);
+  assert.equal(
+    forgetsAttemptOnClose("unfinished", attempt, new Date("2026-12-11T10:00:30.000Z")),
+    true,
+  );
+  // A failed or expired attempt holds nothing open, so it goes at once.
+  assert.equal(forgetsAttemptOnClose("failed", attempt, soon), true);
+  assert.equal(forgetsAttemptOnClose("expired", attempt, soon), true);
+  assert.equal(forgetsAttemptOnClose("unfinished", null, soon), true);
 });

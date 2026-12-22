@@ -955,6 +955,9 @@ const PSS_CASE_IDS: ReadonlySet<string> = new Set([
   "c-1034",
 ]);
 
+/** The same among the matters Take action runs on; `lib/tasks/sandbox.ts` marks these too. */
+const PSS_TW_IDS: ReadonlySet<string> = new Set(["c-88", "c-1102", "c-1044"]);
+
 const FIXTURE_CASES: CaseRecord[] = FIXTURE_ROWS.map((row, index) => {
   const { assignedAdvocate, ...record } = row;
   return {
@@ -1017,6 +1020,7 @@ function tw(seed: TwSeed, index: number): CaseRecord {
   return {
     id: `tw-${seed.id}`,
     caseNumber: seed.st,
+    ...(PSS_TW_IDS.has(seed.id) ? { caseType: "pss25" as const } : {}),
     parties: { complainant, accused },
     counsel: {
       complainant: seed.counsel,

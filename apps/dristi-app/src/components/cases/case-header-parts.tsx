@@ -9,7 +9,7 @@ import { PAGE_BACK_COLUMN, PageBackButton } from "@/components/shell/page-back-b
 import { cn } from "@/lib/utils";
 import { useCaseReader } from "./case-reader";
 import { CaseNumberHistory } from "./case-number-history";
-import { useCaseTypeLabel } from "./use-case-type-label";
+import { CaseTypeLine } from "./case-type-line";
 
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -71,10 +71,8 @@ export function CaseNumberLine({
  * on this page mark a stage, and the type is a fixed fact like the number (owner, Dec 22).
  * It keeps the title's left edge at every size, 8px below it.
  *
- * Where the two do not fit, the number drops under the type and its divider goes: each
- * line starts 16px to the left of the edge, and the clip hides the divider standing
- * there. The clip sits 4px out, so a focus ring on the number still shows. The court's
- * header names no type yet.
+ * Where the two do not fit, the number drops under the type and its divider goes
+ * (`CaseTypeLine`). The court's header names no type yet.
  */
 export function CaseHeaderSubline({
   record,
@@ -83,20 +81,12 @@ export function CaseHeaderSubline({
   record: CaseRecord;
   children: ReactNode;
 }) {
-  const caseType = useCaseTypeLabel(record);
   const reader = useCaseReader();
-  if (!caseType || reader === "court") return children;
+  if (reader === "court") return children;
   return (
-    <div className="mt-1 -ml-1 overflow-x-clip pl-1">
-      <div className="-ml-4 flex flex-wrap items-center gap-y-1">
-        <span className="pl-4 text-body font-semibold whitespace-nowrap text-muted-foreground">
-          {caseType}
-        </span>
-        <div className="relative pl-4 before:absolute before:top-1/2 before:left-2 before:h-4 before:w-px before:-translate-y-1/2 before:bg-border">
-          {children}
-        </div>
-      </div>
-    </div>
+    <CaseTypeLine record={record} className="mt-1" typeClassName="text-body">
+      {children}
+    </CaseTypeLine>
   );
 }
 

@@ -11,6 +11,7 @@ import { BookmarkButton } from "./bookmark-button";
 import { PANEL_CLASS } from "@/components/shell/panel";
 
 import { CaseIdentity, CaseStage } from "./case-identity";
+import { CaseTypeLine } from "./case-type-line";
 import { useCasePeek } from "./use-case-peek";
 import { useCasesSelection } from "./use-cases-selection";
 import { useTranslations } from "next-intl";
@@ -108,18 +109,20 @@ export function CasesItemList({
                   stage moves beside the parties, on the right by the bookmark, and
                   the card loses a line (owner, Nov 30). The number then drops into
                   the free cell under the parties. */}
-              <ItemContent className="min-w-0 flex-1 gap-1 @xl/cards:grid @xl/cards:grid-cols-[minmax(0,1fr)_auto] @xl/cards:gap-x-4">
+              <ItemContent className="min-w-0 flex-1 gap-1 @xl/cards:grid @xl/cards:pr-8 @xl/cards:grid-cols-[minmax(0,1fr)_auto] @xl/cards:gap-x-4">
                 {/* The number is the card's one control: its hit area is the
                     whole card, and it opens the peek. */}
-                <CaseIdentity
-                  record={record}
-                  tone="muted"
-                  hideLongPendingFlag={hideLongPendingFlag}
-                />
+                <CaseTypeLine record={record} typeClassName="text-body-compact">
+                  <CaseIdentity
+                    record={record}
+                    tone="muted"
+                    hideLongPendingFlag={hideLongPendingFlag}
+                  />
+                </CaseTypeLine>
                 {/* The parties lead and the number follows (owner, Sept 21): the names
                     are what a person scans a list for. `order-first` only: the
                     number stays first in the markup, since it is the control. */}
-                <ItemTitle className="order-first line-clamp-none text-body-compact font-semibold break-words text-foreground @xl/cards:col-start-1">
+                <ItemTitle className="order-first line-clamp-none pr-8 text-body-compact font-semibold break-words text-foreground @xl/cards:col-start-1 @xl/cards:pr-0">
                   {partiesLabel(record)}
                 </ItemTitle>
                 {/* Under the title and on its edge, so the card reads down one
@@ -133,7 +136,9 @@ export function CasesItemList({
                   </div>
                 )}
               </ItemContent>
-              <ItemActions className="relative z-10 -my-1 -mr-2 shrink-0">
+              {/* In the corner, centred on the checkbox: only the parties make room for
+                  it, so the type and number get the card's full width (owner, Dec 22). */}
+              <ItemActions className="absolute top-1.5 right-2 z-10">
                 <BookmarkButton
                   caseLabel={partiesLabel(record)}
                   bookmarked={bookmarks.has(record.id)}

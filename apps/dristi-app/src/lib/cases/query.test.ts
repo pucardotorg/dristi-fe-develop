@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { COURT_PROFILES } from "@/lib/court/profiles";
+
 import { CASES, FIXTURE_TODAY } from "./fixtures";
 import {
   buildCasesHref,
   countAppliedFilters,
   countCasesByView,
   initialBookmarks,
+  caseTypeOf,
+  caseTypeOptions,
   parseCasesQuery,
   selectCases,
   stageGroupLabel,
@@ -129,5 +133,33 @@ describe("Active and Disposed views (row 300)", () => {
       source: CASES,
     });
     assert.equal(bookmarked.active + bookmarked.disposed, BOOKMARKS.size);
+  });
+});
+
+describe("Case type filter and search (CSL-09, CSL-03)", () => {
+  const { caseTypes } = COURT_PROFILES.gujarat;
+
+  it("offers the types the court hears, and one locked type in Kerala", () => {
+    assert.deepEqual(
+      caseTypeOptions(caseTypes).map((option) => option.label),
+      ["S-138, NI Act", "S-25, PSS Act"],
+    );
+    assert.equal(caseTypeOptions(COURT_PROFILES.kerala.caseTypes).length, 1);
+  });
+
+  it("keeps only the ticked type; both ticked means no filter", () => {
+    const shown = everyCase(parseCasesQuery({ type: "pss25" }));
+    assert.ok(shown.total > 0);
+    for (const record of shown.rows) assert.equal(caseTypeOf(record), "pss25");
+    assert.deepEqual(parseCasesQuery({ type: ["s138", "pss25"] }).type, []);
+    assert.equal(countAppliedFilters(parseCasesQuery({ type: "pss25" })), 1);
+  });
+
+  it("finds PSS cases by name only where the court hears them", () => {
+    const query = { ...parseCasesQuery({ q: "pss" }), pageSize: "all" as const };
+    const find = (offered: typeof caseTypes) =>
+      selectCases({ query, bookmarks: BOOKMARKS, now: NOW, caseTypes: offered }).total;
+    assert.equal(find(caseTypes), everyCase(parseCasesQuery({ type: "pss25" })).total);
+    assert.equal(find(COURT_PROFILES.kerala.caseTypes), 0);
   });
 });

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 
+import { useCourt } from "@/components/court/court-provider";
 import { AppliedChip } from "@/components/shell/applied-chip";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,8 +22,8 @@ import {
 import {
   CASE_STATUSES,
   LIVE_CASE_STATUSES,
-  CASE_TYPES,
   advocateOptions,
+  caseTypeOptions,
   clearedFilters,
   countAppliedFilters,
   isNarrowed,
@@ -219,6 +220,7 @@ export function CasesFiltersButton({
   compact?: boolean;
 }) {
   const t = useTranslations();
+  const typeOptions = caseTypeOptions(useCourt().profile.caseTypes);
   const [draft, setDraft] = React.useState<FilterDraft>(() => draftFrom(query));
 
   function set<K extends keyof FilterDraft>(key: K, next: FilterDraft[K]) {
@@ -277,17 +279,17 @@ export function CasesFiltersButton({
               onChange={(status) => set("status", status)}
             />
           )}
-          {/* One case type today, so the box is ticked and locked: every case on
-              the list is this kind, and a box that could be unticked would promise
-              a second kind that does not exist yet. */}
+          {/* The types this court hears (navigation PRD CSL-09). Where it hears one, the
+              box is ticked and locked: every case on the list is that kind, and a box
+              that could be unticked would promise a second kind. */}
           <CheckGroup
             id="cases-filter-type"
             legend={t("casesFilters_caseType")}
-            options={CASE_TYPES}
+            options={typeOptions}
             value={draft.type}
             onChange={(type) => set("type", type)}
-            locked={CASE_TYPES.length === 1}
-            note={CASE_TYPES.length === 1 ? t("casesFilters_theOnlyCaseTypeThisCourt") : undefined}
+            locked={typeOptions.length === 1}
+            note={typeOptions.length === 1 ? t("casesFilters_theOnlyCaseTypeThisCourt") : undefined}
           />
           <CheckGroup<BucketKey>
             id="cases-filter-stage"
@@ -340,6 +342,7 @@ export function CasesAppliedFilters({
   onChange: (patch: FilterPatch) => void;
 }) {
   const t = useTranslations();
+  const typeOptions = caseTypeOptions(useCourt().profile.caseTypes);
   if (!isNarrowed(query)) return null;
   const chips: { key: string; label: string; clear: () => void }[] = [];
 
@@ -360,7 +363,7 @@ export function CasesAppliedFilters({
   for (const type of query.type) {
     chips.push({
       key: `type-${type}`,
-      label: CASE_TYPES.find((entry) => entry.value === type)?.label ?? type,
+      label: typeOptions.find((entry) => entry.value === type)?.label ?? type,
       clear: () => onChange({ type: query.type.filter((entry) => entry !== type) }),
     });
   }

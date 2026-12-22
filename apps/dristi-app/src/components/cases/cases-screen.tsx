@@ -44,6 +44,7 @@ import {
   type CasesView,
 } from "@/lib/cases/query";
 import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
+import { useCourt } from "@/components/court/court-provider";
 import { ShareDialog } from "@/components/access/share-dialog";
 import { type AccessCase } from "@/lib/access/content";
 import { AdvocateJoinCaseDialog } from "@/components/advocate/join-case-dialog";
@@ -158,7 +159,14 @@ export function CasesScreen({
   const tableShown = fineTable || (landscape && roomForTable);
 
   const totals = summariseCases(cases, bookmarks);
-  const viewCounts = countCasesByView({ query: effective, bookmarks, now, source: cases });
+  const { caseTypes } = useCourt().profile;
+  const viewCounts = countCasesByView({
+    query: effective,
+    bookmarks,
+    now,
+    source: cases,
+    caseTypes,
+  });
   /* "Showing 10 of 80": out of everything in this tab, not the whole book. */
   const viewTotal =
     effective.view === "disposed" ? totals.disposed : totals.ongoing + totals["long-pending"];
@@ -167,6 +175,7 @@ export function CasesScreen({
     bookmarks,
     now,
     source: cases,
+    caseTypes,
   });
   const narrowed = isNarrowed(effective);
   const matched = selection.total;

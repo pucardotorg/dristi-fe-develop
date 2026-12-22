@@ -12,6 +12,9 @@
  */
 export const TABLE_COLUMNS = [
   { id: "caseNumber", label: "tableColumns_caseNumber", locked: true, defaultVisible: true },
+  /* S-138, NI Act or S-25, PSS Act (navigation PRD CSL-20; owner, Dec 22). Only where
+     the court hears both: `useCasesTableColumns` leaves it out elsewhere. */
+  { id: "caseType", label: "tableColumns_caseType", locked: false, defaultVisible: true },
   { id: "caseName", label: "tableColumns_caseName", locked: false, defaultVisible: true },
   { id: "stage", label: "tableColumns_stage", locked: false, defaultVisible: true },
   {
@@ -73,6 +76,7 @@ export const DEFAULT_COLUMN_ORDER: readonly TableColumnId[] = TABLE_COLUMNS.map(
 );
 
 export const DEFAULT_TOGGLEABLE_VISIBLE: readonly ToggleableTableColumnId[] = [
+  "caseType",
   "caseName",
   "stage",
   "advocates",
@@ -146,6 +150,24 @@ export function canonicalOrder(ids: readonly string[]): TableColumnId[] {
     if (!seen.has(id)) ordered.push(id);
   }
   return ordered;
+}
+
+/**
+ * A choice saved before the Case type column existed never named it, so it is shown,
+ * beside the number. A saved order always names every column of its day, so one that
+ * lists Case type, shown or hidden, is the person's own and is left alone.
+ */
+export function adoptCaseTypeColumn(
+  savedOrder: readonly string[],
+  stored: { visible: readonly ToggleableTableColumnId[]; order: readonly TableColumnId[] },
+): { visible: readonly ToggleableTableColumnId[]; order: readonly TableColumnId[] } {
+  if (savedOrder.includes("caseType")) return stored;
+  const rest = stored.order.filter((id) => id !== "caseType");
+  const at = rest.indexOf("caseNumber") + 1;
+  return {
+    visible: canonicalToggleable([...stored.visible, "caseType"]),
+    order: [...rest.slice(0, at), "caseType", ...rest.slice(at)],
+  };
 }
 
 /** Stored order from before Stage sat third. Custom orders are left alone. */

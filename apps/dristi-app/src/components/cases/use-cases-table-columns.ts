@@ -2,7 +2,10 @@
 
 import * as React from "react";
 
+import { useCourt } from "@/components/court/court-provider";
+import { showsCaseType } from "@/lib/cases/case-type";
 import {
+  adoptCaseTypeColumn,
   ALL_TOGGLEABLE,
   canonicalOrder,
   canonicalToggleable,
@@ -50,14 +53,13 @@ function parse(raw: string): StoredColumns {
     if (!Array.isArray(record.visible) || !Array.isArray(record.order)) {
       return DEFAULT_STORED;
     }
-    return {
+    const savedOrder = record.order.filter((entry): entry is string => typeof entry === "string");
+    return adoptCaseTypeColumn(savedOrder, {
       visible: canonicalToggleable(
         record.visible.filter((entry): entry is string => typeof entry === "string"),
       ),
-      order: migrateStoredColumnOrder(
-        canonicalOrder(record.order.filter((entry): entry is string => typeof entry === "string")),
-      ),
-    };
+      order: migrateStoredColumnOrder(canonicalOrder(savedOrder)),
+    });
   } catch {
     return DEFAULT_STORED;
   }
@@ -95,12 +97,21 @@ function current(): StoredColumns {
   return parse(read());
 }
 
+/** Whether a column is on screen: ticked, and one this court's list has. */
+function shows(stored: StoredColumns, id: TableColumnId, typed: boolean): boolean {
+  if (id === "caseNumber") return true;
+  if (id === "caseType" && !typed) return false;
+  return stored.visible.includes(id);
+}
+
 /**
  * Column visibility and order are a personal working style, not a shareable
  * filter — persist locally, keep them out of the URL.
  */
 export function useCasesTableColumns(): {
   order: readonly TableColumnId[];
+  /** Whether this court's list has the column at all, shown or hidden. */
+  isOffered: (id: TableColumnId) => boolean;
   isVisible: (id: TableColumnId) => boolean;
   toggle: (id: ToggleableTableColumnId) => void;
   reorder: (
@@ -115,13 +126,15 @@ export function useCasesTableColumns(): {
   isDefault: boolean;
   isAllVisible: boolean;
 } {
+  const typed = showsCaseType(useCourt().profile.caseTypes);
   const snapshot = React.useSyncExternalStore(subscribe, read, () => DEFAULT_SNAPSHOT);
   const stored = React.useMemo(() => parse(snapshot), [snapshot]);
 
+  const isOffered = React.useCallback((id: TableColumnId) => typed || id !== "caseType", [typed]);
+
   const isVisible = React.useCallback(
-    (id: TableColumnId) =>
-      id === "caseNumber" ? true : stored.visible.includes(id as ToggleableTableColumnId),
-    [stored.visible],
+    (id: TableColumnId) => shows(stored, id, typed),
+    [stored, typed],
   );
 
   const toggle = React.useCallback((id: ToggleableTableColumnId) => {
@@ -139,29 +152,25 @@ export function useCasesTableColumns(): {
       options?: { hideStage?: boolean; side?: DropSide },
     ) => {
       const now = current();
-      const visible = (id: TableColumnId) =>
-        id === "caseNumber" ? true : now.visible.includes(id as ToggleableTableColumnId);
+      const visible = (id: TableColumnId) => shows(now, id, typed);
       write({
         ...now,
         order: moveVisibleColumn(now.order, from, to, visible, options?.hideStage, options?.side),
       });
     },
-    [],
+    [typed],
   );
 
   const shift = React.useCallback(
     (id: TableColumnId, delta: -1 | 1, options?: { hideStage?: boolean }) => {
       const now = current();
-      const visible = (columnId: TableColumnId) =>
-        columnId === "caseNumber"
-          ? true
-          : now.visible.includes(columnId as ToggleableTableColumnId);
+      const visible = (columnId: TableColumnId) => shows(now, columnId, typed);
       write({
         ...now,
         order: shiftVisibleColumn(now.order, id, delta, visible, options?.hideStage),
       });
     },
-    [],
+    [typed],
   );
 
   const showAll = React.useCallback(() => {
@@ -180,6 +189,7 @@ export function useCasesTableColumns(): {
 
   return {
     order: stored.order,
+    isOffered,
     isVisible,
     toggle,
     reorder,

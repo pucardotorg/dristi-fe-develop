@@ -34,6 +34,7 @@ import {
 import { LOCALES, pick, ui, type Locale } from "@/lib/onboarding/content";
 import { approvalStep, registrationUi } from "@/lib/registration/content";
 import { longerThanAnyPassword } from "@/lib/registration/password-policy";
+import { useFlag } from "@/components/flags/flags-provider";
 import { cn } from "@/lib/utils";
 import {
   brand,
@@ -218,6 +219,7 @@ export function SignInBlock({
   const [method, setMethod] = React.useState<Method>("password");
   const [mobile, setMobile] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const forgotPasswordShown = useFlag("FF_FORGOT_PASSWORD");
   const [code, setCode] = React.useState("");
   // Whether the one-time code has been sent for this number; opens the code panel.
   const [codeSent, setCodeSent] = React.useState(false);
@@ -658,9 +660,12 @@ export function SignInBlock({
                         <Field data-invalid={badPassword}>
                           <div className="flex items-center justify-between gap-4">
                             <FieldLabel>{pick(form.passwordLabel, locale)}</FieldLabel>
-                            <Button type="button" variant="link" size="sm" className="h-auto p-0">
-                              {pick(form.forgot, locale)}
-                            </Button>
+                            {/* No reset screens yet: off, the link is hidden, not dead. */}
+                            {forgotPasswordShown ? (
+                              <Button type="button" variant="link" size="sm" className="h-auto p-0">
+                                {pick(form.forgot, locale)}
+                              </Button>
+                            ) : null}
                           </div>
                           <InputGroup>
                             <InputGroupInput

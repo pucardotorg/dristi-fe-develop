@@ -7090,5 +7090,9 @@
   "linkedDocuments_pagesOf": "Pages of {name}",
   "linkedDocuments_previousPage": "Previous page",
   "linkedDocuments_nextPage": "Next page",
-  "linkedDocuments_ofCount": "of {count}"
+  "linkedDocuments_ofCount": "of {count}",
+  "fieldRules_name": "Use letters, spaces and . ' - only.",
+  "fieldRules_place": "Use letters, spaces and . , ' - ( ) only.",
+  "fieldRules_street": "Use letters, numbers, spaces and , . / - # ' & ( ) only.",
+  "fieldRules_email": "Enter an email address like name@example.com."
 }

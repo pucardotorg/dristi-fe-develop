@@ -39,7 +39,7 @@ export const FLAGS = {
   },
   FF_SEARCH: {
     source: "alpha-release",
-    description: "The rail's Search row and its Ctrl+K / ⌘K shortcut, on both sides.",
+    description: "The rail's Search row and its Ctrl+K / ⌘K shortcut.",
   },
   FF_CASES: {
     source: "alpha-release",
@@ -98,10 +98,6 @@ export const FLAGS = {
     source: "alpha-release",
     description:
       "Advocates as signatories: their rows on the Sign step, their place in the signed count, and the court fee waiting on them.",
-  },
-  FF_BULK_RESCHEDULE: {
-    source: "alpha-release",
-    description: "Court side: the Bulk reschedule hearings rail row (navigation NAV-67).",
   },
   FF_SIGNED_COPY_UPLOAD: {
     // On everywhere: the signed copy is the way to sign while the OTP confirmation is off
@@ -198,7 +194,8 @@ export const FLAGS = {
   },
   FF_COURT_SETTINGS: {
     source: "alpha-release",
-    description: "The ⚙ court settings button in the rail footer (Working as, court, rail layout).",
+    description:
+      "Court Settings: its row at the rail's foot and /employee/settings (Working as, court, rail layout).",
   },
 } as const satisfies Record<string, FlagDefinition>;
 

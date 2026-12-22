@@ -6795,7 +6795,6 @@
   "signSection_physicalDocument": "Physical document",
   "signSection_pleaseDontCloseOrRefreshThis": "Please don’t close or refresh this window while we confirm your payment.",
   "signSection_printItCollectEverySignatureThen": "Print it, collect every signature, then upload the PDF.",
-  "signSection_printOrSaveAsPdf": "Print or save as PDF",
   "signSection_downloadPdf": "Download PDF",
   "signSection_couldntDownloadThePdf": "Couldn't download the PDF",
   "signSection_processFees": "Process fees",

@@ -44,6 +44,15 @@ const MAX_SIMILARITY = 0.7;
 const chars = (value: string) => Array.from(value);
 
 /**
+ * Longer than any password an account can have, as registration stores it (trimmed, at
+ * most `MAX_PASSWORD_LENGTH` code points). Signing in refuses such a password without
+ * sending it: it cannot match, and a huge one only makes the backend hash it.
+ */
+export function longerThanAnyPassword(value: string): boolean {
+  return chars(value.trim()).length > MAX_PASSWORD_LENGTH;
+}
+
+/**
  * Python's `difflib.SequenceMatcher(a, b).quick_ratio()`: 2 × (characters the two share,
  * counted with multiplicity, ignoring order) ÷ (total length). Django 5.0 compares with
  * this alone.

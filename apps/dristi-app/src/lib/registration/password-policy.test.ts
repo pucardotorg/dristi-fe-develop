@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { loadCommonPasswords, passwordOk, passwordProblem } from "./password-policy";
+import {
+  longerThanAnyPassword,
+  loadCommonPasswords,
+  MAX_PASSWORD_LENGTH,
+  passwordOk,
+  passwordProblem,
+} from "./password-policy";
 
 const person = {
   mobile: "9645207107",
@@ -90,5 +96,23 @@ describe("password policy (the backend's validators)", () => {
   it("identity rules are skipped when the context is empty", () => {
     assert.equal(passwordProblem("Abhiram Rajilan", {}), null);
     assert.equal(passwordProblem("Abhiram Rajilan", { mobile: "" }), null);
+  });
+});
+
+describe("longerThanAnyPassword (sign-in)", () => {
+  it("lets through anything registration could have stored", () => {
+    assert.equal(longerThanAnyPassword("a".repeat(MAX_PASSWORD_LENGTH)), false);
+    assert.equal(longerThanAnyPassword(""), false);
+  });
+
+  it("refuses a password longer than registration allows", () => {
+    assert.equal(longerThanAnyPassword("a".repeat(MAX_PASSWORD_LENGTH + 1)), true);
+    assert.equal(longerThanAnyPassword("a".repeat(10_000)), true);
+  });
+
+  it("counts code points and ignores the spaces registration trims", () => {
+    // 128 emoji are 256 UTF-16 units but 128 characters to the backend.
+    assert.equal(longerThanAnyPassword("😀".repeat(MAX_PASSWORD_LENGTH)), false);
+    assert.equal(longerThanAnyPassword(`  ${"a".repeat(MAX_PASSWORD_LENGTH)}  `), false);
   });
 });

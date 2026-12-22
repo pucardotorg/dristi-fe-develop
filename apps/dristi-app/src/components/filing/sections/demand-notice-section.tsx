@@ -102,6 +102,27 @@ export function DemandNoticeSection() {
       d.notices[index][key] = value;
     });
 
+  /*
+   * The step saves as focus leaves a field, but a dropdown, a yes/no or a date picker
+   * leaves its field when it opens (saving the old value) and gets focus back once
+   * chosen, so a refresh right after would read the old answer back from the case. A
+   * choice saves itself instead: once the new value has rendered, so the save reads it.
+   */
+  const saveAfterRender = React.useRef(false);
+  React.useEffect(() => {
+    if (!saveAfterRender.current) return;
+    saveAfterRender.current = false;
+    void save();
+  }, [draft, save]);
+  const choose = <K extends keyof DemandNotice>(key: K, value: DemandNotice[K]) => {
+    set(key, value);
+    saveAfterRender.current = true;
+  };
+  const chooseField = (key: NoticeField, value: string) => {
+    editField(key, value);
+    saveAfterRender.current = true;
+  };
+
   const sourceSlot = slots[sourceDoc];
   /* Only uploaded documents are offered; with none there is no source rail at all. */
   const uploadedDocs = (Object.keys(slots) as (keyof typeof slots)[]).filter(
@@ -182,7 +203,7 @@ export function DemandNoticeSection() {
               >
                 <OptionSelect
                   value={notice.natureDebt}
-                  onValueChange={(v) => editField("natureDebt", v)}
+                  onValueChange={(v) => chooseField("natureDebt", v)}
                   options={dropDowns.natureOfDebt}
                   ariaLabel={t("demandNoticeSection_natureOfDebtOrOtherLiability")}
                 />
@@ -220,14 +241,14 @@ export function DemandNoticeSection() {
                 <DateField
                   maxDate={todayIso()}
                   value={notice.dispatchDate}
-                  onChange={(v) => editField("dispatchDate", v)}
+                  onChange={(v) => chooseField("dispatchDate", v)}
                   ariaLabel={t("demandNoticeSection_dateOfDispatchOfDemandNotice")}
                 />
               </FormField>
               <FormField label={t("demandNoticeSection_modeOfService")} name="modeService" required>
                 <OptionSelect
                   value={notice.modeService}
-                  onValueChange={(v) => editField("modeService", v)}
+                  onValueChange={(v) => chooseField("modeService", v)}
                   options={dropDowns.modeOfService}
                   ariaLabel={t("demandNoticeSection_modeOfService")}
                 />
@@ -266,7 +287,7 @@ export function DemandNoticeSection() {
             >
               <YesNoSegmented
                 value={notice.delivered}
-                onValueChange={(v) => set("delivered", v)}
+                onValueChange={(v) => choose("delivered", v)}
                 ariaLabel={t("demandNoticeSection_whetherTheDemandNoticeWasDelivered")}
               />
             </FormField>
@@ -284,7 +305,7 @@ export function DemandNoticeSection() {
                     <DateField
                       maxDate={todayIso()}
                       value={notice.deliveryDate}
-                      onChange={(v) => editField("deliveryDate", v)}
+                      onChange={(v) => chooseField("deliveryDate", v)}
                       ariaLabel={t("demandNoticeSection_dateOfDelivery")}
                     />
                   </FormField>
@@ -296,7 +317,7 @@ export function DemandNoticeSection() {
                 >
                   <YesNoSegmented
                     value={notice.replied}
-                    onValueChange={(v) => set("replied", v)}
+                    onValueChange={(v) => choose("replied", v)}
                     ariaLabel={t("demandNoticeSection_hasTheAccusedRepliedToThe")}
                   />
                 </FormField>
@@ -313,7 +334,7 @@ export function DemandNoticeSection() {
                     <DateField
                       maxDate={todayIso()}
                       value={notice.returnDate}
-                      onChange={(v) => set("returnDate", v)}
+                      onChange={(v) => choose("returnDate", v)}
                       ariaLabel={t("demandNoticeSection_dateOfReturnAsNotDelivered")}
                     />
                   </FormField>
@@ -324,7 +345,7 @@ export function DemandNoticeSection() {
                   >
                     <OptionSelect
                       value={notice.nonDeliveryReason}
-                      onValueChange={(v) => set("nonDeliveryReason", v)}
+                      onValueChange={(v) => choose("nonDeliveryReason", v)}
                       options={dropDowns.nonDeliveryReason}
                       ariaLabel={t("demandNoticeSection_reasonForNonDelivery")}
                     />
@@ -351,7 +372,7 @@ export function DemandNoticeSection() {
               >
                 <OptionSelect
                   value={notice.paymentStatus}
-                  onValueChange={(v) => set("paymentStatus", v as DemandNotice["paymentStatus"])}
+                  onValueChange={(v) => choose("paymentStatus", v as DemandNotice["paymentStatus"])}
                   options={dropDowns.paymentStatus}
                   ariaLabel={t("demandNoticeSection_hasTheDrawerAccusedMadeFull")}
                 />

@@ -33,6 +33,7 @@ import {
 } from "@/lib/auth";
 import { LOCALES, pick, ui, type Locale } from "@/lib/onboarding/content";
 import { approvalStep, registrationUi } from "@/lib/registration/content";
+import { longerThanAnyPassword } from "@/lib/registration/password-policy";
 import { cn } from "@/lib/utils";
 import {
   brand,
@@ -325,6 +326,11 @@ export function SignInBlock({
     }
     if (method === "password" && !password) return;
     if (method === "otp" && code.length !== OTP_LENGTH) return;
+    // No account has a password this long, so it cannot match: say so without sending it.
+    if (method === "password" && longerThanAnyPassword(password)) {
+      setServerError("noMatch");
+      return;
+    }
 
     setPending(true);
     setServerError(null);

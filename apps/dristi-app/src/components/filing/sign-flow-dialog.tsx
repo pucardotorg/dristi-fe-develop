@@ -74,7 +74,12 @@ import {
   retryStartsAnew,
   signCaseWithDsc,
 } from "@/lib/filing/case-esign";
-import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import {
+  ownAttemptInCooldown,
+  reopensAt,
+  retriesSameAttempt,
+  type EsignOutcome,
+} from "@/lib/filing/esign-outcome";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import {
   confirmPaperAsSandbox,
@@ -159,7 +164,9 @@ type Stage =
   | "uploaded"
   | "oath"
   | "sworn"
-  | "attempt";
+  | "attempt"
+  /* Someone else holds the complaint at the signing provider: wait, then try again. */
+  | "waiting";
 
 /**
  * Every stage, in the order the act moves through them — read by `useStagedFlow` for the
@@ -177,6 +184,7 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "sworn",
     "choose",
     "sign",
+    "waiting",
     "otp",
     "dsc",
     "fallback",
@@ -186,6 +194,7 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
   choose: [
     "choose",
     "sign",
+    "waiting",
     "otp",
     "dsc",
     "done",
@@ -195,7 +204,19 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "oath",
     "sworn",
   ],
-  sign: ["sign", "otp", "dsc", "done", "fallback", "paper", "uploaded", "oath", "sworn", "choose"],
+  sign: [
+    "sign",
+    "waiting",
+    "otp",
+    "dsc",
+    "done",
+    "fallback",
+    "paper",
+    "uploaded",
+    "oath",
+    "sworn",
+    "choose",
+  ],
   fallback: [
     "fallback",
     "paper",
@@ -204,16 +225,42 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "sworn",
     "choose",
     "sign",
+    "waiting",
     "otp",
     "dsc",
     "done",
   ],
-  paper: ["paper", "uploaded", "oath", "sworn", "choose", "sign", "otp", "dsc", "done", "fallback"],
-  oath: ["oath", "sworn", "choose", "sign", "otp", "dsc", "done", "fallback", "paper", "uploaded"],
+  paper: [
+    "paper",
+    "uploaded",
+    "oath",
+    "sworn",
+    "choose",
+    "sign",
+    "waiting",
+    "otp",
+    "dsc",
+    "done",
+    "fallback",
+  ],
+  oath: [
+    "oath",
+    "sworn",
+    "choose",
+    "sign",
+    "waiting",
+    "otp",
+    "dsc",
+    "done",
+    "fallback",
+    "paper",
+    "uploaded",
+  ],
   /* Back from Aadhaar e-sign without a signature: the outcome first, then the way on. */
   attempt: [
     "attempt",
     "sign",
+    "waiting",
     "otp",
     "dsc",
     "done",
@@ -243,6 +290,7 @@ const SCENES: Record<Stage, string> = {
   oath: "oath",
   sworn: "oath",
   attempt: "attempt",
+  waiting: "waiting",
 };
 
 /** What the window says about an attempt that came back without a signature. */
@@ -796,8 +844,30 @@ function SignFlowBody({
     }
   };
 
+  /*
+   * Someone else is mid-signature on this complaint (the backend allows one at a time and
+   * does not say who). That is a wait, not a failure: it gets its own stage instead of a
+   * warning under choices that would only be refused again. The same refusal also answers
+   * this person's own attempt for its first 30 seconds (dristi-be #533); one this browser
+   * started that recently is theirs, so it keeps the plain notice instead.
+   */
+  /** Each "still signing" answer, so the wait plays again and a retry visibly got one. */
+  const [waits, setWaits] = React.useState(0);
+  const block = (next: Extract<typeof esign, { status: "blocked" }>) => {
+    setEsign(next);
+    const someoneElse = next.problem === "in-progress" && !ownAttemptInCooldown(sign.esignAttempt);
+    if (someoneElse) setWaits((n) => n + 1);
+    if (someoneElse && flow.stage === "sign") {
+      setSentThisOpening(false);
+      flow.go("waiting");
+    } else if (!someoneElse && flow.stage === "waiting") {
+      // Refused for another reason on the retry: its notice is said on the choice.
+      flow.go("sign");
+    }
+  };
+
   const blockedBy = (error: unknown) =>
-    setEsign({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
+    block({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
 
   const startAadhaar = async () => {
     const caseId = draft.caseId;
@@ -939,8 +1009,24 @@ function SignFlowBody({
       setSignedWith("dsc");
       flow.go("done");
     } catch (error) {
-      setEsign({ status: "blocked", instrument: "dsc", ...esignProblemOf(error) });
+      block({ status: "blocked", instrument: "dsc", ...esignProblemOf(error) });
     }
+  };
+
+  /* From the wait: back to the choice, opening the same way of signing as before. */
+  /*
+   * Aadhaar is retried from the wait itself, the button spinning, so the choices it
+   * replaced never flash back up; the page leaves for C-DAC if it opens. A DSC goes back to
+   * the choice stage, which says to enter the PIN in the signing utility.
+   */
+  const signAgain = () => {
+    if (esign.status === "blocked" && esign.instrument === "dsc") {
+      flow.go("sign");
+      void startDsc();
+      return;
+    }
+    // A sample draft has no backend case: its Aadhaar e-sign is the sandbox's stand-in.
+    void (draft.caseId ? startAadhaar() : trySandboxAttempt());
   };
 
   /** One person's own signature, by the instrument in their own hands. */
@@ -1140,6 +1226,7 @@ function SignFlowBody({
     oath: t("signFlowDialog_takeYourOath"),
     sworn: t("signFlowDialog_oathRecorded"),
     attempt: attemptOutcome ? attemptCopy(t, attemptOutcome).title : "",
+    waiting: t("signFlowDialog_someoneElseIsSigning"),
   }[flow.stage];
   /* Once the host has acted (sent to scrutiny), the roster stages say so. */
   const settledStage = flow.stage === "done" || flow.stage === "sworn";
@@ -1148,7 +1235,8 @@ function SignFlowBody({
     flow.stage === "done" ||
     flow.stage === "uploaded" ||
     flow.stage === "sworn" ||
-    flow.stage === "attempt";
+    flow.stage === "attempt" ||
+    flow.stage === "waiting";
   /* How many have signed, on the roster's label row now that the header steps aside. */
   const signedCount = (
     <Badge variant={pending === 0 ? "success" : "secondary"}>
@@ -1181,6 +1269,7 @@ function SignFlowBody({
     oath: t("signFlowDialog_recordYourselfReadingTheOathIt"),
     sworn: null,
     attempt: null,
+    waiting: null,
   }[flow.stage];
 
   const footer = {
@@ -1319,6 +1408,17 @@ function SignFlowBody({
           </Button>
         </>
       ),
+    waiting: (
+      <>
+        <Button type="button" variant="ghost" onClick={onClose}>
+          {t("signFlowDialog_illSignLater")}
+        </Button>
+        <Button type="button" disabled={esignBusy} onClick={signAgain}>
+          {esign.status === "opening" ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+          {t("signFlowDialog_tryAgain")}
+        </Button>
+      </>
+    ),
   }[flow.stage];
 
   /** Said on the stage the choice was made on, while the host locks the case or after it failed. */
@@ -1383,6 +1483,16 @@ function SignFlowBody({
               </div>
             ) : null}
           </>
+        ) : flow.stage === "waiting" ? (
+          <OutcomeHeader
+            key={waits}
+            tone="info"
+            titleFrom="dialog"
+            focusTitle
+            title={title}
+            body={t("signFlowDialog_oneAtATime")}
+            surface="card"
+          />
         ) : flow.stage === "choose" ? (
           <StageColumn>
             {commitStatus}

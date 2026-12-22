@@ -5965,6 +5965,8 @@
   "signFlowDialog_signDigitally": "डिजिटल रूप से हस्ताक्षर करें",
   "signFlowDialog_signedCopyAccepted": "हस्ताक्षरित प्रति स्वीकार की गई",
   "signFlowDialog_signWithThisCertificate": "इस प्रमाणपत्र से हस्ताक्षर करें",
+  "signFlowDialog_someoneElseIsSigning": "कोई और हस्ताक्षर कर रहा है",
+  "signFlowDialog_oneAtATime": "एक समय में केवल एक व्यक्ति हस्ताक्षर कर सकता है। कुछ मिनट बाद फिर से प्रयास करें।",
   "signFlowDialog_signWithYourDsc": "अपने DSC से हस्ताक्षर करें",
   "signFlowDialog_submitAsFullySigned": "पूर्ण हस्ताक्षरित के रूप में जमा करें",
   "signFlowDialog_submitOath": "शपथ जमा करें",

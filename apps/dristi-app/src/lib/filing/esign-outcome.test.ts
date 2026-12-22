@@ -5,6 +5,7 @@ import {
   outcomeOfFinish,
   outcomeOnArrival,
   parseEsignOutcome,
+  ownAttemptInCooldown,
   reopensAt,
   retriesSameAttempt,
   startedSince,
@@ -71,4 +72,15 @@ test("an attempt started after the page opened is on its way to C-DAC, not back"
   assert.equal(startedSince(attempt("2026-12-11T09:58:00.000Z"), openedAt), false);
   assert.equal(startedSince(attempt("soon"), openedAt), false);
   assert.equal(startedSince(null, openedAt), false);
+});
+
+test("a refusal inside this browser's own 30-second cooldown is its own attempt, not someone else's", () => {
+  const attempt = {
+    transactionId: "t-1",
+    startedAt: "2026-12-11T10:00:00.000Z",
+    expiresAt: "2026-12-11T10:15:00.000Z",
+  };
+  assert.equal(ownAttemptInCooldown(attempt, new Date("2026-12-11T10:00:20.000Z")), true);
+  assert.equal(ownAttemptInCooldown(attempt, new Date("2026-12-11T10:00:30.000Z")), false);
+  assert.equal(ownAttemptInCooldown(null, new Date("2026-12-11T10:00:20.000Z")), false);
 });

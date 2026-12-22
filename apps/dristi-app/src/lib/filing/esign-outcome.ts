@@ -63,6 +63,19 @@ export function reopensAt(
 }
 
 /**
+ * Whether this browser started an attempt so recently that the backend's "a signing is in
+ * progress" (E03011) is its own, inside the restart cooldown, rather than someone else's.
+ */
+export function ownAttemptInCooldown(
+  attempt: EsignAttempt | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!attempt) return false;
+  const started = Date.parse(attempt.startedAt);
+  return !Number.isNaN(started) && now.getTime() - started < ESIGN_RESTART_COOLDOWN_MS;
+}
+
+/**
  * Whether the remembered attempt was started after this page opened: the person is on
  * their way to C-DAC with it, not back from it, so there is nothing to tell them yet.
  */

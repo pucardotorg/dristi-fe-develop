@@ -5964,6 +5964,8 @@
   "signFlowDialog_signDigitally": "Sign digitally",
   "signFlowDialog_signedCopyAccepted": "Signed copy accepted",
   "signFlowDialog_signWithThisCertificate": "Sign with this certificate",
+  "signFlowDialog_someoneElseIsSigning": "Someone else is signing",
+  "signFlowDialog_oneAtATime": "Only one person can sign at a time. Try again in a few minutes.",
   "signFlowDialog_signWithYourDsc": "Sign with your DSC",
   "signFlowDialog_submitAsFullySigned": "Submit as fully signed",
   "signFlowDialog_submitOath": "Submit oath",

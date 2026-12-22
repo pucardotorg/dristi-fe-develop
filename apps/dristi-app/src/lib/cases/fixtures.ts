@@ -942,10 +942,24 @@ function counselForFixture(row: FixtureRow, index: number): CaseCounsel | undefi
   return { complainant, accused };
 }
 
+/**
+ * Section 25 PSS Act cases (PSS PRD `PSS-01`). Filed this year, in early stages.
+ * Every state shares these fixtures, so a court that hears one type ignores it
+ * (`caseTypeLabel`).
+ */
+const PSS_CASE_IDS: ReadonlySet<string> = new Set([
+  "c-1008",
+  "c-1016",
+  "c-1020",
+  "c-1028",
+  "c-1034",
+]);
+
 const FIXTURE_CASES: CaseRecord[] = FIXTURE_ROWS.map((row, index) => {
   const { assignedAdvocate, ...record } = row;
   return {
     ...record,
+    ...(PSS_CASE_IDS.has(record.id) ? { caseType: "pss25" as const } : {}),
     counsel: counselForFixture({ ...record, assignedAdvocate }, index),
   };
 });

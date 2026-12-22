@@ -83,6 +83,9 @@ function useNow(): Date {
   return now;
 }
 
+/** The tabs whose rows can be ticked: a closed or archived task has nothing to act on. */
+const SELECTABLE_VIEWS: ReadonlySet<TaskView> = new Set<TaskView>(["needs-action", "waiting"]);
+
 /**
  * Pending tasks — the command centre. A dated header, four ability-based tabs, then one
  * controls line (the kind pills, the search and Filters) and ONE lifted table, its rows
@@ -460,8 +463,9 @@ export function TasksScreen() {
             rows down keeps its verbs in view. */}
         {/* Standing, not summoned (owner, 2026-10-14): a bar that appeared only after a
             tick hid that ticking does anything. Its acts show from the start, waiting
-            on a selection — the shape the court's own signing queues use. */}
-        {state !== "loading" && rows.length ? (
+            on a selection — the shape the court's own signing queues use. Not on Completed
+            or Archived, where no row can be ticked (owner, Dec 22). */}
+        {state !== "loading" && rows.length && SELECTABLE_VIEWS.has(filters.view) ? (
           <SelectionBar
             count={selectedTasks.length}
             batch={batchKind ? { kind: batchKind, tasks: selectedTasks } : null}
@@ -471,6 +475,12 @@ export function TasksScreen() {
             })}
             disabled={!online || !!busy}
             canMarkDone={!!doableSelected.length}
+            payOrSign={filters.view !== "waiting"}
+            hint={
+              filters.view === "waiting"
+                ? tr("tasksScreen_selectTasksToMarkOrArchive")
+                : tr("tasksScreen_selectTasksToPaySignMark")
+            }
             onBatch={(b) => setBatching(b)}
             onMarkDone={() => setConfirmDone(doableSelected)}
             onArchive={() => void archiveAll()}
@@ -633,6 +643,8 @@ function SelectionBar({
   hasPayOrSign,
   disabled,
   canMarkDone,
+  payOrSign,
+  hint,
   onBatch,
   onMarkDone,
   onArchive,
@@ -643,6 +655,10 @@ function SelectionBar({
   hasPayOrSign: boolean;
   disabled: boolean;
   canMarkDone: boolean;
+  /** Whether this tab holds anything to pay or sign: a task waiting on others is not yours to. */
+  payOrSign: boolean;
+  /** What a selection is for on this tab. */
+  hint: string;
   onBatch: (batch: { kind: "sign" | "pay"; tasks: Task[] }) => void;
   onMarkDone: () => void;
   onArchive: () => void;
@@ -658,9 +674,11 @@ function SelectionBar({
      why there is no Pay or Sign among the acts to the right. */
   const summary =
     count === 0
-      ? tr("tasksScreen_selectTasksToPaySignMark")
+      ? hint
       : `${count} task${count === 1 ? "" : "s"} selected.` +
-        (!batch && hasPayOrSign && count > 1 ? tr("tasksScreen_payingOrSigningNeedsOneKind") : "");
+        (payOrSign && !batch && hasPayOrSign && count > 1
+          ? tr("tasksScreen_payingOrSigningNeedsOneKind")
+          : "");
 
   return (
     <div
@@ -701,7 +719,7 @@ function SelectionBar({
             <Button disabled={disabled} onClick={() => onBatch(batch)} className="tabular-nums">
               {label}
             </Button>
-          ) : count === 0 ? (
+          ) : payOrSign && count === 0 ? (
             /* The primary act, named before there is anything for it to act on. */
             <Button disabled>{tr("tasksScreen_payOrSignSelected")}</Button>
           ) : null}

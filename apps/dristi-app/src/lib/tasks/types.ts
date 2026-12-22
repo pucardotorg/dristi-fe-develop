@@ -7,6 +7,7 @@
  * them once.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { ExplainOnlyStep, TargetableStep } from "@/lib/filing/targets";
 import type { StepId as FilingStepId } from "@/lib/filing/types";
 
@@ -32,6 +33,8 @@ export type Case = {
   cnr: string;
   /** "Sreekumar N. v. Vismaya Traders". */
   parties: string;
+  /** Section 138 NI Act or Section 25 PSS Act. Absent means Section 138, as on `CaseRecord`. */
+  caseType?: CaseTypeCode;
   court: string;
   /** Court-issued room/designation, when available. */
   courtNumber?: string;

@@ -39,18 +39,19 @@ import {
   tableRowClass,
 } from "@/components/chrome/table-plate";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useCaseTypeLabel, useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { TABLE_QUERY } from "@/components/cases/cases-layout";
 import { COLLAPSE_MOTION } from "@/components/cases/motion";
 import { PANEL_CLASS } from "@/components/shell/panel";
 import { AdvocateStack } from "@/components/tasks/advocate-stack";
-import { useCourtText } from "@/components/court/court-provider";
 import { useTranslations } from "next-intl";
 
 /* ───────────────────────────── cells ───────────────────────────── */
 
+/** The court is not named here: the row's own dialog gives it (lead designer, Dec 22). */
 function CaseCell({ kase }: { kase: Case }) {
   const tr = useTranslations();
-  const courtText = useCourtText();
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="text-body-compact text-foreground">{kase.parties}</span>
@@ -60,11 +61,14 @@ function CaseCell({ kase }: { kase: Case }) {
         ) : (
           tr("tasksTable_notYetNumbered")
         )}
-        <span aria-hidden> · </span>
-        {courtText(kase.court)}
       </span>
     </div>
   );
+}
+
+/** The case's type, in the running court's words; nothing where it names none. */
+function CaseTypeText({ kase }: { kase: Case }) {
+  return useCaseTypeLabel(kase);
 }
 
 /** Relative primary ("2 days overdue", "Due in 3 days") over the absolute date. */
@@ -93,8 +97,10 @@ function DueCell({ task, now }: { task: Task; now: Date }) {
 
 /**
  * The verb: 32px of visible button widened to one shared width (`w-24`) so a column of
- * verbs reads as one rail, expanded to the 40px DS touch floor. "View" — nothing to do
- * but look — is a quiet ghost, never a disabled finalising verb.
+ * verbs reads as one rail, expanded to the 40px DS touch floor. "View" stands in a column
+ * of its own kind (Waiting on others, Completed), so it takes only the width it needs and
+ * leaves the rest to the case. It keeps the outline: as a ghost, a whole column of them
+ * read as no buttons at all (owner, Dec 22).
  */
 function VerbButton({
   verb,
@@ -110,12 +116,13 @@ function VerbButton({
   const tr = useTranslations();
   const button = (
     <Button
-      variant={verb === "View" ? "ghost" : "outline"}
+      variant="outline"
       size={size}
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "w-24 justify-center whitespace-nowrap",
+        "justify-center whitespace-nowrap",
+        size === "xs" && verb === "View" ? "w-16" : "w-24",
         size === "xs" && "relative after:absolute after:-inset-1",
       )}
     >
@@ -136,16 +143,56 @@ function VerbButton({
   );
 }
 
-/** The fifth column: nothing on Needs action, who it waits on, or how it ended. */
-function fifthCellOf(view: TaskView, task: Task, kase: Case, people: Person[]): string | null {
-  if (view === "needs-action") return null;
-  if (view === "waiting") return waitingOnOf(task, kase, people);
-  return outcomeOf(task);
+/**
+ * Whose move it is: the advocates who hold the acting verb, or the court. The table's
+ * column and the card's corner both draw this, so the two always say the same.
+ */
+function WhoCanAct({
+  task,
+  kase,
+  people,
+  user,
+}: {
+  task: Task;
+  kase: Case;
+  people: Person[];
+  user: Person;
+}) {
+  const tr = useTranslations();
+  if (task.status === "awaiting-court" || task.status === "payment-confirming") {
+    return (
+      <span className="text-body-compact text-foreground">
+        {task.status === "awaiting-court"
+          ? tr("tasksTable_theCourtActs")
+          : // Nobody's move: the payment is on its way through.
+            waitingOnOf(task, kase, people)}
+      </span>
+    );
+  }
+  return (
+    <AdvocateStack
+      kase={kase}
+      people={people}
+      user={user}
+      advocates={whoCanActOn(task, kase, people)}
+      label={tr("tasksTable_whoCanAct")}
+      /* Above the card's stretched title, so its list of names can be opened. */
+      className="relative z-10"
+    />
+  );
+}
+
+/**
+ * How it ended, once it has. Waiting on others has no such column: "Who can act" already
+ * says whose move it is, the court included (lead designer, Dec 22).
+ */
+function fifthCellOf(view: TaskView, task: Task): string | null {
+  return FIFTH_HEAD[view] ? outcomeOf(task) : null;
 }
 
 const FIFTH_HEAD: Record<TaskView, string | null> = {
   "needs-action": null,
-  waiting: "Waiting on",
+  waiting: null,
   completed: "Outcome",
   archived: "Outcome",
 };
@@ -470,6 +517,8 @@ type RowCtx = TasksTableProps & {
   fifthHead: string | null;
   /** Whether the "Who can act" column is drawn — see `ACTOR_VIEWS`. */
   actorsShown: boolean;
+  /** Whether the Case type column is drawn: only where the court hears two types. */
+  typeShown: boolean;
   /** Each row's place in the drawn order, so ↑/↓ walk across bands, not inside one. */
   indexById: Map<TaskId, number>;
 };
@@ -494,6 +543,7 @@ function WideTable(props: TasksTableProps) {
     someSelected,
     onToggleAll,
   } = props;
+  const typeShown = useShowsCaseType();
   const caseById = React.useMemo(() => new Map(cases.map((c) => [c.id, c])), [cases]);
   // The select column exists wherever a listed task can still be acted on outside the
   // system — marked done by hand or archived. Closed and archived rows have neither.
@@ -508,13 +558,15 @@ function WideTable(props: TasksTableProps) {
   // One head for the table, so a band never restates the columns; a band label spans
   // every cell a row has — Task, Case, Due and the verb, plus the select box, who can
   // act and the fifth column where they are drawn.
-  const columns = 4 + (anySelectable ? 1 : 0) + (actorsShown ? 1 : 0) + (fifthHead ? 1 : 0);
+  const columns =
+    4 + (anySelectable ? 1 : 0) + (typeShown ? 1 : 0) + (actorsShown ? 1 : 0) + (fifthHead ? 1 : 0);
   const ctx: RowCtx = {
     ...props,
     caseById,
     anySelectable,
     fifthHead,
     actorsShown,
+    typeShown,
     indexById: indexOf(shown(rows)),
   };
   return (
@@ -547,6 +599,11 @@ function WideTable(props: TasksTableProps) {
             ) : null}
             <TableHead className={TABLE_HEAD}>{tr("tasksTable_task")}</TableHead>
             <TableHead className={TABLE_HEAD}>{tr("tasksTable_case")}</TableHead>
+            {/* A column of its own: with the name, number and court it was a fourth fact
+                in one cell (owner, Dec 22). */}
+            {typeShown ? (
+              <TableHead className={TABLE_HEAD}>{tr("tasksTable_caseType")}</TableHead>
+            ) : null}
             {/* The rows are always most-urgent first (`sortTasks`); the headers no longer
                 re-sort — a task queue has one order, and offering others was table
                 convention, not a need (owner, 2026-08-24). */}
@@ -557,9 +614,10 @@ function WideTable(props: TasksTableProps) {
                 signing or paying task is the vakalatnama holders and for a courtroom task
                 is everyone on the case. The panel names all the advocates itself, so when
                 the push panel narrows the table past the full width this column stands
-                down rather than wrapping every other cell to three lines. */}
+                down rather than wrapping every other cell to three lines. Waiting on others
+                keeps it at every width: there it is the only word on whose move it is. */}
             {actorsShown ? (
-              <TableHead className={cn(TABLE_HEAD, "hidden @4xl:table-cell")}>
+              <TableHead className={cn(TABLE_HEAD, view !== "waiting" && "hidden @4xl:table-cell")}>
                 {tr("tasksTable_whoCanAct")}
               </TableHead>
             ) : null}
@@ -621,6 +679,7 @@ function WideRow({ ctx, task }: { ctx: RowCtx; task: Task }) {
     anySelectable,
     fifthHead,
     actorsShown,
+    typeShown,
     indexById,
     people,
     user,
@@ -637,7 +696,7 @@ function WideRow({ ctx, task }: { ctx: RowCtx; task: Task }) {
   const verb = verbFor(user, task, kase);
   const selectable = canArchive(user, task, kase);
   const isSelected = selected.has(task.id);
-  const fifth = fifthCellOf(view, task, kase, people);
+  const fifth = fifthCellOf(view, task);
   const note = secondLineOf(task, user, people);
   return (
     <TableRow
@@ -681,21 +740,33 @@ function WideRow({ ctx, task }: { ctx: RowCtx; task: Task }) {
           {note ? <span className="text-caption text-muted-foreground">{note}</span> : null}
         </div>
       </TableCell>
-      <TableCell className={cn(TABLE_CELL, "min-w-32 max-w-xs whitespace-normal")}>
+      {/* Wider beside the Case type column, so most case names hold one line on a
+          wide table. The floors step down with the room, so the verb is never
+          pushed out of view. */}
+      <TableCell
+        className={cn(
+          TABLE_CELL,
+          "min-w-32 max-w-xs whitespace-normal",
+          typeShown && "@4xl:min-w-44 @5xl:min-w-60",
+        )}
+      >
         <CaseCell kase={kase} />
       </TableCell>
-      <TableCell className={TABLE_CELL}>
+      {typeShown ? (
+        <TableCell
+          className={cn(TABLE_CELL, "text-foreground", "whitespace-normal @4xl:whitespace-nowrap")}
+        >
+          <CaseTypeText kase={kase} />
+        </TableCell>
+      ) : null}
+      {/* "Before hearing in 30 days" takes two lines so the task and case get the room;
+          every other cue holds one (owner, Dec 22). */}
+      <TableCell className={cn(TABLE_CELL, "w-36 min-w-36 max-w-36 whitespace-normal")}>
         <DueCell task={task} now={now} />
       </TableCell>
       {actorsShown ? (
-        <TableCell className={cn(TABLE_CELL, "hidden @4xl:table-cell")}>
-          <AdvocateStack
-            kase={kase}
-            people={people}
-            user={user}
-            advocates={whoCanActOn(task, kase, people)}
-            label={tr("tasksTable_whoCanAct")}
-          />
+        <TableCell className={cn(TABLE_CELL, view !== "waiting" && "hidden @4xl:table-cell")}>
+          <WhoCanAct task={task} kase={kase} people={people} user={user} />
         </TableCell>
       ) : null}
       {fifthHead ? (
@@ -742,6 +813,8 @@ function TaskCards(props: TasksTableProps) {
     anySelectable,
     fifthHead: FIFTH_HEAD[view],
     actorsShown: ACTOR_VIEWS.has(view),
+    // A card names the type itself; only the table has a column to decide on.
+    typeShown: false,
     indexById: indexOf(shown(rows)),
   };
   const list = (tasks: Task[]) => (
@@ -802,7 +875,6 @@ function TaskCard({
   onOpenChange: (open: boolean) => void;
 }) {
   const tr = useTranslations();
-  const courtText = useCourtText();
   const {
     caseById,
     indexById,
@@ -822,7 +894,7 @@ function TaskCard({
   const verb = verbFor(user, task, kase);
   const selectable = canArchive(user, task, kase);
   const isSelected = selected.has(task.id);
-  const fifth = fifthCellOf(view, task, kase, people);
+  const fifth = fifthCellOf(view, task);
   const note = secondLineOf(task, user, people);
   const due = dueCueOf(task, now);
 
@@ -834,14 +906,15 @@ function TaskCard({
         <div
           className={cn(
             PANEL_CLASS,
-            "relative z-10 flex flex-col gap-3 rounded-xl border bg-card p-4 transition-colors has-[[data-task-title]:active]:bg-accent",
+            "relative z-10 flex flex-col gap-4 rounded-xl border bg-card p-4 transition-colors has-[[data-task-title]:active]:bg-accent",
             (isSelected || open) && "border-border",
             isSelected && "bg-accent-strong",
           )}
         >
           <div className="flex items-start gap-3">
             {selectable ? (
-              <span className="relative z-10 flex shrink-0 items-center">
+              /* As tall as the title's first line, so the box centres on it. */
+              <span className="relative z-10 flex h-6 shrink-0 items-center">
                 <Checkbox
                   checked={isSelected}
                   onCheckedChange={() => onToggleSelect(task)}
@@ -857,7 +930,7 @@ function TaskCard({
                 <button
                   type="button"
                   data-task-title
-                  className="rounded-sm text-left text-body font-semibold break-words text-foreground outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="rounded-sm text-left text-body font-semibold text-pretty break-words text-foreground outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {task.title}
                 </button>
@@ -883,6 +956,13 @@ function TaskCard({
                   </span>
                 ) : null}
               </span>
+              {/* How it ended: a fact about the task, so it stands with
+                  the task and the case block below is the same on every tab (owner, Dec 22). */}
+              {fifthHead && fifth ? (
+                <span className="text-body-compact text-muted-foreground">
+                  {fifthHead}: <span className="text-foreground">{fifth}</span>
+                </span>
+              ) : null}
             </div>
             {/* Bare on the card; the disc belongs to the group headers only
                 (owner, Sept 21). */}
@@ -895,37 +975,28 @@ function TaskCard({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-hairline pt-3">
-            <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex items-center justify-between gap-3 border-t border-hairline pt-4">
+            <div className="flex min-w-0 flex-col gap-1">
               <span className="text-body-compact text-foreground">{kase.parties}</span>
-              <span className="text-caption text-muted-foreground">
-                {kase.stNumber ? (
-                  <Identifier
-                    value={kase.stNumber}
-                    label={tr("tasksTable_caseNumber")}
-                    copyable={false}
-                  />
-                ) : (
-                  tr("tasksTable_notYetNumbered")
-                )}
-                <span aria-hidden> · </span>
-                {courtText(kase.court)}
-              </span>
-              {fifthHead && fifth ? (
+              {/* Type, then number, on one line (owner, Dec 22). The court is left to the
+                  task's own dialog, as in the table. */}
+              <CaseTypeLine record={kase} typeClassName="text-caption">
                 <span className="text-caption text-muted-foreground">
-                  {fifthHead}: <span className="text-foreground">{fifth}</span>
+                  {kase.stNumber ? (
+                    <Identifier
+                      value={kase.stNumber}
+                      label={tr("tasksTable_caseNumber")}
+                      copyable={false}
+                    />
+                  ) : (
+                    tr("tasksTable_notYetNumbered")
+                  )}
                 </span>
-              ) : null}
+              </CaseTypeLine>
             </div>
             {actorsShown ? (
-              <div className="relative z-10 shrink-0">
-                <AdvocateStack
-                  kase={kase}
-                  people={people}
-                  user={user}
-                  advocates={whoCanActOn(task, kase, people)}
-                  label={tr("tasksTable_whoCanAct")}
-                />
+              <div className="shrink-0">
+                <WhoCanAct task={task} kase={kase} people={people} user={user} />
               </div>
             ) : null}
           </div>

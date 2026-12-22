@@ -74,7 +74,12 @@ import {
   retryStartsAnew,
   signCaseWithDsc,
 } from "@/lib/filing/case-esign";
-import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import {
+  ownAttemptInCooldown,
+  reopensAt,
+  retriesSameAttempt,
+  type EsignOutcome,
+} from "@/lib/filing/esign-outcome";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import {
   confirmPaperAsSandbox,
@@ -842,11 +847,17 @@ function SignFlowBody({
   /*
    * Someone else is mid-signature on this complaint (the backend allows one at a time and
    * does not say who). That is a wait, not a failure: it gets its own stage instead of a
-   * warning under choices that would only be refused again.
+   * warning under choices that would only be refused again. The same refusal also answers
+   * this person's own attempt for its first 30 seconds (dristi-be #533); one this browser
+   * started that recently is theirs, so it keeps the plain notice instead.
    */
   const block = (next: Extract<typeof esign, { status: "blocked" }>) => {
     setEsign(next);
-    if (next.problem === "in-progress" && (flow.stage === "sign" || flow.stage === "waiting")) {
+    if (
+      next.problem === "in-progress" &&
+      !ownAttemptInCooldown(sign.esignAttempt) &&
+      (flow.stage === "sign" || flow.stage === "waiting")
+    ) {
       setSentThisOpening(false);
       flow.go("waiting");
     }

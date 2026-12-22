@@ -448,5 +448,14 @@ export function signingFailure(error: unknown): SigningFailure {
   return "other";
 }
 
+/**
+ * Whether the press failed because the server could not be reached or would not answer.
+ * Nothing happened then, so it reads as a failure (red), the same as a failed retry in
+ * the outcome window, not as a warning.
+ */
+export function isSigningOutage(problem: string): boolean {
+  return problem === "unreachable" || problem === "unavailable";
+}
+
 /** The reason recorded on the case when the filer goes back to edit it from Sign. */
 export const RETURN_TO_DRAFT_REASON = "Returned to edit the filing from the Sign step.";

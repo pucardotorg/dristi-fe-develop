@@ -92,6 +92,7 @@ import { signingRules } from "@/lib/filing/config";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { storeUpload } from "@/lib/filing/data";
 import { discardStoredFile, formatBytes, getFileBlob } from "@/lib/filing/files";
+import { isSigningOutage } from "@/lib/filing/signing-package";
 import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import { useProfile } from "@/lib/filing/profile";
 import {
@@ -1558,7 +1559,16 @@ function SignFlowBody({
 
             {oathYours ? <StepTrail steps={trail("sign")} /> : null}
 
-            {esign.status === "blocked" ? (
+            {/* A server that can't be reached or won't answer is a failure, red as in the
+                outcome window; the other refusals keep their warning for now. */}
+            {esign.status === "blocked" && isSigningOutage(esign.problem) ? (
+              <StatusLine tone="error">
+                {esignProblemMessage(t, esign.problem, {
+                  instrument: esign.instrument,
+                  detail: esign.detail,
+                })}
+              </StatusLine>
+            ) : esign.status === "blocked" ? (
               <SectionNotice variant="warning" announce="polite" still={false}>
                 {esignProblemMessage(t, esign.problem, {
                   instrument: esign.instrument,

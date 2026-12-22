@@ -14,6 +14,7 @@ import {
   recordSigningRound,
   signedSlots,
   signsAgain,
+  isSigningOutage,
   signingFailure,
   signsOnBackend,
   slotFor,
@@ -355,6 +356,16 @@ describe("signingFailure", () => {
     assert.equal(signingFailure(http(403)), "not-permitted");
     assert.equal(signingFailure(new ApiError({ kind: "network", message: "x" })), "unreachable");
     assert.equal(signingFailure(new Error("x")), "other");
+  });
+});
+
+describe("isSigningOutage", () => {
+  it("is true only when the server could not be reached or would not answer", () => {
+    assert.equal(isSigningOutage("unreachable"), true);
+    assert.equal(isSigningOutage("unavailable"), true);
+    assert.equal(isSigningOutage("in-progress"), false);
+    assert.equal(isSigningOutage("already-signed"), false);
+    assert.equal(isSigningOutage("other"), false);
   });
 });
 

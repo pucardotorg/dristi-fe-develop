@@ -56,6 +56,7 @@ import { BotdText } from "@/components/cases/botd-text";
 import { AccessCodeLabel, AccessCodeValue, useVisibleAccessCode } from "./access-code-value";
 import { CaseFlags } from "./case-identity";
 import { CASE_PEEK_ID, useCasePeek } from "./use-case-peek";
+import { useCaseTypeLabel } from "./use-case-type-label";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
 import { useTranslations } from "next-intl";
@@ -292,6 +293,7 @@ function CasePeekOverview({
   const complainantCounsel = counselFor(record, "complainant");
   const accusedCounsel = counselFor(record, "accused");
   const accessCode = useVisibleAccessCode(record);
+  const caseType = useCaseTypeLabel(record);
 
   return (
     /* 32px between the facts, the pending tasks and the last hearing, so each
@@ -299,6 +301,9 @@ function CasePeekOverview({
        above (owner, Dec 17; 40px read too loose). */
     <div className="flex flex-col gap-8 pt-6">
       <DescriptionList>
+        {/* A row of its own, not a third item on the number line, where it wrapped on a
+            phone (owner, Dec 22). */}
+        {caseType ? <PeekRow term={t("casePeek_caseType")}>{caseType}</PeekRow> : null}
         <PeekRow term={t("casePeek_stage")}>{stage}</PeekRow>
         {record.nextHearing ? (
           <PeekRow term={t("casePeek_nextPosting")}>
@@ -332,7 +337,9 @@ function CasePeekOverview({
           </PeekRow>
         ) : null}
         {extras.chequeAmount ? (
-          <PeekRow term={t("casePeek_chequeAmount")}>
+          /* One label for both types where a court hears PSS cases, which have no cheque
+             (navigation PRD CSL-35; owner, Dec 22). A cheque-only court keeps its own. */
+          <PeekRow term={t(caseType ? "casePeek_dishonouredAmount" : "casePeek_chequeAmount")}>
             {formatChequeAmount(extras.chequeAmount)}
           </PeekRow>
         ) : null}

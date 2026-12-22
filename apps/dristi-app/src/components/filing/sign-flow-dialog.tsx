@@ -851,15 +851,18 @@ function SignFlowBody({
    * this person's own attempt for its first 30 seconds (dristi-be #533); one this browser
    * started that recently is theirs, so it keeps the plain notice instead.
    */
+  /** Each "still signing" answer, so the wait plays again and a retry visibly got one. */
+  const [waits, setWaits] = React.useState(0);
   const block = (next: Extract<typeof esign, { status: "blocked" }>) => {
     setEsign(next);
-    if (
-      next.problem === "in-progress" &&
-      !ownAttemptInCooldown(sign.esignAttempt) &&
-      (flow.stage === "sign" || flow.stage === "waiting")
-    ) {
+    const someoneElse = next.problem === "in-progress" && !ownAttemptInCooldown(sign.esignAttempt);
+    if (someoneElse) setWaits((n) => n + 1);
+    if (someoneElse && flow.stage === "sign") {
       setSentThisOpening(false);
       flow.go("waiting");
+    } else if (!someoneElse && flow.stage === "waiting") {
+      // Refused for another reason on the retry: its notice is said on the choice.
+      flow.go("sign");
     }
   };
 
@@ -1011,11 +1014,19 @@ function SignFlowBody({
   };
 
   /* From the wait: back to the choice, opening the same way of signing as before. */
+  /*
+   * Aadhaar is retried from the wait itself, the button spinning, so the choices it
+   * replaced never flash back up; the page leaves for C-DAC if it opens. A DSC goes back to
+   * the choice stage, which says to enter the PIN in the signing utility.
+   */
   const signAgain = () => {
-    const dsc = esign.status === "blocked" && esign.instrument === "dsc";
-    flow.go("sign");
+    if (esign.status === "blocked" && esign.instrument === "dsc") {
+      flow.go("sign");
+      void startDsc();
+      return;
+    }
     // A sample draft has no backend case: its Aadhaar e-sign is the sandbox's stand-in.
-    void (dsc ? startDsc() : draft.caseId ? startAadhaar() : trySandboxAttempt());
+    void (draft.caseId ? startAadhaar() : trySandboxAttempt());
   };
 
   /** One person's own signature, by the instrument in their own hands. */
@@ -1402,7 +1413,8 @@ function SignFlowBody({
         <Button type="button" variant="ghost" onClick={onClose}>
           {t("signFlowDialog_illSignLater")}
         </Button>
-        <Button type="button" onClick={signAgain}>
+        <Button type="button" disabled={esignBusy} onClick={signAgain}>
+          {esign.status === "opening" ? <Spinner data-icon="inline-start" aria-hidden /> : null}
           {t("signFlowDialog_tryAgain")}
         </Button>
       </>
@@ -1473,6 +1485,7 @@ function SignFlowBody({
           </>
         ) : flow.stage === "waiting" ? (
           <OutcomeHeader
+            key={waits}
             tone="info"
             titleFrom="dialog"
             focusTitle

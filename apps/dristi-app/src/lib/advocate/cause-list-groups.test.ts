@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  caseTypeCauseList,
   causeStatusKey,
   groupCauseList,
   scopeCauseList,
@@ -154,4 +155,25 @@ test("my matters keeps only the advocate's matters, after search", () => {
   );
   assert.equal(scopeCauseList(rows, "all").length, 3);
   assert.equal(scopeCauseList(searchCauseList(rows, "CNR-b"), "mine").length, 0);
+});
+
+test("the case type filter keeps one type, and a matter with none is a Section 138 case", () => {
+  const typed = rows.map((matter) =>
+    matter.id === "b" ? { ...matter, caseType: "pss25" as const } : matter,
+  );
+  assert.deepEqual(
+    caseTypeCauseList(typed, "pss25").map((matter) => matter.id),
+    ["b"],
+  );
+  assert.deepEqual(
+    caseTypeCauseList(typed, "s138").map((matter) => matter.id),
+    ["a", "c"],
+  );
+  assert.equal(caseTypeCauseList(typed, null).length, typed.length);
+  // Search names the type only where the court hears more than one.
+  assert.deepEqual(
+    searchCauseList(typed, "pss", ["s138", "pss25"]).map((matter) => matter.id),
+    ["b"],
+  );
+  assert.equal(searchCauseList(typed, "pss", ["s138"]).length, 0);
 });

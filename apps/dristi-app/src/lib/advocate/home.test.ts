@@ -155,6 +155,18 @@ describe("passedOver", () => {
   });
 });
 
+describe("causeListOn advocates", () => {
+  it("puts the viewer's own name first and keeps every name searchable", () => {
+    const base = listed("many", 0, 12);
+    const w = world([base]);
+    const other = w.people.find((p) => p.id !== w.user.id)!;
+    w.cases = [{ ...base, advocates: [other.id, w.user.id] }];
+    const [row] = causeListOn(w, dayKeyOf(at(0, 12)), NOW_MS);
+    assert.deepEqual(row.advocateNames, [w.user.name, other.name]);
+    assert.equal(row.advocates, `${w.user.name}, ${other.name}`);
+  });
+});
+
 describe("boardOf", () => {
   it("splits the day into now, upcoming and concluded", () => {
     const startedJustNow = new Date(NOW_MS - 10 * 60 * 1000).toISOString();

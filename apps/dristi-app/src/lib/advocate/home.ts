@@ -17,6 +17,7 @@
 import { courtIdentity, courtNumberFor } from "@/lib/advocate/courts";
 import type { AdvocateHomeConfig, Sitting } from "@/lib/advocate/config";
 import { CASES as CASE_RECORDS } from "@/lib/cases/fixtures";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { CaseRecord } from "@/lib/cases/types";
 import type { Case, Person, PersonId, Task } from "@/lib/tasks/types";
 import { caseOf, tasksInView, sortTasks, type World } from "@/lib/tasks/selectors";
@@ -947,10 +948,14 @@ export type CauseListRow = {
   court: string;
   courtLabel: string;
   courtNumber: string | null;
-  /** Advocates on the matter, by name, lead first. */
+  /** Advocates on the matter, by name, in one line (what search reads). */
   advocates: string;
+  /** The same names one by one: the viewer's own first when on the matter, else lead first. */
+  advocateNames?: readonly string[];
   /** The number to quote at the counter — CNR, else the ST number. */
   caseNumber: string;
+  /** The matter's case type; a Section 138 case where the record carries none. */
+  caseType?: CaseTypeCode;
   /** What the matter is listed for (its stage). */
   hearingType: string;
   status: HearingStatus;
@@ -987,6 +992,9 @@ export function causeListOn(
     // The whole court docket — every advocate's matters, not just the viewer's —
     // numbered across all of them, so an item keeps its real cause-list position.
     for (const h of docketHearingsOn(world, court, dayKey, now)) {
+      const own = h.kase.advocates.filter((id) => id === world.user.id);
+      const others = h.kase.advocates.filter((id) => id !== world.user.id);
+      const advocateNames = [...own, ...others].map(nameOf);
       rows.push({
         id: h.kase.id,
         item: h.item,
@@ -994,9 +1002,11 @@ export function causeListOn(
         court,
         courtLabel: courtIdentity(labels.shortOf(court)).name,
         courtNumber: courtNumberFor(court, h.kase.courtNumber),
-        advocates: h.kase.advocates.map(nameOf).join(", "),
+        advocates: advocateNames.join(", "),
+        advocateNames,
         /* The case number advocates use — the eCC in Gujarat — before the CNR. */
         caseNumber: h.kase.stNumber || h.kase.cnr || "—",
+        caseType: h.kase.caseType,
         hearingType: h.kase.stage,
         status: h.status,
         approxTime: h.approxTime,

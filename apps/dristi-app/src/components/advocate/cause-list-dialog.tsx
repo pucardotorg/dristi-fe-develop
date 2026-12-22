@@ -3,6 +3,7 @@
 import * as React from "react";
 import "./cause-list.css";
 import "./mobile-hearing.css";
+import { CauseAdvocates } from "./cause-advocates";
 import { ItemChip } from "./home-bits";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -52,6 +53,7 @@ import {
 } from "@/components/chrome/table-plate";
 import { causeListOn, dayKeyOf, type CauseListRow, type HearingStatus } from "@/lib/advocate/home";
 import {
+  caseTypeCauseList,
   causeStatusKey,
   groupCauseList,
   scopeCauseList,
@@ -65,6 +67,10 @@ import type { Locale } from "@/lib/onboarding/content";
 import { pick } from "@/lib/onboarding/content";
 import { passedOverLabel } from "@/lib/advocate/passed-over";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useCaseTypeLabel, useShowsCaseType } from "@/components/cases/use-case-type-label";
+import { useCourt } from "@/components/court/court-provider";
+import { caseTypeShort, type CaseTypeCode } from "@/lib/cases/case-type";
 import { useCanHover } from "./use-can-hover";
 import { cn } from "@/lib/utils";
 import { RefreshIcon, useRefreshPhase } from "@/components/advocate/refresh-button";
@@ -286,6 +292,69 @@ function ScopeFilter({
   );
 }
 
+/**
+ * Which case type the list shows: every type the court hears, or one of them. Built like
+ * the two filters beside it; a court that hears one type has none.
+ */
+function CaseTypeFilter({
+  types,
+  selected,
+  onChange,
+  fill = false,
+}: {
+  types: readonly CaseTypeCode[];
+  selected: CaseTypeCode | null;
+  onChange: (next: CaseTypeCode | null) => void;
+  /** Share the line's width with its neighbour (phone and upright tablet). */
+  fill?: boolean;
+}) {
+  const tr = useTranslations();
+  const all = tr("causeListDialog_allCaseTypes");
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn(
+            "cause-touch-control min-w-0 flex-1 gap-1.5 text-caption",
+            !fill && "md:min-w-40 md:flex-none",
+          )}
+        >
+          <ListFilter aria-hidden="true" className="text-muted-foreground" />
+          <span className="flex-1 truncate text-left">
+            {selected ? caseTypeShort(selected) : all}
+          </span>
+          <ChevronDown aria-hidden="true" className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        collisionPadding={16}
+        className={cn("text-caption", !fill && "w-48")}
+      >
+        <DropdownMenuRadioGroup
+          value={selected ?? "all"}
+          onValueChange={(value) => onChange(types.find((type) => type === value) ?? null)}
+        >
+          <DropdownMenuRadioItem value="all" className="cause-touch-control text-caption">
+            {all}
+          </DropdownMenuRadioItem>
+          {types.map((type) => (
+            <DropdownMenuRadioItem
+              key={type}
+              value={type}
+              className="cause-touch-control text-caption"
+            >
+              {caseTypeShort(type)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** A court as one cause list: its name and, where it has one, its number —
  * "SARAS Court 2" — so courts that share a name stay apart. */
 function courtName(row: CauseListRow): string {
@@ -421,6 +490,9 @@ function CauseListBody({
   // All matters by default: the cause list is the court's whole published list.
   // Resets on each open, like the court filter.
   const [scope, setScope] = React.useState<CauseListScope>("all");
+  const { caseTypes } = useCourt().profile;
+  const typeShown = useShowsCaseType();
+  const [caseType, setCaseType] = React.useState<CaseTypeCode | null>(null);
   const groupRefs = React.useRef(new Map<string, HTMLButtonElement>());
   const jumpTarget = React.useRef<string | null>(null);
   const copy = (en: string, ml: string) => (locale === "ml" ? ml : en);
@@ -529,7 +601,10 @@ function CauseListBody({
     () => causeListOn(world, date, now, selectedCourts.length ? selectedCourts : undefined),
     [world, date, now, selectedCourts],
   );
-  const filtered = React.useMemo(() => searchCauseList(rows, query), [rows, query]);
+  const filtered = React.useMemo(
+    () => searchCauseList(caseTypeCauseList(rows, caseType), query, caseTypes),
+    [rows, caseType, query, caseTypes],
+  );
   const mineCount = React.useMemo(() => filtered.filter((r) => r.mine).length, [filtered]);
   // My matters narrows after search and courts, so the footer's count still reads
   // against everything those leave listed.
@@ -562,6 +637,7 @@ function CauseListBody({
   const reset = () => {
     setQuery("");
     setSelectedCourts([]);
+    setCaseType(null);
     setScope("all");
     onGroupByChange("status");
   };
@@ -721,6 +797,9 @@ function CauseListBody({
   const scopeFilter = (
     <ScopeFilter scope={scope} onChange={setScope} fill={stretch} locale={locale} />
   );
+  const typeFilter = typeShown ? (
+    <CaseTypeFilter types={caseTypes} selected={caseType} onChange={setCaseType} fill={stretch} />
+  ) : null;
   const searchField = (
     <div
       className={cn("relative min-w-0 flex-1 md:min-w-56", !asCards && oneLine && "md:max-w-96")}
@@ -835,7 +914,7 @@ function CauseListBody({
                 against 343px on a phone; on an upright tablet they push the
                 refresh stamp off the edge), so with a court filter the sort and
                 stamp take a line of their own, the sort at its own width. */}
-            {singleCourt ? (
+            {singleCourt && !typeFilter ? (
               <div className="flex items-center gap-2">
                 {scopeFilter}
                 {sortControl}
@@ -845,9 +924,10 @@ function CauseListBody({
               <>
                 <div className="flex items-center gap-2">
                   {scopeFilter}
-                  {courtFilter}
+                  {singleCourt ? typeFilter : courtFilter}
                 </div>
                 <div className="flex items-center gap-2">
+                  {singleCourt ? null : typeFilter}
                   {sortControl}
                   {refreshStamp}
                 </div>
@@ -859,6 +939,7 @@ function CauseListBody({
             <div className="flex flex-1 flex-wrap items-center gap-2">
               {scopeFilter}
               {singleCourt ? null : courtFilter}
+              {typeFilter}
               {searchField}
               {sortControl}
             </div>
@@ -877,6 +958,7 @@ function CauseListBody({
             <div className="flex items-center gap-2">
               {scopeFilter}
               {singleCourt ? null : courtFilter}
+              {typeFilter}
               {sortControl}
             </div>
           </div>
@@ -909,7 +991,7 @@ function CauseListBody({
             <Search aria-hidden="true" className="size-8 text-muted-foreground" />
             <div className="flex flex-col gap-2">
               <h3 className="text-title-s font-semibold">
-                {query.trim()
+                {query.trim() || caseType
                   ? copy(tr("causeListDialog_noMatchingHearings"), "പൊരുത്തപ്പെടുന്ന ഹിയറിംഗുകളില്ല")
                   : pick(advHome.causeListEmpty, locale)}
               </h3>
@@ -920,7 +1002,7 @@ function CauseListBody({
                 )}
               </p>
             </div>
-            {(query || selectedCourts.length > 0) && (
+            {(query || selectedCourts.length > 0 || caseType) && (
               <Button variant="outline" onClick={reset}>
                 {copy(tr("causeListDialog_clearSearchAndFilters"), "തിരയലും ഫിൽട്ടറുകളും നീക്കുക")}
               </Button>
@@ -955,7 +1037,15 @@ function CauseListBody({
             ))}
           </div>
         ) : (
-          <Table className="w-full min-w-5xl table-fixed border-separate border-spacing-0 text-body-compact">
+          // Hearing type has no width of its own: it takes what the other columns leave.
+          // The minimum keeps that wide enough for "Evidence of the complainant" on two
+          // lines; a narrower window scrolls sideways (owner, Dec 22).
+          <Table
+            className={cn(
+              "w-full table-fixed border-separate border-spacing-0 text-body-compact",
+              singleCourt ? "min-w-5xl" : "min-w-6xl",
+            )}
+          >
             {/* The column headers pin to the top (z-20); each group divider pins just
                 below them (z-10) and the next divider replaces it as the reader scrolls
                 — the docket passes under both. Both bands are opaque so nothing shows
@@ -978,11 +1068,13 @@ function CauseListBody({
                     </TableHead>
                   </>
                 )}
-                <TableHead className={cn(TABLE_HEAD, STICKY_HEAD, "w-1/6")}>
+                <TableHead className={cn(TABLE_HEAD, STICKY_HEAD, "w-1/7")}>
                   {pick(advHome.colAdvocates, locale)}
                 </TableHead>
-                <TableHead className={cn(TABLE_HEAD, STICKY_HEAD, "w-52")}>
-                  {pick(advHome.colCaseNumber, locale)}
+                <TableHead className={cn(TABLE_HEAD, STICKY_HEAD, "w-48")}>
+                  {typeShown
+                    ? tr("causeListDialog_caseNumberAndType")
+                    : pick(advHome.colCaseNumber, locale)}
                 </TableHead>
                 <TableHead className={cn(TABLE_HEAD, STICKY_HEAD)}>
                   {pick(advHome.colHearingType, locale)}
@@ -1063,6 +1155,7 @@ function CauseRow({
   const tr = useTranslations();
   const cell = cn(TABLE_CELL, "align-middle");
   const canHover = useCanHover();
+  const caseType = useCaseTypeLabel(row);
   const joinLabel = locale === "ml" ? "ഹിയറിംഗിൽ ചേരുക" : tr("causeListDialog_joinHearing");
   return (
     // A matter the advocate is on wears a soft warm-neutral fill so it reads out of
@@ -1105,9 +1198,7 @@ function CauseRow({
         </>
       ) : null}
       <td className={cn(cell, "text-muted-foreground")}>
-        <span className="block truncate" title={row.advocates}>
-          {row.advocates}
-        </span>
+        <CauseAdvocates names={row.advocateNames ?? [row.advocates]} locale={locale} stacked />
       </td>
       {/* Never truncated: the column is sized to hold a full CNR. */}
       <td className={cn(cell, "whitespace-nowrap text-muted-foreground")}>
@@ -1116,9 +1207,11 @@ function CauseRow({
           label={tr("causeListDialog_caseNumber")}
           copyable={canHover}
         />
+        {/* Smaller than the number, which leads (owner, Dec 22). */}
+        {caseType ? <span className="mt-1 block text-caption font-normal">{caseType}</span> : null}
       </td>
       <td className={cell}>
-        <span className="block truncate" title={row.hearingType}>
+        <span className="line-clamp-2" title={row.hearingType}>
           {row.hearingType}
         </span>
       </td>
@@ -1234,33 +1327,39 @@ function CauseCard({
           row.mine && ongoing && "cause-mine-live",
         )}
       >
-        <div className="flex min-w-0 items-start gap-3 md:contents">
-          <ItemChip item={row.item} size="lg" surface={row.mine ? "sunken" : "card"} />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {/* On a phone the number's line starts at the name and runs on under the status,
+            so a case type fits beside the number (owner, Dec 22). */}
+        <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 md:contents">
+          <span className="max-md:row-span-2">
+            <ItemChip item={row.item} size="lg" surface={row.mine ? "sunken" : "card"} />
+          </span>
+          <div className="contents md:flex md:min-w-0 md:flex-col md:gap-1">
             <h3
               className={cn(
-                "text-body-compact font-semibold wrap-anywhere",
+                "col-start-2 row-start-1 text-body-compact font-semibold wrap-anywhere",
                 ongoing ? "text-primary" : "text-foreground",
               )}
             >
               {row.parties}
             </h3>
-            <p className="text-body-compact wrap-anywhere text-muted-foreground">
-              <Identifier
-                value={row.caseNumber}
-                label={tr("causeListDialog_caseNumber")}
-                copyable={false}
-              />
+            <p className="col-span-2 col-start-2 row-start-2 min-w-0 text-body-compact wrap-anywhere text-muted-foreground">
+              <CaseTypeLine record={row} typeClassName="text-body-compact">
+                <Identifier
+                  value={row.caseNumber}
+                  label={tr("causeListDialog_caseNumber")}
+                  copyable={false}
+                />
+              </CaseTypeLine>
             </p>
           </div>
           {/* A live matter says so with the pulsing dot alone, no tag to spend a row on. */}
           {ongoing ? (
-            <span className="flex size-4 shrink-0 items-center justify-center md:col-start-4 md:row-start-1 md:justify-self-end md:w-9 md:self-start">
+            <span className="flex size-4 shrink-0 items-center justify-center col-start-3 row-start-1 md:col-start-4 md:justify-self-end md:w-9 md:self-start">
               <span aria-hidden="true" className="now-dot size-2 rounded-full bg-primary" />
               <span className="sr-only">{pick(advHome.statusOngoing, locale)}</span>
             </span>
           ) : (
-            <span className="shrink-0 md:col-start-4 md:row-start-1 md:justify-self-end md:self-start">
+            <span className="col-start-3 row-start-1 shrink-0 md:col-start-4 md:justify-self-end md:self-start">
               <StatusChip
                 status={row.status}
                 passedOver={row.passedOver}
@@ -1299,11 +1398,8 @@ function CauseCard({
             <dt className="text-muted-foreground md:shrink-0 md:text-caption">
               {pick(advHome.colAdvocates, locale)}
             </dt>
-            <dd
-              className={cn("wrap-anywhere md:truncate", ongoing && !row.mine && "pr-6 md:pr-0")}
-              title={row.advocates}
-            >
-              {row.advocates}
+            <dd className={cn("min-w-0", ongoing && !row.mine && "pr-6 md:pr-0")}>
+              <CauseAdvocates names={row.advocateNames ?? [row.advocates]} locale={locale} />
             </dd>
           </div>
         </dl>

@@ -108,6 +108,8 @@ function RemovalConsentRow({
     <>
       <PendingTaskRow
         title={t("removalConsentTask_respondToARemovalRequest")}
+        /* A consent to a removal is a review-kind task (lib/tasks TaskKind). */
+        kind="review"
         respond={{ onClick: () => setOpen(true) }}
         onArchive={onArchive}
       >

@@ -12,17 +12,16 @@
  *   submitted.
  * - PoA holder: the same, for the litigant whose power of attorney they hold.
  *
- * On top of that, ALC-17: the other side cannot see an application until the
- * court onboards it. A dismissed application is never onboarded, so the other
- * side never sees it. Court staff see everything, but the court side is not
- * built here.
+ * On top of that, ALC-17 (lifecycle v38): the other side sees an application
+ * from submission, like everyone on the case, and keeps seeing it whatever
+ * the court does with it, a dismissal included. Court staff see everything
+ * submitted.
  *
  * Pure functions over `ApplicationsFile`, so the rules are testable without
  * a screen.
  */
 
 import {
-  isOnboardedStatus,
   isSubmittedToCourt,
   type ApplicationsFile,
   type Submission,
@@ -116,10 +115,12 @@ function forViewersParty(submission: Submission, viewer: ApplicationViewer): boo
 }
 
 /**
- * ALC-17 plus "Users and actions". The other side sees an application once
- * it is onboarded, and anything nobody decides once it is filed (an
- * objection, an affidavit, a memo). The viewer's own side sees everything
- * the court has; before that, only the office that is preparing it (and a
+ * ALC-17 plus "Users and actions". A submitted application is visible to
+ * everyone on the case, on both sides, "from submission" (lifecycle v38 took
+ * away the old wait for onboarding). Once filed, who sees it never changes,
+ * so a dismissed application stays in the other side's list with its
+ * Dismissed status (PM, Dec 17). The viewer's own side sees everything the
+ * court has; before that, only the office that is preparing it (and a
  * litigant, only what waits on their payment).
  */
 export function canSeeApplication(
@@ -131,7 +132,7 @@ export function canSeeApplication(
   const people = peopleById(file);
   const side = submissionSide(submission, people);
   if (side !== viewer.side) {
-    return isOnboardedStatus(submission.status) || submission.status === "submitted";
+    return isSubmittedToCourt(submission.status);
   }
   if (isSubmittedToCourt(submission.status)) return true;
 

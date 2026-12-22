@@ -13,7 +13,7 @@ import {
   type RichTextValue,
 } from "@/components/cases/rich-text-field";
 import {
-  OrderShortcutsDialog,
+  OrderTemplatesDialog,
   useShortcutSuggestion,
 } from "@/components/employee/order-shortcuts-dialog";
 import {
@@ -1308,7 +1308,7 @@ export function OrderEditorComposer({
         </AlertDialogContent>
       </AlertDialog>
 
-      <OrderShortcutsDialog
+      <OrderTemplatesDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
         onInsert={(shortcut) => {

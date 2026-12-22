@@ -21,6 +21,7 @@ import {
 } from "@/components/cases/pdf-viewer";
 import { ReplaceFileButton } from "@/components/cases/uploaded-doc-field";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
+import { OrderRecordView, useOrderStep } from "@/components/cases/order-record-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -30,7 +31,10 @@ import {
   type ApplicationRecord,
   type LinkedApplication,
 } from "@/lib/cases/application-record";
-import { orderHref } from "@/lib/cases/sections";
+import { findPublishedOrder } from "@/lib/cases/orders";
+import { applicationOrders, type ApplicationOrderEntry } from "@/lib/cases/application-orders";
+import type { ApplicationOrderEffect } from "@/lib/cases/applications";
+import type { MessageKey } from "@/i18n/messages";
 import {
   isSubmittedToCourt,
   objectionHref,
@@ -48,8 +52,8 @@ import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
 /**
- * Opening an application shows the application, its documents and the linked
- * order (APP-07). The record on the left is exactly §9.4; the document the
+ * Opening an application shows the application, its documents and every
+ * order passed on it (APP-07). The record on the left is exactly §9.4; the document the
  * reader picked shows on the right.
  */
 export function ApplicationRecordDialog({
@@ -81,28 +85,72 @@ export function ApplicationRecordDialog({
 }) {
   /* What was open stays drawn while the dialog animates out (to a signing
      or payment step, or closed); emptied, it flashed a blank panel. */
+  const t = useTranslations();
   const [shown, setShown] = useState(application);
-  if (application && application !== shown) setShown(application);
+  /* The linked order, read as this dialog's second step (owner, Dec 2): it
+     used to move the reader to the Orders tab, losing the application. */
+  const orderStep = useOrderStep();
+  /* Which of its orders is open: any of them, not only the deciding one (APP-07). */
+  const [orderId, setOrderId] = useState<string | null>(null);
+  if (application && application !== shown) {
+    setShown(application);
+    orderStep.reset();
+  }
+  const linkedOrder = useMemo(
+    () => (orderStep.open && orderId ? findPublishedOrder(record, orderId) : null),
+    [orderStep.open, orderId, record],
+  );
   return (
-    <Dialog open={application !== null} onOpenChange={onOpenChange}>
+    <Dialog
+      open={application !== null}
+      onOpenChange={(next) => {
+        /* Close, Escape and a click outside step back from the order first,
+           as the hearings pop-up steps back from a hearing. */
+        if (!next && linkedOrder) {
+          orderStep.back();
+          return;
+        }
+        onOpenChange(next);
+      }}
+    >
       <FlowDialogContent
         outsideCloses
         showCloseButton={false}
         className="flex h-[calc(100dvh---spacing(12))] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+        onEscapeKeyDown={(event) => {
+          if (!linkedOrder) return;
+          event.preventDefault();
+          orderStep.back();
+        }}
       >
-        {shown ? (
-          <RecordBody
-            /* A replaced file is a new record to read: start on it. */
-            key={`${shown.id}${shown.documents[0]?.src ?? ""}`}
-            caseId={caseId}
-            record={record}
-            application={shown}
-            onOpenLinked={onOpenLinked}
-            onAct={onAct}
-            onEdit={onEdit}
-            onReplaceFile={onReplaceFile}
-            onObject={onObject}
+        {linkedOrder ? (
+          <OrderRecordView
+            order={linkedOrder}
+            onBack={orderStep.back}
+            backLabel={t("applicationRecordDialog_backToTheApplication")}
           />
+        ) : null}
+        {/* Kept mounted under the order, so the reader comes back to the
+            document and the place they left. */}
+        {shown ? (
+          <div className={cn("flex min-h-0 flex-1 flex-col", linkedOrder && "hidden")}>
+            <RecordBody
+              onViewOrder={(id) => {
+                setOrderId(id);
+                orderStep.show();
+              }}
+              /* A replaced file is a new record to read: start on it. */
+              key={`${shown.id}${shown.documents[0]?.src ?? ""}`}
+              caseId={caseId}
+              record={record}
+              application={shown}
+              onOpenLinked={onOpenLinked}
+              onAct={onAct}
+              onEdit={onEdit}
+              onReplaceFile={onReplaceFile}
+              onObject={onObject}
+            />
+          </div>
         ) : null}
       </FlowDialogContent>
     </Dialog>
@@ -113,6 +161,7 @@ function RecordBody({
   caseId,
   record,
   application,
+  onViewOrder,
   onOpenLinked,
   onAct,
   onEdit,
@@ -122,6 +171,8 @@ function RecordBody({
   caseId: string;
   record: CaseRecord;
   application: ApplicationRecord;
+  /** Read one of its orders as the dialog's next step. */
+  onViewOrder: (orderId: string) => void;
   onOpenLinked?: (id: string) => void;
   onAct?: (application: ApplicationRecord) => void;
   onEdit?: (application: ApplicationRecord) => void;
@@ -138,6 +189,8 @@ function RecordBody({
      The other side sees it only once the court has taken it up (ALC-17),
      which is when this record first reaches them. */
   const composed = useMemo(() => composedApplication(application, record), [application, record]);
+  const orders = useMemo(() => applicationOrders(record, application), [record, application]);
+  const deciding = orders.find((order) => order.deciding && order.onFile);
   const [openSrc, setOpenSrc] = useState(viewable[0]?.src ?? (composed ? COMPOSED : undefined));
   const showingComposed = openSrc === COMPOSED && composed !== null;
   const documents =
@@ -212,15 +265,18 @@ function RecordBody({
               {courtLine(application) ? (
                 <p className="pb-3 text-body-compact text-foreground">
                   {courtLine(application)}
-                  {isDecided(application.status) && application.linkedOrder ? (
+                  {isDecided(application.status) && deciding ? (
                     <>
                       <span aria-hidden className="text-muted-foreground">
                         {" · "}
                       </span>
-                      <Button variant="link" asChild className="h-auto px-0">
-                        <Link href={orderHref(caseId, application.linkedOrder.id)}>
-                          {t("applicationRecordDialog_viewOrder")}
-                        </Link>
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto px-0"
+                        onClick={() => onViewOrder(deciding.orderId)}
+                      >
+                        {t("applicationRecordDialog_viewOrder")}
                       </Button>
                     </>
                   ) : null}
@@ -338,17 +394,20 @@ function RecordBody({
               ) : null}
 
               <FactGroup>
-                <Fact label={t("applicationRecordDialog_linkedOrder")}>
-                  {application.linkedOrder ? (
-                    <Button
-                      variant="link"
-                      asChild
-                      className="h-auto justify-start px-0 text-left whitespace-normal"
-                    >
-                      <Link href={orderHref(caseId, application.linkedOrder.id)}>
-                        {application.linkedOrder.label}
-                      </Link>
-                    </Button>
+                {/* Every order passed on it, oldest first, each with what it did, the
+                    deciding one marked; the last is its previous order (APP-07, ALC-23,
+                    ALC-33). */}
+                <Fact label={t("applicationRecordDialog_orders")}>
+                  {orders.length > 0 ? (
+                    <ol className="flex flex-col gap-3">
+                      {orders.map((order) => (
+                        <ApplicationOrderRow
+                          key={`${order.orderId}-${order.effect}`}
+                          order={order}
+                          onView={onViewOrder}
+                        />
+                      ))}
+                    </ol>
                   ) : (
                     <Muted>
                       {isDecided(application.status)
@@ -603,6 +662,53 @@ function hasNumberFacts(application: ApplicationRecord): boolean {
     application.source.kind === "document" || application.source.type === "objection"
   );
   return numbered || Boolean(application.temporaryId);
+}
+
+const ORDER_EFFECT: Record<ApplicationOrderEffect, MessageKey> = {
+  onboarded: "applicationRecordDialog_orderEffectOnboarded",
+  "onboarded-accepted": "applicationRecordDialog_orderEffectOnboardedAccepted",
+  "onboarded-rejected": "applicationRecordDialog_orderEffectOnboardedRejected",
+  deferred: "applicationRecordDialog_orderEffectDeferred",
+  moved: "applicationRecordDialog_orderEffectMoved",
+  accepted: "applicationRecordDialog_orderEffectAccepted",
+  rejected: "applicationRecordDialog_orderEffectRejected",
+  dismissed: "applicationRecordDialog_orderEffectDismissed",
+};
+
+/** One order on the application: its title (opens it), then when it was passed and what it did. */
+function ApplicationOrderRow({
+  order,
+  onView,
+}: {
+  order: ApplicationOrderEntry;
+  onView: (orderId: string) => void;
+}) {
+  const t = useTranslations();
+  const effect = t(ORDER_EFFECT[order.effect], { date: order.dateShort ?? "" });
+  return (
+    <li className="flex flex-col items-start gap-0.5">
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {order.onFile ? (
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto justify-start px-0 text-left whitespace-normal"
+            onClick={() => onView(order.orderId)}
+          >
+            {order.title}
+          </Button>
+        ) : (
+          <span>{order.title}</span>
+        )}
+        {order.deciding ? (
+          <Badge variant="outline">{t("applicationRecordDialog_decidingOrder")}</Badge>
+        ) : null}
+      </span>
+      <span className="text-caption font-normal text-muted-foreground tabular-nums">
+        {order.issuedShort ? `${order.issuedShort} · ${effect}` : effect}
+      </span>
+    </li>
+  );
 }
 
 function isDecided(status: ApplicationRecord["status"]): boolean {

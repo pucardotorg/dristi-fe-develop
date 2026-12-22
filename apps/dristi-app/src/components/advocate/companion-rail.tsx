@@ -1,24 +1,11 @@
 "use client";
 
 import * as React from "react";
-import {
-  Archive,
-  ChevronDown,
-  ChevronRight,
-  FileClock,
-  FileUp,
-  CalendarClock,
-  IndianRupee,
-  ListChecks,
-  MailQuestion,
-  PenLine,
-  Undo2,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, ListChecks, X, type LucideIcon } from "lucide-react";
 
 import { useLocalStorageValue, writeLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { Button } from "@/components/ui/button";
+import { TASK_KIND_ICON } from "@/components/tasks/task-kind-icon";
 import { CONTROL_REVEAL } from "@/components/chrome/motion";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
@@ -30,7 +17,7 @@ import { advHome, fillCopy } from "@/lib/advocate/content";
 import { railCaseLineOf, railGroups, railTasks, type RailGroup } from "@/lib/advocate/home";
 import { dueCueOf } from "@/lib/tasks/format";
 import { caseOf, summaryOf, type World } from "@/lib/tasks/selectors";
-import type { Task, TaskKind } from "@/lib/tasks/types";
+import type { Task } from "@/lib/tasks/types";
 import { cn } from "@/lib/utils";
 import "./mobile-hearing.css";
 import "./companion-rail.css";
@@ -137,16 +124,8 @@ function TaskTraceRing({ nonce }: { nonce: number }) {
   );
 }
 
-/** What the task asks for, at a glance — one icon per kind, all muted. */
-const KIND_ICON: Record<TaskKind, LucideIcon> = {
-  sign: PenLine,
-  pay: IndianRupee,
-  file: FileUp,
-  returned: Undo2,
-  review: MailQuestion,
-  hearing: CalendarClock,
-  draft: FileClock,
-};
+/** The one kind-to-icon table every task list shares. */
+const KIND_ICON = TASK_KIND_ICON;
 
 const MIN_WIDTH = 70;
 const MAX_WIDTH = 120;

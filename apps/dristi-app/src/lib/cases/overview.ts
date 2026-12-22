@@ -9,27 +9,21 @@
  * substage, counsel, cheque amount, filing date — is the header's job and
  * repeating it here was the redundancy this model dropped.
  */
-import {
-  applicationsFile,
-  filingStatusLabel,
-  isOnboardedStatus,
-  type FilingStatus,
-} from "./applications";
+import { pendingOrderHref, pendingOrdersHref } from "@/lib/employee/pending-orders";
+import { applicationsFile, isOnboardedStatus, type FilingStatus } from "./applications";
 import {
   hearingOnDate,
-  hearingStatusLabel,
-  hearingStatusVariant,
   hearingTypeFromCase,
   hearingTypeLabel,
   hearingsFile,
   isHearingHeld,
-  type HearingStatus,
 } from "./hearings";
 import { ordersFile } from "./orders";
+import { nextWorkingDay } from "../applications/lifecycle";
 import { taskHref } from "../tasks/routes";
+import type { TaskKind } from "../tasks/types";
 import { buildTasks } from "../tasks/sandbox";
 import {
-  applicationStatusLabel,
   dayStamp,
   dueStatusView,
   formatWeekdayDate,
@@ -42,14 +36,12 @@ import {
 import { applicationHref, caseSectionHref, hearingHref, orderHref } from "./sections";
 import { formatCaseDate, outcomeLabel, type CaseRecord } from "./types";
 import { displayName } from "./names";
+import { objectionTaskLine, objectionTaskTitle, type ObjectionTask } from "./application-record";
 
 export type OverviewNextHearing = {
   /** "Today" on the day, the formatted date otherwise, or "No hearing
    *  scheduled" (OVW-04). */
   on: string;
-  /** The sitting before this one, carried only while nothing is listed, so
-   *  the block still says where the case last stood. */
-  last?: { on: string; purpose?: string };
   /** What the matter stands listed for — a clause, not a label. */
   purpose?: string;
   /**
@@ -58,17 +50,6 @@ export type OverviewNextHearing = {
    * words instead.
    */
   tile?: OverviewDateTile;
-  /** How the listing stands — scheduled until the court sits, or whatever the
-   *  hearings register already says about that date. */
-  status?: OverviewHearingStatus;
-};
-
-/** A listing status in the two parts a chip needs. The label and the rung
- *  come from the hearings module, so Overview and Hearings say the same word
- *  in the same colour. */
-export type OverviewHearingStatus = {
-  label: string;
-  variant: ReturnType<typeof hearingStatusVariant>;
 };
 
 /**
@@ -108,6 +89,10 @@ export type OverviewDateTile = {
 export type OverviewTask = {
   id: string;
   title: string;
+  /** What the task asks for (sign, pay, file …): picks its icon, from the one
+   *  table the Pending tasks page uses. Set where the task is made, never
+   *  guessed from its words. */
+  kind?: TaskKind;
   /** Who holds the task, or the standing direction. Absent when neither is
    *  known — see `taskDetail`. */
   detail?: string;
@@ -125,6 +110,12 @@ export type OverviewTask = {
    *  a link — the button is the affordance, because an anchor inside an
    *  anchor is neither valid markup nor reachable by keyboard. */
   action?: { label: string; href: string };
+  /** The deadline as a day (YYYY-MM-DD), so rows from different sources keep
+   *  one due-date order. */
+  dueOn?: string;
+  /** A File objection task (ALC-12): Respond opens the objection form against
+   *  this application, over the page. */
+  objectTo?: string;
 };
 
 /** The PRD's category set (OVW-09). Process and Parties have no event source
@@ -168,52 +159,20 @@ export function caseOverviewModel(record: CaseRecord, now: number): CaseOverview
 
 /**
  * A disposed case has no next date — the outcome is the end of it. A live
- * case with nothing listed still gets the card: the absence is the fact,
- * and it is the one worth acting on.
+ * case with nothing listed still gets the card, saying only "No hearing
+ * scheduled" (OVW-04). The next hearing shows its date and purpose only: its
+ * status and the last sitting are dropped (OVW-02, dropped-ideas).
  */
 function overviewNextHearing(record: CaseRecord, now: number): OverviewNextHearing {
   if (record.disposal || !record.nextHearing) {
-    return {
-      on: "overview_noHearingScheduled",
-      last: record.previousHearingOn
-        ? {
-            on: formatCaseDate(record.previousHearingOn),
-            purpose: peekExtras(record.id).lastHearingPurpose,
-          }
-        : undefined,
-    };
+    return { on: "overview_noHearingScheduled" };
   }
   const purpose = record.nextHearing.purpose.trim();
-  const status = nextHearingStatus(record, record.nextHearing.on);
   return {
     on: isSameDay(record.nextHearing.on, now) ? "Today" : formatCaseDate(record.nextHearing.on),
     purpose: purpose.length > 0 ? purpose : undefined,
     tile: overviewDateTile(record.nextHearing.on, now),
-    /* A next hearing is scheduled by definition, so that chip said nothing
-       (owner, Sept 18). Any other listing status still shows. */
-    status:
-      status === "scheduled"
-        ? undefined
-        : {
-            label: hearingStatusLabel(status),
-            variant: hearingStatusVariant(status),
-          },
   };
-}
-
-/**
- * How the listing stands. A date on the case row means the matter is listed
- * and not yet heard, so "scheduled" is the floor — but the hearings register
- * is the thing that knows if the court has already moved that sitting, so it
- * is asked first. No register for this case is not a reason to say nothing:
- * the date on the row is still a fact.
- */
-function nextHearingStatus(record: CaseRecord, on: string): HearingStatus {
-  try {
-    return hearingOnDate(hearingsFile(record), on)?.status ?? "scheduled";
-  } catch {
-    return "scheduled";
-  }
 }
 
 /**
@@ -261,11 +220,13 @@ function overviewTasks(record: CaseRecord, extras: CasePeekExtras, now: number):
     .map((task) => ({
       id: task.id,
       title: task.title,
+      kind: task.kind,
       detail: taskDetail(task),
       /* Anchored to the same date the section caption names, so the rung and
          the caption cannot disagree about which sitting the work is owed
          before. */
       due: dueStatusView(task.dueOn, record.nextHearing?.on, now),
+      dueOn: task.dueOn,
       href: caseSectionHref(record.id, "applications"),
       action: task.action
         ? {
@@ -293,6 +254,7 @@ function pendingPageTasks(record: CaseRecord, now: number): OverviewTask[] {
     .map((task) => ({
       id: task.id,
       title: task.title,
+      kind: task.kind,
       detail: task.why.event,
       due: task.dueAt ? dueStatusView(task.dueAt, record.nextHearing?.on, now) : undefined,
       href: taskHref(task.id),
@@ -341,7 +303,6 @@ type RawUpdate = {
   kind: UpdateKind;
   on: string;
   title: string;
-  detail?: string;
   href: string;
 };
 
@@ -377,7 +338,6 @@ function overviewUpdates(
         extras.lastHearingPurpose ??
         record.substage ??
         hearingTypeLabel(hearingTypeFromCase(record)),
-      detail: extras.lastHearingStatus,
       href: lastHearingHref(record),
     });
   }
@@ -399,7 +359,6 @@ function overviewUpdates(
       kind: "application",
       on: dayStamp(application.filedOn),
       title: application.title,
-      detail: applicationStatusLabel(application.status),
       href: registeredApplicationHref(record, application.title),
     });
   }
@@ -424,7 +383,7 @@ function overviewUpdates(
     .slice(0, UPDATE_LIMIT)
     .map((item) => ({
       id: item.id,
-      title: updateLine(item),
+      title: item.title,
       category: updateCategory(item.kind),
       date: formatCaseDate(item.on),
       href: item.href,
@@ -493,7 +452,8 @@ function collectRegisterUpdates(
       kind: "order",
       on: dayStamp(order.issuedOn),
       title: order.title,
-      href: orderHref(record.id, order.id),
+      /* Opens over Overview, so closing it leaves the reader there (Nov 30). */
+      href: orderHref(record.id, order.id, "overview"),
     });
   }
 
@@ -512,9 +472,6 @@ function collectRegisterUpdates(
       kind: submission.kind === "document" ? "document" : "application",
       on: dayStamp(submission.addedOn),
       title: submission.title,
-      /* The status, not a gist of the order: only the order says why, and
-         it is its own update in this list (owner, Sept 24). */
-      detail: filingStatusLabel(submission.status),
       href: applicationHref(record.id, submission.id),
     });
   }
@@ -566,7 +523,100 @@ function updateCategory(kind: UpdateKind): OverviewUpdateCategory {
   }
 }
 
-/** The event and its outcome as the one line the row shows. */
-function updateLine(item: RawUpdate): string {
-  return item.detail ? `${item.title} · ${item.detail}` : item.title;
+/**
+ * The court's own open tasks on this case (OVW-11), each with its due date (OVW-13),
+ * read off the case's registers rather than one demo pair shown on every case (PRD
+ * check, Dec 10):
+ *
+ * - **Review application** for each application waiting to be onboarded, due the next
+ *   working day after it was filed (ALC-03).
+ * - **Decide application** for each onboarded one waiting for a decision, due on its
+ *   decision date (ALC-21, ALC-09).
+ * - **Sign the order** for each order drafted and waiting for a signature. The order
+ *   carries no due date, so the task shows none.
+ *
+ * Titles are message keys; the detail names the application or order. Soonest due
+ * first, undated last.
+ */
+export function courtOverviewTasks(record: CaseRecord, now: number): OverviewTask[] {
+  const hearingOn = record.nextHearing?.on;
+  const dated: { task: OverviewTask; dueOn: string }[] = [];
+  const undated: OverviewTask[] = [];
+
+  let submissions: ReturnType<typeof applicationsFile>["submissions"] = [];
+  try {
+    submissions = applicationsFile(record).submissions;
+  } catch {
+    /* No applications register: no application tasks. */
+  }
+  for (const submission of submissions) {
+    const review = submission.status === "pending-review";
+    if (!review && submission.status !== "pending-decision") continue;
+    const dueOn = review
+      ? nextWorkingDay(dayStamp(submission.submittedOn ?? submission.addedOn))
+      : submission.decisionOn;
+    const task: OverviewTask = {
+      id: `court-${review ? "review" : "decide"}-${submission.id}`,
+      /* Reviewing and deciding an application are both the court weighing
+         what was asked. */
+      kind: "review",
+      title: review ? "caseOverview_reviewApplication" : "caseOverview_decideApplication",
+      detail: submission.title,
+      href: applicationHref(record.id, submission.id),
+    };
+    if (dueOn) dated.push({ task: { ...task, due: dueStatusView(dueOn, hearingOn, now) }, dueOn });
+    else undated.push(task);
+  }
+
+  for (const order of ordersFile(record).orders) {
+    if (order.status !== "pending-signature") continue;
+    undated.push({
+      id: `court-sign-${order.id}`,
+      kind: "sign",
+      title: "caseOverview_signTheOrder",
+      detail: order.title,
+      /* That order's own page, where it is signed (ORD-06). */
+      href: order.pendingOrderKey
+        ? pendingOrderHref(order.pendingOrderKey)
+        : pendingOrdersHref("awaiting-signature"),
+    });
+  }
+
+  dated.sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+  return [...dated.map((item) => item.task), ...undated];
+}
+
+/**
+ * File objection tasks join the case's Take action card (ALC-12: "a File
+ * objection task is raised" on the other party), in due-date order with the
+ * rest, so the soonest deadline comes first without being pinned. They left
+ * the Applications tab's Needs attention, which APP-05 keeps to drafts,
+ * pending signature and pending payment (owner, 2026-12-16).
+ *
+ * A case the Pending tasks page runs on (`tw-…`) already gets its File
+ * objection tasks from that page, so none are added here twice.
+ */
+export function withObjectionTasks(
+  tasks: OverviewTask[],
+  objections: ObjectionTask[],
+  record: CaseRecord,
+  now: number,
+): OverviewTask[] {
+  if (objections.length === 0 || record.id.startsWith("tw-")) return tasks;
+  const rows: OverviewTask[] = objections.map((task) => ({
+    id: `objection-${task.application.id}`,
+    title: objectionTaskTitle(task),
+    kind: "file",
+    detail: objectionTaskLine(task),
+    due: dueStatusView(task.dueOn, record.nextHearing?.on, now),
+    dueOn: task.dueOn,
+    href: caseSectionHref(record.id, "applications"),
+    /* A litigant is reminded, not tasked: their advocate files it. */
+    objectTo: task.canFile ? task.application.id : undefined,
+  }));
+  const last = "9999-12-31";
+  return [...tasks, ...rows]
+    .map((task, index) => ({ task, index }))
+    .sort((a, b) => (a.task.dueOn ?? last).localeCompare(b.task.dueOn ?? last) || a.index - b.index)
+    .map((item) => item.task);
 }

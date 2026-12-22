@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/sheet";
 import {
   CASE_STATUSES,
+  LIVE_CASE_STATUSES,
   CASE_TYPES,
   advocateOptions,
   clearedFilters,
@@ -199,7 +200,8 @@ function draftFrom(query: CasesQuery): FilterDraft {
  * (`onApply`), which the page then applies behind a short loading state. The button
  * carries the count of what is actually applied, not the draft. The four groups are the
  * four questions people answered with tabs and a column menu before: which status,
- * which case type, which stage, whose.
+ * which case type, which stage, whose. Active or Disposed is the page's own tab, not a
+ * filter here.
  */
 export function CasesFiltersButton({
   query,
@@ -238,7 +240,7 @@ export function CasesFiltersButton({
         <Button
           variant="outline"
           data-toolbar-action
-          className={"shrink-0 gap-0 duration-300 " + (compact ? "px-2.5" : "px-4")}
+          className={"shrink-0 gap-0 duration-300 " + (compact ? "min-w-10 px-2.5" : "px-4")}
           aria-label={`Filters${applied ? `, ${applied} applied` : ""}`}
         >
           <SlidersHorizontalIcon aria-hidden />
@@ -260,16 +262,21 @@ export function CasesFiltersButton({
         </SheetHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pb-4">
-          <CheckGroup
-            id="cases-filter-status"
-            legend={t("casesFilters_status")}
-            options={CASE_STATUSES.map((status) => ({
-              ...status,
-              count: totals[status.value],
-            }))}
-            value={draft.status}
-            onChange={(status) => set("status", status)}
-          />
+          {/* Disposed is a tab of its own (row 300), so the status group offers the
+              two live statuses, and only on Active: every case in Disposed has the
+              one status, and a group with nothing to choose is noise. */}
+          {query.view === "disposed" ? null : (
+            <CheckGroup
+              id="cases-filter-status"
+              legend={t("casesFilters_status")}
+              options={LIVE_CASE_STATUSES.map((status) => ({
+                ...status,
+                count: totals[status.value],
+              }))}
+              value={draft.status}
+              onChange={(status) => set("status", status)}
+            />
+          )}
           {/* One case type today, so the box is ticked and locked: every case on
               the list is this kind, and a box that could be unticked would promise
               a second kind that does not exist yet. */}

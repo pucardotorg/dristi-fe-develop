@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Locale } from "@/lib/onboarding/content";
@@ -50,6 +52,62 @@ function dayNote(cell: WeekCell, locale: Locale): string {
   return parts.length ? parts.join(" · ") : pick(advHome.mattersNone, locale);
 }
 
+/**
+ * The way back to today on a desktop: a small Today under the calendar button (owner,
+ * 2026-12-16, in place of the court side's double chevrons, which moved the title when they
+ * appeared past the calendar), with the calendar's light stroke. Shown only away from today,
+ * where it pops in under the calendar as the calendar rises to make room (owner, 2026-12-16);
+ * on today it is invisible but keeps its size, so the pair stays centred on each other.
+ * Transitions, not keyframes, so a quick back-and-forth between days reverses smoothly. The tooltip names the T shortcut the Hearings board listens for
+ * (`AdvocateHome`).
+ */
+function DeskToday({
+  shown,
+  label,
+  todayLabel,
+  onJump,
+}: {
+  shown: boolean;
+  label: string;
+  todayLabel: string;
+  onJump: (animate: boolean) => void;
+}) {
+  const t = useTranslations();
+  return (
+    /* The pop: in from 90% and transparent with a strong ease-out, a beat after the calendar
+       starts to rise; out faster, at once. Grows from its top, the side the calendar leaves.
+       Hidden, `invisible` also takes it out of the tab order and the accessibility tree; the
+       visibility waits for the fade. Reduced motion keeps only the fade. */
+    <span
+      className={cn(
+        "inline-flex origin-top ease-[cubic-bezier(0.23,1,0.32,1)] transition-[opacity,scale,visibility] motion-reduce:scale-100",
+        shown
+          ? "visible scale-100 opacity-100 delay-60 duration-220"
+          : "invisible scale-90 opacity-0 duration-150",
+      )}
+    >
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* Drawn 24px tall, under the 32px calendar; the ::after widens the hit area. */}
+          <Button
+            variant="outline"
+            size="xs"
+            aria-label={t("homeGreeting_backToTodayDate", { date: todayLabel })}
+            aria-keyshortcuts="T"
+            className="relative h-6 border-hairline px-2 after:absolute after:-inset-1"
+            onClick={(event) => onJump(event.detail > 0)}
+          >
+            {label}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="start">
+          {t.rich("homeGreeting_backToTodayT", { kbd: (chunks) => <Kbd>{chunks}</Kbd> })}
+        </TooltipContent>
+      </Tooltip>
+    </span>
+  );
+}
+
 export function HomeGreeting({
   locale,
   firstName,
@@ -63,7 +121,8 @@ export function HomeGreeting({
   actions,
 }: {
   locale: Locale;
-  firstName: string;
+  /** Greets by name on Home; left out on the Hearings page, which is not a landing. */
+  firstName?: string;
   /** The deployment's one court, named in the title; null where there are several. */
   court?: string | null;
   now: number;
@@ -153,11 +212,16 @@ export function HomeGreeting({
     </Popover>
   );
 
-  const monthYear = new Intl.DateTimeFormat(intl, { month: "long", year: "numeric" })
-    .formatToParts(selectedAt)
-    .filter((part) => part.type === "month" || part.type === "year")
-    .map((part) => part.value)
-    .join(", ");
+  /* "DEC 2026", as Home's date box writes it (owner, 2026-12-16: the full month made it longer). */
+  const monthYear = new Intl.DateTimeFormat(intl, { month: "short", year: "numeric" }).format(
+    selectedAt,
+  );
+  const todayLabel = new Intl.DateTimeFormat(intl, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  }).format(nowDate);
+  const jumpToToday = (animate: boolean) => onSelectDay(todayKey, animate);
   const weekdayLong = new Intl.DateTimeFormat(intl, { weekday: "long" }).format(selectedAt);
 
   // Phone and upright tablet: the greeting is the heading, the date under it,
@@ -225,12 +289,31 @@ export function HomeGreeting({
             >
               <ChevronRight aria-hidden="true" className="size-5" />
             </Button>
-            {/* Drawn at 32px; the ::after keeps the 40px hit area. */}
-            {picker(
-              "desk",
-              "absolute left-full ml-2 size-8 border border-hairline text-muted-foreground after:absolute after:-inset-1",
-              "size-4",
-            )}
+            {/* The calendar and, under it, Today: a pair centred on each other and on the date box,
+                8px apart (owner, 2026-12-16). On today the calendar sits 16px lower, at the box's
+                middle, as it did alone; leaving today it rises with a soft ease-in-out while Today
+                pops in, and settles back a beat after Today fades on the way home. The calendar
+                is drawn at 32px; the ::after keeps the 40px hit area. */}
+            <div className="absolute top-1/2 left-full ml-2 flex -translate-y-1/2 flex-col items-center gap-2">
+              <span
+                className={cn(
+                  "flex duration-280 ease-[cubic-bezier(0.65,0,0.35,1)] transition-[translate] motion-reduce:transition-none",
+                  viewingToday ? "translate-y-4 delay-60" : "translate-y-0",
+                )}
+              >
+                {picker(
+                  "desk",
+                  "relative size-8 border border-hairline text-muted-foreground after:absolute after:-inset-1",
+                  "size-4",
+                )}
+              </span>
+              <DeskToday
+                shown={!viewingToday}
+                label={pick(advHome.today, locale)}
+                todayLabel={todayLabel}
+                onJump={jumpToToday}
+              />
+            </div>
           </div>
           {/* Keep the weekday's space reserved while its label fades away. */}
           <div className="relative mt-1 flex h-8 w-full items-center justify-center">
@@ -250,17 +333,19 @@ export function HomeGreeting({
             </span>
           </div>
         </div>
-        {/* Level with the white box (it sits 24px under the column's top). */}
-        <span aria-hidden="true" className="mt-6 ml-16 h-18 w-px self-start bg-hairline" />
+        {/* Level with the white box (it sits 24px under the column's top), 22px clear of Today. */}
+        <span aria-hidden="true" className="mt-6 ml-20 h-18 w-px self-start bg-hairline" />
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-6">
         <div className="flex max-w-full min-w-0 flex-col gap-1 lg:hidden">
           {/* The desktop's order: a quiet greeting, the title leading, then the
               date small beneath it. */}
-          <p className="text-body text-muted-foreground">
-            {fillCopy(greetingCopy(nowDate.getHours()), locale, { name: firstName })}
-          </p>
+          {firstName ? (
+            <p className="text-body text-muted-foreground">
+              {fillCopy(greetingCopy(nowDate.getHours()), locale, { name: firstName })}
+            </p>
+          ) : null}
           <h1 className="text-title font-semibold tracking-tight text-balance">{title}</h1>
           {/* The week strip's per-day dot carries its own text equivalent
               through the tooltip and the sr-only line below. */}
@@ -268,16 +353,21 @@ export function HomeGreeting({
         </div>
         {/* Below container 3xl, the title cannot share its line even
             with icon-only actions. Give it the row instead of squeezing it. */}
-        {/* ds-spacing-allow: 28px centres the 64px greeting on the 72px date box, which sits 24px under the column's top. */}
-        <div className="hidden min-w-0 grid-cols-1 items-end gap-4 lg:mt-7 lg:grid lg:pl-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-2">
+        <div
+          className={cn(
+            "hidden min-w-0 grid-cols-1 items-end gap-4 lg:grid lg:pl-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-2",
+            // ds-spacing-allow: 30px centres greeting + title (60px) on the 72px date box 24px below the column's top; 44px centres the title alone (32px).
+            firstName ? "lg:mt-7.5" : "lg:mt-11",
+          )}
+        >
           <div className="flex min-w-0 flex-col gap-1">
-            <p className="text-body text-muted-foreground">
-              {fillCopy(greetingCopy(nowDate.getHours()), locale, { name: firstName })}
-            </p>
-            {/* ds-typography-allow: owner asked for the title a step under title-l (28px) so the actions keep its row beside the tasks panel. */}
-            <h1 className="text-[1.75rem] leading-9 font-semibold tracking-tight text-balance">
-              {title}
-            </h1>
+            {firstName ? (
+              <p className="text-body text-muted-foreground">
+                {fillCopy(greetingCopy(nowDate.getHours()), locale, { name: firstName })}
+              </p>
+            ) : null}
+            {/* The size Home's greeting uses (owner, 2026-12-16). */}
+            <h1 className="text-title font-semibold tracking-tight text-balance">{title}</h1>
           </div>
           {/* The pending-tasks side tab, out on the screen's right edge. */}
           {actions ? <div className="self-center justify-self-end lg:-mr-6">{actions}</div> : null}

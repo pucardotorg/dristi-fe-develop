@@ -168,3 +168,18 @@
 .cause-list-header :is(button, input) {
   border-color: var(--border);
 }
+
+/* From 1024px the date and download sit in the title row, so the close button
+ * centres on them instead of hanging above: the header's 24px top padding, plus
+ * half a 36px button, less half the 40px close. On touch screens those buttons
+ * grow to 40px (above), so the two tops simply match. */
+@media (width >= 64rem) {
+  .cause-list-close {
+    top: calc(var(--spacing) * 5.5);
+  }
+}
+@media (width >= 64rem) and ((hover: none) or (pointer: coarse)) {
+  .cause-list-close {
+    top: calc(var(--spacing) * 6);
+  }
+}

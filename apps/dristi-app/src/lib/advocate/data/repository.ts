@@ -11,7 +11,15 @@
  * id: the backend knows who is asking.
  */
 
+import type { HearingsToday, HomeDay } from "../types";
+
 export interface AdvocateRepository {
+  /** The signed-in advocate's day for Home: "now", their tasks, and hearings per working day. */
+  getHomeDay(): Promise<HomeDay>;
+  /** The courts where the signed-in advocate has items today, and on the next sitting day. */
+  getHearingsToday(): Promise<HearingsToday>;
+  /** Cases the signed-in advocate joined rather than filed: case id to the day joined (YYYY-MM-DD). */
+  listJoinedCases(): Promise<Record<string, string>>;
   /**
    * Wipe the sandbox's data ("Reset sandbox data", shown only in the sandbox).
    * Sandbox-only: `http.ts` need not implement it.

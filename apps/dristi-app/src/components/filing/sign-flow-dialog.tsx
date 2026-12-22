@@ -73,7 +73,12 @@ import {
   retryCaseEsign,
   signCaseWithDsc,
 } from "@/lib/filing/case-esign";
-import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import {
+  paperReasonAfter,
+  reopensAt,
+  retriesSameAttempt,
+  type EsignOutcome,
+} from "@/lib/filing/esign-outcome";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import {
   confirmPaperAsSandbox,
@@ -502,6 +507,14 @@ function SignFlowBody({
     return saved && fallbackReasons.some((r) => r.id === saved) ? saved : "";
   });
   const [fallbackNote, setFallbackNote] = React.useState(sign.paperFallback?.note ?? "");
+  /** To paper from an attempt's outcome: the reason it points to starts selected. */
+  const paperFromAttempt = () => {
+    const guess = attemptOutcome ? paperReasonAfter(attemptOutcome) : null;
+    if (!fallbackReason && guess && fallbackReasons.some((r) => r.id === guess)) {
+      setFallbackReason(guess);
+    }
+    flow.go("fallback");
+  };
   /** "Other" says what went wrong: the court's server takes it only with a note (SIG-10). */
   const fallbackGiven =
     fallbackReason !== "" && (fallbackReason !== "other" || fallbackNote.trim() !== "");
@@ -1291,7 +1304,7 @@ function SignFlowBody({
       ) : (
         <>
           {paperOffered ? (
-            <Button type="button" variant="outline" onClick={() => flow.go("fallback")}>
+            <Button type="button" variant="outline" onClick={paperFromAttempt}>
               {t("esignOutcome_uploadASignedCopyInstead")}
             </Button>
           ) : null}

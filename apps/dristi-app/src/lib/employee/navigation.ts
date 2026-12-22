@@ -2,97 +2,60 @@ import {
   CalendarClockIcon,
   CalendarDaysIcon,
   CalendarIcon,
-  CopyIcon,
-  FileCheckIcon,
   FileClockIcon,
-  FilePenIcon,
   FilePlusIcon,
   FolderIcon,
   LayoutDashboardIcon,
   InboxIcon,
   ListChecksIcon,
-  MessageSquareIcon,
   NotebookPenIcon,
-  PaperclipIcon,
   RefreshCwIcon,
   ScanIcon,
   SendIcon,
-  SettingsIcon,
   SignatureIcon,
   StampIcon,
-  TableIcon,
   UserCheckIcon,
-  UserPenIcon,
   type LucideIcon,
 } from "lucide-react";
 
 import { REGISTRATION_ACTIONS, SCRUTINY_ACTIONS } from "@/lib/court-roles/actions";
-import type { FlagName } from "@/lib/flags/flags";
-import type { Flags } from "@/lib/flags/resolve";
-
-import { seatHolds, seatsIn } from "./seat-roles";
-import { APPROVE_COPY_QUEUE_COUNT } from "./approve-copy-application";
+import { IS_SANDBOX } from "@/lib/data/source";
+import { seatHolds, type StaffRole } from "./seat-roles";
 import { COGNIZANCE_QUEUE_COUNT, cognizanceCaseById, cognizanceTabCount } from "./cognizance";
 import { type CognizanceLayout, readCognizanceLayout } from "./cognizance-layout";
 import { hearingById, TODAYS_HEARING_COUNT } from "./hearings";
 import type { CourtNavLayout } from "./nav-layout";
 import { findCaseRecord } from "../cases/party-cases";
 import { courtProfile, type CourtId } from "../court/profiles";
+import type { FlagName } from "../flags/flags";
+import { shownBy, type Flags } from "../flags/resolve";
 import { scrutinyRegistersIn } from "./court-role";
 import { APPROVE_REGISTRATIONS_TITLE } from "./approve-registrations";
 import { registerCaseById, registerCaseRecord } from "./register-cases";
 import { readPendingOrders } from "./pending-orders";
 import { registerById, registerCrumb, REGISTERS_PAGE } from "./registers";
 import { findFiling, scrutinyFilingRecord } from "./scrutiny/queue";
-import { SCHEDULING_QUEUE_COUNT } from "./schedule";
 import { A_DIARY_PENDING_COUNT } from "./sign-a-diary";
-import { SIGN_BAIL_BOND_QUEUE_COUNT } from "./sign-bail-bonds";
-import { SIGN_EVIDENCE_QUEUE_COUNT } from "./sign-evidence";
-import { SIGN_FORM_QUEUE_COUNT } from "./sign-forms";
-import { SIGN_ORDER_PENDING_COUNT } from "./sign-orders";
-import {
-  PROCESS_LINE,
-  PROCESS_QUEUE_COUNT,
-  processQueueCount,
-  processScopeFor,
-  scopeLine,
-} from "./sign-process";
-import { WITNESS_DEPOSITION_QUEUE_COUNT } from "./sign-witness-deposition";
+import { SCHEDULING_QUEUE_COUNT } from "./schedule";
 import type { CourtRole } from "./content";
 
 /**
  * What the bench navigates between, as data.
  *
- * The shape of the court-side rail — two standalone links, then four groups of work —
- * is transcribed from the magistrate's reference screens. It is deliberately data and
- * not markup: the rail renders whatever is here, so a row's destination, its count or
- * its position is a change to this file rather than to a component.
+ * The shape of the court-side rail — two standalone links, then three groups of work —
+ * is the owner's court rail cleanup (v1, 2026-11-23), which cut the reference's rail down
+ * to the rows each seat works in. It is deliberately data and not markup: the rail renders
+ * whatever is here, so a row's destination, its count or its position is a change to
+ * this file rather than to a component.
  *
- * **Most of it is not wired yet.** The three Hearings rows, all five Actions rows —
- * Scrutinise submitted cases, Register cases, Take cognizance, Review Applications,
- * Approve copy application and Register advocates — and all seven of the Sign rows —
- * Sign forms, Sign orders, Sign process, Sign bail bonds, Sign witness deposition, Sign
- * evidence and Sign A-Diary — have an `href`, and they point at the court-side routes
- * that exist. Every other row is a real, focusable control that says plainly it goes
- * nowhere — no stub routes, no hrefs that 404. Giving a row its destination later is the
- * one `href` line below.
+ * Every row has an `href` and points at a built court-side route. A row without one would
+ * still render as a focusable control that says it goes nowhere.
  *
- * **The counts are demo data, with a few exceptions.** They are the reference's numbers,
- * kept so the rail can be judged at the widths it will really see (`1312` is the one that
- * decides how a row truncates). None of these labels describes an action this build
- * performs. The exceptions are the built rows whose counts are derived from the lists
- * they lead to (`lib/employee/hearings.ts`, `lib/employee/schedule.ts`,
- * `lib/employee/register-cases.ts`, `lib/employee/cognizance.ts`,
- * `lib/employee/approve-copy-application.ts`,
- * `lib/employee/approve-registrations.ts`,
- * `lib/employee/sign-forms.ts`, `lib/employee/sign-orders.ts`,
- * `lib/employee/sign-process.ts`, `lib/employee/sign-bail-bonds.ts`,
- * `lib/employee/sign-witness-deposition.ts`, `lib/employee/sign-evidence.ts`,
- * `lib/employee/sign-a-diary.ts`) — still demo data
- * underneath, but a real count of it, so the rail cannot claim a different number from
- * the screen it opens. Sign orders counts only what is still pending, because that
- * screen also holds the orders this bench has signed; Sign process counts only the three
- * stages of its line that still need an act, for the same reason.
+ * **The counts are demo data**, derived from the lists the rows lead to (`hearings.ts`,
+ * `register-cases.ts`, `cognizance.ts`, `approve-registrations.ts`, `sign.ts`,
+ * `sign-a-diary.ts`, `scrutiny/queue.ts`) so the rail cannot claim a different number
+ * from the screen it opens. Process management's count is set live by the rail from its
+ * line (`useProcessWorkCount`); Sign is the sum of its four kinds.
  *
  * The vocabulary is the court's, taken from the reference — a copy application, a delay
  * condonation, the A-Diary. `docs/product/` does not yet define these for §138, so this
@@ -141,6 +104,22 @@ export type CourtNavItem = {
    * mechanism.
    */
   children?: CourtNavItem[];
+  /**
+   * Other pages this row stands for, by path prefix — today only the Dashboard row, whose
+   * Registers tab (and every register under it) is a tab of the same row rather than a
+   * row of its own (court rail cleanup, owner 2026-11-23).
+   */
+  activeUnder?: readonly string[];
+  /**
+   * The feature flag that shows this row: **the same flag its page checks**
+   * (`requireFlag` in the route's `layout.tsx` or `page.tsx`), so a row and its page
+   * appear and disappear together — never a row that opens "Page not found". A screen
+   * not yet connected to the backend carries one: it shows in the alpha deployment and
+   * the design sandbox (`FF_ALPHA_RELEASE`), and nowhere else (`lib/flags`). A row with
+   * no flag is connected and always shown, subject to the seat and the backend's actions.
+   * `navigation-flags.test.ts` holds every row to its page's flag.
+   */
+  flag?: FlagName;
 };
 
 export type CourtNavGroup = {
@@ -204,7 +183,10 @@ export const COURT_CASES_PAGE = {
  * `All cases`, both then marked `external`; both are built now and both are internal —
  * see `COURT_DASHBOARD` and `COURT_CASES_PAGE` above.
  *
- * **Configurations is no longer one of them** — see `COURT_NAV_TRAILING` below.
+ * Dashboard is the Navigation PRD's **Dashboard and Registers** (`NAV-51`): one row whose
+ * page has both as tabs (`CourtDashboardFrame`). It comes after launch, so it carries a
+ * flag; All cases (`NAV-52`) is there at launch. Configurations is not in the PRD's panel
+ * at all; it sits in the profile menu behind a flag (`COURT_CONFIGURATIONS`).
  *
  * **None carries a count.** Every other number in this rail is work waiting on the
  * bench, and the rail prints them in the destructive red its badge is painted in. Forty
@@ -217,63 +199,70 @@ export const COURT_NAV_LINKS: CourtNavItem[] = [
     label: COURT_DASHBOARD.label,
     href: COURT_DASHBOARD.href,
     icon: LayoutDashboardIcon,
+    /* Registers is the Dashboard's second tab, not a row of its own (`NAV-51`), so the
+       row stays lit on it and on every register under it. */
+    activeUnder: [REGISTERS_PAGE.href],
+    flag: "FF_COURT_DASHBOARD",
   },
   {
     id: "all-cases",
     label: COURT_CASES_PAGE.label,
     href: COURT_CASES_PAGE.href,
     icon: FolderIcon,
-  },
-  /* The court's registers (note, section B). A noun, beside the other two places to look
-     at this court — kept apart from "Register cases", the Actions queue that registers a
-     complaint, by its wording, its mark and its place in the rail. */
-  {
-    id: "registers",
-    label: REGISTERS_PAGE.label,
-    href: REGISTERS_PAGE.href,
-    icon: TableIcon,
+    flag: "FF_COURT_ALL_CASES",
   },
 ];
 
 /**
- * The rows that close the rail, under every layout (owner, 2026-09-23).
- *
- * Configurations opens the order-template configuration screen for the magistrate. It
- * sat at the head of `COURT_NAV_LINKS`, above Dashboard, and it is the one row in this
- * rail that is not a destination the bench works *in*: everything above it is either a
- * place to look at this court or a queue with work waiting, and a settings-shaped screen
- * read as the first of those by sitting first. Last is where it belongs, for the same
- * reason the person and the seat sit at the foot rather than the top.
- *
- * It is a list of its own rather than a flag on the item, because the rail renders the
- * leading links, then whatever the layout puts in the middle, then this — and a layout
- * must not be able to lose it by choosing a different middle.
+ * The Registers tab, as a row-shaped value for the trail and search — not a rail row.
+ * Which seats get the tab is `seatHasRegistersTab`; like the Dashboard row, it comes after
+ * launch (`NAV-51`).
  */
-export const COURT_NAV_TRAILING: CourtNavItem[] = [
-  /* Scheduling and bulk rescheduling, at the foot of the rail above Configurations
-     (owner, 2026-10-14): the bench reaches for them less often than the day's work. */
-  {
-    id: "schedule-hearing",
-    label: "Schedule hearing",
-    icon: CalendarIcon,
-    href: "/employee/hearings/schedule",
-    count: SCHEDULING_QUEUE_COUNT,
-  },
-  {
-    id: "bulk-reschedule",
-    label: "Bulk reschedule hearings",
-    icon: RefreshCwIcon,
-    href: "/employee/hearings/bulk-reschedule",
-  },
-  {
-    id: "configurations",
-    label: "Configurations",
-    icon: SettingsIcon,
-    href: "/employee/configurations",
-  },
-];
+export const COURT_REGISTERS_TAB: CourtNavItem = {
+  id: "registers",
+  label: REGISTERS_PAGE.label,
+  href: REGISTERS_PAGE.href,
+  /* The Registers page's own flag, not the Dashboard's: with one on and the other off,
+     the tab would open "Page not found". */
+  flag: "FF_COURT_REGISTERS",
+};
 
-/** The bench's work, in the four groups the reference names. The rail opens one. */
+/**
+ * Configurations, as a row-shaped value for the profile menu and search — not a rail row.
+ * The Navigation PRD's Account item offers only the person's name, their courtroom and
+ * sign out (`NAV-65`), so Configurations shows only where its flag is on. Which seats get
+ * it is `seatHasConfigurations`.
+ */
+export const COURT_CONFIGURATIONS: CourtNavItem = {
+  id: "configurations",
+  label: "Configurations",
+  href: "/employee/configurations",
+  flag: "FF_COURT_CONFIGURATIONS",
+};
+
+/**
+ * Court Settings, at the foot of the rail above the person — not one of the rail's rows
+ * of work. The rail names it in the reader's language (`employeeNav_settings`), so the
+ * label here is only for search and the trail.
+ */
+export const COURT_SETTINGS: CourtNavItem = {
+  id: "settings",
+  label: "Settings",
+  href: "/employee/settings",
+  flag: "FF_COURT_SETTINGS",
+};
+
+/**
+ * The bench's work, in three groups: Hearings, Actions, and Process and signing. The rows
+ * are the Navigation PRD's court-side items (`navigation.md` §3.1, v0.87); the grouping is
+ * this rail's own.
+ *
+ * Bulk reschedule hearings (`NAV-67`) comes after launch and carries a flag. Not in the
+ * rail at all, though every screen still opens by URL: Sign (`NAV-66`, after launch, with
+ * nothing to sign at launch), Approve copy application (`NAV-68`, no role approves copy
+ * applications yet), Sign orders (orders are signed from Pending orders, `SGN-02`) and the
+ * four separate signing queues.
+ */
 export const COURT_NAV_GROUPS: CourtNavGroup[] = [
   {
     id: "hearings",
@@ -291,6 +280,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         icon: CalendarClockIcon,
         href: "/employee/hearings",
         count: TODAYS_HEARING_COUNT,
+        flag: "FF_COURT_HEARINGS",
       },
       /* Every order not yet through — being typed, waiting for a signature, or signed
          with its workflows still to trigger — for the magistrate and the steno alike, so
@@ -303,6 +293,27 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         label: "Pending orders",
         icon: FileClockIcon,
         href: "/employee/pending-orders",
+        flag: "FF_COURT_PENDING_ORDERS",
+      },
+      /* Cases with no next hearing date (`NAV-69`). A rail item at launch; it moves into
+         the registers later. */
+      {
+        id: "schedule-hearing",
+        label: "Schedule hearing",
+        icon: CalendarIcon,
+        href: "/employee/hearings/schedule",
+        count: SCHEDULING_QUEUE_COUNT,
+        flag: "FF_COURT_HEARINGS",
+      },
+      /* After launch (`NAV-67`). No count: it opens on a range the bench chooses, not a
+         queue with a size. */
+      {
+        id: "bulk-reschedule",
+        label: "Bulk reschedule hearings",
+        icon: RefreshCwIcon,
+        href: "/employee/hearings/bulk-reschedule",
+        /* Its page sits under /employee/hearings, which needs Hearings. */
+        flag: "FF_COURT_HEARINGS",
       },
     ],
   },
@@ -313,8 +324,9 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
     items: [
       /* Scrutiny comes first because it comes first: a complaint an advocate files
          lands here, and only what survives scrutiny reaches the register below it.
-         Neither row carries a count of its own: the rail reads each queue's real size
-         (`employee-nav.tsx`), and shows none until it has loaded. */
+         These three connected rows carry no count of their own: the rail reads each
+         queue's real size from the backend (`employee-nav.tsx`, live counts) and shows
+         none until it has loaded, rather than a demo number. */
       {
         id: "scrutiny",
         label: "Scrutinise submitted cases",
@@ -350,23 +362,16 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
         icon: StampIcon,
         href: "/employee/cognizance",
         count: COGNIZANCE_QUEUE_COUNT,
+        flag: "FF_COURT_COGNIZANCE",
       },
-      /* The one application queue (owner, 2026-10-22: under Actions, called Review
-         Applications). Without a count: the lifecycle's own queue — onboarding and the
-         order on each — read from the applications store in the browser, so the rail
-         cannot know the number before the screen loads. */
+      /* The one application queue (`NAV-59`). No count here: the rail sets it live from
+         the applications store, once it has loaded (`applicationWorkCount`). */
       {
         id: "applications",
         label: "Review Applications",
         icon: InboxIcon,
         href: "/employee/applications",
-      },
-      {
-        id: "approve-copy",
-        label: "Approve copy application",
-        icon: CopyIcon,
-        href: "/employee/approve-copy-application",
-        count: APPROVE_COPY_QUEUE_COUNT,
+        flag: "FF_COURT_APPLICATIONS",
       },
       /* Last in the group, and deliberately so. The three rows above it are a complaint's
          own progression — scrutiny, then the register, then what the office does for a
@@ -383,57 +388,21 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
     ],
   },
   {
-    id: "sign",
-    label: "Sign",
+    id: "process",
+    label: "Process and signing",
     icon: SignatureIcon,
     items: [
-      {
-        id: "sign-forms",
-        label: "Sign forms",
-        icon: FileCheckIcon,
-        href: "/employee/sign-forms",
-        count: SIGN_FORM_QUEUE_COUNT,
-      },
-      {
-        id: "sign-orders",
-        label: "Sign orders",
-        icon: FilePenIcon,
-        href: "/employee/sign-orders",
-        /* The pending rows, not the whole queue: the screen also holds the orders
-           this bench has already signed, and a badge that counted those would send
-           the magistrate to less work than the number promised. */
-        count: SIGN_ORDER_PENDING_COUNT,
-      },
+      /* The process line (`NAV-61`). The id stays `sign-process` so the route, the seat
+         scope and the saved layouts keep working. */
       {
         id: "sign-process",
-        label: "Sign process",
+        /* Renamed from "Sign process" (owner, 26 Nov): the screen signs, sends and
+           records returns. The URL stays, so links and bookmarks keep working. */
+        label: "Process management",
         icon: SendIcon,
         href: "/employee/sign-process",
-        /* The three stages of the line that still need an act, not its whole length:
-           that screen also holds what has been sent and what has come back, and a badge
-           counting those would send the bench to less work than the number promised. */
-        count: PROCESS_QUEUE_COUNT,
-      },
-      {
-        id: "sign-bail-bonds",
-        label: "Sign bail bonds",
-        icon: UserPenIcon,
-        href: "/employee/sign-bail-bonds",
-        count: SIGN_BAIL_BOND_QUEUE_COUNT,
-      },
-      {
-        id: "sign-deposition",
-        label: "Sign witness deposition",
-        icon: MessageSquareIcon,
-        href: "/employee/sign-witness-deposition",
-        count: WITNESS_DEPOSITION_QUEUE_COUNT,
-      },
-      {
-        id: "sign-evidence",
-        label: "Sign evidence",
-        icon: PaperclipIcon,
-        href: "/employee/sign-evidence",
-        count: SIGN_EVIDENCE_QUEUE_COUNT,
+        /* No count here: the rail sets it live from the line (`useProcessWorkCount`). */
+        flag: "FF_COURT_SIGNING",
       },
       {
         // The A-Diary is the court's own register — a proper name, so it keeps its case.
@@ -445,6 +414,7 @@ export const COURT_NAV_GROUPS: CourtNavGroup[] = [
            once it is over (`a-diary.md` `ADY-12`, `ADY-12b`). The page's own count line
            agrees with this number. */
         count: A_DIARY_PENDING_COUNT,
+        flag: "FF_COURT_SIGNING",
       },
     ],
   },
@@ -458,97 +428,109 @@ function cognizanceChildren(): CourtNavItem[] {
       label: "Without delay",
       href: "/employee/cognizance/without-delay",
       count: cognizanceTabCount("without-delay"),
+      flag: "FF_COURT_COGNIZANCE",
     },
     {
       id: "cognizance-with-delay",
       label: "With delay",
       href: "/employee/cognizance/with-delay",
       count: cognizanceTabCount("with-delay"),
+      flag: "FF_COURT_COGNIZANCE",
     },
   ];
 }
 
 /**
- * The rows a seat sees, by id, where a seat sees fewer than all of them (owner,
- * 2026-10-08: the scrutiny officer keeps Dashboard, Scrutinise submitted cases, Approve
- * registrations and Configurations). A seat with no entry sees every row.
+ * Which roles show each row: the Navigation PRD's "Who sees it" column (`navigation.md`
+ * §3.1, v0.87). A seat sees a row when it holds any of the row's roles in this state
+ * (`seat-roles.ts`, court-roles §3), never because of its title (`RLE-08`). A row missing
+ * here is seen by nobody, so a new row needs a decision before it reaches the rail.
  *
  * **A view rule, not a permission** — the same footing as `seatHasBenchControls`. The
- * other screens stay reachable by URL; this decides what the rail offers.
+ * other screens stay reachable by URL; this decides what the rail offers (`NAV-02`).
  */
-const SEAT_ROWS: Partial<Record<CourtRole, ReadonlySet<string>>> = {
-  "scrutiny-officer": new Set([
-    "dashboard",
-    "scrutiny",
-    "register-cases",
-    "approve-registrations",
-    "configurations",
-  ]),
-  /* Owner, 2026-10-25: the Post officer sees Sign process and nothing else. */
-  "post-officer": new Set(["sign-process"]),
+const ROW_ROLES: Readonly<Record<string, readonly StaffRole[]>> = {
+  /* Dashboard and Registers (`NAV-51`): either part shows the row. */
+  dashboard: ["dashboard-viewer", "register-viewer"],
+  "all-cases": ["case-viewer"],
+  "todays-hearings": [
+    "order-drafter",
+    "order-data-filler",
+    "hearing-controller",
+    "next-hearing-setter",
+  ],
+  /* `NAV-55` is marked [DERIVED] in the PRD. */
+  "pending-orders": ["order-drafter", "order-data-filler", "order-signer"],
+  "schedule-hearing": ["order-drafter", "order-signer"],
+  "bulk-reschedule": ["bulk-rescheduler"],
+  scrutiny: ["scrutiny-officer"],
+  /* And not to someone who also holds Scrutiny officer (`NAV-57`): see `seatHasNavRow`. */
+  "register-cases": ["case-registerer"],
+  cognizance: ["order-drafter", "order-signer"],
+  applications: ["order-drafter", "order-data-filler", "order-signer"],
+  "approve-registrations": ["account-approver"],
+  /* `NAV-61` is marked [DERIVED] in the PRD. */
+  "sign-process": ["process-signer", "envelope-receiver", "process-dispatcher", "process-reporter"],
+  /* Held in Kerala only (court-roles §2), so the row is Kerala's only (`NAV-62`). */
+  "sign-a-diary": ["a-diary-signer"],
 };
 
-/**
- * Rows hidden from a seat that otherwise sees everything (owner, 2026-10-13: the
- * magistrate and the bench clerk — Punjab & Haryana's Reader — do not see Scrutinise
- * submitted cases, Approve copy application or Approve registrations).
- *
- * Hidden, not removed: the queues and their screens are untouched and still open by URL,
- * and the scrutiny officer's rail still carries the two that are theirs. Unlike
- * `SEAT_ROWS` this does not narrow the rail, so the saved layout still applies.
- */
-const HIDDEN_FROM_BENCH: ReadonlySet<string> = new Set([
-  "scrutiny",
-  "approve-copy",
-  "approve-registrations",
-]);
-/**
- * What the steno does not see (owner, 2026-10-14): the registry’s queues and
- * every Sign row — signing is the bench’s act, not the steno’s.
- */
-const HIDDEN_FROM_STENO: ReadonlySet<string> = new Set([
-  "scrutiny",
-  "cognizance",
-  "approve-copy",
-  "approve-registrations",
-  "sign-forms",
-  "sign-orders",
-  "sign-process",
-  "sign-bail-bonds",
-  "sign-deposition",
-  "sign-evidence",
-  "sign-a-diary",
-]);
-const SEAT_HIDDEN_ROWS: Partial<Record<CourtRole, ReadonlySet<string>>> = {
-  magistrate: HIDDEN_FROM_BENCH,
-  "bench-clerk": HIDDEN_FROM_BENCH,
-  typist: HIDDEN_FROM_STENO,
-  /* Punjab & Haryana's Ahlmad (court-roles §3.3) holds no signing role. */
-  ahlmad: HIDDEN_FROM_STENO,
-};
+/** Seats whose rail is a handful of rows, shown open whatever layout is saved. */
+const NARROW_RAIL_SEATS: ReadonlySet<CourtRole> = new Set(["scrutiny-officer", "post-officer"]);
 
-/** Whether this seat is offered this row — the one test every seat filter below shares. */
-export function seatHasNavRow(role: CourtRole, id: string, court: CourtId = "kerala"): boolean {
-  /* Approve registrations goes to whoever holds Account approver in this state
-     (court-roles §3: the Scrutiny officer in Gujarat, the Ahlmad in Punjab & Haryana).
-     Where the table names nobody yet (Kerala), the seat rules below still decide. */
-  /* Scrutinise submitted cases goes to whoever holds Scrutiny officer in this state —
-     the Ahlmad in Punjab & Haryana (court-roles §3.3). */
-  if (id === "scrutiny") return seatHolds(role, court, "scrutiny-officer");
-  if (id === "approve-registrations") {
-    const approvers = seatsIn(court).filter((seat) => seatHolds(seat, court, "account-approver"));
-    if (approvers.length > 0) return approvers.includes(role);
-  }
-  /* Pending orders is where the magistrate signs (owner, 2026-10-14). */
-  if (role === "magistrate" && id === "sign-orders") return false;
-  const keep = SEAT_ROWS[role];
-  if (keep && !keep.has(id)) return false;
-  return !SEAT_HIDDEN_ROWS[role]?.has(id);
+/**
+ * Whether the backend alone decides this row: Register cases, outside the sandbox, once the
+ * account's actions are known (agreed with engineering, 2026-12-21). The row then shows
+ * exactly when the actions grant registering, whatever the seat holds, so someone who both
+ * scrutinises and registers keeps it, as on main. In the sandbox the seat rules below
+ * decide, including `NAV-57`'s "not to someone who also holds Scrutiny officer".
+ */
+export function navRowDecidedByBackend(
+  id: string,
+  actions: readonly string[],
+  sandbox: boolean = IS_SANDBOX,
+): boolean {
+  return id === "register-cases" && !sandbox && actions.length > 0;
+}
+
+/**
+ * Whether this seat is offered this row — the one test every seat filter below shares.
+ * Given the account's backend actions, a row the backend decides follows them instead.
+ */
+export function seatHasNavRow(
+  role: CourtRole,
+  id: string,
+  court: CourtId = "kerala",
+  actions: readonly string[] = [],
+): boolean {
+  if (navRowDecidedByBackend(id, actions)) return navRowGrantedByActions(id, actions);
+  const roles = ROW_ROLES[id];
+  if (!roles?.some((held) => seatHolds(role, court, held))) return false;
+  /* Someone who holds both registers while scrutinising (`NAV-57`, `SCR-11`). */
+  if (id === "register-cases") return !seatHolds(role, court, "scrutiny-officer");
+  return true;
+}
+
+/**
+ * Whether the Dashboard row's page shows its two tabs to this seat: only to a seat that
+ * holds both Dashboard viewer and Register viewer (`NAV-51`). A seat with one sees that
+ * part alone, without the tablist.
+ */
+export function seatHasRegistersTab(role: CourtRole, court: CourtId = "kerala"): boolean {
+  return seatHolds(role, court, "dashboard-viewer") && seatHolds(role, court, "register-viewer");
+}
+
+/**
+ * Whether the profile menu offers Configurations, where its flag is on. Every seat but
+ * the Post officer, as before; the PRD does not have it (`NAV-65`).
+ */
+export function seatHasConfigurations(role: CourtRole): boolean {
+  return role !== "post-officer";
 }
 
 /** Whether this seat's rail is cut down to a named set of rows. */
 export function seatHasNarrowRail(role: CourtRole): boolean {
-  return SEAT_ROWS[role] !== undefined;
+  return NARROW_RAIL_SEATS.has(role);
 }
 
 /** A list of rows, less the ones this seat does not see. */
@@ -556,38 +538,36 @@ export function courtNavItemsForSeat(
   items: CourtNavItem[],
   role: CourtRole,
   court: CourtId = "kerala",
+  actions: readonly string[] = [],
 ): CourtNavItem[] {
-  return items
-    .filter((item) => seatHasNavRow(role, item.id, court))
-    .map((item) => (item.id === "sign-process" ? withSeatProcessCount(item, role) : item));
+  return items.filter((item) => seatHasNavRow(role, item.id, court, actions));
 }
 
-/** Sign process counts what the seat's own scope of the line holds — e-Post alone for the Post officer. */
-function withSeatProcessCount(item: CourtNavItem, role: CourtRole): CourtNavItem {
-  const scope = processScopeFor(role);
-  if (!scope.channels) return item;
-  return { ...item, count: processQueueCount(scopeLine(PROCESS_LINE, scope)) };
-}
-
-/** Groups, less the rows this seat does not see — and less any group left empty. */
-export function courtNavGroupsForSeat(
-  groups: CourtNavGroup[],
-  role: CourtRole,
-  court: CourtId = "kerala",
-): CourtNavGroup[] {
-  return groups
-    .map((group) => ({ ...group, items: courtNavItemsForSeat(group.items, role, court) }))
-    .filter((group) => group.items.length > 0);
+/** Rows, less those whose flag is off (`CourtNavItem.flag`). */
+export function courtNavItemsShown(items: CourtNavItem[], flags: Flags): CourtNavItem[] {
+  return shownBy(items, flags);
 }
 
 /**
- * Nav rows governed by a backend court action (`court-roles/me`, spec 0029): the rail
- * shows one only when the signed-in account holds the action, never from the seat name
- * (RLE-08). A row not listed here is not action-gated.
- *
- * `approve-registrations` approves advocate/clerk account registrations — held by the
- * Account approver court action (`requests.approve_registration`, dristi-be #477, spec 0029 §3).
- * Gujarat: Scrutiny Officer; Punjab & Haryana: Ahlmad; Kerala: granted in admin.
+ * Groups, less the rows whose flag is off — a row's own rows too (Take cognizance's split)
+ * — and less any group left empty.
+ */
+export function courtNavGroupsShown(groups: CourtNavGroup[], flags: Flags): CourtNavGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: shownBy(group.items, flags).map((item) =>
+        item.children ? { ...item, children: shownBy(item.children, flags) } : item,
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+/* ── From main (#141): the backend's actions and the flag names main's code calls ──── */
+
+/**
+ * Rail rows the backend gates by the account's court actions (RLE-08): one shows only when
+ * the signed-in account holds the action, never from the seat name.
  */
 const ROW_REQUIRES_ACTION: Record<string, readonly string[]> = {
   scrutiny: SCRUTINY_ACTIONS,
@@ -596,12 +576,8 @@ const ROW_REQUIRES_ACTION: Record<string, readonly string[]> = {
 };
 
 /**
- * Whether the signed-in account's backend actions allow this row.
- *
- * Only the rows in `ROW_REQUIRES_ACTION` are gated; every other row is allowed here and
- * left to the seat rules. With **no** actions known — nobody signed in through the
- * backend, the seat switcher, the server's first paint, tests — nothing is gated, so the
- * seat rules stand exactly as before.
+ * Whether the account's backend actions allow this row. With no actions known (sandbox,
+ * first paint, tests) nothing is gated and the seat rules stand.
  */
 export function navRowAllowedByActions(id: string, actions: readonly string[]): boolean {
   if (actions.length === 0) return true;
@@ -610,11 +586,7 @@ export function navRowAllowedByActions(id: string, actions: readonly string[]): 
   return required.some((code) => actions.includes(code));
 }
 
-/**
- * Whether the account's backend actions themselves grant this row: an action-gated row
- * whose action the account holds. Unlike `navRowAllowedByActions`, unknown actions or an
- * ungated row grant nothing.
- */
+/** Whether the account's backend actions themselves grant this row. */
 export function navRowGrantedByActions(id: string, actions: readonly string[]): boolean {
   const required = ROW_REQUIRES_ACTION[id];
   return required !== undefined && required.some((code) => actions.includes(code));
@@ -628,7 +600,7 @@ export function courtNavItemsForActions(
   return items.filter((item) => navRowAllowedByActions(item.id, actions));
 }
 
-/** Groups, less the rows the account's backend actions do not allow — and empty groups. */
+/** Groups, less the rows the account's backend actions do not allow, and empty groups. */
 export function courtNavGroupsForActions(
   groups: CourtNavGroup[],
   actions: readonly string[],
@@ -638,52 +610,44 @@ export function courtNavGroupsForActions(
     .filter((group) => group.items.length > 0);
 }
 
-/**
- * Rail rows behind a feature flag (`lib/flags/flags.ts`): with the flag off the row is
- * not offered, and its route answers "not found". A row not listed here is not flagged —
- * Register cases, Scrutinise cases and Approve registrations, the screens connected to
- * the backend.
- */
-const ROW_FLAG: Readonly<Record<string, FlagName>> = {
-  dashboard: "FF_COURT_DASHBOARD",
-  "all-cases": "FF_COURT_ALL_CASES",
-  registers: "FF_COURT_REGISTERS",
-  "todays-hearings": "FF_COURT_HEARINGS",
-  "schedule-hearing": "FF_COURT_HEARINGS",
-  "bulk-reschedule": "FF_COURT_HEARINGS",
-  "todays-actions": "FF_COURT_COMBINED_VIEWS",
-  "todays-schedule": "FF_COURT_COMBINED_VIEWS",
-  "pending-orders": "FF_COURT_PENDING_ORDERS",
-  cognizance: "FF_COURT_COGNIZANCE",
-  "cognizance-without-delay": "FF_COURT_COGNIZANCE",
-  "cognizance-with-delay": "FF_COURT_COGNIZANCE",
-  applications: "FF_COURT_APPLICATIONS",
-  "approve-copy": "FF_COURT_APPROVE_COPY",
-  "sign-forms": "FF_COURT_SIGNING",
-  "sign-orders": "FF_COURT_SIGNING",
-  "sign-process": "FF_COURT_SIGNING",
-  "sign-bail-bonds": "FF_COURT_SIGNING",
-  "sign-deposition": "FF_COURT_SIGNING",
-  "sign-evidence": "FF_COURT_SIGNING",
-  "sign-a-diary": "FF_COURT_SIGNING",
-  configurations: "FF_COURT_CONFIGURATIONS",
-};
+/** Main's name for `courtNavItemsShown`: one flag system, the per-row `flag`. */
+export const courtNavItemsForFlags = courtNavItemsShown;
+/** Main's name for `courtNavGroupsShown`. */
+export const courtNavGroupsForFlags = courtNavGroupsShown;
 
-/** Whether this row's feature is on. A row with no flag always is. */
+/**
+ * Every row the court side can list, wherever it is listed: the standalone links, the
+ * Registers tab, Configurations, Settings, every group's rows, Take cognizance's split
+ * rows and the combined layouts' one row. One list, so a row's flag is looked up in one
+ * place by every list that only has its id.
+ */
+export function courtNavRowIndex(): CourtNavItem[] {
+  return [
+    ...COURT_NAV_LINKS,
+    COURT_REGISTERS_TAB,
+    COURT_CONFIGURATIONS,
+    COURT_SETTINGS,
+    ...COURT_NAV_GROUPS.flatMap((group) => group.items),
+    ...cognizanceChildren(),
+    ...Object.values(COURT_NAV_COMBINED_ROW),
+  ];
+}
+
+/** Whether this row's feature is on, by its per-row `flag`. A row with no flag always is. */
 export function navRowShownByFlags(id: string, flags: Flags): boolean {
-  const flag = ROW_FLAG[id];
+  const flag = courtNavRowIndex().find((item) => item.id === id)?.flag;
   return flag === undefined || flags[flag];
 }
 
-/** A list of rows, less the ones whose feature is off. */
-export function courtNavItemsForFlags(items: CourtNavItem[], flags: Flags): CourtNavItem[] {
-  return items.filter((item) => navRowShownByFlags(item.id, flags));
-}
-
-/** Groups, less the rows whose feature is off — and less any group left empty. */
-export function courtNavGroupsForFlags(groups: CourtNavGroup[], flags: Flags): CourtNavGroup[] {
+/** Groups, less the rows this seat does not see — and less any group left empty. */
+export function courtNavGroupsForSeat(
+  groups: CourtNavGroup[],
+  role: CourtRole,
+  court: CourtId = "kerala",
+  actions: readonly string[] = [],
+): CourtNavGroup[] {
   return groups
-    .map((group) => ({ ...group, items: courtNavItemsForFlags(group.items, flags) }))
+    .map((group) => ({ ...group, items: courtNavItemsForSeat(group.items, role, court, actions) }))
     .filter((group) => group.items.length > 0);
 }
 
@@ -764,17 +728,23 @@ const COURT_NAV_KEPT_APART: Record<
  * Every group's rows the deployment has, in the rail's own order — the one pass every
  * function below shares. Given a seat, less the rows that seat is not offered.
  */
-function courtNavAllItems(court: CourtId, role?: CourtRole): CourtNavItem[] {
+function courtNavAllItems(court: CourtId, role?: CourtRole, flags?: Flags): CourtNavItem[] {
   const items = courtNavItemsForCourt(
     COURT_NAV_GROUPS.flatMap((group) => group.items),
     court,
   );
-  return role ? courtNavItemsForSeat(items, role) : items;
+  const seated = role ? courtNavItemsForSeat(items, role) : items;
+  return flags ? shownBy(seated, flags) : seated;
 }
 
 /** The rows named by a list of ids, in the order the ids were given — not the source's. */
-function courtNavItemsByIds(ids: string[], court: CourtId, role?: CourtRole): CourtNavItem[] {
-  const all = courtNavAllItems(court, role);
+function courtNavItemsByIds(
+  ids: string[],
+  court: CourtId,
+  role?: CourtRole,
+  flags?: Flags,
+): CourtNavItem[] {
+  const all = courtNavAllItems(court, role, flags);
   return ids
     .map((id) => all.find((item) => item.id === id))
     .filter((item): item is CourtNavItem => item !== undefined);
@@ -789,22 +759,25 @@ export function courtNavKeptApart(
   layout: CombinedCourtNavLayout,
   court: CourtId,
   role?: CourtRole,
+  flags?: Flags,
 ): CourtNavItem[] {
   const spec = COURT_NAV_KEPT_APART[layout];
-  return courtNavItemsByIds([...spec.leading, ...spec.trailing], court, role);
+  return courtNavItemsByIds([...spec.leading, ...spec.trailing], court, role, flags);
 }
 
 /**
  * Everything a layout folds into its one row — every `COURT_NAV_GROUPS` item except
- * what that layout keeps apart, still in the source's own order.
+ * what that layout keeps apart, still in the source's own order. Given flags, less the
+ * rows whose feature is off, so the combined screen never lists a queue the rail hides.
  */
 export function courtNavClubbed(
   layout: CombinedCourtNavLayout,
   court: CourtId,
   role?: CourtRole,
+  flags?: Flags,
 ): CourtNavItem[] {
   const apart = new Set(courtNavKeptApart(layout, court, undefined).map((item) => item.id));
-  return courtNavAllItems(court, role).filter((item) => !apart.has(item.id));
+  return courtNavAllItems(court, role, flags).filter((item) => !apart.has(item.id));
 }
 
 /** The combined row's own count — every clubbed item's, summed, never restated by hand. */
@@ -812,8 +785,12 @@ export function courtNavClubbedTotal(
   layout: CombinedCourtNavLayout,
   court: CourtId,
   role?: CourtRole,
+  flags?: Flags,
 ): number {
-  return courtNavClubbed(layout, court, role).reduce((total, item) => total + (item.count ?? 0), 0);
+  return courtNavClubbed(layout, court, role, flags).reduce(
+    (total, item) => total + (item.count ?? 0),
+    0,
+  );
 }
 
 /** A layout that folds work into one row, rather than the rail's default four groups. */
@@ -825,11 +802,13 @@ const COURT_NAV_COMBINED_ROW: Record<CombinedCourtNavLayout, CourtNavItem> = {
     id: "todays-actions",
     label: "Today’s actions",
     href: "/employee/todays-actions",
+    flag: "FF_COURT_COMBINED_VIEWS",
   },
   schedule: {
     id: "todays-schedule",
     label: "Today’s schedule",
     href: "/employee/todays-schedule",
+    flag: "FF_COURT_COMBINED_VIEWS",
   },
 };
 
@@ -843,6 +822,7 @@ export function courtNavRowsFor(
   layout: CombinedCourtNavLayout,
   court: CourtId,
   role?: CourtRole,
+  flags?: Flags,
 ): CourtNavItem[] {
   const spec = COURT_NAV_KEPT_APART[layout];
   /* A promoted row keeps the mark it already carries in its group. It used to be given a
@@ -852,12 +832,12 @@ export function courtNavRowsFor(
   const combined: CourtNavItem = {
     ...COURT_NAV_COMBINED_ROW[layout],
     icon: CalendarDaysIcon,
-    count: courtNavClubbedTotal(layout, court, role),
+    count: courtNavClubbedTotal(layout, court, role, flags),
   };
   return [
-    ...courtNavItemsByIds(spec.leading, court, role),
-    combined,
-    ...courtNavItemsByIds(spec.trailing, court, role),
+    ...courtNavItemsByIds(spec.leading, court, role, flags),
+    ...(flags ? shownBy([combined], flags) : [combined]),
+    ...courtNavItemsByIds(spec.trailing, court, role, flags),
   ];
 }
 
@@ -1080,6 +1060,15 @@ export function isCourtNavActive(pathname: string, href: string): boolean {
   return nestedRecordOf(pathname, href) !== undefined;
 }
 
+/** Whether a row is the page open: its own href, a record under it, or a page it stands for. */
+export function isCourtNavItemActive(pathname: string, item: CourtNavItem): boolean {
+  if (item.href !== undefined && isCourtNavActive(pathname, item.href)) return true;
+  return (
+    item.activeUnder?.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)) ??
+    false
+  );
+}
+
 /**
  * Whether the page open is one of the rows this layout folded together — so the one
  * row it renders can still say "you are here" for the destinations behind it, the way
@@ -1227,13 +1216,17 @@ export function courtTrail(
   /* A standalone row has no section, so its own page carries no trail — but a record
      nested under one does: today only a register under Registers. The row is the way
      back; the register is named by its number, not an identifier, so it is not mono. */
-  for (const item of COURT_NAV_LINKS) {
+  for (const item of [...COURT_NAV_LINKS, COURT_REGISTERS_TAB]) {
     if (!item.href) continue;
     const record = nestedRecordOf(pathname, item.href)?.record;
     if (record !== undefined) {
       return [{ label: item.label, href: item.href }, { label: record }];
     }
   }
+
+  /* Settings is not a rail row, so it names itself: the page dropped its own title for this
+     crumb, as the citizen side shows "Settings" in its bar (owner, 2026-11-28). */
+  if (/^\/employee\/settings(?:\/|$)/.test(pathname)) return [{ label: "navigation_settings" }];
 
   return [];
 }

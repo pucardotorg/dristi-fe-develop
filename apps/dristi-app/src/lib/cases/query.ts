@@ -2,11 +2,15 @@
  * Cases keeps view state in the URL so a scoped list can be shared, bookmarked
  * and reloaded. Sort is a silent default, not a URL param.
  *
- * There are no tabs. What used to be four exclusive views — Ongoing, Long pending
- * register, Disposed, Bookmarked — is a status filter (any number of the first three,
- * none meaning all) plus a separate Bookmarked lens, because a bookmark is a personal
- * mark on a case of any status, not a status of its own. Case type, stage and advocate
- * are further filters in the same sheet. Every one of them combines.
+ * Two views: Active (ongoing and long pending) and Disposed. A disposed case is
+ * all but archived, and cases often share party names, so the list opens on the
+ * live ones and keeps the disposed ones a tab away (tracker row 300, owner
+ * Nov 30) rather than as a status filter mixed into the same list. Inside Active, a
+ * status filter picks Ongoing, Long pending register or both (none meaning both);
+ * Disposed has no status to pick, and folds by outcome instead of stage. Bookmarked
+ * stays a separate lens over either view, because a bookmark is a personal mark on a
+ * case of any status, not a status of its own. Case type, stage and advocate are
+ * further filters in the same sheet. Every one of them combines.
  *
  * Two routes: `/cases` is the landing (list by default; folders are a local
  * preference); `/cases/folders/[bucket]` is the cases in that folder. Search
@@ -71,6 +75,12 @@ export const CASE_STATUSES: { value: CaseStatus; label: string }[] = [
   { value: "disposed", label: "Disposed" },
 ];
 
+/** The statuses the Active view's filter offers: a disposed case has a view of its own. */
+export const LIVE_CASE_STATUSES = CASE_STATUSES.filter((status) => status.value !== "disposed");
+
+/** Which list the page shows. Active is the default and the plain `/cases`. */
+export type CasesView = "active" | "disposed";
+
 export function statusOf(record: CaseRecord): CaseStatus {
   if (record.disposal) return "disposed";
   return record.longPending ? "long-pending" : "ongoing";
@@ -94,7 +104,12 @@ export function caseTypeOf(): string {
 export type CasesDemoState = "empty" | "error";
 
 export type CasesQuery = {
-  /** Status filter. Empty is every status. Repeated `status` params. */
+  /** Active or Disposed. `view=disposed`; Active is the default and leaves no param. */
+  view: CasesView;
+  /**
+   * Status filter inside Active: Ongoing, Long pending register, or both. Empty is
+   * both. Always empty in Disposed. Repeated `status` params.
+   */
   status: CaseStatus[];
   /** The Bookmarked lens — a personal mark, so a switch rather than a status. */
   bookmarked: boolean;
@@ -119,29 +134,27 @@ export type CasesQuery = {
 
 const STAGE_KEYS = ACTIVE_STAGES.map((stage) => stage.value);
 const OUTCOME_KEYS = DISPOSED_OUTCOMES.map((outcome) => outcome.value);
-const ALL_STATUSES = CASE_STATUSES.map((status) => status.value);
+const LIVE_STATUSES = LIVE_CASE_STATUSES.map((status) => status.value);
 
-/** The statuses a query actually covers — none selected means all of them. */
-export function statusesIn(query: Pick<CasesQuery, "status">): CaseStatus[] {
-  return query.status.length ? query.status : ALL_STATUSES;
+type ViewScope = Pick<CasesQuery, "status" | "view">;
+
+/** The statuses a query actually covers: Disposed's one, or Active's pick (none meaning both). */
+export function statusesIn(query: ViewScope): CaseStatus[] {
+  if (query.view === "disposed") return ["disposed"];
+  return query.status.length ? query.status : LIVE_STATUSES;
 }
 
 /**
- * Which folders the current statuses fold into. Disposed alone folds by outcome,
- * because a disposed case has an outcome, not a stage. Disposed mixed with live
- * statuses (or no status filter at all) folds by stage plus one `disposed`
- * folder, so a disposed case still has somewhere to land.
+ * Which folders the view folds into. Disposed folds by outcome, because a disposed
+ * case has an outcome, not a stage; Active folds by stage. The `disposed` catch-all
+ * key is no longer a folder: it only meant something while the two were mixed.
  */
-export function bucketKeysFor(query: Pick<CasesQuery, "status">): BucketKey[] {
-  const statuses = statusesIn(query);
-  const disposedOnly = statuses.length === 1 && statuses[0] === "disposed";
-  if (disposedOnly) return [...OUTCOME_KEYS];
-  if (statuses.includes("disposed")) return [...STAGE_KEYS, "disposed"];
-  return [...STAGE_KEYS];
+export function bucketKeysFor(query: ViewScope): BucketKey[] {
+  return query.view === "disposed" ? [...OUTCOME_KEYS] : [...STAGE_KEYS];
 }
 
 /** The folders that are real stages or outcomes — the `disposed` catch-all is not a filter option. */
-export function stageOptionsFor(query: Pick<CasesQuery, "status">): {
+export function stageOptionsFor(query: ViewScope): {
   value: BucketKey;
   label: string;
 }[] {
@@ -151,24 +164,19 @@ export function stageOptionsFor(query: Pick<CasesQuery, "status">): {
 }
 
 /** Label for the "leave this folder" action, and for the stage filter group. */
-export function allBucketsLabel(query: Pick<CasesQuery, "status">): string {
-  const statuses = statusesIn(query);
-  return statuses.length === 1 && statuses[0] === "disposed" ? "All outcomes" : "All stages";
+export function allBucketsLabel(query: ViewScope): string {
+  return query.view === "disposed" ? "All outcomes" : "All stages";
 }
 
-export function stageGroupLabel(query: Pick<CasesQuery, "status">): string {
-  const statuses = statusesIn(query);
-  return statuses.length === 1 && statuses[0] === "disposed" ? "Outcome" : "Stage";
+export function stageGroupLabel(query: ViewScope): string {
+  return query.view === "disposed" ? "Outcome" : "Stage";
 }
 
 /**
  * Drop keys the current statuses do not fold into. Selecting every option
  * is the same as no filter, so that collapses to `[]`.
  */
-export function normalizeStageFilter(
-  query: Pick<CasesQuery, "status">,
-  stages: readonly string[],
-): BucketKey[] {
+export function normalizeStageFilter(query: ViewScope, stages: readonly string[]): BucketKey[] {
   const allowed: BucketKey[] = bucketKeysFor(query).filter((key) => key !== "disposed");
   const unique: BucketKey[] = [];
   for (const stage of stages) {
@@ -180,15 +188,28 @@ export function normalizeStageFilter(
   return unique;
 }
 
+/** Active's status pick: live statuses only, once each; both is the same as none. */
 function normalizeStatuses(values: readonly string[]): CaseStatus[] {
   const unique: CaseStatus[] = [];
   for (const value of values) {
-    if (ALL_STATUSES.includes(value as CaseStatus) && !unique.includes(value as CaseStatus)) {
+    if (LIVE_STATUSES.includes(value as CaseStatus) && !unique.includes(value as CaseStatus)) {
       unique.push(value as CaseStatus);
     }
   }
-  if (unique.length === ALL_STATUSES.length) return [];
+  if (unique.length === LIVE_STATUSES.length) return [];
   return unique;
+}
+
+/**
+ * The view a URL asks for. `view=disposed` is the tab's own link; before the tabs,
+ * Disposed was a status filter and a set of outcome folders, so an older link with
+ * only `status=disposed`, or a disposed or outcome folder, opens Disposed too.
+ */
+function viewFrom(params: RawParams, rawStatus: readonly string[], bucket: string): CasesView {
+  if (first(params.view) === "disposed") return "disposed";
+  if (rawStatus.length > 0 && rawStatus.every((value) => value === "disposed")) return "disposed";
+  if (bucket === "disposed" || OUTCOME_KEYS.some((key) => key === bucket)) return "disposed";
+  return "active";
 }
 
 function normalizeTypes(values: readonly string[]): string[] {
@@ -218,13 +239,15 @@ function multi(value: string | string[] | undefined): string[] {
 }
 
 export function parseCasesQuery(params: RawParams, path?: { bucket?: string }): CasesQuery {
-  const status = normalizeStatuses(multi(params.status));
-  const scope = { status };
-
-  /** A bucket is only valid for the statuses that fold into it — an outcome key
-   *  under Ongoing is a stale or hand-edited URL, so fall back to the grid.
-   *  Path wins over a leftover `?bucket=` from older links. */
+  /** Path wins over a leftover `?bucket=` from older links. */
   const candidate = (path?.bucket ?? first(params.bucket)) as BucketKey;
+  const rawStatus = multi(params.status);
+  const view = viewFrom(params, rawStatus, candidate);
+  const status = view === "disposed" ? [] : normalizeStatuses(rawStatus);
+  const scope = { status, view };
+
+  /** A bucket is only valid for the view that folds into it — an outcome key under
+   *  Active is a stale or hand-edited URL, so fall back to the list. */
   const bucket = bucketKeysFor(scope).includes(candidate) ? candidate : null;
 
   const page = Number.parseInt(first(params.page), 10);
@@ -232,6 +255,7 @@ export function parseCasesQuery(params: RawParams, path?: { bucket?: string }): 
   const demo = first(params.demo) as CasesDemoState;
 
   return {
+    view,
     status,
     bookmarked: first(params.bookmarked) === "1",
     type: normalizeTypes(multi(params.type)),
@@ -254,10 +278,10 @@ export function parseCasesQuery(params: RawParams, path?: { bucket?: string }): 
 export function buildCasesHref(query: CasesQuery, patch: Partial<CasesQuery> = {}): string {
   const next: CasesQuery = { ...query, ...patch };
   if (!("page" in patch)) next.page = 1;
-  next.status = normalizeStatuses(next.status);
+  next.status = next.view === "disposed" ? [] : normalizeStatuses(next.status);
 
-  /** A folder that the new statuses do not fold into is left behind — a stage
-   *  folder means nothing once only Disposed is selected. */
+  /** A folder that the new view does not fold into is left behind — a stage
+   *  folder means nothing in Disposed. */
   if (next.bucket && !bucketKeysFor(next).includes(next.bucket)) {
     next.bucket = null;
   }
@@ -268,6 +292,7 @@ export function buildCasesHref(query: CasesQuery, patch: Partial<CasesQuery> = {
   if (!isCasesPageSize(next.pageSize)) next.pageSize = PAGE_SIZE;
 
   const params = new URLSearchParams();
+  if (next.view === "disposed") params.set("view", "disposed");
   for (const status of next.status) params.append("status", status);
   if (next.bookmarked) params.set("bookmarked", "1");
   for (const type of next.type) params.append("type", type);
@@ -364,9 +389,8 @@ function matchesFiled(record: CaseRecord, filed: FiledPeriod | null, now: number
   return age > 365 * day;
 }
 
-function matchesStatus(record: CaseRecord, status: CaseStatus[]): boolean {
-  if (status.length === 0) return true;
-  return status.includes(statusOf(record));
+function matchesStatus(record: CaseRecord, query: ViewScope): boolean {
+  return statusesIn(query).includes(statusOf(record));
 }
 
 function matchesType(record: CaseRecord, type: string[]): boolean {
@@ -388,12 +412,12 @@ function matchesAdvocates(record: CaseRecord, advocates: string[]): boolean {
  */
 export function applySheetFilters(
   source: CaseRecord[],
-  query: Pick<CasesQuery, "status" | "bookmarked" | "type" | "advocates" | "filed">,
+  query: Pick<CasesQuery, "view" | "status" | "bookmarked" | "type" | "advocates" | "filed">,
   now: number,
   bookmarks: ReadonlySet<string> = new Set(initialBookmarks(source)),
 ): CaseRecord[] {
   return source.filter((record) => {
-    if (!matchesStatus(record, query.status)) return false;
+    if (!matchesStatus(record, query)) return false;
     if (query.bookmarked && !bookmarks.has(record.id)) return false;
     if (!matchesType(record, query.type)) return false;
     if (!matchesAdvocates(record, query.advocates)) return false;
@@ -484,15 +508,32 @@ export type CasesBucket = {
  * stops folders moving under the reader as counts change or a state deployment
  * runs a different mix of stages. `scoped` is the sheet-filtered set.
  */
-export function summariseBuckets(
-  query: Pick<CasesQuery, "status">,
-  scoped: CaseRecord[],
-): CasesBucket[] {
+export function summariseBuckets(query: ViewScope, scoped: CaseRecord[]): CasesBucket[] {
   return bucketKeysFor(query).map((key) => ({
     key,
     label: bucketLabel(key),
     count: scoped.filter((record) => inBucket(record, key)).length,
   }));
+}
+
+/**
+ * How many cases each tab holds under everything that applies to both: search, the
+ * Bookmarked lens, case type, advocates and the filed period. Not Active's status pick
+ * or the stage and outcome filter, which belong to one view. So a search for a party
+ * name says at once whether a disposed case of that name exists.
+ */
+export function countCasesByView(options: {
+  query: CasesQuery;
+  bookmarks: ReadonlySet<string>;
+  now: number;
+  source: CaseRecord[];
+}): Record<CasesView, number> {
+  const { query, bookmarks, now, source } = options;
+  const count = (view: CasesView) =>
+    applySheetFilters(source, { ...query, view, status: [] }, now, bookmarks).filter((record) =>
+      matchesSearch(record, query.search),
+    ).length;
+  return { active: count("active"), disposed: count("disposed") };
 }
 
 /** Counts per status and for the bookmark lens — the whole book, so the sheet can say what each option holds. */

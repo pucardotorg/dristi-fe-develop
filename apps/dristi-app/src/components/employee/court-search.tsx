@@ -7,12 +7,20 @@ import {
   COURT_NAV_GROUPS,
   courtNavGroupsForCourt,
   seatHasNavRow,
+  COURT_CONFIGURATIONS,
   COURT_NAV_LINKS,
-  COURT_NAV_TRAILING,
+  COURT_REGISTERS_TAB,
+  courtNavItemsShown,
+  seatHasConfigurations,
+  seatHasRegistersTab,
   type CourtNavItem,
 } from "@/lib/employee/navigation";
+import { useFlag, useFlags } from "@/components/flags/flags-provider";
+import type { Flags } from "@/lib/flags/resolve";
 import { useCourt } from "@/components/court/court-provider";
 import { useCourtRole } from "@/components/employee/use-court-role";
+import { useCourtActions } from "@/lib/court-roles/use-court-actions";
+import { useModifierKey } from "@/hooks/use-modifier-key";
 import type { CourtRole } from "@/lib/employee/content";
 import type { CourtId } from "@/lib/court/profiles";
 import {
@@ -25,8 +33,6 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { useTranslations } from "next-intl";
-
-import { useFlag } from "@/components/flags/flags-provider";
 
 /**
  * The court side's search — a spotlight over the page, not a filter inside the rail.
@@ -62,14 +68,37 @@ type CourtSearchRow = {
   family: string | null;
 };
 
-function courtSearchRows(court: CourtId, seat: CourtRole): CourtSearchRow[] {
+function courtSearchRows(
+  court: CourtId,
+  seat: CourtRole,
+  flags: Flags,
+  actions: readonly string[],
+): CourtSearchRow[] {
+  /* The Registers tab and Configurations are not rail rows, but they are still places a
+     seat can go, so search finds them for the seats that have them, where they are on. */
+  const extras: CourtSearchRow[] = [
+    ...(seatHasRegistersTab(seat, court) ? [{ item: COURT_REGISTERS_TAB, family: null }] : []),
+    ...(seatHasConfigurations(seat) ? [{ item: COURT_CONFIGURATIONS, family: null }] : []),
+  ];
+  const shown = new Set(
+    courtNavItemsShown(
+      [
+        ...COURT_NAV_LINKS,
+        ...COURT_NAV_GROUPS.flatMap((g) => g.items),
+        ...extras.map((e) => e.item),
+      ],
+      flags,
+    ).map((item) => item.id),
+  );
   return [
-    ...COURT_NAV_LINKS.map((item) => ({ item, family: null })),
-    ...courtNavGroupsForCourt(COURT_NAV_GROUPS, court).flatMap((group) =>
-      group.items.map((item) => ({ item, family: group.label })),
-    ),
-    ...COURT_NAV_TRAILING.map((item) => ({ item, family: null })),
-  ].filter((row) => seatHasNavRow(seat, row.item.id, court));
+    ...[
+      ...COURT_NAV_LINKS.map((item) => ({ item, family: null })),
+      ...courtNavGroupsForCourt(COURT_NAV_GROUPS, court).flatMap((group) =>
+        group.items.map((item) => ({ item, family: group.label })),
+      ),
+    ].filter((row) => seatHasNavRow(seat, row.item.id, court, actions)),
+    ...extras,
+  ].filter((row) => shown.has(row.item.id));
 }
 
 /**
@@ -91,7 +120,9 @@ function Results({ onNavigate }: { onNavigate: () => void }) {
   const needle = query.trim().toLowerCase();
   const { court } = useCourt();
   const seat = useCourtRole();
-  const rows = courtSearchRows(court, seat).filter(
+  const flags = useFlags();
+  const actions = useCourtActions();
+  const rows = courtSearchRows(court, seat, flags, actions).filter(
     (row) => row.item.href !== undefined && haystack(row).includes(needle),
   );
 
@@ -147,31 +178,10 @@ function Results({ onNavigate }: { onNavigate: () => void }) {
   );
 }
 
-/**
- * ⌘ on a Mac, Ctrl everywhere else.
- *
- * The platform is only knowable in the browser, and the server has to render *something*
- * — so this is the same server-snapshot problem `nav-layout.ts` has, solved the same way.
- * `useSyncExternalStore` lets the server and the first client paint agree on "⌘K" and then
- * hand over, without a state write inside an effect: that pattern re-renders every mount
- * of every court screen for a string that cannot change afterwards, and the lint rule that
- * caught it (`react-hooks/set-state-in-effect`) is right to.
- *
- * `subscribe` returns a no-op teardown because the platform does not change under a live
- * page. React still requires the argument.
- */
-const KEEP = () => () => {};
-
-function readShortcut(): string {
-  return navigator.userAgent.includes("Mac") ? "\u2318K" : "Ctrl K";
-}
-
-function serverShortcut(): string {
-  return "\u2318K";
-}
-
+/** ⌘K on a Mac, Ctrl K everywhere else (`useModifierKey`). */
 function useShortcutLabel() {
-  return React.useSyncExternalStore(KEEP, readShortcut, serverShortcut);
+  const modifier = useModifierKey();
+  return modifier === "\u2318" ? "\u2318K" : `${modifier} K`;
 }
 
 type CourtSearchValue = { open: () => void; shortcut: string };

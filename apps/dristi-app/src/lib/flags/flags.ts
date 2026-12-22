@@ -53,6 +53,11 @@ export const FLAGS = {
     source: "alpha-release",
     description: "Calendar: its rail row (no screen yet).",
   },
+  FF_HEARINGS: {
+    source: "alpha-release",
+    description:
+      "Hearings: its rail row (in Calendar's place) and the /hearings page, which shows sandbox data.",
+  },
   FF_RAISE_APPLICATION: {
     source: "alpha-release",
     description: "Raise application: its rail row and /raise-application.",
@@ -189,7 +194,8 @@ export const FLAGS = {
   },
   FF_COURT_SETTINGS: {
     source: "alpha-release",
-    description: "The ⚙ court settings button in the rail footer (Working as, court, rail layout).",
+    description:
+      "Court Settings: its row at the rail's foot and /employee/settings (Working as, court, rail layout).",
   },
 } as const satisfies Record<string, FlagDefinition>;
 

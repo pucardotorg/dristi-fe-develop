@@ -40,8 +40,11 @@ export function retriesSameAttempt(outcome: EsignOutcome): boolean {
 
 /**
  * How long after starting an attempt the same signer may start a new one in its place: the
- * backend's `ESIGN_RESTART_COOLDOWN_SECONDS`, 30 by default (dristi-be #533). It refuses
- * sooner with E03011, so a backend set to wait longer is still answered, only less kindly.
+ * backend's `ESIGN_RESTART_COOLDOWN_SECONDS`, 30 by default (dristi-be #533). The backend
+ * does not send it, so this must match its setting: one set longer refuses a press after
+ * 30 s with E03011, which then reads as someone else signing; one set to 0 makes the
+ * person wait here for nothing. Every environment keeps the default until the backend
+ * sends the restart time itself.
  */
 export const ESIGN_RESTART_COOLDOWN_MS = 30_000;
 

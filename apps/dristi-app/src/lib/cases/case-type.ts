@@ -14,6 +14,11 @@ import type { FilingDraft } from "@/lib/filing/types";
 
 export type CaseTypeCode = FilingDraft["caseType"];
 
+/** The record's type: a record that carries none is a Section 138 case. */
+export function caseTypeOf(record: { caseType?: CaseTypeCode }): CaseTypeCode {
+  return record.caseType ?? CASE_TYPE.code;
+}
+
 /** The short title, for screens: "S-138, NI Act" or "S-25, PSS Act". */
 export function caseTypeShort(code: CaseTypeCode): string {
   return code === PSS_CASE_TYPE.code ? PSS_CASE_TYPE.short : CASE_TYPE.short;
@@ -49,5 +54,5 @@ export function caseTypeLabel(
   offered: readonly CaseTypeCode[],
 ): string | null {
   if (!showsCaseType(offered)) return null;
-  return caseTypeShort(record.caseType ?? CASE_TYPE.code);
+  return caseTypeShort(caseTypeOf(record));
 }

@@ -11,6 +11,7 @@
  */
 
 import type { MessageKey } from "@/i18n/messages";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { QueueRow } from "@/lib/filing/queue";
 
 export type RecentKind = "scrutiny" | "returned" | "registered" | "joined";
@@ -25,6 +26,8 @@ export type RecentItem = {
   on: string;
   href: string;
   bookmarked: boolean;
+  /** Absent means Section 138, as on the case. */
+  caseType?: CaseTypeCode;
 };
 
 /** How many rows the card shows; the rest are on Cases and Filings. */
@@ -48,6 +51,8 @@ type Source = {
   bookmarked: Record<string, boolean>;
   /** Case id → the day it was sent to scrutiny (its filing date). */
   filedOn: Record<string, string>;
+  /** Row id → case type: the case's id, or the task's for a returned filing. */
+  caseType?: Record<string, CaseTypeCode | undefined>;
 };
 
 /**
@@ -65,6 +70,7 @@ export function recentItems(src: Source): RecentItem[] {
     on,
     href: row.action?.href ?? "",
     bookmarked: Boolean(src.bookmarked[row.id]),
+    caseType: src.caseType?.[row.id],
   });
   const filed = (rows: QueueRow[], kind: RecentKind) =>
     rows

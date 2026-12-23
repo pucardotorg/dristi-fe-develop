@@ -21,6 +21,7 @@ import {
 } from "@/components/cases/filing-form-shared";
 import { GeneratedApplicationDialog } from "@/components/cases/generated-application-dialog";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { useBackCloses, useFlowWindow } from "@/components/chrome/flow-window";
 import {
@@ -94,6 +95,24 @@ import {
 import { formatCaseDate, partiesLabel, stageLabel, type CaseRecord } from "@/lib/cases/types";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
+
+/**
+ * Which case this files into, under the page's title: who it is between, bold, then its
+ * type and number, both regular (owner, Dec 22).
+ */
+function CaseLines({ record }: { record: CaseRecord }) {
+  const t = useTranslations();
+  return (
+    <div className="flex flex-col gap-1 text-body-compact text-muted-foreground">
+      <p className="font-semibold">{partiesLabel(record)}</p>
+      <p>
+        <CaseTypeLine record={record} typeClassName="text-body-compact font-normal">
+          <Identifier value={record.caseNumber} label={t("raiseApplicationForm_caseNumber")} />
+        </CaseTypeLine>
+      </p>
+    </div>
+  );
+}
 
 /**
  * Raise application.
@@ -514,11 +533,7 @@ export function RaiseApplicationForm({
             <h1 className={cn(PAGE_TITLE, "flex min-h-8 items-center")}>
               {t("raiseApplicationForm_raiseApplication")}
             </h1>
-            <p className="text-body-compact text-muted-foreground">
-              <Identifier value={record.caseNumber} label={t("raiseApplicationForm_caseNumber")} />
-              <span aria-hidden> · </span>
-              {partiesLabel(record)}
-            </p>
+            <CaseLines record={record} />
           </div>
         </div>
         {/* The copy the owner kept; only the look changed (Sept 24): no
@@ -576,14 +591,7 @@ export function RaiseApplicationForm({
                   </h1>
                   {/* Which case this files into. Reached from the rail, nothing
                     else on the screen says so. */}
-                  <p className="text-body-compact text-muted-foreground">
-                    <Identifier
-                      value={record.caseNumber}
-                      label={t("raiseApplicationForm_caseNumber")}
-                    />
-                    <span aria-hidden> · </span>
-                    {partiesLabel(record)}
-                  </p>
+                  <CaseLines record={record} />
                 </div>
               </div>
             </div>

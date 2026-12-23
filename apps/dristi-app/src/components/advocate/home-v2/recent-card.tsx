@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageOutcome } from "@/components/ui/outcome";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
 import type { CaseRecord } from "@/lib/cases/types";
 import { registeredRows, returnedRows, scrutinyRows } from "@/lib/filing/queue";
 import { useTasks } from "@/lib/tasks/store";
@@ -60,6 +61,12 @@ export function RecentCasesCard({
         joined,
         bookmarked: Object.fromEntries(cases.map((c) => [c.id, c.bookmarked])),
         filedOn: Object.fromEntries(cases.map((c) => [c.id, c.filedOn])),
+        caseType: {
+          ...Object.fromEntries(cases.map((c) => [c.id, c.caseType])),
+          ...Object.fromEntries(
+            tasks.map((task) => [task.id, taskCases.find((c) => c.id === task.caseId)?.caseType]),
+          ),
+        },
       }),
     [today, tasks, taskCases, cases, joined],
   );
@@ -104,16 +111,20 @@ export function RecentCasesCard({
                   </span>
                   <span className="flex min-w-0 items-center justify-between gap-3">
                     <span className="flex min-w-0 items-center gap-1.5 text-caption font-medium text-muted-foreground tabular-nums">
-                      {it.bookmarked ? (
-                        <>
-                          <BookmarkIcon
-                            aria-hidden="true"
-                            className="size-3 shrink-0 fill-current text-brand-muted-foreground"
-                          />
-                          <span className="sr-only">{t("recentCard_bookmarkedCase")}</span>
-                        </>
-                      ) : null}
-                      <span className="truncate">{it.ref || t("recentCard_noCaseNumber")}</span>
+                      <CaseTypeLine record={it} typeClassName="text-caption">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {it.bookmarked ? (
+                            <>
+                              <BookmarkIcon
+                                aria-hidden="true"
+                                className="size-3 shrink-0 fill-current text-brand-muted-foreground"
+                              />
+                              <span className="sr-only">{t("recentCard_bookmarkedCase")}</span>
+                            </>
+                          ) : null}
+                          <span className="truncate">{it.ref || t("recentCard_noCaseNumber")}</span>
+                        </span>
+                      </CaseTypeLine>
                     </span>
                     <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
                       {whenText(recentWhen(it.on, today))}

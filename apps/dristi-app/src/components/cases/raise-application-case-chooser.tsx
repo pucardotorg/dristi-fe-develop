@@ -7,6 +7,7 @@ import { ArrowRightIcon, ChevronDownIcon, EyeIcon, SearchIcon } from "lucide-rea
 import { CaseStage } from "@/components/cases/case-identity";
 import { CasePeekPushRegion } from "@/components/cases/case-peek";
 import { COLLAPSE_MOTION } from "@/components/cases/motion";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
 import { RegisterSearch } from "@/components/cases/register-controls";
 import { CASE_PEEK_ID, CasePeekProvider, useCasePeek } from "@/components/cases/use-case-peek";
 import { Identifier } from "@/components/chrome/identifier";
@@ -31,10 +32,11 @@ import {
   ItemTitle,
 } from "@/components/ui/item";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { caseTypeLabel, searchNamesCaseType } from "@/lib/cases/case-type";
 import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { withOrigin } from "@/lib/nav/origin";
 import { cn } from "@/lib/utils";
-import { useCourt, useCourtText } from "@/components/court/court-provider";
+import { useCourt } from "@/components/court/court-provider";
 import { localizeCourtText } from "@/lib/court/localize";
 import { useTranslations } from "next-intl";
 
@@ -61,7 +63,7 @@ export function RaiseApplicationCaseChooser({
 }) {
   const t = useTranslations();
   // Search matches the number as shown, in the selected state's terms.
-  const { court } = useCourt();
+  const { court, profile } = useCourt();
   const headingId = useId();
   const [query, setQuery] = useState("");
   const typed = query.trim().length > 0;
@@ -76,12 +78,14 @@ export function RaiseApplicationCaseChooser({
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return ordered;
-    return ordered.filter((record) =>
-      `${localizeCourtText(record.caseNumber, court)} ${partiesLabel(record)}`
+    return ordered.filter((record) => {
+      const type = caseTypeLabel(record, profile.caseTypes);
+      if (type && searchNamesCaseType(type, needle)) return true;
+      return `${localizeCourtText(record.caseNumber, court)} ${partiesLabel(record)}`
         .toLowerCase()
-        .includes(needle),
-    );
-  }, [ordered, query, court]);
+        .includes(needle);
+    });
+  }, [ordered, query, court, profile.caseTypes]);
 
   // One growing list, not pages (owner, Sept 21). Picking a case is a scan down
   // a list on the way somewhere: nobody returns to "page 4" of it, and a pager
@@ -216,14 +220,14 @@ function selectHref(record: CaseRecord) {
 
 const ROW_SHELL = cn(PANEL_CLASS, "rounded-xl px-4 py-3");
 
+/** No court here: the preview names it (owner, Dec 22). */
 function CaseFacts({ record }: { record: CaseRecord }) {
-  const courtText = useCourtText();
   return (
     <ItemDescription className="line-clamp-none text-caption text-muted-foreground">
       {/* Under the row's own control, so the number is text, not a second one. */}
-      <Identifier value={record.caseNumber} copyable={false} />
-      <span aria-hidden> · </span>
-      {courtText(record.court)}
+      <CaseTypeLine record={record} typeClassName="text-caption">
+        <Identifier value={record.caseNumber} copyable={false} />
+      </CaseTypeLine>
     </ItemDescription>
   );
 }
@@ -331,7 +335,6 @@ function TouchCaseRow({
   onExpandedChange: (open: boolean) => void;
 }) {
   const t = useTranslations();
-  const courtText = useCourtText();
   const { open } = useCasePeek();
 
   return (
@@ -355,9 +358,9 @@ function TouchCaseRow({
             {partiesLabel(record)}
           </span>
           <span className="text-caption text-muted-foreground">
-            <Identifier value={record.caseNumber} copyable={false} />
-            <span aria-hidden> · </span>
-            {courtText(record.court)}
+            <CaseTypeLine record={record} typeClassName="text-caption">
+              <Identifier value={record.caseNumber} copyable={false} />
+            </CaseTypeLine>
           </span>
           <span className="mt-1">
             <CaseStage record={record} detail={false} />

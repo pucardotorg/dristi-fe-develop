@@ -17,7 +17,6 @@ import { StatusLine, notify } from "@/components/feedback";
 import {
   applyFilters,
   caseOf,
-  courtsOf,
   DEFAULT_FILTERS,
   type Filters,
   isNarrowed,
@@ -126,7 +125,6 @@ export function TasksScreen() {
   const counts = React.useMemo(() => categoryCounts(world, filters), [world, filters]);
   const tabCounts = React.useMemo(() => viewCounts(world, filters.query), [world, filters.query]);
   const summary = React.useMemo(() => summaryOf(world), [world]);
-  const courts = React.useMemo(() => courtsOf(world), [world]);
 
   const [selected, setSelected] = React.useState<Set<TaskId>>(() => new Set());
   /** Tasks awaiting the mark-as-done confirmation — one from a row, several from the bar. */
@@ -412,7 +410,6 @@ export function TasksScreen() {
             <FilterRow
               categoryCounts={state === "ready" ? counts : null}
               filters={filters}
-              courts={courts}
               people={people}
               narrowed={narrowed}
               onChange={setFilters}

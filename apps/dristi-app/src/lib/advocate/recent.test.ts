@@ -26,6 +26,17 @@ const base = {
 };
 
 describe("recentItems", () => {
+  it("carries each row's case type, by the row's own id", () => {
+    const items = recentItems({ ...base, caseType: { g1: "pss25", r1: "pss25" } });
+    assert.deepEqual(
+      items
+        .filter((x) => x.caseType === "pss25")
+        .map((x) => x.id)
+        .sort(),
+      ["g1", "r1"],
+    );
+  });
+
   it("newest first across filed, returned and joined", () => {
     assert.deepEqual(
       recentItems(base).map((x) => `${x.kind}:${x.id}`),

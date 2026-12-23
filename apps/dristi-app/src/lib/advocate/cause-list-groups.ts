@@ -1,3 +1,9 @@
+import {
+  caseTypeLabel,
+  caseTypeOf,
+  searchNamesCaseType,
+  type CaseTypeCode,
+} from "@/lib/cases/case-type";
 import type { CauseListRow } from "./home";
 
 export type CauseListGroupBy = "item" | "court" | "hearingType" | "status";
@@ -60,11 +66,21 @@ export function groupCauseList(
   return [...grouped].map(([key, items]) => ({ key, rows: items }));
 }
 
-export function searchCauseList(rows: readonly CauseListRow[], query: string) {
+/** `offered` is the case types the court hears: search names the type where the list does. */
+export function searchCauseList(
+  rows: readonly CauseListRow[],
+  query: string,
+  offered: readonly CaseTypeCode[] = [],
+) {
   const q = query.trim().toLocaleLowerCase();
   if (!q) return [...rows];
+  const namesType = (row: CauseListRow) => {
+    const type = caseTypeLabel(row, offered);
+    return type !== null && searchNamesCaseType(type, q);
+  };
   return rows.filter(
     (row) =>
+      namesType(row) ||
       [
         row.parties,
         row.caseNumber,
@@ -72,8 +88,14 @@ export function searchCauseList(rows: readonly CauseListRow[], query: string) {
         row.courtLabel,
         String(row.courtNumber ?? ""),
         row.hearingType,
-      ].some((value) => value.toLocaleLowerCase().includes(q)) || String(row.item) === q,
+      ].some((value) => value.toLocaleLowerCase().includes(q)) ||
+      String(row.item) === q,
   );
+}
+
+/** The matters of one case type; `null` keeps them all. */
+export function caseTypeCauseList(rows: readonly CauseListRow[], type: CaseTypeCode | null) {
+  return type ? rows.filter((row) => caseTypeOf(row) === type) : [...rows];
 }
 
 /** Whose matters the list shows: every listed matter, or only the advocate's own. */

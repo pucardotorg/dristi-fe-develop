@@ -1,3 +1,4 @@
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { pick, type Copy, type Locale } from "@/lib/onboarding/content";
 
 /**
@@ -37,7 +38,7 @@ export type JoinCase = {
   caseNumber: string;
   cnr: string;
   filingNumber: string;
-  caseType: string;
+  caseType: CaseTypeCode;
   filingDate: string;
   court: string;
   /** The room inside the court the case is heard in — its own fact, not part of the court's name. */
@@ -67,7 +68,7 @@ export const DEMO_JOIN_CASE: JoinCase = {
      and eCC/2405/2026. */
   cnr: "KLKM520008472026",
   filingNumber: "CMP/2405/2026",
-  caseType: "NIA S138",
+  caseType: "s138",
   filingDate: "31-07-2026",
   /* The product's own court, which the court switch names per state ("SARAS Court"). */
   court: "24×7 ON Court",

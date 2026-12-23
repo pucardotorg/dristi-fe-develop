@@ -13,6 +13,8 @@ import { AccessButton } from "@/components/advocate/access-button";
 import { pick, type Locale } from "@/lib/onboarding/content";
 import { passedOverLabel } from "@/lib/advocate/passed-over";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useCaseTypeLabel } from "@/components/cases/use-case-type-label";
 import { cn } from "@/lib/utils";
 import "./mobile-hearing.css";
 import { LocateHearingIcon } from "./locate-hearing-icon";
@@ -45,6 +47,7 @@ export function MobileHearingCard({
   onViewInCauseList: ((id: string) => void) | null;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeLabel(hearing.kase);
   const [open, setOpen] = React.useState(false);
   const [pointerMotion, setPointerMotion] = React.useState(true);
   const ongoing = hearing.status === "now";
@@ -59,6 +62,45 @@ export function MobileHearingCard({
   const actionClass =
     "h-auto min-h-10 min-w-0 whitespace-nowrap border-transparent bg-card px-2 py-2 text-caption text-foreground hover:bg-accent hover:text-foreground focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
+  /* The whole card is one tap target, so the number keeps the face only. */
+  const caseNumber = (
+    <Identifier
+      value={hearing.kase.stNumber || hearing.kase.cnr}
+      label={t("mobileHearingCard_caseNumber")}
+      copyable={false}
+      className="text-body-compact wrap-anywhere text-muted-foreground"
+    />
+  );
+
+  const hasMarks = count > 0 || Boolean(queue) || Boolean(access);
+  const marks = (
+    <>
+      {/* The pending-task mark, centred on the 32px access button to its right. */}
+      {count > 0 ? (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex size-5 shrink-0 items-center justify-center self-start rounded-full border border-warning bg-warning-muted text-warning-muted-foreground md:size-6",
+            access && "mt-1.5 md:mt-1",
+          )}
+        >
+          <TriangleAlert className="size-3 md:size-3.5" />
+        </span>
+      ) : null}
+      {/* Room for the queue tag, which sits over this spot with the access
+          button (a button cannot live inside the card's tap target): an
+          invisible copy holds its exact width. */}
+      {queue ? (
+        <span aria-hidden="true" className={cn(QUEUE_TAG, "invisible self-start")}>
+          <QueueFace queue={queue} locale={locale} />
+        </span>
+      ) : null}
+      {/* Room for the access button, which sits over this spot at the far
+          right: a button cannot live inside the card's own tap target. */}
+      {access ? <span aria-hidden="true" className="size-8 shrink-0 self-start" /> : null}
+    </>
+  );
+
   return (
     <Collapsible
       open={open}
@@ -67,7 +109,7 @@ export function MobileHearingCard({
       data-pointer-motion={pointerMotion}
     >
       <CollapsibleTrigger
-        aria-label={`${hearing.kase.parties}, ${pick(advHome.colItem, locale)} ${hearing.item}, ${hearing.kase.stNumber || hearing.kase.cnr}, ${hearing.kase.stage}${showCourt ? `, ${court.name} ${court.number ?? ""}` : ""}${count ? `, ${pending}` : ""}${hearing.passedOver ? `, ${passedOverLabel(locale)}` : ""}${queue ? `, ${queueSentence(queue, locale)}` : ""}`}
+        aria-label={`${hearing.kase.parties}, ${pick(advHome.colItem, locale)} ${hearing.item}, ${caseType ? `${caseType}, ` : ""}${hearing.kase.stNumber || hearing.kase.cnr}, ${hearing.kase.stage}${showCourt ? `, ${court.name} ${court.number ?? ""}` : ""}${count ? `, ${pending}` : ""}${hearing.passedOver ? `, ${passedOverLabel(locale)}` : ""}${queue ? `, ${queueSentence(queue, locale)}` : ""}`}
         onPointerDown={() => setPointerMotion(true)}
         onKeyDown={() => setPointerMotion(false)}
         className={cn(
@@ -75,50 +117,49 @@ export function MobileHearingCard({
           ongoing ? "border-brand-accent/40" : "border-hairline",
         )}
       >
-        <span className="flex w-full min-w-0 items-center gap-3">
-          <ItemChip item={hearing.item} size="lg" />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            {/* Up to two lines, so the access button beside it never squeezes it to a stub. */}
+        {caseType ? (
+          /* Where cards name the case type, the name shows in full: it starts beside the
+             marks and runs on under them, and the type and number take the line below
+             (owner, Dec 22). */
+          <span className="flex w-full min-w-0 items-start gap-3">
+            <ItemChip item={hearing.item} size="lg" />
             <span
               className={cn(
-                "line-clamp-2 text-body-compact font-semibold",
+                "block min-w-0 flex-1 text-body-compact font-semibold wrap-break-word",
                 ongoing ? "text-primary" : "text-foreground",
               )}
             >
+              {hasMarks ? (
+                <span className="float-right -mb-1.5 ml-3 flex gap-3">{marks}</span>
+              ) : null}
               {hearing.kase.parties}
+              {/* As wide as its text, so it sits right under a one-line name where it fits
+                  beside the marks, and drops below them where it does not. */}
+              <span className="flow-root w-max max-w-full pt-1 font-normal">
+                <CaseTypeLine record={hearing.kase} typeClassName="text-body-compact">
+                  {caseNumber}
+                </CaseTypeLine>
+              </span>
             </span>
-            {/* The whole card is one tap target, so the number keeps the face only. */}
-            <Identifier
-              value={hearing.kase.stNumber || hearing.kase.cnr}
-              label={t("mobileHearingCard_caseNumber")}
-              copyable={false}
-              className="text-body-compact wrap-anywhere text-muted-foreground"
-            />
           </span>
-          {/* The pending-task mark, centred on the 32px access button to its right. */}
-          {count > 0 ? (
-            <span
-              aria-hidden="true"
-              className={cn(
-                "flex size-5 shrink-0 items-center justify-center self-start rounded-full border border-warning bg-warning-muted text-warning-muted-foreground md:size-6",
-                access && "mt-1.5 md:mt-1",
-              )}
-            >
-              <TriangleAlert className="size-3 md:size-3.5" />
+        ) : (
+          <span className="flex w-full min-w-0 items-center gap-3">
+            <ItemChip item={hearing.item} size="lg" />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              {/* Up to two lines, so the access button beside it never squeezes it to a stub. */}
+              <span
+                className={cn(
+                  "line-clamp-2 text-body-compact font-semibold",
+                  ongoing ? "text-primary" : "text-foreground",
+                )}
+              >
+                {hearing.kase.parties}
+              </span>
+              {caseNumber}
             </span>
-          ) : null}
-          {/* Room for the queue tag, which sits over this spot with the access
-              button (a button cannot live inside the card's tap target): an
-              invisible copy holds its exact width. */}
-          {queue ? (
-            <span aria-hidden="true" className={cn(QUEUE_TAG, "invisible self-start")}>
-              <QueueFace queue={queue} locale={locale} />
-            </span>
-          ) : null}
-          {/* Room for the access button, which sits over this spot at the far
-              right: a button cannot live inside the card's own tap target. */}
-          {access ? <span aria-hidden="true" className="size-8 shrink-0 self-start" /> : null}
-        </span>
+            {marks}
+          </span>
+        )}
         <span className="flex w-full items-center gap-2">
           {/* The stage gives way first; "Passed over" always shows in full after it. */}
           <span className="flex min-w-0 flex-1 items-baseline text-caption font-semibold text-muted-foreground">

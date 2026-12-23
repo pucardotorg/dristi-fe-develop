@@ -6,7 +6,7 @@ import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 
 import { CaseHeaderActions } from "./case-header-actions";
 import { CaseFlags } from "./case-identity";
-import { CaseBackButton, CaseNumberLine } from "./case-header-parts";
+import { CaseBackButton, CaseHeaderSubline, CaseNumberLine } from "./case-header-parts";
 import { useTranslations } from "next-intl";
 
 /**
@@ -70,19 +70,21 @@ export function CaseHeader({
             {/* The number at 16px, up from 14px, in its grey (PM and owner,
                 Dec 17): the PM found it too small beside the name; 20px in full
                 ink read too loud. The name keeps 24px and the bolder weight. */}
-            {hasParties ? (
-              <div className="flex min-h-6 items-center">
-                <CaseNumberLine
-                  caseNumber={record.caseNumber}
-                  history={numberHistory}
-                  className="text-body"
-                />
-              </div>
-            ) : (
-              <p className="text-body-compact text-muted-foreground">
-                {t("caseHeader_partiesNotYetRecorded")}
-              </p>
-            )}
+            <CaseHeaderSubline record={record}>
+              {hasParties ? (
+                <div className="flex min-h-6 items-center">
+                  <CaseNumberLine
+                    caseNumber={record.caseNumber}
+                    history={numberHistory}
+                    className="text-body"
+                  />
+                </div>
+              ) : (
+                <p className="text-body-compact text-muted-foreground">
+                  {t("caseHeader_partiesNotYetRecorded")}
+                </p>
+              )}
+            </CaseHeaderSubline>
           </div>
         </div>
 

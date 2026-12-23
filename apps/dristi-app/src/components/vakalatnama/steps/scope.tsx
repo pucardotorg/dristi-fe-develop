@@ -5,28 +5,24 @@
 import * as React from "react";
 import { ChevronDownIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 
+import { CaseTypeLine } from "@/components/cases/case-type-line";
 import { FormCard } from "@/components/filing/form-card";
 import { FormField } from "@/components/filing/form-field";
 import { TextField, OptionSelect, ComboField } from "@/components/filing/inputs";
 import { Segmented } from "@/components/filing/segmented";
+import { StatusLine } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { CheckCircle2Icon, InfoIcon } from "lucide-react";
+import { CheckCircle2Icon, InfoIcon, UnplugIcon } from "lucide-react";
 import { updateVak } from "@/lib/vakalatnama/store";
-import {
-  COURTS,
-  LITIGANT_CASES,
-  STANDARD_TERMS,
-  configFor,
-  type FiledCase,
-} from "@/lib/vakalatnama/data";
+import { COURTS, STANDARD_TERMS, configFor, type FiledCase } from "@/lib/vakalatnama/registries";
+import { useFiledCases } from "@/lib/vakalatnama/use-filed-cases";
 import type { Scope, Terms, Vakalatnama } from "@/lib/vakalatnama/types";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
 import { useTranslations } from "next-intl";
-import { translateText } from "@/i18n/translate-text";
 
 export function ScopeStep({ vak }: { vak: Vakalatnama }) {
   const tr = useTranslations();
@@ -37,6 +33,8 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
 
   const config = configFor(vak.scope.court);
   const s = vak.scope;
+  const filed = useFiledCases();
+  const picked = filed.cases.find((c) => c.caseNumber === s.caseNumber);
   const [caseQuery, setCaseQuery] = React.useState(s.caseNumber);
 
   const scopeOptions = [
@@ -97,7 +95,7 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
                   <ComboField
                     value={caseQuery}
                     onChange={setCaseQuery}
-                    items={LITIGANT_CASES}
+                    items={filed.cases}
                     itemKey={(c) => (c as FiledCase).caseNumber}
                     itemLabel={(c) => (c as FiledCase).caseNumber}
                     renderItem={(c) => {
@@ -105,14 +103,16 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
                       return (
                         <div className="flex w-full flex-col">
                           {/* A combobox row is an option — no control nested inside it. */}
-                          <Identifier
-                            value={fc.caseNumber}
-                            label={tr("scope_caseNumber")}
-                            className="text-body-compact"
-                            copyable={false}
-                          />
+                          <CaseTypeLine record={fc} typeClassName="text-body-compact font-normal">
+                            <Identifier
+                              value={fc.caseNumber}
+                              label={tr("scope_caseNumber")}
+                              className="text-body-compact"
+                              copyable={false}
+                            />
+                          </CaseTypeLine>
                           <span className="text-caption text-muted-foreground">
-                            {translateText(tr, fc.title)} · {courtText(fc.court)}
+                            {courtText(fc.title)} · {courtText(fc.court)}
                           </span>
                         </div>
                       );
@@ -123,25 +123,48 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
                       setCaseQuery(fc.caseNumber);
                     }}
                     placeholder={tr("scope_searchByCaseNumberOrParty")}
-                    emptyLabel={tr("scope_noMatchingCaseFound")}
+                    emptyLabel={
+                      filed.load === "loading"
+                        ? tr("scope_loadingYourCases")
+                        : tr("scope_noMatchingCaseFound")
+                    }
                     ariaLabel={tr("scope_searchYourCases")}
                   />
                 </FormField>
+
+                {filed.load === "not-connected" ? (
+                  <StatusLine tone="neutral" icon={UnplugIcon}>
+                    {tr("scope_yourCasesArentConnectedYet")}
+                  </StatusLine>
+                ) : filed.load === "load-failed" ? (
+                  <StatusLine
+                    tone="error"
+                    action={
+                      <Button type="button" variant="outline" onClick={filed.reload}>
+                        {tr("scope_tryAgain")}
+                      </Button>
+                    }
+                  >
+                    {tr("scope_yourCasesDidntLoad")}
+                  </StatusLine>
+                ) : null}
 
                 {s.caseNumber ? (
                   <div className="flex items-center gap-3 rounded-lg bg-surface-sunken p-3">
                     <CheckCircle2Icon aria-hidden className="size-5 shrink-0 text-success-ink" />
                     <div className="flex min-w-0 flex-col">
-                      <Identifier
-                        value={s.caseNumber}
-                        label={tr("scope_caseNumber")}
-                        className="self-start text-body-compact"
-                      />
+                      <CaseTypeLine
+                        record={picked ?? {}}
+                        typeClassName="text-body-compact font-normal"
+                      >
+                        <Identifier
+                          value={s.caseNumber}
+                          label={tr("scope_caseNumber")}
+                          className="self-start text-body-compact"
+                        />
+                      </CaseTypeLine>
                       <span className="text-caption text-muted-foreground">
-                        {translateText(
-                          tr,
-                          LITIGANT_CASES.find((c) => c.caseNumber === s.caseNumber)?.title,
-                        ) ?? tr("scope_selectedCase")}
+                        {picked ? courtText(picked.title) : tr("scope_selectedCase")}
                       </span>
                     </div>
                   </div>

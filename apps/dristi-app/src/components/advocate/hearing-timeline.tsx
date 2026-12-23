@@ -19,6 +19,8 @@ import {
 import { useCompactBoard } from "./use-compact-board";
 import { useCanHover } from "./use-can-hover";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { LocateHearingIcon } from "./locate-hearing-icon";
 import "./filter-roll.css";
 import { MobileHearingCard } from "@/components/advocate/mobile-hearing-card";
@@ -1001,6 +1003,7 @@ function HearingRow({
   const singleCourt = React.useContext(SingleCourtContext);
   const isMobile = useCompactBoard();
   const canHover = useCanHover();
+  const typeShown = useShowsCaseType();
   const onOpenTasks = React.useContext(OpenTasksContext);
   const onViewInCauseList = React.useContext(ViewInCauseListContext);
   const accessOf = React.useContext(AccessContext);
@@ -1027,6 +1030,14 @@ function HearingRow({
       />
     );
   const hasPills = hearing.blockers.length > 0 || hearing.passedOver;
+  const caseNumber = (
+    <Identifier
+      value={hearing.kase.stNumber || hearing.kase.cnr}
+      label={t("hearingTimeline_caseNumber")}
+      copyable={canHover}
+      className="relative z-10 shrink-0 whitespace-nowrap"
+    />
+  );
   return (
     <div
       className={cn(
@@ -1063,24 +1074,38 @@ function HearingRow({
           ) : null}
         </span>
         {/* The case number is never cut short: when the line runs out of room it is
-            the stage that truncates. The number is an Identifier (mono, and on a
-            mouse-driven screen click-to-copy); it sits above the row's full-bleed
-            click target so copying it does not open the case. */}
-        <span className="flex h-5 min-w-0 items-baseline text-body-compact text-muted-foreground">
-          <span className="min-w-0 truncate" title={hearing.kase.stage}>
-            {hearing.kase.stage}
+            the stage that truncates. The number sits above the row's full-bleed
+            click target, so copying it does not open the case. */}
+        {typeShown ? (
+          /* With a case type on the line the stage takes its own, so neither is cut
+             short (owner, Dec 22). */
+          <>
+            <CaseTypeLine
+              record={hearing.kase}
+              typeClassName="text-body-compact"
+              className="text-body-compact text-muted-foreground"
+            >
+              {caseNumber}
+            </CaseTypeLine>
+            <span
+              className="min-w-0 truncate text-body-compact text-muted-foreground"
+              title={hearing.kase.stage}
+            >
+              {hearing.kase.stage}
+            </span>
+          </>
+        ) : (
+          <span className="flex h-5 min-w-0 items-baseline text-body-compact text-muted-foreground">
+            <span className="min-w-0 truncate" title={hearing.kase.stage}>
+              {hearing.kase.stage}
+            </span>
+            <span aria-hidden="true" className="shrink-0 whitespace-pre">
+              {" "}
+              ·{" "}
+            </span>
+            {caseNumber}
           </span>
-          <span aria-hidden="true" className="shrink-0 whitespace-pre">
-            {" "}
-            ·{" "}
-          </span>
-          <Identifier
-            value={hearing.kase.stNumber || hearing.kase.cnr}
-            label={t("hearingTimeline_caseNumber")}
-            copyable={canHover}
-            className="relative z-10 shrink-0 whitespace-nowrap"
-          />
-        </span>
+        )}
         {showTime && showTimes ? (
           <HearingTime
             at={hearing.at}

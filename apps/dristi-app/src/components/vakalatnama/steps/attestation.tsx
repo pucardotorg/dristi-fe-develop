@@ -15,7 +15,7 @@ import { Segmented } from "@/components/filing/segmented";
 import { AddressFields } from "@/components/filing/address-fields";
 import { IdUpload } from "@/components/vakalatnama/id-upload";
 import { updateVak } from "@/lib/vakalatnama/store";
-import { NOTARY_REGISTRY, type Notary } from "@/lib/vakalatnama/data";
+import { NOTARY_REGISTRY, type Notary } from "@/lib/vakalatnama/registries";
 import type { Address, Attestation, Vakalatnama, WitnessKind } from "@/lib/vakalatnama/types";
 import { Identifier } from "@/components/chrome/identifier";
 import { useTranslations } from "next-intl";

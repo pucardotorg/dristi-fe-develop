@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, FileSearchIcon, SearchIcon, XIcon } from "lucide-react";
 
+import { useCourt } from "@/components/court/court-provider";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -50,6 +51,7 @@ export function CasesListScreen({
     bookmarks,
     now,
     source: cases,
+    caseTypes: useCourt().profile.caseTypes,
   });
   const title = query.bucket ? bucketLabel(query.bucket) : t("casesListScreen_searchResults");
   const backLabel = allBucketsLabel(query);

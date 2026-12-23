@@ -14,7 +14,8 @@ import { Breadcrumbs } from "@/components/shell/chrome";
 import { Button } from "@/components/ui/button";
 import { CENTRED_STEPPER, STEP_CAPTION } from "@/components/chrome/stepper-layout";
 import { Stepper, StepperItem } from "@/components/ui/stepper";
-import { updateVak, useVak } from "@/lib/vakalatnama/store";
+import { VakLoadState, VakSaveFailed } from "@/components/vakalatnama/vak-load-state";
+import { updateVak, useVak, useVakLoad } from "@/lib/vakalatnama/store";
 import { reconcileSigners } from "@/lib/vakalatnama/signers";
 import type { Vakalatnama } from "@/lib/vakalatnama/types";
 
@@ -44,6 +45,18 @@ export function VakalatnamaWizard({ id }: { id: string }) {
   const t = useTranslations();
   const router = useRouter();
   const vak = useVak(id);
+  const { load } = useVakLoad();
+
+  // Its record isn't in hand: still loading, not to be had, or unknown.
+  if (load === "not-connected" || (!vak && load !== "ready")) {
+    return (
+      <div className="min-w-0 flex-1 px-4 pt-6 pb-8 sm:px-6 lg:px-12">
+        <div className="mx-auto w-full max-w-4xl">
+          <VakLoadState>{null}</VakLoadState>
+        </div>
+      </div>
+    );
+  }
 
   if (!vak) {
     return (
@@ -112,6 +125,8 @@ export function VakalatnamaWizard({ id }: { id: string }) {
               })}
             </p>
           </div>
+
+          <VakSaveFailed />
 
           <div key={active.key}>{active.render({ vak })}</div>
         </div>

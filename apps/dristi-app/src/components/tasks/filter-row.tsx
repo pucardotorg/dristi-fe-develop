@@ -10,10 +10,13 @@ import {
   type DueFilter,
   type Filters,
 } from "@/lib/tasks/selectors";
+import { caseTypeShort } from "@/lib/cases/case-type";
 import type { Person, TaskCategory } from "@/lib/tasks/types";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { CheckGroup } from "@/components/cases/cases-filters";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
+import { useCourt } from "@/components/court/court-provider";
 import { AppliedChip } from "@/components/shell/applied-chip";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -110,7 +113,7 @@ function SearchBox({ query, onChange }: { query: string; onChange: (q: string) =
  *   · **No sort control.** The list is always most-urgent first (`sortTasks`); the
  *     alternatives it once offered were table conventions, not needs.
  *   · **Search is local**, beside the list it narrows — see `SearchBox`.
- *   · **The three selects live in a peek.** Due · Court · Advocate sat on screen at
+ *   · **The three selects live in a peek.** Due · Case type · Advocate sat on screen at
  *     their defaults on nearly every visit, costing a row of height for controls almost
  *     nobody had touched.
  *   · **What is applied never hides.** The old row's rule — an applied filter is always
@@ -120,7 +123,6 @@ function SearchBox({ query, onChange }: { query: string; onChange: (q: string) =
  */
 export function FilterRow({
   filters,
-  courts,
   people,
   categoryCounts,
   narrowed,
@@ -128,7 +130,6 @@ export function FilterRow({
   onClear,
 }: {
   filters: Filters;
-  courts: string[];
   people: Person[];
   /** What ticking each kind would list, the same numbers the pills carry. */
   categoryCounts: Record<TaskCategory, number> | null;
@@ -141,10 +142,12 @@ export function FilterRow({
   /* What the sheet holds. The search lives outside it and shows its own box.
      Kinds count only where the sheet is what holds them; with a mouse the
      pressed pills already say so, one row up. */
+  const { caseTypes } = useCourt().profile;
+  const typeShown = useShowsCaseType();
   const pillsShown = useMediaQuery("(min-width: 768px) and (pointer: fine)");
   const applied =
     filters.dues.length +
-    filters.courts.length +
+    filters.caseTypes.length +
     filters.advocates.length +
     (pillsShown ? 0 : filters.kinds.length);
 
@@ -206,13 +209,15 @@ export function FilterRow({
                 value={filters.dues}
                 onChange={(dues) => onChange({ dues })}
               />
-              <CheckGroup
-                id="tasks-filter-court"
-                legend={tr("filterRow_court")}
-                options={courts.map((court) => ({ value: court, label: court }))}
-                value={filters.courts}
-                onChange={(next) => onChange({ courts: next })}
-              />
+              {typeShown ? (
+                <CheckGroup
+                  id="tasks-filter-type"
+                  legend={tr("tasksTable_caseType")}
+                  options={caseTypes.map((type) => ({ value: type, label: caseTypeShort(type) }))}
+                  value={filters.caseTypes}
+                  onChange={(next) => onChange({ caseTypes: next })}
+                />
+              ) : null}
               <CheckGroup
                 id="tasks-filter-advocate"
                 legend={tr("filterRow_advocateOnTheCase")}
@@ -258,11 +263,11 @@ export function FilterRow({
           onClear={() => onChange({ dues: without(filters.dues, due) })}
         />
       ))}
-      {filters.courts.map((court) => (
+      {filters.caseTypes.map((type) => (
         <AppliedChip
-          key={court}
-          label={court}
-          onClear={() => onChange({ courts: without(filters.courts, court) })}
+          key={type}
+          label={caseTypeShort(type)}
+          onClear={() => onChange({ caseTypes: without(filters.caseTypes, type) })}
         />
       ))}
       {filters.advocates.map((id) => (

@@ -43,10 +43,13 @@ import { translateText } from "@/i18n/translate-text";
  * reads its styling from the plate. */
 
 /** Keep scannable fields on one line. Case name (and long notes) wrap, but
- *  only after a floor width so extra columns scroll instead of stacking. */
+ *  only after a floor width so extra columns scroll instead of stacking. The name's
+ *  floor lets it take two lines before the default columns run past the panel and cut
+ *  the dates (owner, Dec 22). */
 const COLUMN_WIDTH: Record<TableColumnId, string> = {
   caseNumber: "whitespace-nowrap",
-  caseName: "min-w-64 whitespace-normal",
+  caseType: "whitespace-nowrap",
+  caseName: "min-w-48 whitespace-normal",
   advocates: "whitespace-nowrap",
   representation: "whitespace-nowrap",
   access: "whitespace-nowrap",
@@ -60,7 +63,7 @@ const COLUMN_WIDTH: Record<TableColumnId, string> = {
 const COLUMNS_HINT_ID = "cases-table-columns-hint";
 
 /**
- * Default scan: Case number · Case name · Stage · advocates by side · Next
+ * Default scan: Case number · Case type (where the court hears two) · Case name · Stage · advocates by side · Next
  * hearing · Bookmark. A folder drops Stage — the folder is that value.
  * Headers drag to reorder, and each heading carries a grip so the drag is
  * visible rather than a secret; the columns menu (beside Folders/List) shows

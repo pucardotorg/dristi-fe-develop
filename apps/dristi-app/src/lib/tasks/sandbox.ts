@@ -25,7 +25,7 @@ import type { Case, Defect, Person, Task } from "./types";
 /** Bump when the seed's shape changes; a browser holding an older seed is re-seeded.
  *  (The seed stamp also folds in the people/case counts, so adding or removing
  *  fixture matters reseeds on its own even without a bump — see store.tsx.) */
-export const SEED_VERSION = 28;
+export const SEED_VERSION = 31;
 
 /**
  * A defect on a filing that was made outside this app, so there is no draft to open and
@@ -388,7 +388,12 @@ function otherCases(): Case[] {
     const offset = Math.round((i / (OTHER_COUNT - 1)) * span);
     const minutes = offset < morning ? 9 * 60 + offset : 14 * 60 + 20 + (offset - morning);
     const lead = OTHER_ADVOCATES[i % OTHER_ADVOCATES.length];
-    const second = OTHER_ADVOCATES[(i + 2) % OTHER_ADVOCATES.length];
+    // Most matters have two advocates; a few have five or ten, as large ones do.
+    const count = i % 24 === 8 ? 10 : i % 12 === 3 ? 5 : 2;
+    const rest = Array.from(
+      { length: count - 1 },
+      (_, n) => OTHER_ADVOCATES[(i + 2 + n) % OTHER_ADVOCATES.length],
+    );
     return {
       id: `c-ot${i}`,
       stNumber: `ST ${300 + i}/${year}`,
@@ -396,10 +401,12 @@ function otherCases(): Case[] {
       parties: `${SCALE_NAMES[(i * 3) % SCALE_NAMES.length]} v. ${SCALE_ORGS[(i * 7) % SCALE_ORGS.length]}`,
       court: SCALE_COURTS[i % SCALE_COURTS.length],
       stage: SCALE_STAGES[i % SCALE_STAGES.length],
+      // One in five is a Section 25 (PSS Act) case, so the cause list holds both types.
+      ...(i % 5 === 1 ? { caseType: "pss25" as const } : {}),
       // Every third matter reads as passed over; it only shows once concluded.
       passedOver: i % 3 === 0,
       signatories: [lead],
-      advocates: [lead, second],
+      advocates: [lead, ...rest],
       nextHearingAt: new Date(base.getTime() + minutes * 60 * 1000).toISOString(),
     };
   });
@@ -449,6 +456,7 @@ export const CASES: Case[] = [
   {
     id: "c-88",
     stNumber: "ST 88/2026",
+    caseType: "pss25",
     cnr: "KLKL01-000088-2026",
     parties: "Fathima Beevi v. Anil Kumar K.",
     court: ON,
@@ -471,6 +479,7 @@ export const CASES: Case[] = [
   {
     id: "c-1102",
     stNumber: "ST 1102/2026",
+    caseType: "pss25",
     cnr: "KLKL01-001102-2026",
     parties: "Nirmala T. v. Ashique P.",
     court: ON,
@@ -603,6 +612,7 @@ export const CASES: Case[] = [
   {
     id: "c-1044",
     stNumber: "ST 1044/2026",
+    caseType: "pss25",
     cnr: "KLKL03-001044-2026",
     parties: "Beena Thomas v. A. Salim",
     court: JMFC2,

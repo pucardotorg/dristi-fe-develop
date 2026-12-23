@@ -3,9 +3,8 @@
  * A first-class, reusable object (created outside any case); see
  * docs/design/proposals/vakalatnama.md for the spec and requirement IDs.
  *
- * This is a front-end model with no server. Persistence is the browser (localStorage,
- * `store.ts`); signing and payment are a labelled sandbox. The seams — repository,
- * bar registry, sign, pay — swap without the screens changing.
+ * Records are read and saved through the repository (`data/`, via `store.ts`); signing and payment are a labelled sandbox. The seams — bar
+ * registry, sign, pay — swap without the screens changing.
  */
 
 import type { Address } from "@/lib/filing/types";

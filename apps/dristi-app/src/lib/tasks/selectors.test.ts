@@ -6,7 +6,6 @@ import {
   applyFilters,
   bandByDue,
   BANDED_VIEWS,
-  courtsOf,
   DEFAULT_FILTERS,
   dueBucketOf,
   isNarrowed,
@@ -298,9 +297,11 @@ describe("applyFilters", () => {
     assert.deepEqual(ids({ kinds: ["pay", "sign"], dues: ["overdue"] }), ["overdue-pay"]);
   });
 
-  it("court, advocate and search", () => {
-    assert.deepEqual(ids({ courts: ["JMFC Court 1"] }), []);
-    assert.equal(ids({ courts: [kase.court] }).length, 7);
+  it("case type, advocate and search", () => {
+    // The fixture carries no type, which means Section 138.
+    assert.equal(ids({ caseTypes: ["s138"] }).length, 7);
+    assert.deepEqual(ids({ caseTypes: ["pss25"] }), []);
+    assert.equal(ids({ caseTypes: ["s138", "pss25"] }).length, 7);
     assert.equal(ids({ advocates: [junior.id] }).length, 7);
     assert.deepEqual(ids({ advocates: [outsider.id] }), []);
     assert.deepEqual(ids({ query: "process" }).length, 7);
@@ -323,11 +324,7 @@ describe("applyFilters", () => {
     assert.equal(isNarrowed(DEFAULT_FILTERS), false);
     assert.equal(isNarrowed({ ...DEFAULT_FILTERS, view: "waiting" }), false);
     assert.equal(isNarrowed({ ...DEFAULT_FILTERS, kinds: ["pay"] }), true);
+    assert.equal(isNarrowed({ ...DEFAULT_FILTERS, caseTypes: ["pss25"] }), true);
     assert.equal(isNarrowed({ ...DEFAULT_FILTERS, query: " x" }), true);
-  });
-
-  it("courtsOf lists the courts of the person's cases", () => {
-    assert.deepEqual(courtsOf(world(senior)), [kase.court]);
-    assert.deepEqual(courtsOf(world(outsider)), [otherCase.court]);
   });
 });

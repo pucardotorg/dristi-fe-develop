@@ -198,12 +198,29 @@ export async function beginCaseEsign(
 }
 
 /**
- * Send an attempt that came back without a signature to C-DAC again, as the same
- * transaction (the backend's retry, 2026-12-02). `null` when the provider's address
- * cannot be trusted with the form.
+ * Send a failed or expired attempt to C-DAC again, as the same transaction (the backend's
+ * retry, 2026-12-02), with its new time limit. `null` when the provider's address cannot
+ * be trusted with the form.
  */
-export async function retryCaseEsign(transactionId: string): Promise<ProviderForm | null> {
-  return providerForm(await getEsignRepository().retrySigning(transactionId));
+export async function retryCaseEsign(
+  transactionId: string,
+): Promise<{ form: ProviderForm; transactionId: string; expiresAt: string } | null> {
+  const request = await getEsignRepository().retrySigning(transactionId);
+  const form = providerForm(request);
+  return form ? { form, transactionId: request.transactionId, expiresAt: request.expiresAt } : null;
+}
+
+/**
+ * Whether a refused retry means "start a new attempt instead": the attempt can't be
+ * retried (E03023: still open, signed, or replaced by a newer one) or the backend no
+ * longer knows it (E00105). Any other refusal is said as it is.
+ */
+export function retryStartsAnew(error: unknown): boolean {
+  return (
+    isApiError(error) &&
+    error.kind === "http" &&
+    (error.hasCode("E03023") || error.hasCode("E00105") || error.hasCode("E03016"))
+  );
 }
 
 /**

@@ -71,9 +71,15 @@ import {
   listSigningMethods,
   readEsignAttempt,
   retryCaseEsign,
+  retryStartsAnew,
   signCaseWithDsc,
 } from "@/lib/filing/case-esign";
-import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import {
+  ownAttemptInCooldown,
+  reopensAt,
+  retriesSameAttempt,
+  type EsignOutcome,
+} from "@/lib/filing/esign-outcome";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import {
   confirmPaperAsSandbox,
@@ -86,6 +92,7 @@ import { signingRules } from "@/lib/filing/config";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
 import { storeUpload } from "@/lib/filing/data";
 import { discardStoredFile, formatBytes, getFileBlob } from "@/lib/filing/files";
+import { isSigningOutage } from "@/lib/filing/signing-package";
 import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import { useProfile } from "@/lib/filing/profile";
 import {
@@ -141,7 +148,7 @@ import {
 import { postProviderForm } from "@/components/esign/post-provider-form";
 import { useFlag } from "@/components/flags/flags-provider";
 import { Spinner } from "@/components/ui/spinner";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 /** Where the window opens, decided by what has happened to the complaint so far. */
 export type SignFlowStart =
@@ -158,7 +165,9 @@ type Stage =
   | "uploaded"
   | "oath"
   | "sworn"
-  | "attempt";
+  | "attempt"
+  /* Someone else holds the complaint at the signing provider: wait, then try again. */
+  | "waiting";
 
 /**
  * Every stage, in the order the act moves through them — read by `useStagedFlow` for the
@@ -176,6 +185,7 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "sworn",
     "choose",
     "sign",
+    "waiting",
     "otp",
     "dsc",
     "fallback",
@@ -185,6 +195,7 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
   choose: [
     "choose",
     "sign",
+    "waiting",
     "otp",
     "dsc",
     "done",
@@ -194,7 +205,19 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "oath",
     "sworn",
   ],
-  sign: ["sign", "otp", "dsc", "done", "fallback", "paper", "uploaded", "oath", "sworn", "choose"],
+  sign: [
+    "sign",
+    "waiting",
+    "otp",
+    "dsc",
+    "done",
+    "fallback",
+    "paper",
+    "uploaded",
+    "oath",
+    "sworn",
+    "choose",
+  ],
   fallback: [
     "fallback",
     "paper",
@@ -203,16 +226,42 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "sworn",
     "choose",
     "sign",
+    "waiting",
     "otp",
     "dsc",
     "done",
   ],
-  paper: ["paper", "uploaded", "oath", "sworn", "choose", "sign", "otp", "dsc", "done", "fallback"],
-  oath: ["oath", "sworn", "choose", "sign", "otp", "dsc", "done", "fallback", "paper", "uploaded"],
+  paper: [
+    "paper",
+    "uploaded",
+    "oath",
+    "sworn",
+    "choose",
+    "sign",
+    "waiting",
+    "otp",
+    "dsc",
+    "done",
+    "fallback",
+  ],
+  oath: [
+    "oath",
+    "sworn",
+    "choose",
+    "sign",
+    "waiting",
+    "otp",
+    "dsc",
+    "done",
+    "fallback",
+    "paper",
+    "uploaded",
+  ],
   /* Back from Aadhaar e-sign without a signature: the outcome first, then the way on. */
   attempt: [
     "attempt",
     "sign",
+    "waiting",
     "otp",
     "dsc",
     "done",
@@ -242,6 +291,7 @@ const SCENES: Record<Stage, string> = {
   oath: "oath",
   sworn: "oath",
   attempt: "attempt",
+  waiting: "waiting",
 };
 
 /** What the window says about an attempt that came back without a signature. */
@@ -419,6 +469,7 @@ function SignFlowBody({
   onRefreshPackage?: () => Promise<SigningPackage | null>;
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const { draft, update, hrefFor, flush } = useFiling();
   const { profile } = useProfile();
   const router = useRouter();
@@ -794,8 +845,30 @@ function SignFlowBody({
     }
   };
 
+  /*
+   * Someone else is mid-signature on this complaint (the backend allows one at a time and
+   * does not say who). That is a wait, not a failure: it gets its own stage instead of a
+   * warning under choices that would only be refused again. The same refusal also answers
+   * this person's own attempt for its first 30 seconds (dristi-be #533); one this browser
+   * started that recently is theirs, so it keeps the plain notice instead.
+   */
+  /** Each "still signing" answer, so the wait plays again and a retry visibly got one. */
+  const [waits, setWaits] = React.useState(0);
+  const block = (next: Extract<typeof esign, { status: "blocked" }>) => {
+    setEsign(next);
+    const someoneElse = next.problem === "in-progress" && !ownAttemptInCooldown(sign.esignAttempt);
+    if (someoneElse) setWaits((n) => n + 1);
+    if (someoneElse && flow.stage === "sign") {
+      setSentThisOpening(false);
+      flow.go("waiting");
+    } else if (!someoneElse && flow.stage === "waiting") {
+      // Refused for another reason on the retry: its notice is said on the choice.
+      flow.go("sign");
+    }
+  };
+
   const blockedBy = (error: unknown) =>
-    setEsign({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
+    block({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
 
   const startAadhaar = async () => {
     const caseId = draft.caseId;
@@ -809,12 +882,12 @@ function SignFlowBody({
   };
 
   /*
-   * "Try again" on an attempt C-DAC closed without a signature: the same transaction, sent
-   * to C-DAC again through the backend's retry, so the backend keeps one attempt per
-   * signature rather than a new one each time (backend team, 2026-12-02). Signed at C-DAC
-   * but not added to the case: only the recording is tried again. An attempt left by the
-   * browser's Back (still PENDING, which the retry refuses), a lapsed one, or a backend
-   * without the retry connected yet starts a new attempt (`retriesSameAttempt`).
+   * "Try again" on a failed or expired attempt: the same transaction, sent to C-DAC again
+   * through the backend's retry, so the backend keeps one attempt per signature rather
+   * than a new one each time (backend team, 2026-12-02). Signed at C-DAC but not added to
+   * the case: only the recording is tried again. An attempt left by the browser's Back
+   * (still PENDING, which the retry refuses) starts a new attempt (`retriesSameAttempt`),
+   * and so does a retry the backend refuses as not retryable (`retryStartsAnew`).
    */
   const tryAgain = async () => {
     const id = sign.esignAttempt?.transactionId;
@@ -829,20 +902,30 @@ function SignFlowBody({
         await openAttempt();
         return;
       }
-      let form: Awaited<ReturnType<typeof retryCaseEsign>>;
+      let retried: Awaited<ReturnType<typeof retryCaseEsign>>;
       try {
-        form = await retryCaseEsign(id);
+        retried = await retryCaseEsign(id);
       } catch (error) {
-        if (!isNotIntegratedError(error)) throw error;
+        // Not retryable after all (still open, replaced, gone), or no retry here: a new one.
+        if (!isNotIntegratedError(error) && !retryStartsAnew(error)) throw error;
         await openAttempt();
         return;
       }
-      if (!form) {
+      if (!retried) {
         setEsign({ status: "blocked", problem: "bad-provider", instrument: "aadhaar" });
         return;
       }
-      // The attempt on the draft is still this one; kept "opening" while the page leaves.
-      postProviderForm(form);
+      // The same attempt, with the new time limit the retry gave it.
+      update((d) => {
+        d.sign.esignAttempt = {
+          transactionId: retried.transactionId,
+          startedAt: new Date().toISOString(),
+          expiresAt: retried.expiresAt,
+        };
+      });
+      await flush();
+      // Kept "opening" while the browser leaves for the provider.
+      postProviderForm(retried.form);
     } catch (error) {
       blockedBy(error);
     }
@@ -879,10 +962,10 @@ function SignFlowBody({
   };
 
   /*
-   * Left by the browser's Back: the attempt stays open at the backend, which refuses a new
-   * one for the same signer until it expires (backend, 2026-12-11). Until then the window
-   * says when Aadhaar e-sign reopens; at that time it reads the attempt again, which by
-   * then has usually lapsed ("expired", with its own Try again).
+   * Left by the browser's Back: the attempt stays open at the backend, which replaces it
+   * with a new one for the same signer once it is 30 seconds old (dristi-be #533). Until
+   * then the window says when Aadhaar e-sign reopens; at that time it reads the attempt
+   * again, in case C-DAC reported meanwhile.
    */
   const [now, setNow] = React.useState(() => new Date());
   const reopen = attemptOutcome ? reopensAt(attemptOutcome, sign.esignAttempt, now) : null;
@@ -927,8 +1010,24 @@ function SignFlowBody({
       setSignedWith("dsc");
       flow.go("done");
     } catch (error) {
-      setEsign({ status: "blocked", instrument: "dsc", ...esignProblemOf(error) });
+      block({ status: "blocked", instrument: "dsc", ...esignProblemOf(error) });
     }
+  };
+
+  /* From the wait: back to the choice, opening the same way of signing as before. */
+  /*
+   * Aadhaar is retried from the wait itself, the button spinning, so the choices it
+   * replaced never flash back up; the page leaves for C-DAC if it opens. A DSC goes back to
+   * the choice stage, which says to enter the PIN in the signing utility.
+   */
+  const signAgain = () => {
+    if (esign.status === "blocked" && esign.instrument === "dsc") {
+      flow.go("sign");
+      void startDsc();
+      return;
+    }
+    // A sample draft has no backend case: its Aadhaar e-sign is the sandbox's stand-in.
+    void (draft.caseId ? startAadhaar() : trySandboxAttempt());
   };
 
   /** One person's own signature, by the instrument in their own hands. */
@@ -1128,6 +1227,7 @@ function SignFlowBody({
     oath: t("signFlowDialog_takeYourOath"),
     sworn: t("signFlowDialog_oathRecorded"),
     attempt: attemptOutcome ? attemptCopy(t, attemptOutcome).title : "",
+    waiting: t("signFlowDialog_someoneElseIsSigning"),
   }[flow.stage];
   /* Once the host has acted (sent to scrutiny), the roster stages say so. */
   const settledStage = flow.stage === "done" || flow.stage === "sworn";
@@ -1136,7 +1236,8 @@ function SignFlowBody({
     flow.stage === "done" ||
     flow.stage === "uploaded" ||
     flow.stage === "sworn" ||
-    flow.stage === "attempt";
+    flow.stage === "attempt" ||
+    flow.stage === "waiting";
   /* How many have signed, on the roster's label row now that the header steps aside. */
   const signedCount = (
     <Badge variant={pending === 0 ? "success" : "secondary"}>
@@ -1169,6 +1270,7 @@ function SignFlowBody({
     oath: t("signFlowDialog_recordYourselfReadingTheOathIt"),
     sworn: null,
     attempt: null,
+    waiting: null,
   }[flow.stage];
 
   const footer = {
@@ -1302,11 +1404,22 @@ function SignFlowBody({
           >
             {esign.status === "opening" ? <Spinner data-icon="inline-start" aria-hidden /> : null}
             {attemptOutcome === "unfinished"
-              ? t("esignOutcome_continueWithAadhaarESign")
+              ? t("esignOutcome_tryAgainWithAadhaarESign")
               : t("esignOutcome_tryAgain")}
           </Button>
         </>
       ),
+    waiting: (
+      <>
+        <Button type="button" variant="ghost" onClick={onClose}>
+          {t("signFlowDialog_illSignLater")}
+        </Button>
+        <Button type="button" disabled={esignBusy} onClick={signAgain}>
+          {esign.status === "opening" ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+          {t("signFlowDialog_tryAgain")}
+        </Button>
+      </>
+    ),
   }[flow.stage];
 
   /** Said on the stage the choice was made on, while the host locks the case or after it failed. */
@@ -1350,23 +1463,37 @@ function SignFlowBody({
               body={
                 reopen
                   ? t("esignOutcome_unfinishedWaitBody", {
-                      time: new Intl.DateTimeFormat("en-IN", { timeStyle: "short" }).format(reopen),
+                      // In the page's language, so a Hindi page doesn't say "9:29 pm".
+                      time: new Intl.DateTimeFormat(`${locale}-IN`, { timeStyle: "short" }).format(
+                        reopen,
+                      ),
                     })
                   : attemptCopy(t, attemptOutcome).body
               }
               surface="card"
             />
+            {/* The press failed, not the attempt: said on its own line under the outcome. */}
             {esign.status === "blocked" ? (
-              <div className="mx-auto w-full max-w-xl px-4 pb-4 sm:px-6 sm:pb-6">
-                <SectionNotice variant="warning" announce="polite" still={false}>
+              <div className="mx-auto w-full max-w-xl p-4 sm:p-6">
+                <StatusLine tone="error">
                   {esignProblemMessage(t, esign.problem, {
                     instrument: esign.instrument,
                     detail: esign.detail,
                   })}
-                </SectionNotice>
+                </StatusLine>
               </div>
             ) : null}
           </>
+        ) : flow.stage === "waiting" ? (
+          <OutcomeHeader
+            key={waits}
+            tone="info"
+            titleFrom="dialog"
+            focusTitle
+            title={title}
+            body={t("signFlowDialog_oneAtATime")}
+            surface="card"
+          />
         ) : flow.stage === "choose" ? (
           <StageColumn>
             {commitStatus}
@@ -1432,7 +1559,16 @@ function SignFlowBody({
 
             {oathYours ? <StepTrail steps={trail("sign")} /> : null}
 
-            {esign.status === "blocked" ? (
+            {/* A server that can't be reached or won't answer is a failure, red as in the
+                outcome window; the other refusals keep their warning for now. */}
+            {esign.status === "blocked" && isSigningOutage(esign.problem) ? (
+              <StatusLine tone="error">
+                {esignProblemMessage(t, esign.problem, {
+                  instrument: esign.instrument,
+                  detail: esign.detail,
+                })}
+              </StatusLine>
+            ) : esign.status === "blocked" ? (
               <SectionNotice variant="warning" announce="polite" still={false}>
                 {esignProblemMessage(t, esign.problem, {
                   instrument: esign.instrument,

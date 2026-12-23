@@ -64,6 +64,14 @@ describe("message catalogs", () => {
     assert.deepEqual(broken, []);
   });
 
+  /* The e-sign outcome window shipped with English in hi.json, unnoticed until tested. */
+  it("translates the e-sign outcome window into Hindi", () => {
+    const untranslated = Object.keys(en).filter(
+      (key) => key.startsWith("esignOutcome_") && hi[key] === en[key],
+    );
+    assert.deepEqual(untranslated, []);
+  });
+
   for (const [locale, catalog] of [
     ["en", en],
     ["hi", hi],

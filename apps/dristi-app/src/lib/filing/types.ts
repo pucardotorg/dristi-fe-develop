@@ -557,8 +557,8 @@ export type EsignAttempt = {
   transactionId: string;
   startedAt: string;
   /**
-   * When the backend lets the attempt go, if it said. Until then it refuses a new attempt
-   * for the same signer (backend, 2026-12-11).
+   * When the backend lets the attempt go, if it said. The same signer can replace it sooner,
+   * once it is 30 seconds old (dristi-be #533; `reopensAt`).
    */
   expiresAt?: string;
 };

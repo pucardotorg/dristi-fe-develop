@@ -30,30 +30,75 @@ const OUTCOMES: readonly EsignOutcome[] = [
 
 /**
  * Whether "Try again" sends the same attempt back to C-DAC (the backend's `_retry`) rather
- * than starting a new one. Only an attempt C-DAC closed without a signature can be
- * retried. One left by the browser's Back stays PENDING, because C-DAC sends no callback,
- * so `_retry` refuses it; and a lapsed one is past its time limit (15 minutes by default,
- * configurable). Both start a new attempt (backend, 2026-12-11).
+ * than starting a new one. `_retry` takes a failed or expired attempt (E03023 otherwise).
+ * One left by the browser's Back stays PENDING, because C-DAC sends no callback, so it
+ * starts a new attempt, which replaces the open one (dristi-be #533).
  */
 export function retriesSameAttempt(outcome: EsignOutcome): boolean {
-  return outcome === "failed";
+  return outcome === "failed" || outcome === "expired";
 }
 
 /**
+ * How long after starting an attempt the same signer may start a new one in its place: the
+ * backend's `ESIGN_RESTART_COOLDOWN_SECONDS`, 30 by default (dristi-be #533). The backend
+ * does not send it, so this must match its setting: one set longer refuses a press after
+ * 30 s with E03011, which then reads as someone else signing; one set to 0 makes the
+ * person wait here for nothing. Every environment keeps the default until the backend
+ * sends the restart time itself.
+ */
+export const ESIGN_RESTART_COOLDOWN_MS = 30_000;
+
+/**
  * When Aadhaar e-sign can be started again after the person left C-DAC's page, or `null`
- * if it can be now. The attempt they left is still open, and the backend refuses a new one
- * for the same signer until the old one expires (backend, 2026-12-11). An attempt saved
- * without an expiry (before the draft kept it) gets no wait: the backend's answer decides.
+ * if it can be now. The attempt they left is still open, and the backend replaces it with
+ * a new one once it is `ESIGN_RESTART_COOLDOWN_MS` old (dristi-be #533).
  */
 export function reopensAt(
   outcome: EsignOutcome,
   attempt: EsignAttempt | null | undefined,
   now: Date,
 ): Date | null {
-  if (outcome !== "unfinished" || !attempt?.expiresAt) return null;
-  const at = new Date(attempt.expiresAt);
-  if (Number.isNaN(at.getTime())) return null;
+  if (outcome !== "unfinished" || !attempt) return null;
+  const started = Date.parse(attempt.startedAt);
+  if (Number.isNaN(started)) return null;
+  const at = new Date(started + ESIGN_RESTART_COOLDOWN_MS);
   return at.getTime() > now.getTime() ? at : null;
+}
+
+/**
+ * Whether closing the outcome window may forget the attempt. Not while it is inside its
+ * 30-second cooldown: a press then is refused for it (E03011), and only the remembered
+ * attempt tells the window that refusal is this person's own, not someone else signing.
+ */
+export function forgetsAttemptOnClose(
+  outcome: EsignOutcome,
+  attempt: EsignAttempt | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  return reopensAt(outcome, attempt, now) === null;
+}
+
+/**
+ * Whether this browser started an attempt so recently that the backend's "a signing is in
+ * progress" (E03011) is its own, inside the restart cooldown, rather than someone else's.
+ */
+export function ownAttemptInCooldown(
+  attempt: EsignAttempt | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!attempt) return false;
+  const started = Date.parse(attempt.startedAt);
+  return !Number.isNaN(started) && now.getTime() - started < ESIGN_RESTART_COOLDOWN_MS;
+}
+
+/**
+ * Whether the remembered attempt was started after this page opened: the person is on
+ * their way to C-DAC with it, not back from it, so there is nothing to tell them yet.
+ */
+export function startedSince(attempt: EsignAttempt | null | undefined, openedAt: Date): boolean {
+  if (!attempt) return false;
+  const started = Date.parse(attempt.startedAt);
+  return !Number.isNaN(started) && started >= openedAt.getTime();
 }
 
 /** The `?esign=` the landing route sends back to Sign, or `null` for anything else. */

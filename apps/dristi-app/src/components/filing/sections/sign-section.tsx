@@ -64,7 +64,12 @@ import {
   readEsignAttempt,
   returnCaseToDraft as reopenCaseOnBackend,
 } from "@/lib/filing/case-esign";
-import { parseEsignOutcome, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import {
+  forgetsAttemptOnClose,
+  parseEsignOutcome,
+  startedSince,
+  type EsignOutcome,
+} from "@/lib/filing/esign-outcome";
 import { lockForPaperSigning } from "@/lib/filing/case-paper-signing";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { useComplaintPdfDownload } from "@/lib/filing/use-complaint-pdf-download";
@@ -524,12 +529,19 @@ export function SignSection() {
   /*
    * Arriving with an attempt still remembered and no result from the landing route: the
    * person left C-DAC's page some other way (the browser's Back, a closed tab). Ask the
-   * backend where it stands and say so, once.
+   * backend where it stands and say so, once. An attempt started on this page is on its way
+   * to C-DAC: asked about, it opened the window over the page as it left.
    */
   const attemptId = sign.esignAttempt?.transactionId ?? null;
   const askedAttempt = React.useRef(esignBack !== null);
+  const [pageOpenedAt] = React.useState(() => new Date());
+  const startedHere = startedSince(sign.esignAttempt, pageOpenedAt);
   React.useEffect(() => {
     if (!attemptId || askedAttempt.current || filed) return;
+    if (startedHere) {
+      askedAttempt.current = true;
+      return;
+    }
     // Marked asked only once the answer is in: an aborted read (a re-render) asks again.
     const controller = new AbortController();
     readEsignAttempt(attemptId, controller.signal).then(
@@ -554,7 +566,7 @@ export function SignSection() {
       },
     );
     return () => controller.abort();
-  }, [attemptId, filed, router, update]);
+  }, [attemptId, startedHere, filed, router, update]);
 
   /*
    * The browser's Back from C-DAC can restore this page exactly as it was left: the window
@@ -1587,8 +1599,9 @@ export function SignSection() {
           if (!open) {
             setReturnOutcome(false);
             // Closing the window on an attempt's outcome is how the person stops: it is
-            // not asked about again.
-            if (esignOutcome) {
+            // not asked about again. Inside its first 30 seconds it is kept, so a press
+            // refused for it reads as their own attempt, not someone else signing.
+            if (esignOutcome && forgetsAttemptOnClose(esignOutcome, sign.esignAttempt)) {
               update((d) => {
                 d.sign.esignAttempt = null;
               });

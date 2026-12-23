@@ -9,6 +9,8 @@
 
 import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from "idb";
 
+import { LITIGANT_CASES } from "../fixtures";
+import type { FiledCase } from "../registries";
 import type { Vakalatnama } from "../types";
 import type { VakalatnamaRepository } from "./repository";
 
@@ -72,6 +74,10 @@ export class IndexedDbVakalatnamaRepository implements VakalatnamaRepository {
 
   async deleteVakalatnama(id: string): Promise<void> {
     await (await db()).delete("vakalatnamas", id);
+  }
+
+  async listFiledCases(): Promise<FiledCase[]> {
+    return LITIGANT_CASES;
   }
 
   async clear(): Promise<void> {

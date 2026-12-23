@@ -9,19 +9,15 @@ import { FormCard } from "@/components/filing/form-card";
 import { FormField } from "@/components/filing/form-field";
 import { TextField, OptionSelect, ComboField } from "@/components/filing/inputs";
 import { Segmented } from "@/components/filing/segmented";
+import { StatusLine } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { CheckCircle2Icon, InfoIcon } from "lucide-react";
+import { CheckCircle2Icon, InfoIcon, UnplugIcon } from "lucide-react";
 import { updateVak } from "@/lib/vakalatnama/store";
-import {
-  COURTS,
-  LITIGANT_CASES,
-  STANDARD_TERMS,
-  configFor,
-  type FiledCase,
-} from "@/lib/vakalatnama/registries";
+import { COURTS, STANDARD_TERMS, configFor, type FiledCase } from "@/lib/vakalatnama/registries";
+import { useFiledCases } from "@/lib/vakalatnama/use-filed-cases";
 import type { Scope, Terms, Vakalatnama } from "@/lib/vakalatnama/types";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
@@ -37,6 +33,7 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
 
   const config = configFor(vak.scope.court);
   const s = vak.scope;
+  const filed = useFiledCases();
   const [caseQuery, setCaseQuery] = React.useState(s.caseNumber);
 
   const scopeOptions = [
@@ -97,7 +94,7 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
                   <ComboField
                     value={caseQuery}
                     onChange={setCaseQuery}
-                    items={LITIGANT_CASES}
+                    items={filed.cases}
                     itemKey={(c) => (c as FiledCase).caseNumber}
                     itemLabel={(c) => (c as FiledCase).caseNumber}
                     renderItem={(c) => {
@@ -123,10 +120,31 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
                       setCaseQuery(fc.caseNumber);
                     }}
                     placeholder={tr("scope_searchByCaseNumberOrParty")}
-                    emptyLabel={tr("scope_noMatchingCaseFound")}
+                    emptyLabel={
+                      filed.load === "loading"
+                        ? tr("scope_loadingYourCases")
+                        : tr("scope_noMatchingCaseFound")
+                    }
                     ariaLabel={tr("scope_searchYourCases")}
                   />
                 </FormField>
+
+                {filed.load === "not-connected" ? (
+                  <StatusLine tone="neutral" icon={UnplugIcon}>
+                    {tr("scope_yourCasesArentConnectedYet")}
+                  </StatusLine>
+                ) : filed.load === "load-failed" ? (
+                  <StatusLine
+                    tone="error"
+                    action={
+                      <Button type="button" variant="outline" onClick={filed.reload}>
+                        {tr("scope_tryAgain")}
+                      </Button>
+                    }
+                  >
+                    {tr("scope_yourCasesDidntLoad")}
+                  </StatusLine>
+                ) : null}
 
                 {s.caseNumber ? (
                   <div className="flex items-center gap-3 rounded-lg bg-surface-sunken p-3">
@@ -140,7 +158,7 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
                       <span className="text-caption text-muted-foreground">
                         {translateText(
                           tr,
-                          LITIGANT_CASES.find((c) => c.caseNumber === s.caseNumber)?.title,
+                          filed.cases.find((c) => c.caseNumber === s.caseNumber)?.title,
                         ) ?? tr("scope_selectedCase")}
                       </span>
                     </div>

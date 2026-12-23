@@ -11,6 +11,7 @@
  * id: the backend knows who is asking.
  */
 
+import type { FiledCase } from "../registries";
 import type { Vakalatnama } from "../types";
 
 export interface VakalatnamaRepository {
@@ -20,6 +21,8 @@ export interface VakalatnamaRepository {
   putVakalatnama(record: Vakalatnama): Promise<Vakalatnama>;
   /** Delete one vakalatnama by id. Deleting one that isn't there is not an error. */
   deleteVakalatnama(id: string): Promise<void>;
+  /** The filed cases the litigant is already a party to, for the scope step's search. */
+  listFiledCases(): Promise<FiledCase[]>;
   /**
    * Wipe the sandbox's data ("Reset sandbox data", shown only in the sandbox).
    * Sandbox-only: `http.ts` need not implement it.

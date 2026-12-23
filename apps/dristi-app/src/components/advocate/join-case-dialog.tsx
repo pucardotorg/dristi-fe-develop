@@ -14,6 +14,7 @@ import {
   SearchXIcon,
   WalletIcon,
 } from "lucide-react";
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { OutcomeAmount, OutcomeHeader, StatusLine, notify } from "@/components/feedback";
 
@@ -459,6 +460,7 @@ export function AdvocateJoinCaseDialog({
   const coAdvocatesNeeded = vkCountValid ? vkCountNumber : 0;
   /* Kerala bills per advocate named; Gujarat and Punjab & Haryana charge one flat fee
      for the vakalatnama (owner, 2026-10-13). */
+  const isPss = useCaseType(summonsCase ?? {}) === "pss25";
   const { court: joinCourt, profile: joinProfile } = useCourt();
   const flatJoinFee = joinProfile.fees.joinBilling === "flat";
   const advocatesPaidFor = !flatJoinFee && needsCoAdvocates && vkCountValid ? vkCountNumber + 1 : 1;
@@ -751,7 +753,7 @@ export function AdvocateJoinCaseDialog({
         : stage === "details"
           ? isSummonsIntro
             ? {
-                title: pick(advDialog.summonsHeading, locale),
+                title: pick(isPss ? advDialog.summonsHeadingPss : advDialog.summonsHeading, locale),
                 body: pick(advDialog.summonsBody, locale),
               }
             : { title: pick(advDialog.title, locale), body: pick(advDialog.detailsBody, locale) }

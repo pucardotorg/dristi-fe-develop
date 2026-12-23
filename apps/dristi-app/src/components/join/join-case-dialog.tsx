@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { SUMMONS_FACTS } from "@/lib/summons/content";
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -197,6 +198,7 @@ export function JoinCaseDialog({
     }
   }, [stage, stageChanged]);
   const [joinCase, setJoinCase] = React.useState<JoinCase | undefined>(summonsCase);
+  const isPss = useCaseType(summonsCase ?? {}) === "pss25";
   /* Found by searching, after "Not my case?" — the way back is then the search. */
   const [searched, setSearched] = React.useState(false);
 
@@ -468,9 +470,12 @@ export function JoinCaseDialog({
                 ) : (
                   <>
                     {isSummonsIntro
-                      ? pick(summonsModal.heading, locale)
+                      ? pick(isPss ? summonsModal.headingPss : summonsModal.heading, locale)
                       : isSummonsFirst
-                        ? pick(summonsModal.firstHeading, locale)
+                        ? pick(
+                            isPss ? summonsModal.firstHeadingPss : summonsModal.firstHeading,
+                            locale,
+                          )
                         : pick(joinDialog.title, locale)}
                   </>
                 )}

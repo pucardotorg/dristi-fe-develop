@@ -26,7 +26,14 @@ import { useFlag } from "@/components/flags/flags-provider";
 import { useLocale } from "@/components/shell/locale";
 import { useProfile } from "@/components/shell/profile";
 import { pick, type Locale } from "@/lib/onboarding/content";
-import { DEMO_JOIN_CASE, fill, home, shell, type JoinCase } from "@/lib/join/content";
+import {
+  DEMO_JOIN_CASE,
+  demoJoinCaseFor,
+  fill,
+  home,
+  shell,
+  type JoinCase,
+} from "@/lib/join/content";
 import { Identifier } from "@/components/chrome/identifier";
 import { LinkedComplaintCard, useLinkedComplaints } from "@/components/home/linked-complaint-cards";
 import { useTranslations } from "next-intl";
@@ -47,13 +54,14 @@ type VisibleHomeCase = HomeCase | { joinCase: JoinCase; status: "summons" };
  * built separately — so they are inert here for now.
  */
 export function HomeScreen({
-  summoned,
+  summonsToken,
   hasCase,
   openManualJoin = false,
   joinHandoff,
   pendingLink = false,
 }: {
-  summoned: boolean;
+  /** The summons link's token; its presence arms the join dialog. */
+  summonsToken?: string;
   hasCase: boolean;
   idSkipped?: boolean;
   profileIncomplete?: boolean;
@@ -85,7 +93,7 @@ export function HomeScreen({
   // The demo party a PoA holder or advocate entered this number for (not yet joined).
   const linkParty = DEMO_JOIN_CASE.accused.find((entry) => !entry.hasJoined);
 
-  const summonsCase = summoned && hasCase ? DEMO_JOIN_CASE : undefined;
+  const summonsCase = summonsToken && hasCase ? demoJoinCaseFor(summonsToken) : undefined;
   const hasJoinedSummons = cases.some((entry) => entry.joinCase.cnr === summonsCase?.cnr);
   const visibleCases: VisibleHomeCase[] =
     summonsCase && !hasJoinedSummons

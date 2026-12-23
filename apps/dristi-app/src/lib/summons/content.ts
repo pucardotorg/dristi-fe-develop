@@ -23,6 +23,7 @@
  * Demo text, not court-approved process.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { CourtId } from "@/lib/court/profiles";
 
 /** The demo case, in Kerala's terms. `localizeCourtText` voices it for the other states.
@@ -70,6 +71,19 @@ export type SummonsFacts = {
   [K in Exclude<keyof typeof SUMMONS_FACTS, LaterSummonsFact>]: FactValue<K>;
 } & {
   [K in LaterSummonsFact]?: FactValue<K>;
+} & {
+  /** Absent on a Section 138 case, as on every case record. */
+  caseType?: CaseTypeCode;
+};
+
+/** The same bank's Section 25 PSS Act case against the same people. It has no cheque: the
+ *  sentence naming one is not printed. */
+export const SUMMONS_FACTS_PSS: SummonsFacts = {
+  ...SUMMONS_FACTS,
+  caseType: "pss25",
+  caseNumber: "ST/848/2026",
+  chequeNumber: "",
+  chequeDate: undefined,
 };
 
 type Phone = { display: string; tel: string | null };

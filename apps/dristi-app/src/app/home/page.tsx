@@ -29,7 +29,7 @@ function HomePage() {
 
   return (
     <HomeScreen
-      summoned={Boolean(token)}
+      summonsToken={token ?? undefined}
       hasCase={searchParams.get("nocase") !== "1"}
       idSkipped={searchParams.get("noid") === "1"}
       profileIncomplete={searchParams.get("profile") === "missing"}

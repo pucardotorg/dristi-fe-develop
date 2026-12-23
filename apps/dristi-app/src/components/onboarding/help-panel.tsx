@@ -9,8 +9,9 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import {
-  helpPanel,
+  helpFor,
   pick,
   ui,
   type HelpEntry,
@@ -51,8 +52,16 @@ function renderAnswer(entry: HelpEntry, locale: Locale): ReactNode {
  * The same DS Accordion used by the choices step gives these answers a consistent
  * measured reveal. Keeping it single-open avoids competing long answers in the rail.
  */
-export function HelpPanel({ step, locale }: { step: StepId; locale: Locale }) {
-  const entries = helpPanel[step];
+export function HelpPanel({
+  step,
+  locale,
+  caseType,
+}: {
+  step: StepId;
+  locale: Locale;
+  caseType: CaseTypeCode;
+}) {
+  const entries = helpFor(step, caseType);
 
   return (
     <Card variant="raised" role="region" aria-label={pick(ui.helpTitle, locale)}>

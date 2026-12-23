@@ -20,12 +20,11 @@ export const DEMO_SUMMONS_CASE: CaseSummary = {
   chequeDate: "2 May 2026",
 };
 
-/** The same bank's Section 25 PSS Act case against the same people: a failed debit. */
+/** The same bank's Section 25 PSS Act case against the same people: a failed debit. Its
+ *  cheque facts show only in a court that hears cheque cases alone (Kerala). */
 export const DEMO_SUMMONS_CASE_PSS: CaseSummary = {
   ...DEMO_SUMMONS_CASE,
   caseType: "pss25",
   caseNumber: "CC 848/2026",
   cnr: "KL-0423-CC-0848-2026",
-  chequeNumber: undefined,
-  chequeDate: undefined,
 };

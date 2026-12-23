@@ -1,6 +1,6 @@
 "use client";
 
-/** Vakalatnama — list of instruments in this browser, and the entry point to create one. */
+/** Vakalatnama — list of instruments this person can see, and the entry point to create one. */
 
 import * as React from "react";
 import Link from "next/link";
@@ -17,8 +17,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { VakLoadState, VakSaveFailed } from "@/components/vakalatnama/vak-load-state";
 import { useProfile } from "@/components/shell/profile";
-import { createVak, discardVak, useVakList, useStoreReady } from "@/lib/vakalatnama/store";
+import { createVak, discardVak, useVakList } from "@/lib/vakalatnama/store";
 import { executantName, scopeLabel, statusLabel } from "@/lib/vakalatnama/format";
 import type { CreatorRole, Vakalatnama } from "@/lib/vakalatnama/types";
 import { PAGE_GROUND, PAGE_GUTTER, PAGE_SUBTITLE, PAGE_TITLE } from "@/components/shell/page-frame";
@@ -29,7 +30,6 @@ export default function VakalatnamaListPage() {
   const t = useTranslations();
   const router = useRouter();
   const list = useVakList();
-  const ready = useStoreReady();
   const { profileRole } = useProfile();
 
   // The creator is whoever is signed in — never asked. Prefill follows from it.
@@ -64,27 +64,30 @@ export default function VakalatnamaListPage() {
         <section className="flex flex-col gap-4">
           <h2 className="text-body font-semibold">{t("vakalatnamaPage_yourVakalatnamas")}</h2>
 
-          {!ready ? null : list.length === 0 ? (
-            <Card variant="raised">
-              <Empty>
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <ScrollTextIcon aria-hidden />
-                  </EmptyMedia>
-                  <EmptyTitle>{t("vakalatnamaPage_nothingHereYet")}</EmptyTitle>
-                  <EmptyDescription>
-                    {t("vakalatnamaPage_createYourFirstVakalatnamaToAppoint")}
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            </Card>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {list.map((v) => (
-                <VakRow key={v.id} vak={v} onDiscard={() => discardVak(v.id)} />
-              ))}
-            </ul>
-          )}
+          <VakSaveFailed />
+          <VakLoadState>
+            {list.length === 0 ? (
+              <Card variant="raised">
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <ScrollTextIcon aria-hidden />
+                    </EmptyMedia>
+                    <EmptyTitle>{t("vakalatnamaPage_nothingHereYet")}</EmptyTitle>
+                    <EmptyDescription>
+                      {t("vakalatnamaPage_createYourFirstVakalatnamaToAppoint")}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              </Card>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {list.map((v) => (
+                  <VakRow key={v.id} vak={v} onDiscard={() => discardVak(v.id)} />
+                ))}
+              </ul>
+            )}
+          </VakLoadState>
         </section>
       </div>
     </div>

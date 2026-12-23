@@ -60,20 +60,8 @@ export const NOTARY_REGISTRY: Notary[] = [
   { name: "Fathima Beevi", registration: "KL/NOT/2011/0088", place: "Thiruvananthapuram" },
 ];
 
-/**
- * Filed cases the litigant is already a party to (#3 — the filed-case search). Real
- * lookups hit the court's index for this litigant; here a few rows stand in.
- */
+/** A filed case the litigant is already a party to (#3 — the filed-case search). */
 export type FiledCase = { caseNumber: string; title: string; court: string };
-export const LITIGANT_CASES: FiledCase[] = [
-  { caseNumber: "KL-000482-2025", title: "data_chequeBounceVMRaghavan", court: "24×7 ON Court" },
-  {
-    caseNumber: "KL-001139-2024",
-    title: "data_chequeBounceVSunriseTraders",
-    court: "JMFC Court, Ernakulam",
-  },
-  { caseNumber: "KL-000917-2026", title: "data_chequeBounceVKDevan", court: "24×7 ON Court" },
-];
 
 /** Courts offered in the scope step. Only the 24×7 ON Court is configured; others are stubs. */
 export const COURTS: string[] = ["24×7 ON Court", "JMFC Court, Ernakulam", "JMFC Court, Kochi"];

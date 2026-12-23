@@ -17,7 +17,7 @@ import {
   serviceAdvocate,
 } from "@/lib/vakalatnama/format";
 import type { Vakalatnama } from "@/lib/vakalatnama/types";
-import { configFor } from "@/lib/vakalatnama/data";
+import { configFor } from "@/lib/vakalatnama/registries";
 import { useTranslations } from "next-intl";
 
 function Line({ label, value }: { label: string; value: React.ReactNode }) {

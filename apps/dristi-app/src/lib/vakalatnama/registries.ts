@@ -6,6 +6,8 @@
  * terms, and the fee schedule. Only the Kerala pilot default is shipped here.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
+
 import type { Address, CreatorRole, Terms, Vakalatnama } from "./types";
 
 export const EMPTY_ADDRESS: Address = {
@@ -61,7 +63,14 @@ export const NOTARY_REGISTRY: Notary[] = [
 ];
 
 /** A filed case the litigant is already a party to (#3 — the filed-case search). */
-export type FiledCase = { caseNumber: string; title: string; court: string };
+export type FiledCase = {
+  caseNumber: string;
+  /** Who it is between: "Complainant vs Accused". */
+  title: string;
+  court: string;
+  /** None means a Section 138 case (`caseTypeOf`). */
+  caseType?: CaseTypeCode;
+};
 
 /** Courts offered in the scope step. Only the 24×7 ON Court is configured; others are stubs. */
 export const COURTS: string[] = ["24×7 ON Court", "JMFC Court, Ernakulam", "JMFC Court, Kochi"];

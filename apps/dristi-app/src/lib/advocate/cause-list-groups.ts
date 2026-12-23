@@ -1,5 +1,9 @@
-import { caseTypeLabel, searchNamesCaseType, type CaseTypeCode } from "@/lib/cases/case-type";
-import { CASE_TYPE } from "@/lib/filing/options";
+import {
+  caseTypeLabel,
+  caseTypeOf,
+  searchNamesCaseType,
+  type CaseTypeCode,
+} from "@/lib/cases/case-type";
 import type { CauseListRow } from "./home";
 
 export type CauseListGroupBy = "item" | "court" | "hearingType" | "status";
@@ -91,7 +95,7 @@ export function searchCauseList(
 
 /** The matters of one case type; `null` keeps them all. */
 export function caseTypeCauseList(rows: readonly CauseListRow[], type: CaseTypeCode | null) {
-  return type ? rows.filter((row) => (row.caseType ?? CASE_TYPE.code) === type) : [...rows];
+  return type ? rows.filter((row) => caseTypeOf(row) === type) : [...rows];
 }
 
 /** Whose matters the list shows: every listed matter, or only the advocate's own. */

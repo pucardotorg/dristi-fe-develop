@@ -20,6 +20,7 @@
 import { canView, canViewTask, categoryOf, isBinding, TERMINAL, viewOf } from "./permissions";
 import { compareUrgency, consequenceAt, daysUntil, isOverdue } from "./urgency";
 import type { Case, TaskCategory, Person, PersonId, Task, TaskView } from "./types";
+import { caseTypeOf, type CaseTypeCode } from "@/lib/cases/case-type";
 import { caseSearchKey } from "@/lib/court/localize";
 import type { MessageKey } from "@/i18n/messages";
 
@@ -41,7 +42,8 @@ export type Filters = {
   kinds: TaskCategory[];
   /** Never holds "any": that is the empty set. */
   dues: DueFilter[];
-  courts: string[];
+  /** Case types (owner, Dec 22). Always empty where the court hears one type. */
+  caseTypes: CaseTypeCode[];
   /** Advocates on the case. */
   advocates: PersonId[];
   query: string;
@@ -51,7 +53,7 @@ export const DEFAULT_FILTERS: Filters = {
   view: "needs-action",
   kinds: [],
   dues: [],
-  courts: [],
+  caseTypes: [],
   advocates: [],
   query: "",
 };
@@ -148,7 +150,7 @@ function matchesDue(task: Task, due: DueFilter, now: Date | string): boolean {
 /** Everything but the view and the card: the labelled filters and the search. */
 function passesFilters(task: Task, kase: Case, f: Filters, now: Date | string): boolean {
   if (!matchesSearch(task, kase, f.query)) return false;
-  if (f.courts.length && !f.courts.includes(kase.court)) return false;
+  if (f.caseTypes.length && !f.caseTypes.includes(caseTypeOf(kase))) return false;
   if (f.advocates.length && !f.advocates.some((id) => canView(id, kase))) return false;
   if (f.dues.length && !f.dues.some((due) => matchesDue(task, due, now))) return false;
   return true;
@@ -318,18 +320,12 @@ export function viewCounts(world: World, query = ""): Record<TaskView, number> {
   return views;
 }
 
-/** Distinct courts among visible cases — for the Court filter. */
-export function courtsOf(world: World): string[] {
-  const visible = world.cases.filter((c) => canView(world.user, c));
-  return [...new Set(visible.map((c) => c.court))].sort();
-}
-
 /** Whether anything narrows the view beyond the tab (for "Clear filters" and the empty state). */
 export function isNarrowed(f: Filters): boolean {
   return (
     f.kinds.length > 0 ||
     f.dues.length > 0 ||
-    f.courts.length > 0 ||
+    f.caseTypes.length > 0 ||
     f.advocates.length > 0 ||
     !!f.query.trim()
   );

@@ -4759,6 +4759,7 @@
   "orderItemFields_postalAddresses": "Postal addresses",
   "orderItems_addAnItem": "Add an item",
   "orderItems_backToItems": "Back to items",
+  "orderItems_cantBeAdded": "Can’t be added",
   "orderItems_done": "Done",
   "orderItems_editLabel": "Edit {label}",
   "orderItems_fieldsToFill": "{count, plural, one {# field to fill} other {# fields to fill}}",

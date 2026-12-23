@@ -17,10 +17,11 @@ import {
   type ItemBlock,
 } from "@/lib/employee/order-composer";
 import {
-  browsableTemplates,
+  catalogueGroups,
   likelyTemplatesFor,
   ORDER_GROUPS,
   orderTemplate,
+  type CatalogueGroup,
   type OrderTemplate,
   type OrderTemplateId,
 } from "@/lib/employee/order-templates";
@@ -203,31 +204,19 @@ function ItemSearch({
   const listRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const needle = query.trim().toLowerCase();
-  const matches = (template: OrderTemplate) =>
-    !needle || template.label.toLowerCase().includes(needle);
   const likely = purpose ? likelyTemplatesFor(purpose) : [];
   /* At rest, only what can be added is suggested (design review 2026-12-10, 1.11, c10). */
   const addableLikely = likely.filter((template) => reasonFor(template) === null);
-  /* In the list, what can be added comes first in each group; what cannot follows, with
-     why. */
-  const addableFirst = (rows: OrderTemplate[]) => [
-    ...rows.filter((template) => reasonFor(template) === null),
-    ...rows.filter((template) => reasonFor(template) !== null),
-  ];
-  const groups = [
-    {
-      id: "likely",
-      label: t("orderItems_likelyAtThisHearing"),
-      rows: addableFirst(likely.filter(matches)),
-    },
-    ...ORDER_GROUPS.map((group) => ({
-      id: group.id,
-      label: group.label,
-      rows: addableFirst(
-        browsableTemplates().filter((template) => template.group === group.id && matches(template)),
-      ),
-    })),
-  ].filter((group) => group.rows.length > 0);
+  const labels: Partial<Record<CatalogueGroup["id"], string>> = {
+    likely: t("orderItems_likelyAtThisHearing"),
+    blocked: t("orderItems_cantBeAdded"),
+    ...Object.fromEntries(ORDER_GROUPS.map((group) => [group.id, group.label])),
+  };
+  const groups = catalogueGroups({
+    purpose,
+    query,
+    blocked: (template) => reasonFor(template) !== null,
+  });
   const count = groups.reduce(
     (sum, group) => sum + (group.id === "likely" ? 0 : group.rows.length),
     0,
@@ -389,13 +378,22 @@ function ItemSearch({
                 <section
                   key={group.id}
                   aria-labelledby={`catalogue-${group.id}`}
-                  className="flex min-w-0 flex-col"
+                  className={cn(
+                    "flex min-w-0 flex-col",
+                    /* Each row says why itself, so a rule is all that sets them apart. */
+                    group.id === "blocked" &&
+                      "not-first:mt-1 not-first:border-t not-first:border-hairline not-first:pt-1",
+                  )}
                 >
                   <h3
                     id={`catalogue-${group.id}`}
-                    className="px-2 pt-2 pb-1 text-body-compact text-muted-foreground"
+                    className={
+                      group.id === "blocked"
+                        ? "sr-only"
+                        : "px-2 pt-2 pb-1 text-body-compact text-muted-foreground"
+                    }
                   >
-                    {group.label}
+                    {labels[group.id]}
                   </h3>
                   <ul className="flex min-w-0 flex-col">
                     {group.rows.map((template) => (

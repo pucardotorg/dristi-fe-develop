@@ -15,7 +15,7 @@ export const CASE_TYPE = {
   code: "s138",
   short: "S-138, NI Act",
   /** The case-type column's label (owner, 2026-10-08). */
-  label: "S138 of NIA",
+  label: "S-138, NI Act",
   title: "Section 138 of Negotiable Instruments Act",
   offence: "Section 138, Negotiable Instruments Act, 1881",
   /** "Complaint under …" — the screen-length form of the proceeding's title. */
@@ -33,7 +33,7 @@ export const PSS_CASE_TYPE = {
   code: "pss25",
   short: "S-25, PSS Act",
   /** The case-type column's label (owner, 2026-10-08). */
-  label: "S25 of PSA",
+  label: "S-25, PSS Act",
   title: "Section 25 of Payment and Settlement Systems Act",
   offence: "options_section25PaymentAndSettlementSystems",
 } as const;

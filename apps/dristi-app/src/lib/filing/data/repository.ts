@@ -91,7 +91,7 @@ export type ReturnedFiling = {
   filingNumber: string;
   /** "A vs B" — the cause title. */
   parties: string;
-  /** Short case-type label for the column, e.g. "S138 of NIA". */
+  /** Short case-type label for the column, e.g. "S-138, NI Act". */
   caseType: string;
   /** How many items the officer flagged, for the Defects chip. */
   defectCount: number;

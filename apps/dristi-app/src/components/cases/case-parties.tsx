@@ -46,6 +46,7 @@ export function CaseParties({
       caseRef={{
         title: partiesLabel(record),
         caseNumber: record.caseNumber,
+        caseType: record.caseType,
         court: record.court,
       }}
       selectedId={resolveSelection(file, selectedId)}

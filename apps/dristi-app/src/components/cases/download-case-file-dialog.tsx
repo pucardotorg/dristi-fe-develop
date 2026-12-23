@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { StatusLine, notify } from "@/components/feedback";
@@ -104,6 +106,7 @@ export function DownloadCaseFileDialog({
   // it: re-voice for the selected state here, as the header shows them.
   const localNumber = useCaseNumber();
   const localText = useCourtText();
+  const caseType = useCaseType(record);
   /* The choices outlive a close, so discarding is what puts them back. */
   const guard = useDiscardGuard(
     !preparing && (format !== defaultFormat || picked.size > 0 || leftOut.size > 0),
@@ -168,6 +171,7 @@ export function DownloadCaseFileDialog({
         caseNumber: number,
         title: localText(title),
         court: localText(court),
+        caseType,
       });
       saveBlob(blob, `${number.replace(/[^\w-]+/g, "-")}-case-file.pdf`);
       onOpenChange(false);
@@ -191,7 +195,11 @@ export function DownloadCaseFileDialog({
           <DialogTitle className="text-title-s font-semibold">
             {t("downloadCaseFileDialog_downloadCaseFile")}
           </DialogTitle>
-          <p className="font-mono text-caption font-medium text-muted-foreground">{caseNumber}</p>
+          <p className="text-caption font-medium text-muted-foreground">
+            <CaseTypeInline record={record}>
+              <span className="font-mono">{caseNumber}</span>
+            </CaseTypeInline>
+          </p>
         </DialogHeader>
 
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-4">

@@ -12,6 +12,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { notify } from "@/components/feedback";
 import { ArrowLeftIcon, FileTextIcon } from "lucide-react";
 
@@ -167,7 +168,9 @@ export function TaskActPage({ action }: { action: ActPageAction }) {
               {kase.stNumber ? (
                 <>
                   {" · "}
-                  <Identifier value={kase.stNumber} label={tr("actPage_caseNumber")} />
+                  <CaseTypeInline record={kase}>
+                    <Identifier value={kase.stNumber} label={tr("actPage_caseNumber")} />
+                  </CaseTypeInline>
                 </>
               ) : (
                 tr("actPage_notYetNumbered")

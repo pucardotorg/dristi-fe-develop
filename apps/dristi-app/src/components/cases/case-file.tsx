@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { useCaseRouter } from "@/components/cases/case-reader";
 import {
   ChevronDownIcon,
@@ -157,6 +158,7 @@ function CaseFileReady({
   const router = useCaseRouter();
   const caseNumberText = useCaseNumber();
   const courtText = useCourtText();
+  const caseType = useCaseType(record);
 
   /* Marking from the case file (DSB-20), for a seat that marks evidence. */
   const canMark = useCanMarkEvidence();
@@ -213,6 +215,7 @@ function CaseFileReady({
           caseNumber: number,
           title: courtText(hasParties ? partiesLabel(record) : record.caseNumber),
           court: courtText(record.court),
+          caseType,
         },
       );
       saveBlob(blob, `${number.replace(/[^\w-]+/g, "-")}-selected-documents.pdf`);

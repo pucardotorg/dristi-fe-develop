@@ -1,5 +1,6 @@
 "use client";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { bailDialog } from "@/lib/bail/content";
 import { pick } from "@/lib/onboarding/content";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
@@ -651,7 +652,12 @@ export function RaiseApplicationForm({
               </p>
             ) : null}
             <p className="text-caption text-muted-foreground">
-              <Identifier value={record.caseNumber} label={t("raiseApplicationForm_caseNumber")} />
+              <CaseTypeInline record={record}>
+                <Identifier
+                  value={record.caseNumber}
+                  label={t("raiseApplicationForm_caseNumber")}
+                />
+              </CaseTypeInline>
               <span aria-hidden> · </span>
               {partiesLabel(record)}
               {resume

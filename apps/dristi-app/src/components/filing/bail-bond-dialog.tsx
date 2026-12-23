@@ -10,6 +10,8 @@ import {
   XIcon,
 } from "lucide-react";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { useBackCloses, useFlowWindow } from "@/components/chrome/flow-window";
 import { Identifier } from "@/components/chrome/identifier";
@@ -328,7 +330,9 @@ export function BailBondDialog({
               </p>
             )}
             <p className="text-caption text-muted-foreground">
-              <Identifier value={accessCase.caseNumber} label={t("bailBondDialog_caseNumber")} />
+              <CaseTypeInline record={accessCase}>
+                <Identifier value={accessCase.caseNumber} label={t("bailBondDialog_caseNumber")} />
+              </CaseTypeInline>
               <span aria-hidden> · </span>
               {accessCase.title}
             </p>
@@ -652,6 +656,7 @@ function GeneratedBondDialog({
   onReturnFocus: () => void;
 }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   // Day precision, so recomputing per render never changes the text.
   const generatedOn = formatCaseDate(new Date().toISOString());
   return (
@@ -715,11 +720,13 @@ function GeneratedBondDialog({
                   </Fact>
                 </FactGroup>
                 <FactGroup columns={2}>
-                  <Fact label={t("bailBondDialog_case")}>
-                    <Identifier
-                      value={accessCase.caseNumber}
-                      label={t("bailBondDialog_caseNumber")}
-                    />
+                  <Fact label={t("bailBondDialog_case")} wide={typeShown}>
+                    <CaseTypeInline record={accessCase}>
+                      <Identifier
+                        value={accessCase.caseNumber}
+                        label={t("bailBondDialog_caseNumber")}
+                      />
+                    </CaseTypeInline>
                   </Fact>
                   <Fact label={t("bailBondDialog_generatedOn")}>
                     <span className="tabular-nums">{generatedOn}</span>

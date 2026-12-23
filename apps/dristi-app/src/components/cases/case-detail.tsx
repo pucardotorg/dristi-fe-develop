@@ -74,6 +74,7 @@ export function CaseDetail({
     id: record.id,
     title: partiesLabel(record),
     caseNumber: record.caseNumber,
+    caseType: record.caseType,
     court: record.court,
     nextHearing: record.nextHearing?.on ?? "—",
     viewerAccess: viewerAccess(record).kind,

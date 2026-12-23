@@ -3,6 +3,7 @@
 import * as React from "react";
 import { FlaskConicalIcon } from "lucide-react";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { Identifier } from "@/components/chrome/identifier";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { RaiseApplicationForm } from "@/components/cases/raise-application-form";
@@ -121,7 +122,9 @@ export function TaskCaseLine({ kase }: { kase: Case }) {
       {kase.stNumber ? (
         <>
           {" · "}
-          <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} copyable={false} />
+          <CaseTypeInline record={kase}>
+            <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} copyable={false} />
+          </CaseTypeInline>
         </>
       ) : (
         tr("taskFlows_notYetNumbered")
@@ -256,7 +259,9 @@ export function TaskPaymentDialog({
                   <DescriptionTerm>{tr("taskFlows_case")}</DescriptionTerm>
                   <DescriptionDetails>
                     {kase.stNumber ? (
-                      <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} />
+                      <CaseTypeInline record={kase}>
+                        <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} />
+                      </CaseTypeInline>
                     ) : (
                       kase.parties
                     )}
@@ -297,7 +302,9 @@ export function TaskPaymentDialog({
                 {
                   label: tr("taskFlows_case"),
                   value: kase.stNumber ? (
-                    <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} />
+                    <CaseTypeInline record={kase}>
+                      <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} />
+                    </CaseTypeInline>
                   ) : (
                     kase.parties
                   ),
@@ -428,7 +435,7 @@ export function TaskDocumentsDialog({
  * the person at this keyboard, for the complainant, as the tasks' cases are.
  */
 function recordOf(kase: Case, filerName: string): CaseRecord {
-  const [complainant, accused] = kase.parties.split(/\s+v\.?\s+/);
+  const [complainant, accused] = kase.parties.split(/\s+vs?\.?\s+/);
   const today = new Date().toISOString().slice(0, 10);
   return {
     id: `task-${kase.id}`,

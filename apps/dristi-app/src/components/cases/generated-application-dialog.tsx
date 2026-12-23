@@ -3,6 +3,8 @@
 import { Fragment, useMemo } from "react";
 import { DownloadIcon, XIcon } from "lucide-react";
 
+import { useCaseType, useShowsCaseType } from "@/components/cases/use-case-type-label";
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { Fact, FactGroup } from "@/components/cases/application-record-dialog";
 import { ReviewRow } from "@/components/cases/filing-form-shared";
 import { RichTextValueView } from "@/components/cases/rich-text-field";
@@ -57,9 +59,11 @@ export function GeneratedApplicationDialog({
   signLabel?: string;
 }) {
   const t = useTranslations();
+  const caseType = useCaseType(record);
+  const typeShown = useShowsCaseType();
   const document = useMemo(
-    () => buildGeneratedApplication(draft, record, side),
-    [draft, record, side],
+    () => buildGeneratedApplication(draft, record, side, caseType),
+    [draft, record, side, caseType],
   );
   // Day precision, so recomputing per render never changes the text.
   const generatedOn = formatCaseDate(new Date().toISOString());
@@ -100,7 +104,7 @@ export function GeneratedApplicationDialog({
                   variant="ghost"
                   size="icon-sm"
                   aria-label={t("generatedApplicationDialog_download")}
-                  onClick={() => downloadGeneratedApplication(draft, record, side)}
+                  onClick={() => downloadGeneratedApplication(draft, record, side, caseType)}
                 >
                   <DownloadIcon aria-hidden />
                 </Button>
@@ -134,11 +138,13 @@ export function GeneratedApplicationDialog({
                   </Fact>
                 </FactGroup>
                 <FactGroup columns={2}>
-                  <Fact label={t("generatedApplicationDialog_case")}>
-                    <Identifier
-                      value={record.caseNumber}
-                      label={t("generatedApplicationDialog_caseNumber")}
-                    />
+                  <Fact label={t("generatedApplicationDialog_case")} wide={typeShown}>
+                    <CaseTypeInline record={record}>
+                      <Identifier
+                        value={record.caseNumber}
+                        label={t("generatedApplicationDialog_caseNumber")}
+                      />
+                    </CaseTypeInline>
                   </Fact>
                   <Fact label={t("generatedApplicationDialog_generatedOn")}>
                     <span className="tabular-nums">{generatedOn}</span>

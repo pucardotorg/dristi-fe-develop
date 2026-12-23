@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ArrowLeftIcon } from "lucide-react";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { HearingDetail, HearingsList } from "@/components/cases/hearings-register";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { Button } from "@/components/ui/button";
@@ -120,7 +121,9 @@ export function CaseHearingsDialog({
               {t("caseHearingsDialog_hearings")}
             </DialogTitle>
             <p className="text-caption font-medium text-muted-foreground">
-              <Identifier value={record.caseNumber} label={t("caseHearingsDialog_caseNumber")} />
+              <CaseTypeInline record={record}>
+                <Identifier value={record.caseNumber} label={t("caseHearingsDialog_caseNumber")} />
+              </CaseTypeInline>
             </p>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">

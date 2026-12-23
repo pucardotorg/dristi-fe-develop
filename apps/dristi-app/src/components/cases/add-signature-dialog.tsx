@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClockIcon, DownloadIcon, SignatureIcon } from "lucide-react";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 
@@ -128,6 +130,7 @@ export function AddSignatureDialog({
   done?: { label: string; onClick: () => void };
 }) {
   const t = useTranslations();
+  const caseType = useCaseType(record);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const firstStep: SignatureStep = handoffTo ? "pending" : "method";
   const [step, setStep] = useState<SignatureStep>(firstStep);
@@ -338,10 +341,12 @@ export function AddSignatureDialog({
                   <div className="flex items-baseline justify-between gap-4 border-b border-hairline py-2.5">
                     <dt className="text-muted-foreground">{t("addSignatureDialog_case")}</dt>
                     <dd className="font-medium">
-                      <Identifier
-                        value={record.caseNumber}
-                        label={t("addSignatureDialog_caseNumber")}
-                      />
+                      <CaseTypeInline record={record}>
+                        <Identifier
+                          value={record.caseNumber}
+                          label={t("addSignatureDialog_caseNumber")}
+                        />
+                      </CaseTypeInline>
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
@@ -469,7 +474,9 @@ export function AddSignatureDialog({
                           type="button"
                           variant="link"
                           className="h-auto p-0 underline"
-                          onClick={() => downloadGeneratedApplication(draft, record)}
+                          onClick={() =>
+                            downloadGeneratedApplication(draft, record, undefined, caseType)
+                          }
                         >
                           {chunks}
                         </Button>
@@ -500,10 +507,12 @@ export function AddSignatureDialog({
                     {
                       label: t("addSignatureDialog_case"),
                       value: (
-                        <Identifier
-                          value={record.caseNumber}
-                          label={t("addSignatureDialog_caseNumber")}
-                        />
+                        <CaseTypeInline record={record}>
+                          <Identifier
+                            value={record.caseNumber}
+                            label={t("addSignatureDialog_caseNumber")}
+                          />
+                        </CaseTypeInline>
                       ),
                     },
                     {
@@ -656,7 +665,7 @@ export function AddSignatureDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => downloadGeneratedApplication(draft, record)}
+              onClick={() => downloadGeneratedApplication(draft, record, undefined, caseType)}
             >
               <DownloadIcon data-icon="inline-start" aria-hidden />
               {t("addSignatureDialog_downloadSubmission")}

@@ -1,3 +1,4 @@
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { Copy } from "@/lib/onboarding/content";
 import { CASES } from "@/lib/cases/fixtures";
 import { ACTIVE_STAGES, partiesLabel, type ActiveStage, type CounselSide } from "@/lib/cases/types";
@@ -34,6 +35,8 @@ export type AccessCase = {
   court: string;
   /** Display date of the next hearing — wireframe-level fidelity only. */
   nextHearing: string;
+  /** Absent means Section 138, as on `CaseRecord`. */
+  caseType?: CaseTypeCode;
   /**
    * How the signed-in advocate reaches THIS case: on its vakalatnama (may
    * add and remove people) or through office access a colleague shared
@@ -147,6 +150,7 @@ export const ACCESS_CASES: AccessCase[] = [
     id: "c-410",
     title: "Kerala Traders Co-operative vs Suresh Babu P.",
     caseNumber: "CC 410 / 2026",
+    caseType: "pss25",
     court: "JFCM I · Court No. 3",
     nextHearing: "9 Sep 2026",
   },
@@ -161,6 +165,7 @@ export const ACCESS_CASES: AccessCase[] = [
     id: "c-721",
     title: "Federal Bank Ltd. vs Binu Varghese",
     caseNumber: "CC 721 / 2026",
+    caseType: "pss25",
     court: "JFCM I · Court No. 3",
     nextHearing: "18 Sep 2026",
   },
@@ -1057,6 +1062,7 @@ for (const record of CASES) {
     id: record.id,
     title: partiesLabel(record),
     caseNumber: record.caseNumber,
+    caseType: record.caseType,
     court: record.court,
     nextHearing: record.nextHearing?.on ?? "—",
     viewerAccess: recordViewerAccess(record).kind,

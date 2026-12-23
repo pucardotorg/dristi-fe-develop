@@ -25,6 +25,7 @@
  * history that gained a line per keystroke would be a log of the keyboard, not of the work.
  */
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { isOpenedByFlaggedAnswer } from "@/lib/filing/correction-dependents";
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -1106,7 +1107,9 @@ export function CorrectionScreen({
           {kase.stNumber ? (
             <>
               {" · "}
-              <Identifier value={kase.stNumber} label={tr("correctionScreen_caseNumber")} />
+              <CaseTypeInline record={kase}>
+                <Identifier value={kase.stNumber} label={tr("correctionScreen_caseNumber")} />
+              </CaseTypeInline>
             </>
           ) : (
             tr("correctionScreen_notYetNumbered")

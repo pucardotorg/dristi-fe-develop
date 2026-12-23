@@ -3,6 +3,7 @@
 import * as React from "react";
 import { PenOffIcon, PencilIcon } from "lucide-react";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { ConfirmMark } from "@/components/feedback";
 
 import { ChromeAlertDialogContent } from "@/components/chrome/app-chrome";
@@ -71,11 +72,13 @@ export function BailBondStatusDialog({
           </DialogTitle>
           <DialogDescription className="text-pretty">
             {/* No copy control inside the dialog's accessible description. */}
-            <Identifier
-              value={accessCase.caseNumber}
-              label={t("bailBondStatusDialog_caseNumber")}
-              copyable={false}
-            />
+            <CaseTypeInline record={accessCase}>
+              <Identifier
+                value={accessCase.caseNumber}
+                label={t("bailBondStatusDialog_caseNumber")}
+                copyable={false}
+              />
+            </CaseTypeInline>
             <span aria-hidden> · </span>
             {accessCase.title}
           </DialogDescription>

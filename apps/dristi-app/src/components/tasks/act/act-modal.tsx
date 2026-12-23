@@ -10,6 +10,7 @@
  */
 
 import * as React from "react";
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { notify } from "@/components/feedback";
 
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
@@ -153,7 +154,9 @@ export function TaskActModal({
           {/* Inside the dialog's accessible description — a copy control here would be
               announced as part of the description and could take the dialog's first focus,
               so the face is restored without the affordance. */}
-          <Identifier value={kase.stNumber} label={t("actModal_caseNumber")} copyable={false} />
+          <CaseTypeInline record={kase}>
+            <Identifier value={kase.stNumber} label={t("actModal_caseNumber")} copyable={false} />
+          </CaseTypeInline>
         </>
       ) : (
         t("actModal_notYetNumbered")

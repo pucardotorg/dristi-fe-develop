@@ -11,11 +11,18 @@
  * id: the backend knows who is asking.
  */
 
+import type { Case, Task } from "@/lib/tasks/types";
+
 import type { HearingsToday, HomeDay } from "../types";
 
 export interface AdvocateRepository {
   /** The signed-in advocate's day for Home: "now", their tasks, and hearings per working day. */
   getHomeDay(): Promise<HomeDay>;
+  /**
+   * The full task and case behind a Home to-do, by the to-do's id, as Take action holds
+   * them; both are then in the tasks feature's own lists. Null when the to-do no longer exists.
+   */
+  openHomeTask(homeTaskId: string): Promise<{ task: Task; case: Case } | null>;
   /** The courts where the signed-in advocate has items today, and on the next sitting day. */
   getHearingsToday(): Promise<HearingsToday>;
   /** Cases the signed-in advocate joined rather than filed: case id to the day joined (YYYY-MM-DD). */

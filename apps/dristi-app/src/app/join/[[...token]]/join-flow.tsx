@@ -136,6 +136,7 @@ function JoinFlow() {
         open={open}
         onOpenChange={setOpen}
         caseSummary={caseSummary}
+        token={token}
         caseNotConnected={summonsCase.status === "not-connected"}
         locale={locale}
         onLocaleChange={setLocale}

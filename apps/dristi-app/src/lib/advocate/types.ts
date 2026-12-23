@@ -11,6 +11,8 @@ export type HomeTask = PrepTask & {
   kind: TaskKind;
   /** The task's own verb, as Take action words it. */
   verb: string;
+  /** The same task in the tasks feature: how Home sees that it was finished there. */
+  taskId?: string;
   bookmarked?: boolean;
   /** The hearing it holds up today (`isBlocking` + `hearingAt`). */
   blocks?: { item: number; court: string };

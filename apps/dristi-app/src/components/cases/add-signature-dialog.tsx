@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClockIcon, DownloadIcon, SignatureIcon } from "lucide-react";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 
@@ -128,6 +129,7 @@ export function AddSignatureDialog({
   done?: { label: string; onClick: () => void };
 }) {
   const t = useTranslations();
+  const caseType = useCaseType(record);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const firstStep: SignatureStep = handoffTo ? "pending" : "method";
   const [step, setStep] = useState<SignatureStep>(firstStep);
@@ -469,7 +471,9 @@ export function AddSignatureDialog({
                           type="button"
                           variant="link"
                           className="h-auto p-0 underline"
-                          onClick={() => downloadGeneratedApplication(draft, record)}
+                          onClick={() =>
+                            downloadGeneratedApplication(draft, record, undefined, caseType)
+                          }
                         >
                           {chunks}
                         </Button>
@@ -656,7 +660,7 @@ export function AddSignatureDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => downloadGeneratedApplication(draft, record)}
+              onClick={() => downloadGeneratedApplication(draft, record, undefined, caseType)}
             >
               <DownloadIcon data-icon="inline-start" aria-hidden />
               {t("addSignatureDialog_downloadSubmission")}

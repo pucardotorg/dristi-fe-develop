@@ -144,6 +144,7 @@ export function CasesScreen({
           id: record.id,
           title: partiesLabel(record),
           caseNumber: record.caseNumber,
+          caseType: record.caseType,
           court: record.court,
           nextHearing: record.nextHearing?.on ?? "—",
         })),

@@ -24,6 +24,21 @@ export function caseTypeShort(code: CaseTypeCode): string {
   return code === PSS_CASE_TYPE.code ? PSS_CASE_TYPE.short : CASE_TYPE.short;
 }
 
+/** The long title, for documents (`PSS-02`). Section 138 documents each keep their own words. */
+export const PSS_LONG_TITLE = "Section 25 of the Payment and Settlement Systems Act, 2007";
+
+/**
+ * The record's type as a court that hears `offered` files it. The demo's cases are shared
+ * by every state, so a PSS case seen in a court that hears one type reads as that type.
+ */
+export function caseTypeIn(
+  record: { caseType?: CaseTypeCode },
+  offered: readonly CaseTypeCode[],
+): CaseTypeCode {
+  const code = caseTypeOf(record);
+  return offered.includes(code) ? code : CASE_TYPE.code;
+}
+
 /**
  * Whether a court's screens name the case type at all: one that hears a single type
  * (Kerala) has nothing to tell apart.

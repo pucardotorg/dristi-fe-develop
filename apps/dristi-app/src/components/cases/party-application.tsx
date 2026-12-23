@@ -26,6 +26,7 @@
 import { type ReactNode } from "react";
 import { DownloadIcon, Maximize2Icon } from "lucide-react";
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { Button } from "@/components/ui/button";
 import {
   DescriptionDetails,
@@ -58,6 +59,8 @@ export type CaseRef = {
   title: string;
   caseNumber: string;
   court: string;
+  /** Absent means Section 138, as on `CaseRecord`. */
+  caseType?: CaseTypeCode;
 };
 
 export type PartyApplicationDoc = {

@@ -13,7 +13,7 @@ import { useTasks } from "@/lib/tasks/store";
 import { withOrigin } from "@/lib/nav/origin";
 import { useHereHref } from "@/components/shell/origin";
 import { markDone } from "@/lib/tasks/transitions";
-import type { Task } from "@/lib/tasks/types";
+import type { Case, Task } from "@/lib/tasks/types";
 import { ConfirmDialog } from "@/components/shell/confirm-dialog";
 import { TaskActModal } from "@/components/tasks/act/act-modal";
 import { TaskRespondDialog } from "@/components/tasks/act/respond-dialog";
@@ -55,8 +55,9 @@ export function useTaskAct() {
   const [viewing, setViewing] = React.useState<Task | null>(null);
 
   const run = React.useCallback(
-    (task: Task) => {
-      const kase = caseOf({ cases: store.cases }, task);
+    /* `known`: the case, when the caller has only just read it into the store. */
+    (task: Task, known?: Case) => {
+      const kase = known ?? caseOf({ cases: store.cases }, task);
       if (!kase) return;
       const verb = verbFor(store.user, task, kase);
       switch (verb) {

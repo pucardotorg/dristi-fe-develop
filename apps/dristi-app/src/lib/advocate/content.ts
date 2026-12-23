@@ -582,6 +582,7 @@ export const advDialog = {
 
   /* summons auto-modal (unique URL, advocate account) */
   summonsHeading: t("advocate_reviewThisChequeBounceCase", "ഈ ചെക്ക് മടക്ക കേസ് പരിശോധിക്കുക"),
+  summonsHeadingPss: { en: "join_reviewThisFailedDebitCase" },
   summonsBody: t(
     "advocate_thisSummonsWasSentToA",
     "ഈ കേസിലെ ഒരു കക്ഷിക്കാണ് ഈ സമൻസ് അയച്ചത്. വിവരങ്ങൾ പരിശോധിച്ച്, അവർക്ക് വേണ്ടി ഓൺലൈനായി പ്രവർത്തിക്കാൻ കേസിൽ ചേരുക.",

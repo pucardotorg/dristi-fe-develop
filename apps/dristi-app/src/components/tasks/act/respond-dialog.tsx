@@ -25,7 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useTaskActions } from "@/components/tasks/use-task-actions";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
-import { Identifier } from "@/components/chrome/identifier";
+import { TaskCaseLine } from "@/components/tasks/act/task-flows";
 import { StatusLine } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 
@@ -81,20 +81,7 @@ export function TaskRespondDialog({
       <FlowDialogContent className="sm:max-w-lg" {...guard.contentProps} {...guard.outsideProps}>
         <DialogHeader>
           <DialogTitle>{tr("respondDialog_reviewTheRequest")}</DialogTitle>
-          <DialogDescription>
-            {kase ? (
-              <>
-                {kase.parties}
-                <span aria-hidden> · </span>
-                {/* No copy control inside the dialog's accessible description. */}
-                <Identifier
-                  value={kase.stNumber}
-                  label={tr("respondDialog_caseNumber")}
-                  copyable={false}
-                />
-              </>
-            ) : null}
-          </DialogDescription>
+          <DialogDescription>{kase ? <TaskCaseLine kase={kase} /> : null}</DialogDescription>
         </DialogHeader>
 
         {task ? (

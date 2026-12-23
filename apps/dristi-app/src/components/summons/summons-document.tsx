@@ -23,8 +23,9 @@
 import * as React from "react";
 import { ArrowRightIcon } from "lucide-react";
 
+import { caseTypeIn } from "@/lib/cases/case-type";
 import { localizeCourtText } from "@/lib/court/localize";
-import type { CourtId } from "@/lib/court/profiles";
+import { COURT_PROFILES, type CourtId } from "@/lib/court/profiles";
 import { SUMMONS_COURT, type SummonsFacts } from "@/lib/summons/content";
 import { useTranslations } from "next-intl";
 
@@ -45,6 +46,7 @@ export function SummonsDocument({ court, facts }: Props) {
   const t = (text: string) => localizeCourtText(text, court);
   const f = facts;
   const local = SUMMONS_COURT[court];
+  const isPss = caseTypeIn(f, COURT_PROFILES[court].caseTypes) === "pss25";
 
   /** An address on the portal, written in full. A placeholder is not a link. */
   const portal = (path = "") => {
@@ -160,22 +162,29 @@ export function SummonsDocument({ court, facts }: Props) {
         <p className="last">
           {/* Without a cheque date (a backend that cannot say it yet), the sentence
               main had before row 93, translations included. */}
-          {f.chequeDate
-            ? tr.rich("summonsDocument_tHasFiledAComplaintAgainst", {
+          {isPss
+            ? tr.rich("summonsDocument_tHasFiledAComplaintAgainstPss", {
                 t: t(f.complainant),
-                chequeNumber: f.chequeNumber,
-                chequeDate: f.chequeDate,
                 amount: f.amount,
                 hearingDate: f.hearingDate,
                 b: (chunks) => <b>{chunks}</b>,
               })
-            : tr.rich("summonsDocument_tHasFiledAComplaintAgainstUndated", {
-                t: t(f.complainant),
-                chequeNumber: f.chequeNumber,
-                amount: f.amount,
-                hearingDate: f.hearingDate,
-                b: (chunks) => <b>{chunks}</b>,
-              })}
+            : f.chequeDate
+              ? tr.rich("summonsDocument_tHasFiledAComplaintAgainst", {
+                  t: t(f.complainant),
+                  chequeNumber: f.chequeNumber,
+                  chequeDate: f.chequeDate,
+                  amount: f.amount,
+                  hearingDate: f.hearingDate,
+                  b: (chunks) => <b>{chunks}</b>,
+                })
+              : tr.rich("summonsDocument_tHasFiledAComplaintAgainstUndated", {
+                  t: t(f.complainant),
+                  chequeNumber: f.chequeNumber,
+                  amount: f.amount,
+                  hearingDate: f.hearingDate,
+                  b: (chunks) => <b>{chunks}</b>,
+                })}
         </p>
 
         <div className="s2" />
@@ -323,7 +332,13 @@ export function SummonsDocument({ court, facts }: Props) {
               </td>
               <td style={{ paddingRight: "4mm" }}>
                 <div className="label">{tr("summonsDocument_thisEndsTheCase")}</div>
-                <div className="t4 pt1">{tr("summonsDocument_payTheChequeAmount")}</div>
+                <div className="t4 pt1">
+                  {tr(
+                    isPss
+                      ? "summonsDocument_payTheAmountOfTheTransfer"
+                      : "summonsDocument_payTheChequeAmount",
+                  )}
+                </div>
                 <div className="s1" />
                 <p className="last">
                   {tr.rich("summonsDocument_payAmountAndTheCaseAgainst", {
@@ -425,7 +440,7 @@ export function SummonsDocument({ court, facts }: Props) {
           <tbody>
             <tr>
               <td style={{ width: "56mm" }}>{tr("summonsDocument_yourRightsAndObligations")}</td>
-              <td>{portal("/s138")}</td>
+              <td>{portal(isPss ? "/s25" : "/s138")}</td>
             </tr>
             <tr>
               <td>{tr("summonsDocument_guidanceInOtherLanguages")}</td>

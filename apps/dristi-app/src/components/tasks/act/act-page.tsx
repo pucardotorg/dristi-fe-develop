@@ -36,8 +36,7 @@ import { type ActContext } from "@/components/tasks/act/shared";
 import { FileBody } from "@/components/tasks/act/file-page";
 import { PayBody } from "@/components/tasks/act/pay-page";
 import { SignBody } from "@/components/tasks/act/sign-page";
-import { Identifier } from "@/components/chrome/identifier";
-import { useCourtText } from "@/components/court/court-provider";
+import { TaskCaseLine } from "@/components/tasks/act/task-flows";
 import { useTranslations } from "next-intl";
 
 export type ActPageAction = "sign" | "continue";
@@ -68,7 +67,6 @@ function Body({ ctx, action }: { ctx: ActContext; action: ActPageAction }) {
 
 export function TaskActPage({ action }: { action: ActPageAction }) {
   const tr = useTranslations();
-  const courtText = useCourtText();
   const params = useParams<{ taskId: string }>();
   const router = useRouter();
   const origin = useOrigin();
@@ -163,17 +161,7 @@ export function TaskActPage({ action }: { action: ActPageAction }) {
           <header className="flex flex-col gap-1">
             <h1 className="text-title font-semibold text-foreground text-balance">{task.title}</h1>
             <p className="text-body-compact text-muted-foreground">
-              {kase.parties}
-              {kase.stNumber ? (
-                <>
-                  {" · "}
-                  <Identifier value={kase.stNumber} label={tr("actPage_caseNumber")} />
-                </>
-              ) : (
-                tr("actPage_notYetNumbered")
-              )}
-              {" · "}
-              {courtText(kase.court)}
+              <TaskCaseLine kase={kase} />
             </p>
           </header>
         </div>

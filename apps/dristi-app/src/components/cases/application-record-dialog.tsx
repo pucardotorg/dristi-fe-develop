@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { CaseLink as Link } from "@/components/cases/case-reader";
 import { DownloadIcon, FileTextIcon, FileXIcon, XIcon } from "lucide-react";
 
@@ -188,7 +190,11 @@ function RecordBody({
      on record (the demo has few): the page the filer saw before signing.
      The other side sees it only once the court has taken it up (ALC-17),
      which is when this record first reaches them. */
-  const composed = useMemo(() => composedApplication(application, record), [application, record]);
+  const caseType = useCaseType(record);
+  const composed = useMemo(
+    () => composedApplication(application, record, caseType),
+    [application, record, caseType],
+  );
   const orders = useMemo(() => applicationOrders(record, application), [record, application]);
   const deciding = orders.find((order) => order.deciding && order.onFile);
   const [openSrc, setOpenSrc] = useState(viewable[0]?.src ?? (composed ? COMPOSED : undefined));
@@ -629,7 +635,12 @@ const COMPOSED = "composed-application";
  * Pending payment on, by the advocate or party in person who raised it.
  * Null for a document submission (affidavit, memo), which has no such page.
  */
-export function composedApplication(application: ApplicationRecord, record: CaseRecord) {
+export function composedApplication(
+  application: ApplicationRecord,
+  record: CaseRecord,
+  /** As the running court files it (`useCaseType`). */
+  caseType: CaseTypeCode,
+) {
   const { source } = application;
   if (source.kind !== "application") return null;
   const side = application.side === "court" ? "" : application.side;
@@ -643,6 +654,8 @@ export function composedApplication(application: ApplicationRecord, record: Case
       ...(title ? { title } : {}),
     },
     record,
+    undefined,
+    caseType,
   );
   if (!document) return null;
   const objection = source.type === "objection";

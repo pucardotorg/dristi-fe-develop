@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { useCaseTypeLabel, useShowsCaseType } from "@/components/cases/use-case-type-label";
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { notify } from "@/components/feedback";
 import {
   ChevronDownIcon,
@@ -245,6 +247,7 @@ export function PersonAccessDialog({
   const t = useTranslations();
   const router = useRouter();
   const { office, shareableCases, invite, removeGrant, removeAll, setAllCases } = useAccess();
+  const typeShown = useShowsCaseType();
   const live = office.find((entry) => entry.id === personId) ?? null;
   const [last, setLast] = React.useState<AccessPerson | null>(live);
   if (live && live !== last) setLast(live);
@@ -1340,6 +1343,11 @@ export function PersonAccessDialog({
                                 <TableHead className={cn(TABLE_HEAD, "w-44")}>
                                   {pick(copy.columnCaseNumber, locale)}
                                 </TableHead>
+                                {typeShown ? (
+                                  <TableHead className={cn(TABLE_HEAD, "w-36")}>
+                                    {t("tasksTable_caseType")}
+                                  </TableHead>
+                                ) : null}
                                 <TableHead className={TABLE_HEAD}>
                                   {pick(copy.columnCase, locale)}
                                 </TableHead>
@@ -1651,6 +1659,8 @@ function CaseTableRow({
   onCheck: (on: boolean) => void;
   onOpen: () => void;
 }) {
+  const typeShown = useShowsCaseType();
+  const caseType = useCaseTypeLabel(entry);
   return (
     <TableRow
       className={cn(tableRowClass({ hover: !readOnly }), !readOnly && "cursor-pointer")}
@@ -1675,8 +1685,14 @@ function CaseTableRow({
       )}
       {/* Number and name in columns of their own (owner, Oct 24). */}
       <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
-        <CaseMeta entry={entry} locale={locale} />
+        <CaseMeta entry={entry} locale={locale} typeColumn />
       </TableCell>
+      {/* A column of its own, as on the Cases list; a draft has no type to show yet. */}
+      {typeShown ? (
+        <TableCell className={cn(TABLE_CELL, "whitespace-nowrap text-muted-foreground")}>
+          {entry.draft ? null : caseType}
+        </TableCell>
+      ) : null}
       <TableCell className={cn(TABLE_CELL, "min-w-64 whitespace-normal")}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-medium text-pretty">{entry.title}</span>
@@ -1769,18 +1785,24 @@ function CaseMeta({
   entry,
   locale,
   className = "text-muted-foreground",
+  typeColumn = false,
 }: {
   entry: AccessCase;
   locale: Locale;
   className?: string;
+  /** The table gives the type its own column; the cards say it before the number. */
+  typeColumn?: boolean;
 }) {
   const t = useTranslations();
+  const number = <Identifier value={entry.caseNumber} label={t("personAccessDialog_caseNumber")} />;
   return (
     <span className={className}>
       {entry.draft ? (
         pick(copy.notFiled, locale)
+      ) : typeColumn ? (
+        number
       ) : (
-        <Identifier value={entry.caseNumber} label={t("personAccessDialog_caseNumber")} />
+        <CaseTypeInline record={entry}>{number}</CaseTypeInline>
       )}
     </span>
   );
@@ -1812,6 +1834,7 @@ function CaseRow({
   onCheck: (on: boolean) => void;
   onOpen: () => void;
 }) {
+  const typeShown = useShowsCaseType();
   return (
     <div
       className={cn(
@@ -1837,9 +1860,15 @@ function CaseRow({
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 @lg/access:flex-row @lg/access:items-start @lg/access:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-body-compact font-medium text-pretty">{entry.title}</span>
-          <span className="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
-            <CaseMeta entry={entry} locale={locale} />
-            <span aria-hidden>·</span>
+          {/* The type and number take a line of their own, set apart from stage and side
+              (owner, Dec 23). */}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-2 text-caption text-muted-foreground">
+            <CaseMeta
+              entry={entry}
+              locale={locale}
+              className={cn("text-muted-foreground", typeShown && "basis-full")}
+            />
+            {typeShown ? null : <span aria-hidden>·</span>}
             <span>{stageText(entry, locale)}</span>
             <span aria-hidden>·</span>
             <span>{sideText(entry, locale)}</span>

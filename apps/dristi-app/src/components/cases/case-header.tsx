@@ -94,6 +94,7 @@ export function CaseHeader({
             id: record.id,
             title,
             caseNumber: record.caseNumber,
+            caseType: record.caseType,
             court: record.court,
             nextHearing: record.nextHearing?.on ?? "—",
           }}

@@ -3,6 +3,7 @@
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronDownIcon, FileSearchIcon, FileTextIcon } from "lucide-react";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { DocumentRecordDialog } from "@/components/cases/document-record-dialog";
 import { DownloadFilingButton } from "@/components/cases/download-filing-button";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +65,7 @@ import {
   documentSourceLabel,
   documentTypeShown,
   documentsFile,
+  documentsNamedFor,
   documentFromFiling,
   documentsFromApplication,
   documentsFromCourt,
@@ -99,6 +101,7 @@ import {
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { displayName } from "@/lib/cases/names";
 import { Identifier } from "@/components/chrome/identifier";
+import { WindowCaseLines } from "@/components/cases/window-case-lines";
 import { ApplicationRecordDialog } from "@/components/cases/application-record-dialog";
 import {
   NeedsAction,
@@ -144,13 +147,14 @@ const filterFieldClass = "min-w-0 w-full md:w-72";
  * inside Documents — bail bonds are a sibling population, not a type.
  */
 export function CaseDocuments({ record }: { record: CaseRecord }) {
+  const caseType = useCaseType(record);
   const file = useMemo(() => {
     try {
-      return documentsFile(record);
+      return documentsNamedFor(documentsFile(record), caseType);
     } catch {
       return null;
     }
-  }, [record]);
+  }, [record, caseType]);
   /* Memos and affidavits filed on the case come from the filings record the
      Applications tab reads, so a step taken on either shows on both. */
   const { register } = useFilingsRegister(record);
@@ -673,11 +677,9 @@ function DocumentsReady({
           }}
           caseId={record.id}
           caseLine={
-            <>
+            <WindowCaseLines name={partiesLabel(record)}>
               <Identifier value={record.caseNumber} label={t("casesCaseDocuments_caseNumber")} />
-              <span aria-hidden> · </span>
-              {partiesLabel(record)}
-            </>
+            </WindowCaseLines>
           }
           resume={resuming}
           onSubmitted={() => setResuming(null)}

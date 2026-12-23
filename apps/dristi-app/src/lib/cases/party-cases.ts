@@ -19,6 +19,7 @@
  */
 
 import { CASES } from "./fixtures";
+import type { CaseTypeCode } from "./case-type";
 import type { CaseRecord } from "./types";
 
 /**
@@ -26,7 +27,7 @@ import type { CaseRecord } from "./types";
  * at the end of joining opens its case page (owner, 2026-10-12). Resolvable by id
  * only, not listed in Your Cases: the demo joins it fresh every time.
  */
-export const JOIN_DEMO_CASE_ID = "c-847";
+const JOIN_DEMO_CASE_ID = "c-847";
 
 const JOIN_DEMO_CASE: CaseRecord = {
   id: JOIN_DEMO_CASE_ID,
@@ -45,6 +46,20 @@ const JOIN_DEMO_CASE: CaseRecord = {
   longPending: false,
   bookmarked: false,
 };
+
+/** The PSS case the join demo also finds (`demoJoinCaseFor`). */
+const JOIN_DEMO_PSS_CASE: CaseRecord = {
+  ...JOIN_DEMO_CASE,
+  id: "c-848",
+  caseNumber: "CC 848/2026",
+  caseType: "pss25",
+  accessCode: "472906",
+};
+
+/** The case page a joined demo case opens. */
+export function joinDemoCaseId(joined?: { caseType?: CaseTypeCode }): string {
+  return joined?.caseType === "pss25" ? JOIN_DEMO_PSS_CASE.id : JOIN_DEMO_CASE.id;
+}
 
 export const PARTY_CASES: CaseRecord[] = [
   {
@@ -109,6 +124,6 @@ export function findCaseRecord(caseId: string): CaseRecord | undefined {
   return (
     CASES.find((record) => record.id === caseId) ??
     PARTY_CASES.find((record) => record.id === caseId) ??
-    (caseId === JOIN_DEMO_CASE_ID ? JOIN_DEMO_CASE : undefined)
+    [JOIN_DEMO_CASE, JOIN_DEMO_PSS_CASE].find((record) => record.id === caseId)
   );
 }

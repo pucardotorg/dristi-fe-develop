@@ -24,12 +24,12 @@ export const metadata: Metadata = { title: "Summons" };
 export default async function SummonsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ court?: string }>;
+  searchParams: Promise<{ court?: string; token?: string }>;
 }) {
   const params = await searchParams;
   const court = toCourtId(params.court) ?? (await serverCourt());
   const facts = await getSummonsRepository()
-    .getSummons()
+    .getSummons(params.token)
     .catch((error: unknown) => {
       // Not connected is a known state, not a failure: say so here, without the error
       // page's Try again. The missing method goes to the server log.

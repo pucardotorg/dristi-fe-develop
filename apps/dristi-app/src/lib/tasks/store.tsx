@@ -47,6 +47,8 @@ export type TasksContextValue = {
   /** The row to flash on the next render of the list, with a nonce so repeats flash again. */
   highlight: { taskId: TaskId; nonce: number } | null;
   reload: () => Promise<void>;
+  /** Read again behind what is on screen: no loading state in between. */
+  refresh: () => Promise<void>;
   setUser: (id: PersonId) => Promise<void>;
   resetSandbox: () => Promise<void>;
   /** Apply a transition to one task. Throws `TransitionError` on an illegal move. */
@@ -257,6 +259,7 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
       ghosts,
       highlight,
       reload,
+      refresh: load,
       setUser,
       resetSandbox,
       dispatch,
@@ -275,6 +278,7 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
       ghosts,
       highlight,
       reload,
+      load,
       setUser,
       resetSandbox,
       dispatch,

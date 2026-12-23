@@ -10,7 +10,12 @@
 
 import { deleteDB, openDB, type IDBPDatabase } from "idb";
 
+import { browserCourt } from "@/lib/court/browser";
+import { addSandboxTask } from "@/lib/tasks/data/indexeddb";
+import type { Case, Task } from "@/lib/tasks/types";
+
 import { busyDay, DEMO_COURTS, DEMO_JOINED, DEMO_NEXT_COURTS, homeDay } from "../home-demo";
+import { homeDayForCourt, takeActionTaskOf } from "../home-task-demo";
 import type { HearingsToday, HomeDay } from "../types";
 import type { AdvocateRepository } from "./repository";
 
@@ -61,7 +66,16 @@ export class IndexedDbAdvocateRepository implements AdvocateRepository {
   /** The heavy demo day (8 overdue, 7 due today, 5 due tomorrow, 16 waiting): it shows how
       Home holds up at scale (owner, 2026-11-19). */
   async getHomeDay(): Promise<HomeDay> {
-    return busyDay(homeDay());
+    return homeDayForCourt(busyDay(homeDay()), browserCourt());
+  }
+
+  /** Puts the to-do's task and case in the tasks sandbox the first time it is opened, so its
+      window, and the signing page it may lead to, find it like any other task. */
+  async openHomeTask(homeTaskId: string): Promise<{ task: Task; case: Case } | null> {
+    const home = (await this.getHomeDay()).tasks.find((t) => t.id === homeTaskId);
+    if (!home) return null;
+    const { task, case: kase } = takeActionTaskOf(home);
+    return { task: await addSandboxTask(task, kase), case: kase };
   }
 
   async getHearingsToday(): Promise<HearingsToday> {

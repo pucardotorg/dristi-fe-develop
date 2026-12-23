@@ -92,7 +92,7 @@ export function CourtDocument({
 }) {
   const tr = useTranslations();
   const kase = useCourtLocalized(storedKase);
-  const [complainant, accused] = kase.parties.split(/\s+v\.\s+/);
+  const [complainant, accused] = kase.parties.split(/\s+vs?\.\s+/);
   const signatories = signatoriesOf(kase, people);
   const signedBy = people.find((p) => p.id === task.completion?.by);
   const signed = task.status === "done" && task.completion?.how === "event";

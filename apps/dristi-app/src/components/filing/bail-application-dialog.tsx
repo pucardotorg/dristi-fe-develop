@@ -11,7 +11,6 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
-import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
@@ -601,12 +600,10 @@ export function BailApplicationDialog({
               <OutcomeAmount label={pick(advDialog.paidAmount, locale)} value={BAIL_FEE} />
               {/* The case this filing belongs to, as on every other stage. */}
               <p className="pt-2 text-caption text-muted-foreground">
-                <CaseTypeInline record={accessCase}>
-                  <Identifier
-                    value={accessCase.caseNumber}
-                    label={t("bailApplicationDialog_caseNumber")}
-                  />
-                </CaseTypeInline>
+                <Identifier
+                  value={accessCase.caseNumber}
+                  label={t("bailApplicationDialog_caseNumber")}
+                />
                 <span aria-hidden> · </span>
                 {accessCase.title}
               </p>
@@ -625,12 +622,10 @@ export function BailApplicationDialog({
               ) : null}
               {/* The case this filing belongs to is constant across stages. */}
               <p className="text-caption text-muted-foreground">
-                <CaseTypeInline record={accessCase}>
-                  <Identifier
-                    value={accessCase.caseNumber}
-                    label={t("bailApplicationDialog_caseNumber")}
-                  />
-                </CaseTypeInline>
+                <Identifier
+                  value={accessCase.caseNumber}
+                  label={t("bailApplicationDialog_caseNumber")}
+                />
                 <span aria-hidden> · </span>
                 {accessCase.title}
               </p>

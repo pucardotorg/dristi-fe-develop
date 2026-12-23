@@ -792,18 +792,9 @@ export function FactGroup({ columns = 1, children }: { columns?: 1 | 2; children
   );
 }
 
-export function Fact({
-  label,
-  wide = false,
-  children,
-}: {
-  label: ReactNode;
-  /** Takes the group's whole row: a value too long for one of two columns. */
-  wide?: boolean;
-  children: ReactNode;
-}) {
+export function Fact({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-0.5", wide && "col-span-full")}>
+    <div className="flex min-w-0 flex-col gap-0.5">
       <dt className="text-caption font-medium text-muted-foreground">{label}</dt>
       <dd className="min-w-0 text-body-compact font-medium text-foreground">{children}</dd>
     </div>

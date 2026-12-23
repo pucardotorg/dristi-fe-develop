@@ -3,7 +3,6 @@
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronDownIcon, FileSearchIcon, FileTextIcon } from "lucide-react";
 
-import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { useCaseType } from "@/components/cases/use-case-type-label";
 import { DocumentRecordDialog } from "@/components/cases/document-record-dialog";
 import { DownloadFilingButton } from "@/components/cases/download-filing-button";
@@ -678,9 +677,7 @@ function DocumentsReady({
           caseId={record.id}
           caseLine={
             <>
-              <CaseTypeInline record={record}>
-                <Identifier value={record.caseNumber} label={t("casesCaseDocuments_caseNumber")} />
-              </CaseTypeInline>
+              <Identifier value={record.caseNumber} label={t("casesCaseDocuments_caseNumber")} />
               <span aria-hidden> · </span>
               {partiesLabel(record)}
             </>

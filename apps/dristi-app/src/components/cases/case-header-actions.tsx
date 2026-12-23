@@ -1,6 +1,5 @@
 "use client";
 
-import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import type { CaseRecord } from "@/lib/cases/types";
 
 import * as React from "react";
@@ -269,9 +268,7 @@ export function CaseHeaderActions({
         }
         caseLine={
           <>
-            <CaseTypeInline record={accessCase}>
-              <Identifier value={accessCase.caseNumber} label={t("caseHeaderActions_caseNumber")} />
-            </CaseTypeInline>
+            <Identifier value={accessCase.caseNumber} label={t("caseHeaderActions_caseNumber")} />
             <span aria-hidden> · </span>
             {accessCase.title}
           </>

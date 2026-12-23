@@ -1834,6 +1834,7 @@ function CaseRow({
   onCheck: (on: boolean) => void;
   onOpen: () => void;
 }) {
+  const typeShown = useShowsCaseType();
   return (
     <div
       className={cn(
@@ -1859,9 +1860,15 @@ function CaseRow({
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 @lg/access:flex-row @lg/access:items-start @lg/access:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="text-body-compact font-medium text-pretty">{entry.title}</span>
-          <span className="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
-            <CaseMeta entry={entry} locale={locale} />
-            <span aria-hidden>·</span>
+          {/* The type and number take a line of their own, set apart from stage and side
+              (owner, Dec 23). */}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-2 text-caption text-muted-foreground">
+            <CaseMeta
+              entry={entry}
+              locale={locale}
+              className={cn("text-muted-foreground", typeShown && "basis-full")}
+            />
+            {typeShown ? null : <span aria-hidden>·</span>}
             <span>{stageText(entry, locale)}</span>
             <span aria-hidden>·</span>
             <span>{sideText(entry, locale)}</span>

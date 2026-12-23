@@ -3,8 +3,7 @@
 import { Fragment, useMemo } from "react";
 import { DownloadIcon, XIcon } from "lucide-react";
 
-import { useCaseType, useShowsCaseType } from "@/components/cases/use-case-type-label";
-import { CaseTypeInline } from "@/components/cases/case-type-inline";
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { Fact, FactGroup } from "@/components/cases/application-record-dialog";
 import { ReviewRow } from "@/components/cases/filing-form-shared";
 import { RichTextValueView } from "@/components/cases/rich-text-field";
@@ -60,7 +59,6 @@ export function GeneratedApplicationDialog({
 }) {
   const t = useTranslations();
   const caseType = useCaseType(record);
-  const typeShown = useShowsCaseType();
   const document = useMemo(
     () => buildGeneratedApplication(draft, record, side, caseType),
     [draft, record, side, caseType],
@@ -138,13 +136,11 @@ export function GeneratedApplicationDialog({
                   </Fact>
                 </FactGroup>
                 <FactGroup columns={2}>
-                  <Fact label={t("generatedApplicationDialog_case")} wide={typeShown}>
-                    <CaseTypeInline record={record}>
-                      <Identifier
-                        value={record.caseNumber}
-                        label={t("generatedApplicationDialog_caseNumber")}
-                      />
-                    </CaseTypeInline>
+                  <Fact label={t("generatedApplicationDialog_case")}>
+                    <Identifier
+                      value={record.caseNumber}
+                      label={t("generatedApplicationDialog_caseNumber")}
+                    />
                   </Fact>
                   <Fact label={t("generatedApplicationDialog_generatedOn")}>
                     <span className="tabular-nums">{generatedOn}</span>

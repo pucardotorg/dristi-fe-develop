@@ -2,7 +2,6 @@
 
 import * as React from "react";
 
-import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { useCaseType } from "@/components/cases/use-case-type-label";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
@@ -195,11 +194,7 @@ export function DownloadCaseFileDialog({
           <DialogTitle className="text-title-s font-semibold">
             {t("downloadCaseFileDialog_downloadCaseFile")}
           </DialogTitle>
-          <p className="text-caption font-medium text-muted-foreground">
-            <CaseTypeInline record={record}>
-              <span className="font-mono">{caseNumber}</span>
-            </CaseTypeInline>
-          </p>
+          <p className="font-mono text-caption font-medium text-muted-foreground">{caseNumber}</p>
         </DialogHeader>
 
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto px-6 py-4">

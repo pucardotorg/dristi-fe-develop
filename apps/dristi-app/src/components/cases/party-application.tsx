@@ -27,7 +27,6 @@ import { type ReactNode } from "react";
 import { DownloadIcon, Maximize2Icon } from "lucide-react";
 
 import type { CaseTypeCode } from "@/lib/cases/case-type";
-import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { Button } from "@/components/ui/button";
 import {
   DescriptionDetails,
@@ -100,9 +99,7 @@ export function PartyApplicationDocument({
         <DescriptionList>
           <ReviewRow term={t("partyApplication_application")}>{doc.matter}</ReviewRow>
           <ReviewRow term={t("partyApplication_case")}>
-            <CaseTypeInline record={caseRef}>
-              <Identifier value={caseRef.caseNumber} label={t("partyApplication_caseNumber")} />
-            </CaseTypeInline>
+            <Identifier value={caseRef.caseNumber} label={t("partyApplication_caseNumber")} />
           </ReviewRow>
           <ReviewRow term={t("partyApplication_generatedOn")}>{generatedOn}</ReviewRow>
         </DescriptionList>

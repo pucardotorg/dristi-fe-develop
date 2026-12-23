@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ClockIcon, DownloadIcon, SignatureIcon } from "lucide-react";
 
 import { useCaseType } from "@/components/cases/use-case-type-label";
-import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 
@@ -341,12 +340,10 @@ export function AddSignatureDialog({
                   <div className="flex items-baseline justify-between gap-4 border-b border-hairline py-2.5">
                     <dt className="text-muted-foreground">{t("addSignatureDialog_case")}</dt>
                     <dd className="font-medium">
-                      <CaseTypeInline record={record}>
-                        <Identifier
-                          value={record.caseNumber}
-                          label={t("addSignatureDialog_caseNumber")}
-                        />
-                      </CaseTypeInline>
+                      <Identifier
+                        value={record.caseNumber}
+                        label={t("addSignatureDialog_caseNumber")}
+                      />
                     </dd>
                   </div>
                   <div className="flex items-center justify-between gap-4 py-2.5">
@@ -507,12 +504,10 @@ export function AddSignatureDialog({
                     {
                       label: t("addSignatureDialog_case"),
                       value: (
-                        <CaseTypeInline record={record}>
-                          <Identifier
-                            value={record.caseNumber}
-                            label={t("addSignatureDialog_caseNumber")}
-                          />
-                        </CaseTypeInline>
+                        <Identifier
+                          value={record.caseNumber}
+                          label={t("addSignatureDialog_caseNumber")}
+                        />
                       ),
                     },
                     {

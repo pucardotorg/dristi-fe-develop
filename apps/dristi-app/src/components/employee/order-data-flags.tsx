@@ -25,8 +25,8 @@ import { useTranslations } from "next-intl";
  * Data flags (`ORD-15`). One tab for the order screen and the case overview (`CLS-11`),
  * so the two say the same thing.
  *
- * It shows **attendance history**: for each person on the listing's roll, the share of
- * past hearings they were required at and attended, and how they were marked at the last five — a row of
+ * It shows **attendance history**: for each person on the listing's roll, how many of the
+ * past hearings they were required at they attended, and how they were marked at the last five — a row of
  * lettered tiles, oldest to latest, the way a form guide reads. The hearings' dates head
  * the tile columns once, so the dates are on screen rather than behind a hover.
  *
@@ -60,15 +60,9 @@ export function OrderDataFlags({ hearing }: { hearing?: CourtHearing }) {
 
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <h3 id={headingId} className="text-body-compact font-semibold">
-          {t("orderDataFlags_attendanceHistory")}
-        </h3>
-        <p className="text-caption text-muted-foreground">
-          {history.total === 1 ? "1 past hearing." : `${history.total} past hearings.`} The last{" "}
-          {history.recent.length === 1 ? "one" : history.recent.length} shown, latest on the right.
-        </p>
-      </div>
+      <h3 id={headingId} className="text-body-compact font-semibold">
+        {t("orderDataFlags_attendanceHistory")}
+      </h3>
 
       <div className="flex min-w-0 flex-col">
         {/* The tile columns' dates, once for every row. Each tile names its own date to a
@@ -123,17 +117,23 @@ function AttendanceLine({
 }) {
   const t = useTranslations();
   const { appearance } = row;
-  /* A side's counsel is one line for the side; the advocates on record name it. */
-  const name = appearance.kind === "counsel" ? appearance.role : appearance.name;
-  const detail =
-    appearance.kind === "counsel" ? (appearance.advocates ?? []).join(", ") : appearance.role;
+  /* Name first, the office under it, as on the order's roll (design review 2026-12-10,
+     c8). A side's counsel is one line; the advocates on record name it. */
+  const advocates = appearance.kind === "counsel" ? (appearance.advocates ?? []) : [];
+  const names = advocates.length > 0 ? advocates : [appearance.name];
+  const detail = appearance.role === names[0] ? null : appearance.role;
 
   return (
     <li className="flex min-h-14 items-center gap-3 border-b border-hairline py-2 last:border-b-0">
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-body-compact font-medium">{name}</span>
+        {/* One advocate a line, as on the order's roll, rather than a run-on list. */}
+        {names.map((name) => (
+          <span key={name} className="text-body-compact font-medium break-words">
+            {name}
+          </span>
+        ))}
         {detail ? (
-          <span className="truncate text-caption text-muted-foreground">{detail}</span>
+          <span className="text-body-compact break-words text-muted-foreground">{detail}</span>
         ) : null}
       </div>
       <ol
@@ -149,17 +149,13 @@ function AttendanceLine({
           </li>
         ))}
       </ol>
-      <div className="flex w-14 shrink-0 flex-col items-end">
-        <span className="text-body-compact font-semibold tabular-nums">
-          {row.percent === undefined ? "—" : `${row.percent}%`}
-        </span>
-        <span className="text-caption text-muted-foreground tabular-nums">
-          {t("orderDataFlags_presentOfRequired", {
-            present: String(row.present),
-            required: String(row.required),
-          })}
-        </span>
-      </div>
+      {/* One figure, not two: present of required (design review 2026-12-10, c8). */}
+      <span className="w-14 shrink-0 text-right text-body-compact tabular-nums">
+        {t("orderDataFlags_presentOfRequired", {
+          present: String(row.present),
+          required: String(row.required),
+        })}
+      </span>
     </li>
   );
 }
@@ -172,8 +168,8 @@ const MARK_LABEL: Record<SittingMark, string> = {
 
 /** The mark as a letter on its status fill, so it never rests on colour alone. */
 const MARK_TILE: Record<SittingMark, { letter: string; className: string }> = {
-  present: { letter: "P", className: "bg-success text-success-foreground" },
-  absent: { letter: "A", className: "bg-destructive text-destructive-foreground" },
+  present: { letter: "P", className: "bg-success-muted text-success-muted-foreground" },
+  absent: { letter: "A", className: "bg-destructive-muted text-destructive-muted-foreground" },
   "not-required": { letter: "–", className: "bg-muted text-muted-foreground" },
 };
 

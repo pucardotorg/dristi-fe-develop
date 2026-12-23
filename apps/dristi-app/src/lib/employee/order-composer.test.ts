@@ -13,6 +13,8 @@ import {
 import { casePeopleFor } from "./case-people";
 import { stepsFor } from "./process-variables";
 import {
+  catalogueConflict,
+  catalogueGroups,
   combinationConflict,
   ORDER_TEMPLATES,
   openSlots,
@@ -123,6 +125,18 @@ describe("combination restrictions", () => {
       combinationConflict("cognizance", [{ type: "cognizance" }]),
       "You cannot add two Cognizance items",
     );
+  });
+
+  it("gives the catalogue a short reason", () => {
+    assert.equal(
+      catalogueConflict("referral-to-adr", [{ type: "referral-to-adr" }]),
+      "Already in this order",
+    );
+    assert.equal(
+      catalogueConflict("case-settlement", [{ type: "referral-to-adr" }]),
+      "Conflicts with Referral of case to ADR",
+    );
+    assert.equal(catalogueConflict("issue-of-summons", [{ type: "issue-of-summons" }]), null);
   });
 
   it("allows two summonses, which are two order items", () => {
@@ -318,6 +332,39 @@ describe("process items", () => {
     assert.deepEqual(
       blockGaps(missing, beforeJoining).map((gap) => gap.label),
       ["Police station"],
+    );
+  });
+});
+
+describe("the item search", () => {
+  const inOrder = [{ type: "referral-to-adr" as const }];
+  const blocked = (template: { id: (typeof ORDER_TEMPLATES)[number]["id"] }) =>
+    catalogueConflict(template.id, inOrder) !== null;
+
+  it("lists every item that can be added before any that cannot", () => {
+    const rows = catalogueGroups({ purpose: "arguments", query: "case", blocked }).flatMap(
+      (group) => group.rows,
+    );
+    const firstBlocked = rows.findIndex(blocked);
+    assert.ok(firstBlocked > 0);
+    assert.ok(rows.slice(firstBlocked).every(blocked));
+  });
+
+  it("suggests nothing that cannot be added", () => {
+    const groups = catalogueGroups({ purpose: "arguments", query: "", blocked });
+    assert.equal(
+      groups.some((group) => group.id === "likely"),
+      false,
+    );
+  });
+
+  it("keeps a blocked item in its own category while browsing", () => {
+    const groups = catalogueGroups({ query: "", blocked });
+    const disposal = groups.find((group) => group.id === "disposal")!.rows;
+    assert.ok(disposal.some((template) => template.id === "referral-to-adr"));
+    assert.equal(
+      groups.some((group) => group.id === "blocked"),
+      false,
     );
   });
 });

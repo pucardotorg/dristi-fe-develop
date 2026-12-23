@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { ArrowLeftIcon, HistoryIcon } from "lucide-react";
+import { ArrowLeftIcon, HistoryIcon, UnplugIcon } from "lucide-react";
 
+import { StatusLine } from "@/components/feedback";
 import { PdfViewer, parsePdfSrc } from "@/components/cases/pdf-viewer";
 import { useCourtToday } from "@/components/employee/use-court-today";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,9 @@ import {
 } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
-import { CASE_FILE_TREE, caseFilePdfSrc, findNode } from "@/lib/cases/case-file";
+import { caseFilePdfSrc } from "@/lib/cases/case-file";
+import { findDocument } from "@/lib/cases/case-file-places";
+import { CaseFileTreeContext } from "@/lib/cases/use-case-file-tree";
 import {
   caseTimeline,
   formatCaseWeekday,
@@ -352,7 +355,10 @@ export function OrderReader({
   onBack: () => void;
 }) {
   const t = useTranslations();
-  const node = entry.caseFileDoc ? findNode(CASE_FILE_TREE, entry.caseFileDoc) : undefined;
+  /* The order's place in the case file the panel beside it has loaded (`OrderCasePanel`). */
+  const caseFile = React.useContext(CaseFileTreeContext);
+  const node =
+    entry.caseFileDoc && caseFile ? findDocument(caseFile.tree, entry.caseFileDoc) : undefined;
   const src = node ? caseFilePdfSrc(node) : undefined;
 
   return (
@@ -383,6 +389,10 @@ export function OrderReader({
       </div>
       {src ? (
         <CaseFileOrder src={src} title={node?.label ?? translateText(t, entry.label)} />
+      ) : entry.caseFileDoc && caseFile?.status === "not-connected" ? (
+        <StatusLine tone="neutral" icon={UnplugIcon} still>
+          {t("casesCaseFile_caseFileIsntConnectedYet")}
+        </StatusLine>
       ) : entry.text ? (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg border border-hairline bg-surface-sunken p-4">
           <article className="rounded-lg border border-hairline bg-card p-6 shadow-raised">

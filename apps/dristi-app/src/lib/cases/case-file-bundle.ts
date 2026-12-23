@@ -1,7 +1,10 @@
 /**
- * Downloaded case file (View Case handover §6.3, ACT-01): one PDF holding the
- * case file tree in tree order (CF-01), a docket page before every document
- * the registry gives one (CF-02) showing where it sits in the tree (CF-03).
+ * Downloaded case file as a single PDF (`case-file.md` §5, CFL-15): the case file
+ * tree in tree order, with the numbers it has on screen (CFL-10), a docket page before
+ * every document that gets one, showing where it sits in the tree. A document shown in
+ * several places is copied into each (CFL-04). A tree with parts left out keeps the
+ * numbers of the rest (CFL-12). The cover page, index and docket pages stand in for the
+ * §5.1 pages, whose design is still open (`Q-5`).
  *
  * Built in the browser from the filed PDFs under /case-file/. The cover page
  * and the index are generated here; the documents are copied page for page.
@@ -34,7 +37,8 @@ type Entry = {
 };
 
 type IndexRow =
-  { kind: "section"; number: string; label: string } | { kind: "document"; entry: Entry };
+  | { kind: "section"; number: string; label: string; depth: number }
+  | { kind: "document"; entry: Entry; depth: number };
 
 const A4: [number, number] = [595.28, 841.89];
 const MARGIN = 64;
@@ -113,44 +117,51 @@ function documentPages(node: CaseFileNode, sources: Map<string, PDFDocument>): n
   return source.getPageIndices();
 }
 
+/** Every row of the index in tree order: sections, sub-sections, documents and the
+ *  documents linked under them. */
+function plan(
+  nodes: CaseFileNode[],
+  rows: IndexRow[],
+  entries: Entry[],
+  depth = 0,
+  parent?: CaseFileNode,
+) {
+  for (const node of nodes) {
+    if (isCaseFileFolder(node)) {
+      rows.push({ kind: "section", number: node.number, label: node.label, depth });
+    } else {
+      const entry: Entry = {
+        number: node.number,
+        label: node.label,
+        path: parent
+          ? `${node.number}  ${node.label}   in   ${parent.number}  ${parent.label}`
+          : `${node.number}  ${node.label}`,
+        node,
+        docket: node.docket !== false,
+        firstPage: 0,
+        lastPage: 0,
+      };
+      entries.push(entry);
+      rows.push({ kind: "document", entry, depth });
+    }
+    if (node.children) plan(node.children, rows, entries, depth + 1, node);
+  }
+}
+
 export async function buildCaseFileBundle(
   tree: CaseFileNode[],
   bundleCase: BundleCase,
 ): Promise<Blob> {
-  const sections = tree.map((node) => ({
-    node,
-    leaves: isCaseFileFolder(node) ? (node.children ?? []) : [node],
-  }));
-  const sources = await loadSources(sections.flatMap((section) => section.leaves));
+  // Plan the index first: its own length moves every page number after it.
+  const rows: IndexRow[] = [];
+  const entries: Entry[] = [];
+  plan(tree, rows, entries);
+  const sources = await loadSources(entries.map((entry) => entry.node));
 
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const [complainant, accused] = parties(bundleCase.title);
-
-  // Plan the index first: its own length moves every page number after it.
-  const rows: IndexRow[] = [];
-  const entries: Entry[] = [];
-  for (const { node, leaves } of sections) {
-    if (isCaseFileFolder(node))
-      rows.push({ kind: "section", number: node.number, label: node.label });
-    for (const leaf of leaves) {
-      const entry: Entry = {
-        number: leaf.number,
-        label: leaf.label,
-        path:
-          leaf === node
-            ? `${leaf.number}  ${leaf.label}`
-            : `${leaf.number}  ${leaf.label}   in   ${node.number}  ${node.label}`,
-        node: leaf,
-        docket: leaf.docket !== false,
-        firstPage: 0,
-        lastPage: 0,
-      };
-      entries.push(entry);
-      rows.push({ kind: "document", entry });
-    }
-  }
   const [width, height] = A4;
   const firstRows = Math.floor((height - 2 * MARGIN - 130) / ROW);
   const nextRows = Math.floor((height - 2 * MARGIN - 40) / ROW);
@@ -231,20 +242,22 @@ export async function buildCaseFileBundle(
     });
     y -= ROW - 4;
     for (const item of indexChunks[p]) {
+      // Each level one step in; the name starts clear of however long its number is.
+      const x = MARGIN + item.depth * 14;
       if (item.kind === "section") {
         y -= 4;
-        page.drawText(safe(item.number), { x: MARGIN, y, size: 10.5, font: bold });
-        page.drawText(safe(item.label), { x: MARGIN + 44, y, size: 10.5, font: bold });
+        const labelX = x + Math.max(44, bold.widthOfTextAtSize(safe(item.number), 10.5) + 10);
+        page.drawText(safe(item.number), { x, y, size: 10.5, font: bold });
+        page.drawText(safe(item.label), { x: labelX, y, size: 10.5, font: bold });
       } else {
         const { entry } = item;
-        const nested = entry.number.includes(".");
-        const x = nested ? MARGIN + 14 : MARGIN;
+        const nested = item.depth > 0;
         const font = nested ? regular : bold;
         const pages =
           entry.firstPage === entry.lastPage
             ? `${entry.firstPage}`
             : `${entry.firstPage}–${entry.lastPage}`;
-        const labelX = nested ? MARGIN + 58 : MARGIN + 44;
+        const labelX = x + Math.max(44, font.widthOfTextAtSize(safe(entry.number), 10) + 10);
         page.drawText(safe(entry.number), { x, y, size: 10, font });
         page.drawText(safe(entry.label), { x: labelX, y, size: 10, font });
         const from = labelX + font.widthOfTextAtSize(safe(entry.label), 10) + 6;

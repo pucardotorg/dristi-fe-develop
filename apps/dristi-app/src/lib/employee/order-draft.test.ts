@@ -4,10 +4,12 @@ import { describe, it } from "node:test";
 import { CAUSE_LIST } from "./hearings";
 import {
   appearancesFor,
+  attendanceCounts,
   attendanceRecital,
   EMPTY_ORDER_DRAFT,
   hearingOrderDocument,
   nextListingRecital,
+  orderSendGaps,
   postingSettled,
   recitalText,
 } from "./order-draft";
@@ -178,5 +180,38 @@ describe("hearingOrderDocument", () => {
       "2026-09-07",
     );
     assert.deepEqual(document.paragraphs, []);
+  });
+});
+
+describe("attendanceCounts", () => {
+  it("counts each mark on the roll, and leaves the unmarked out", () => {
+    const rows = appearancesFor(hearing);
+    assert.ok(rows.length >= 3);
+    const marks = {
+      [rows[0].id]: "present",
+      [rows[1].id]: "absent",
+      [rows[2].id]: "present",
+    } as const;
+    assert.deepEqual(attendanceCounts(rows, marks), { present: 2, absent: 1, notRequired: 0 });
+    assert.deepEqual(attendanceCounts(rows, {}), { present: 0, absent: 0, notRequired: 0 });
+  });
+});
+
+describe("orderSendGaps", () => {
+  const rows = appearancesFor(hearing);
+  const allPresent = Object.fromEntries(rows.map((row) => [row.id, "present" as const]));
+  const body = { html: "<p>Heard.</p>", text: "Heard." };
+
+  it("lists attendance, the text and the next hearing, in page order", () => {
+    assert.deepEqual(orderSendGaps(EMPTY_ORDER_DRAFT, rows), ["attendance", "text", "next"]);
+  });
+
+  it("is empty once the roll is marked, the text typed and the matter posted", () => {
+    const draft = { ...EMPTY_ORDER_DRAFT, marks: allPresent, body, next: "none" as const };
+    assert.deepEqual(orderSendGaps(draft, rows), []);
+  });
+
+  it("asks only for the text outside a hearing", () => {
+    assert.deepEqual(orderSendGaps(EMPTY_ORDER_DRAFT), ["text"]);
   });
 });

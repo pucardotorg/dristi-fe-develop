@@ -231,6 +231,22 @@ export function recitalText(line: OrderRecitalLine): string {
   return `${line.label}: ${line.value}`;
 }
 
+/** How many on the roll carry each mark — the folded roll's one line. */
+export type AttendanceCounts = { present: number; absent: number; notRequired: number };
+
+export function attendanceCounts(
+  appearances: readonly Appearance[],
+  marks: Readonly<Record<string, AttendanceMark | undefined>>,
+): AttendanceCounts {
+  const count = (mark: AttendanceMark) =>
+    appearances.filter((appearance) => marks[appearance.id] === mark).length;
+  return {
+    present: count("present"),
+    absent: count("absent"),
+    notRequired: count("not-required"),
+  };
+}
+
 /**
  * Attendance as the order opens on it: a **Present** line and an **Absent** line, naming
  * each person and the office they appear in (`ATT-03`). A side with nobody marked prints
@@ -275,6 +291,27 @@ export function postingSettled(
   return Boolean(draft.nextPurpose && draft.nextDate);
 }
 
+/** What still stands between an order and Send for signing, by the PRD's gates. */
+export type OrderSendGap = "attendance" | "text" | "next";
+
+/**
+ * The gaps that hold back Send for signing (`SND-02`, `SND-03`, `ATT-04`), in the order
+ * the page meets them: attendance at its head, the text, the next hearing at its foot.
+ * Attendance and the next hearing only bind an order with a hearing's roll.
+ */
+export function orderSendGaps(
+  draft: Pick<OrderDraft, "marks" | "body" | "next" | "nextPurpose" | "nextDate">,
+  appearances?: readonly Appearance[],
+): OrderSendGap[] {
+  const gaps: OrderSendGap[] = [];
+  if (appearances && !appearances.every((appearance) => draft.marks[appearance.id])) {
+    gaps.push("attendance");
+  }
+  if (!draft.body?.text.trim()) gaps.push("text");
+  if (appearances && !postingSettled(draft)) gaps.push("next");
+  return gaps;
+}
+
 /**
  * The posting as the order closes on it: the date, then what it is for. Nothing while
  * the posting is half given (`NXT-02`); a matter not listed again says so.
@@ -297,8 +334,8 @@ export function nextListingRecital(
 
 /**
  * Where a heard matter is posted to next, as the cause list sets it when the hearing is
- * ended (owner, 2026-10-15). The order's Next hearing used to be filled in the order; it
- * is now filled on the cause list and only shown in the order, disabled.
+ * ended (owner, 2026-10-15). The order's Next hearing strip writes the same posting
+ * (owner, 2026-11-27), so the order and the cause list never disagree.
  */
 export type CausePosting = Pick<OrderDraft, "next" | "nextPurpose" | "nextDate">;
 
@@ -310,8 +347,8 @@ export const NO_CAUSE_POSTING: CausePosting = {
 };
 
 /**
- * A hearing's order with the cause list's posting laid over it. The cause list is the one
- * place the posting is set, so whatever the order's own draft holds is ignored — and a
+ * A hearing's order with the cause list's posting laid over it. The order and the cause
+ * list share one posting, so whatever the order's own draft holds is ignored — and a
  * posting not set yet reads as not set, never as a date the order guessed.
  */
 export function withCausePosting(draft: OrderDraft, posting: CausePosting | undefined): OrderDraft {

@@ -233,6 +233,38 @@ in orientation docs until PUCAR confirms them.
     are drafted together), so after a reload that pair shows unlinked. Raising both at once
     links them correctly.
 
+- Order screen (court side), from the design review of 10 Dec 2026:
+  - **Sign now beside Send for signing.** The designer asked for Send for signing to
+    become a split button with _Sign now_. `SND-01` makes Send for signing the footer's
+    only primary action, and only an order signer may sign (court-roles: a Typist holds
+    order drafter and data filler, never signer). For a magistrate holding both roles it
+    could save a step, but no PRD says so. Raised for product as a PRD change; not built.
+  - **The readiness line.** A footer line names what still holds the send (attendance,
+    order text, next hearing; `SND-02`, `SND-03`, `ATT-04`) and a refused send goes to the
+    first one. The order items' mandatory gaps also hold the send (owner, 2026-11-27),
+    which `SND-04` does not ask for; should they?
+
+## Case file
+
+From the Case File PRD (`case-file.md`, PRDs branch of dristi-be), and from building
+its index in the app.
+
+- **PRD `Q-5`: pages generated on download.** The cover page for each section or
+  document, the cover page for the case file as a whole, and the format of the index
+  (§5.1). The app's downloaded PDF keeps its existing cover, index and docket pages until
+  these are set.
+- **PRD `Q-10`: the title of a document submitted with a bail bond.** Until a PRD sets
+  it, the case file has no name to show for it (§3.1). Blocking in the PRD. The sandbox
+  names its one "Document attached: Surety bail bond of S. Mohanan" meanwhile.
+- **PRD `Q-11`: Zimni orders.** In Punjab & Haryana, should Zimni orders be shown
+  separately from normal orders? The app shows them with the other orders, as §1 says
+  today.
+- **The accused's written statement and the plea / examination under section 313 CrPC
+  (351 BNSS).** No §1 category names them since v33 dropped the four kinds of recorded
+  statement. The sandbox's choice: the plea record and the 351 questionnaire sit in
+  Recorded statements, the accused's signed statement in Other documents. Both choices decide
+  whether the paper can be marked as evidence and where an order links to it.
+
 ## Evidence and witness numbers (evidence-marking EVM v2.21)
 
 The PRD leaves nothing open for the main path. These are the small choices the build made

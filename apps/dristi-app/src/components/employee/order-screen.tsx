@@ -9,6 +9,7 @@ import { OrderDoorScreen, type OrderDoor } from "@/components/employee/order-doo
 import { useCourtToday } from "@/components/employee/use-court-today";
 import { useHearingSession } from "@/components/employee/use-hearing-session";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Empty,
   EmptyContent,
@@ -110,16 +111,27 @@ export function useHearingOrderDoor(hearing: CourtHearing): OrderDoor {
         </Link>
       </Button>
     ) : (
-      <Button
-        type="button"
-        variant="outline"
-        disabled
-        className="w-full shrink-0 sm:w-fit"
-        aria-label={t("orderScreen_nextCaseNoOtherHearingIs")}
-      >
-        {t("orderScreen_nextCase")}
-        <ChevronRightIcon data-icon="inline-end" aria-hidden />
-      </Button>
+      /* Nothing to go on to: it says so, and why on hover and focus (design review
+         2026-12-10, c2). Focusable, so the reason reaches the keyboard too. */
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              aria-disabled
+              aria-describedby="order-no-next-case"
+              className="w-full shrink-0 cursor-default text-muted-foreground hover:bg-transparent hover:text-muted-foreground sm:w-fit"
+            >
+              {t("orderScreen_noNextCase")}
+              <span id="order-no-next-case" className="sr-only">
+                {t("orderScreen_noOtherHearingIsOngoing")}
+              </span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t("orderScreen_noOtherHearingIsOngoing")}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     ),
     context,
     today,

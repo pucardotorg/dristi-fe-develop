@@ -1,25 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { ArrowLeftIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
-import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
-import { FRAMED_BODY, FRAMED_HEAD } from "@/components/employee/order-sections";
 import { OrderItemFields } from "@/components/employee/order-item-fields";
 import { NumberingItemDetail } from "@/components/employee/order-numbering-fields";
+import { OrderDataLabel } from "@/components/employee/order-sections";
+import { StatusFieldControl } from "@/components/feedback";
 import { QueueSearchField } from "@/components/employee/queue-search-field";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   missingMandatory,
   setItemRecipients,
@@ -39,11 +29,25 @@ import { isNumberingItem } from "@/lib/employee/order-numbering";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
+/** "2 fields to fill" — an item's mandatory gaps, on its row and at the head of its form. */
+function GapCaption({ gaps }: { gaps: number }) {
+  const t = useTranslations();
+  if (gaps < 1) return null;
+  return (
+    <span className="text-caption text-warning-ink">
+      {t("orderItems_fieldsToFill", { count: gaps })}
+    </span>
+  );
+}
+
 /**
- * **Items** — what is in this order, then the catalogue to add from: the screen's own
- * card, renamed (owner, 2026-10-12: "just make sure that you call it items").
+ * **Items** — what is in this order, then the catalogue to add from (owner, 2026-10-12:
+ * "just make sure that you call it items"). A section of the order data's one panel: its
+ * label and count hold at the top of the panel's scroll, and every row stays a 48px line
+ * that never opens in place — an item's fields open as the panel's own step
+ * (`OrderItemForm`; design review 2026-12-10, 1.12, 1.13 and c9).
  */
-export function ItemsCard({
+export function ItemsSection({
   items,
   context,
   purpose,
@@ -72,14 +76,18 @@ export function ItemsCard({
 }) {
   const t = useTranslations();
   return (
-    <Card variant="raised" className="min-w-0 gap-0 p-0">
-      <div className={FRAMED_HEAD}>
-        <h2 className="text-body-compact font-semibold">{t("orderItems_items")}</h2>
-        <span className="text-body-compact tabular-nums text-muted-foreground">
-          {t("orderItems_valueInThisOrder", { value: String(items.length + (pinned ? 1 : 0)) })}
-        </span>
-      </div>
-      <div className={cn(FRAMED_BODY, "flex min-w-0 flex-col gap-4")}>
+    <section aria-labelledby="order-items-heading" className="flex min-w-0 flex-col gap-3">
+      <OrderDataLabel
+        id="order-items-heading"
+        aside={
+          <span className="font-normal tabular-nums text-muted-foreground">
+            {t("orderItems_valueInThisOrder", { value: String(items.length + (pinned ? 1 : 0)) })}
+          </span>
+        }
+      >
+        {t("orderItems_items")}
+      </OrderDataLabel>
+      <div className="flex min-w-0 flex-col gap-4">
         {items.length > 0 || pinned ? (
           <ol className="flex min-w-0 flex-col divide-y divide-hairline rounded-xl border border-hairline">
             {pinned ? (
@@ -87,11 +95,7 @@ export function ItemsCard({
                 <span className="text-body-compact tabular-nums text-muted-foreground">1.</span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-body-compact">{pinned.label}</span>
-                  {pinned.gaps > 0 ? (
-                    <span className="text-caption text-warning-ink">
-                      {t("orderItems_gapsMandatoryToFill", { gaps: String(pinned.gaps) })}
-                    </span>
-                  ) : null}
+                  <GapCaption gaps={pinned.gaps} />
                 </span>
                 {disabled ? null : (
                   <Button
@@ -113,9 +117,12 @@ export function ItemsCard({
               /* A numbering item lists what it is on, so its number and actions sit with
                  its name at the top rather than half way down the list. */
               const listed = Boolean(context.numbering) && isNumberingItem(block.type);
+              const number = index + (pinned ? 2 : 1);
+              const removable = !disabled && !fixedIds.includes(block.id);
               return (
                 <li
                   key={block.id}
+                  id={`order-item-${block.id}`}
                   className={cn(
                     "flex min-h-12 min-w-0 gap-2 py-1 pr-1 pl-3",
                     listed ? "items-start" : "items-center",
@@ -127,18 +134,14 @@ export function ItemsCard({
                       "text-body-compact tabular-nums text-muted-foreground",
                     )}
                   >
-                    {index + (pinned ? 2 : 1)}.
+                    {number}.
                   </span>
                   <span className={cn("flex min-w-0 flex-1 flex-col", listed && "py-2")}>
                     <span className="text-body-compact">{template.label}</span>
                     {context.numbering && isNumberingItem(block.type) ? (
                       <NumberingItemDetail block={block} context={context.numbering} />
                     ) : null}
-                    {gaps.length > 0 ? (
-                      <span className="text-caption text-warning-ink">
-                        {t("orderItems_lengthMandatoryToFill", { length: String(gaps.length) })}
-                      </span>
-                    ) : null}
+                    <GapCaption gaps={gaps.length} />
                   </span>
                   {disabled ? null : (
                     <>
@@ -153,7 +156,7 @@ export function ItemsCard({
                           <PencilIcon aria-hidden />
                         </Button>
                       ) : null}
-                      {fixedIds.includes(block.id) ? null : (
+                      {removable ? (
                         <Button
                           type="button"
                           variant="destructive-ghost"
@@ -163,7 +166,7 @@ export function ItemsCard({
                         >
                           <Trash2Icon aria-hidden />
                         </Button>
-                      )}
+                      ) : null}
                     </>
                   )}
                 </li>
@@ -176,7 +179,7 @@ export function ItemsCard({
           <ItemSearch purpose={purpose} reasonFor={reasonFor} onChoose={onChoose} />
         )}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -219,17 +222,25 @@ function ItemSearch({
   const matches = (template: OrderTemplate) =>
     !needle || template.label.toLowerCase().includes(needle);
   const likely = purpose ? likelyTemplatesFor(purpose) : [];
+  /* At rest, only what can be added is suggested (design review 2026-12-10, 1.11, c10). */
+  const addableLikely = likely.filter((template) => reasonFor(template) === null);
+  /* In the list, what can be added comes first in each group; what cannot follows, with
+     why. */
+  const addableFirst = (rows: OrderTemplate[]) => [
+    ...rows.filter((template) => reasonFor(template) === null),
+    ...rows.filter((template) => reasonFor(template) !== null),
+  ];
   const groups = [
     {
       id: "likely",
       label: t("orderItems_likelyAtThisHearing"),
-      rows: likely.filter(matches),
+      rows: addableFirst(likely.filter(matches)),
     },
     ...ORDER_GROUPS.map((group) => ({
       id: group.id,
       label: group.label,
-      rows: browsableTemplates().filter(
-        (template) => template.group === group.id && matches(template),
+      rows: addableFirst(
+        browsableTemplates().filter((template) => template.group === group.id && matches(template)),
       ),
     })),
   ].filter((group) => group.rows.length > 0);
@@ -296,7 +307,9 @@ function ItemSearch({
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     const stops = [
       inputRef.current,
-      ...(listRef.current?.querySelectorAll<HTMLButtonElement>("button:not([disabled])") ?? []),
+      ...(listRef.current?.querySelectorAll<HTMLButtonElement>(
+        "button:not([disabled]):not([aria-disabled=true])",
+      ) ?? []),
     ].filter((node): node is HTMLInputElement | HTMLButtonElement => !!node);
     const at = stops.indexOf(window.document.activeElement as never);
     if (at < 0) return;
@@ -423,13 +436,14 @@ function ItemSearch({
         </PopoverContent>
       </Popover>
 
-      {likely.length > 0 ? (
+      {addableLikely.length > 0 ? (
         <section aria-labelledby="catalogue-suggested" className="flex min-w-0 flex-col gap-1">
-          <h3 id="catalogue-suggested" className="text-body-compact text-muted-foreground">
+          {/* In the voice of the field's own label, "Add an item". */}
+          <h3 id="catalogue-suggested" className="text-body-compact font-medium">
             {t("orderItems_likelyAtThisHearing")}
           </h3>
           <ul className="-mx-2 flex min-w-0 flex-col">
-            {likely.map((template) => (
+            {addableLikely.map((template) => (
               <CatalogueRow
                 key={template.id}
                 template={template}
@@ -444,7 +458,11 @@ function ItemSearch({
   );
 }
 
-/** One catalogue item: its name, and — only when it cannot be added — why not, under it. */
+/**
+ * One catalogue item: its name in ink, and — only when it cannot be added — a short muted
+ * reason under it (`ITM-03`). A blocked row stays in the list and readable, but says it is
+ * unavailable (`aria-disabled`) and does nothing when pressed.
+ */
 function CatalogueRow({
   template,
   reason,
@@ -454,20 +472,27 @@ function CatalogueRow({
   reason: string | null;
   onChoose: (type: OrderTemplateId) => void;
 }) {
+  const blocked = reason !== null;
   return (
     <li className="min-w-0">
       <button
         type="button"
-        disabled={reason !== null}
-        onClick={() => onChoose(template.id)}
-        className="flex min-h-10 w-full min-w-0 items-start gap-2 rounded-lg px-2 py-2.5 text-left text-body-compact transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none"
+        aria-disabled={blocked || undefined}
+        tabIndex={blocked ? -1 : undefined}
+        onClick={() => {
+          if (!blocked) onChoose(template.id);
+        }}
+        className={cn(
+          "flex min-h-10 w-full min-w-0 items-start gap-2 rounded-lg px-2 py-2.5 text-left text-body-compact transition-colors focus-visible:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          blocked ? "cursor-default" : "hover:bg-accent",
+        )}
       >
         <PlusIcon
           aria-hidden
-          className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground", reason && "invisible")}
+          className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground", blocked && "invisible")}
         />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={cn(reason && "text-muted-foreground")}>{template.label}</span>
+          <span className="font-medium">{template.label}</span>
           {reason ? <span className="text-muted-foreground">{reason}</span> : null}
         </span>
       </button>
@@ -476,114 +501,124 @@ function CatalogueRow({
 }
 
 /**
- * An item's fields, asked for before its sentence is written into the order (`VAR-05`),
- * with the sentence they make shown as they are answered. It goes in only once every
- * required field is answered (`VAR-06`).
+ * An item's fields as the panel's own step (design review 2026-12-10, c9 over 1.12): the
+ * list slides out and the form takes the whole panel — Back and the item's name at its
+ * head, the fields on the panel's one flat surface, Remove and Done pinned at its foot.
+ * The order stays in view and live on the left: every answer goes into the draft as it
+ * is given, so the page follows (owner, 2026-11-27, why it is not a centred dialog).
+ * Mandatory gaps never hold back Done (`VAR-06`).
  */
-export function ItemDialog({
-  editing,
+export function OrderItemForm({
+  label,
+  block,
+  gaps,
   context,
   today,
+  attempt,
+  removable,
   onChange,
-  onClose,
-  onConfirm,
-  description,
+  onRemove,
+  onDone,
 }: {
-  editing: { block: ItemBlock; mode: "add" | "edit" } | null;
+  label: string;
+  block: ItemBlock;
+  /** The keys of its unanswered mandatory fields, in the catalogue's order. */
+  gaps: string[];
   context: ComposerContext;
   today: string;
+  /** Refused sends over this item (`useRefusal`); 0 when none. */
+  attempt: number;
+  removable: boolean;
   onChange: (block: ItemBlock) => void;
-  onClose: () => void;
-  onConfirm: () => void;
-  /** What the dialog says about where the item goes. */
-  description?: string;
+  onRemove: () => void;
+  onDone: () => void;
 }) {
   const t = useTranslations();
-  /* What was last open, kept while the dialog animates out — otherwise its title and
-     fields vanish a beat before it does. */
-  const [shown, setShown] = React.useState(editing);
-  if (editing && editing !== shown) setShown(editing);
-  const block = shown?.block;
-  /* Only mandatory fields are counted (`VAR-05`), and they no longer hold back
-     adding the item: it can be added half-filled and finished later (`VAR-06`). */
-  const gaps = block ? missingMandatory(block, context) : [];
-  const label = block ? orderTemplate(block.type).label : "";
-  /* The item as it opened, so a close asks only once something in it has changed. */
-  const [start, setStart] = React.useState<string | null>(null);
-  if (editing && start === null) setStart(JSON.stringify(editing.block));
-  if (!editing && start !== null) setStart(null);
-  const guard = useDiscardGuard(
-    editing !== null && start !== null && JSON.stringify(editing.block) !== start,
-    onClose,
-  );
+  const boxRef = React.useRef<HTMLDivElement>(null);
+  const headRef = React.useRef<HTMLHeadingElement>(null);
+  const refused = attempt > 0 && gaps.length > 0;
+  const firstGap = gaps[0];
+  /* Opened: focus comes to the form's name, so a screen reader hears which item. */
+  React.useEffect(() => {
+    if (attempt < 1) headRef.current?.focus();
+    // Only on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* A refused send lands on the first thing left to answer, not on the item's first
+     field. Runs after `StatusFieldControl` has taken focus, so it has the last word. */
+  React.useEffect(() => {
+    if (attempt < 1 || !firstGap) return;
+    boxRef.current
+      ?.querySelector<HTMLElement>(
+        `[data-gap="${firstGap}"] :is(input, button, [role=combobox], [tabindex]:not([tabindex="-1"]))`,
+      )
+      ?.focus();
+    // Only a new refusal moves focus; answering a field must not pull it away.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt]);
   return (
-    <Dialog
-      open={editing !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
+    <div
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          event.preventDefault();
+          onDone();
+        }
       }}
     >
-      <DialogContent
-        className="flex max-h-[90dvh] flex-col gap-4 sm:max-w-2xl"
-        onCloseAutoFocus={(event) => {
-          /* An item added from the catalogue: the row it was chosen from has gone with the
-             closed list, so focus comes back to the search, ready for the next one. */
-          if (shown?.mode !== "add") return;
-          const search = window.document.querySelector<HTMLInputElement>(
-            "[data-order-item-search] input",
-          );
-          if (!search) return;
-          event.preventDefault();
-          search.dataset.quiet = "1";
-          search.focus();
-        }}
-        {...guard.contentProps}
-        {...guard.outsideProps}
-      >
-        <DialogHeader>
-          <DialogTitle className="text-title-s font-semibold">{label}</DialogTitle>
-          <DialogDescription>
-            {description ?? t("orderItems_recordedInThisOrdersDataNothing")}
-          </DialogDescription>
-        </DialogHeader>
-        {block ? (
-          /* `-mx-1 px-1`: room for the fields' focus rings inside the scroll. */
-          <div className="-mx-1 flex min-h-0 flex-col gap-6 overflow-y-auto px-1 pb-1">
+      <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-hairline px-2 md:px-4">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t("orderItems_backToItems")}
+          onClick={onDone}
+        >
+          <ArrowLeftIcon aria-hidden />
+        </Button>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h2 ref={headRef} tabIndex={-1} className="text-body-compact font-semibold outline-none">
+            {label}
+          </h2>
+          <GapCaption gaps={gaps.length} />
+        </div>
+      </div>
+      {/* A refused send rings and marks each field still to answer, under itself (owner,
+          2026-11-27: "I needed to hunt for it"); a repeat shakes the form. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-6">
+        <StatusFieldControl attempt={refused ? attempt : 0}>
+          <div ref={boxRef} role="group" aria-label={label} className="flex min-w-0 flex-col gap-6">
             <OrderItemFields
               block={block}
               context={context}
               today={today}
               disabled={false}
+              missing={refused ? gaps : []}
+              attempt={attempt}
               onValue={(key, value) => onChange(setItemValue(block, key, value, context))}
               onRecipients={(recipients) => onChange(setItemRecipients(block, recipients, context))}
             />
+            {block.type === "mark-evidence" || block.type === "mark-witness" ? (
+              <p className="text-body-compact text-muted-foreground">
+                {t("numberingDialog_givenWhenSigned")}
+              </p>
+            ) : null}
           </div>
-        ) : null}
-        {/* On a phone the footer stacks with the action on top; the count of what is
-            left leads it there, and sits at the left on a wider screen. */}
-        <DialogFooter className="sm:items-center">
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={guard.close}
-          >
-            {t("common_cancel")}
+        </StatusFieldControl>
+      </div>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline px-4 py-3 md:px-6">
+        {removable ? (
+          <Button type="button" variant="destructive-ghost" className="-ml-3" onClick={onRemove}>
+            <Trash2Icon data-icon="inline-start" aria-hidden />
+            {t("orderItems_remove")}
           </Button>
-          <Button type="button" className="w-full sm:w-auto" onClick={onConfirm}>
-            {shown?.mode === "edit" ? t("common_save") : t("orderItems_addToOrder")}
-          </Button>
-          {gaps.length > 0 ? (
-            <Badge
-              variant="warning"
-              className="self-start tabular-nums sm:order-first sm:mr-auto sm:self-auto"
-            >
-              {t("orderItems_lengthMandatoryToFill", { length: String(gaps.length) })}
-            </Badge>
-          ) : null}
-        </DialogFooter>
-        <DiscardQuestion guard={guard} />
-      </DialogContent>
-    </Dialog>
+        ) : (
+          <span />
+        )}
+        <Button type="button" onClick={onDone}>
+          {t("orderItems_done")}
+        </Button>
+      </div>
+    </div>
   );
 }

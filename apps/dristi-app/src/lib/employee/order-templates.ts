@@ -1067,57 +1067,88 @@ export function openSlots(text: string): string[] {
 
 /* ─────────────────────────── combination restrictions ───────────────────────── */
 
+/** What an order item would clash with if added: another item, or an application's answer. */
+type CombinationClash =
+  { with: OrderTemplateId; rule: "pair" | "hearing-date" } | { application: true };
+
 /**
- * The catalogue's *Combination restrictions* (draft), as the message the screen shows when
- * an order item cannot be added (`ITM-07`). `null` means it can.
+ * The catalogue's *Combination restrictions* (draft): what an order item would clash with
+ * (`ITM-07`). `null` means it can be added.
  *
  * `existing` is what the order already carries; `applicationId` is the application the
  * new item answers, for rule 4.
  */
-export function combinationConflict(
+function combinationClash(
   adding: OrderTemplateId,
   existing: readonly { type: OrderTemplateId; applicationId?: string }[],
   applicationId?: string,
-): string | null {
+): CombinationClash | null {
   const template = orderTemplate(adding);
-  const label = (id: OrderTemplateId) => orderTemplate(id).label;
 
   /* Rule 2: cognizance and dismiss case cannot stand together, and neither repeats. */
   if (adding === "cognizance" || adding === "dismiss-case") {
     const clash = existing.find(
       (item) => item.type === "cognizance" || item.type === "dismiss-case",
     );
-    if (clash) {
-      return clash.type === adding
-        ? `You cannot add two ${label(adding)} items`
-        : `You cannot add both ${label(adding)} and ${label(clash.type)}`;
-    }
+    if (clash) return { with: clash.type, rule: "pair" };
   }
 
   /* Rule 1: one case-closing order item per order. */
   if (template.closing) {
     const clash = existing.find((item) => orderTemplate(item.type).closing);
-    if (clash) {
-      return clash.type === adding
-        ? `You cannot add two ${label(adding)} items`
-        : `You cannot add both ${label(adding)} and ${label(clash.type)}`;
-    }
+    if (clash) return { with: clash.type, rule: "pair" };
   }
 
   /* Rule 3: one hearing-date order item per order. */
   const HEARING_DATE: OrderTemplateId[] = ["scheduling-of-hearing", "rescheduling-of-hearing"];
   if (HEARING_DATE.includes(adding)) {
     const clash = existing.find((item) => HEARING_DATE.includes(item.type));
-    if (clash) return `You cannot add two ${label(clash.type)} items`;
+    if (clash) return { with: clash.type, rule: "hearing-date" };
   }
 
   /* Rule 4: one decision per application or request. */
   if (applicationId) {
     const clash = existing.find((item) => item.applicationId === applicationId);
-    if (clash) return "You cannot add two responses to the same application";
+    if (clash) return { application: true };
   }
 
   return null;
+}
+
+/**
+ * The combination restrictions as the full message (`ITM-07`) — "You cannot add both Case
+ * settlement and Withdrawal of case". `null` means the item can be added.
+ */
+export function combinationConflict(
+  adding: OrderTemplateId,
+  existing: readonly { type: OrderTemplateId; applicationId?: string }[],
+  applicationId?: string,
+): string | null {
+  const clash = combinationClash(adding, existing, applicationId);
+  if (!clash) return null;
+  if ("application" in clash) return "You cannot add two responses to the same application";
+  const label = (id: OrderTemplateId) => orderTemplate(id).label;
+  if (clash.rule === "hearing-date") return `You cannot add two ${label(clash.with)} items`;
+  return clash.with === adding
+    ? `You cannot add two ${label(adding)} items`
+    : `You cannot add both ${label(adding)} and ${label(clash.with)}`;
+}
+
+/**
+ * The same restrictions as the catalogue's short reason, under a blocked item's name
+ * (design review 2026-12-10, 1.11, c10): "Already in this order", or "Conflicts with
+ * Referral of case to ADR". `null` means the item can be added.
+ */
+export function catalogueConflict(
+  adding: OrderTemplateId,
+  existing: readonly { type: OrderTemplateId; applicationId?: string }[],
+  applicationId?: string,
+): string | null {
+  const clash = combinationClash(adding, existing, applicationId);
+  if (!clash) return null;
+  if ("application" in clash) return "Already answered in this order";
+  if (clash.with === adding) return "Already in this order";
+  return `Conflicts with ${orderTemplate(clash.with).label}`;
 }
 
 /* ─────────────────── general variables, for the composed paper ──────────────── */

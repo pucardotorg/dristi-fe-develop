@@ -18,7 +18,13 @@
  */
 import { CASE_TYPE, PSS_CASE_TYPE } from "@/lib/filing/options";
 
-import { caseTypeLabel, caseTypeShort, searchNamesCaseType, type CaseTypeCode } from "./case-type";
+import {
+  caseTypeLabel,
+  caseTypeOf,
+  caseTypeShort,
+  searchNamesCaseType,
+  type CaseTypeCode,
+} from "./case-type";
 import { CASES } from "./fixtures";
 import {
   ACTIVE_STAGES,
@@ -99,11 +105,6 @@ export function caseTypeOptions(
 }
 
 const CASE_TYPE_CODES: readonly string[] = [CASE_TYPE.code, PSS_CASE_TYPE.code];
-
-/** A record that carries no type is a Section 138 case (`case-type.ts`). */
-export function caseTypeOf(record: CaseRecord): CaseTypeCode {
-  return record.caseType ?? CASE_TYPE.code;
-}
 
 /** Review-only switch for states that need a backend to occur naturally. */
 export type CasesDemoState = "empty" | "error";

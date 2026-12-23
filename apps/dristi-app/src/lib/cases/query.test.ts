@@ -9,7 +9,6 @@ import {
   countAppliedFilters,
   countCasesByView,
   initialBookmarks,
-  caseTypeOf,
   caseTypeOptions,
   parseCasesQuery,
   selectCases,
@@ -17,6 +16,7 @@ import {
   stageOptionsFor,
   statusOf,
 } from "./query";
+import { caseTypeOf } from "./case-type";
 import { partiesLabel } from "./types";
 
 const NOW = new Date(FIXTURE_TODAY).getTime();

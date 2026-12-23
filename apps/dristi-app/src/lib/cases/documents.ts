@@ -10,7 +10,7 @@
  */
 import pack from "./documents-dummy.json";
 import type { CaseTypeCode } from "./case-type";
-import { counselFor, type CaseRecord, type Parties } from "./types";
+import { counselFor, type CaseFileDocument, type CaseRecord, type Parties } from "./types";
 import type { ApplicationRecord } from "./application-record";
 import { isSubmittedToCourt } from "./applications";
 import type { SavedDocumentSubmission } from "./saved-document-submissions";
@@ -407,6 +407,28 @@ const PSS_FILING_TITLES: Record<string, string> = {
   Cheque: "Debit mandate",
   "Cheque return memo": "Return memo",
 };
+
+/**
+ * The sample case file's other papers that say cheque. Neutral words, not PRD names: a
+ * Section 25 case's own papers arrive with PSS filing.
+ */
+const PSS_CASE_FILE_NAMES: Record<string, string> = {
+  ...PSS_FILING_TITLES,
+  "Memo of calculation of cheque amount and interest": "Memo of calculation of amount and interest",
+  "Cheque book of the accused": "Bank record of the accused",
+};
+
+/** The case file's documents, each named as a case of `caseType` names it. */
+export function caseFileNamedFor(
+  documents: CaseFileDocument[],
+  caseType: CaseTypeCode,
+): CaseFileDocument[] {
+  if (caseType !== "pss25") return documents;
+  return documents.map((document) => ({
+    ...document,
+    name: PSS_CASE_FILE_NAMES[document.name] ?? document.name,
+  }));
+}
 
 /** The register with each filing named as a case of `caseType` names it. */
 export function documentsNamedFor(file: DocumentsFile, caseType: CaseTypeCode): DocumentsFile {

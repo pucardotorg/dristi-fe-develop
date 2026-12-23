@@ -3,11 +3,12 @@
 import { useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { useCourt } from "@/components/court/court-provider";
 import { caseFileRegisterDocumentId } from "@/lib/cases/case-file-digital";
 import { caseFileBaseId, caseFileTree, stateExhibits } from "@/lib/cases/case-file-format";
 import { useSessionValue } from "@/lib/cases/demo-session";
-import { documentsFile } from "@/lib/cases/documents";
+import { caseFileNamedFor, documentsFile } from "@/lib/cases/documents";
 import { evidenceMarksKey, parseEvidenceMarks } from "@/lib/cases/evidence-marks";
 import type { CaseFileDocument, CaseRecord } from "@/lib/cases/types";
 
@@ -20,6 +21,7 @@ import type { CaseFileDocument, CaseRecord } from "@/lib/cases/types";
 export function useCaseFileTree(record: CaseRecord, documents: CaseFileDocument[]) {
   const t = useTranslations();
   const { court } = useCourt();
+  const caseType = useCaseType(record);
   const marksRaw = useSessionValue(evidenceMarksKey(record.id));
   const marks = useMemo(() => parseEvidenceMarks(marksRaw), [marksRaw]);
   const register = useMemo(() => {
@@ -59,8 +61,11 @@ export function useCaseFileTree(record: CaseRecord, documents: CaseFileDocument[
     [evidenceTarget],
   );
   const tree = useMemo(
-    () => caseFileTree(court, documents, storedExhibit, (key, values) => t(key, values)),
-    [court, documents, storedExhibit, t],
+    () =>
+      caseFileTree(court, caseFileNamedFor(documents, caseType), storedExhibit, (key, values) =>
+        t(key, values),
+      ),
+    [court, documents, caseType, storedExhibit, t],
   );
   /* The number each document shows, the sample case's own included, so one that
      already has a number is not offered Mark as evidence again (CFL-31). */

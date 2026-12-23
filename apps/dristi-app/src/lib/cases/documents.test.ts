@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  caseFileNamedFor,
   documentsFile,
   documentsNamedFor,
   documentTypeShown,
@@ -9,6 +10,7 @@ import {
 } from "./documents";
 import { caseFileDocIdForRegister } from "./case-file-digital";
 import { SandboxCasesRepository } from "./data/sandbox";
+import { hearingsFile } from "./hearings";
 import { findCaseRecord } from "./party-cases";
 
 describe("A document's number is the id it was stored under (DOC-15)", () => {
@@ -152,6 +154,23 @@ describe("A Section 25 (PSS Act) case names its own filing papers (DCM-P1, DCM-P
       titles("s138"),
       file.documents.map((document) => document.title),
     );
+  });
+
+  it("names no cheque in the case file, and changes no other court's", async () => {
+    const papers = await new SandboxCasesRepository().getCaseFile(record.id);
+    const named = caseFileNamedFor(papers, "pss25");
+    assert.ok(!named.some((paper) => /cheque/i.test(paper.name)));
+    assert.deepEqual(
+      named.map((paper) => paper.id),
+      papers.map((paper) => paper.id),
+    );
+    assert.equal(caseFileNamedFor(papers, "s138"), papers);
+  });
+
+  it("is not taken on file under Section 138", () => {
+    const summaries = hearingsFile(record).hearings.map((hearing) => hearing.summary ?? "");
+    assert.ok(summaries.some((text) => text.startsWith("Complaint taken on file.")));
+    assert.ok(!summaries.some((text) => text.includes("138")));
   });
 
   it("still finds the case file paper each one is", () => {

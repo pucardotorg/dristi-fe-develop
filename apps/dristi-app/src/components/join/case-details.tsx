@@ -15,6 +15,8 @@ import { splitOthersTail } from "@/lib/join/others";
 import { OthersPopover } from "@/components/join/others-popover";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { OutcomeSummary } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 
@@ -200,6 +202,7 @@ export function CaseDetails({
   className?: string;
 }) {
   const t = useTranslations();
+  const namesType = useShowsCaseType();
   /* `idLabel` marks the rows whose value is a registry identifier rather than a
      fact about the case — they carry the identifier face and can be copied. */
   const rows: {
@@ -278,18 +281,29 @@ export function CaseDetails({
     );
   }
 
+  const caseNumber = <Identifier value={joinCase.caseNumber} label={t("caseDetails_caseNumber")} />;
+
   /* One card for every join screen (owner, 2026-10-12: the same information was showing
-     in different shapes within one flow). Which case, its number and type on one muted
-     line — the type a fact after a separator, not a pill — then when it is next heard,
-     in the date tile; the full registry rows only where the case is being reviewed. */
+     in different shapes within one flow). Which case, its type and number on one muted
+     line, neither bold (owner, Dec 23) — a court that hears one type keeps the number
+     first and the type in words — then when it is next heard, in the date tile; the full
+     registry rows only where the case is being reviewed. */
   const content = (
     <>
       <div className="flex flex-col gap-1">
         <CaseTitleWithOthers joinCase={joinCase} locale={locale} />
         <p className="text-body-compact text-muted-foreground">
-          <Identifier value={joinCase.caseNumber} label={t("caseDetails_caseNumber")} />
-          <span aria-hidden> · </span>
-          {pick(caseDetails.caseTypeBadge, locale)}
+          {namesType ? (
+            <CaseTypeLine record={joinCase} typeClassName="text-body-compact font-normal">
+              {caseNumber}
+            </CaseTypeLine>
+          ) : (
+            <>
+              {caseNumber}
+              <span aria-hidden> · </span>
+              {pick(caseDetails.caseTypeBadge, locale)}
+            </>
+          )}
         </p>
       </div>
 

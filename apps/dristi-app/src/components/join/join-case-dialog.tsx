@@ -16,7 +16,7 @@ import {
 
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
-import { JOIN_DEMO_CASE_ID } from "@/lib/cases/party-cases";
+import { joinDemoCaseId } from "@/lib/cases/party-cases";
 import { useStageFade } from "@/components/chrome/stage-fade";
 
 import {
@@ -58,7 +58,7 @@ import {
 } from "@/components/join/poa-join-fields";
 import { pick, type Locale } from "@/lib/onboarding/content";
 import {
-  DEMO_JOIN_CASE,
+  demoJoinCaseFor,
   fill,
   joinDialog,
   summonsModal,
@@ -297,7 +297,7 @@ export function JoinCaseDialog({
      2026-10-13) — not a placeholder note. */
   function viewCase() {
     handleOpenChange(false);
-    router.push(`/cases/${JOIN_DEMO_CASE_ID}`);
+    router.push(`/cases/${joinDemoCaseId(joinCase)}`);
   }
 
   /* Handoff: Back and Leave switch the profile back. The same 2-second beat as the
@@ -350,7 +350,7 @@ export function JoinCaseDialog({
     }
     setLookupMiss(false);
     setSearched(true);
-    setJoinCase(DEMO_JOIN_CASE);
+    setJoinCase(demoJoinCaseFor(trimmed));
     // The code gates the case details; the code stage shows only title, number and
     // court so the person can confirm it is the right case (JOIN-10/11).
     setStage("code");
@@ -1168,7 +1168,7 @@ export function JoinCaseDialog({
             setBailOpen(false);
             handleOpenChange(false);
           }}
-          onViewCase={() => router.push(`/cases/${JOIN_DEMO_CASE_ID}`)}
+          onViewCase={() => router.push(`/cases/${joinDemoCaseId(joinCase)}`)}
         />
       ) : null}
     </>

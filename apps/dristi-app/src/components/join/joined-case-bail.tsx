@@ -23,6 +23,7 @@ function joinedCaseRecord(joinCase: JoinCase, accused: string, advocate?: string
   return {
     id: `joined-${joinCase.cnr}`,
     caseNumber: joinCase.caseNumber,
+    caseType: joinCase.caseType,
     parties: { complainant: joinCase.complainant, accused },
     counsel: {
       ...(complainantAdvocate ? { complainant: complainantAdvocate } : {}),

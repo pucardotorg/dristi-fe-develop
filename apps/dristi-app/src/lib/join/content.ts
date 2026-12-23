@@ -89,6 +89,21 @@ export const DEMO_JOIN_CASE: JoinCase = {
   ],
 };
 
+/** The same bank's Section 25 PSS Act case against the same people: a failed debit. */
+const DEMO_JOIN_CASE_PSS: JoinCase = {
+  ...DEMO_JOIN_CASE,
+  caseNumber: "CC 848/2026",
+  cnr: "KLKM520008482026",
+  filingNumber: "CMP/2406/2026",
+  caseType: "pss25",
+};
+
+/** The prototype lookup's answer: a number with 848 in it is the PSS case, any other the
+ *  Section 138 one. */
+export function demoJoinCaseFor(query: string): JoinCase {
+  return query.includes("848") ? DEMO_JOIN_CASE_PSS : DEMO_JOIN_CASE;
+}
+
 /** The demo account's registered profile name — deliberately not an exact match for
  *  any party name, because that mismatch is the reason the mapping step exists. */
 export const DEMO_PROFILE_NAME = "Rajan K. Nair";

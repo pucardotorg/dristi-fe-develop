@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRightIcon, FilePlus2Icon, ScaleIcon } from "lucide-react";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -154,10 +155,12 @@ export function HomeScreen({
                             {pick(home.caseNumberLabel, locale)}
                           </span>
                           <br />
-                          <Identifier
-                            value={entry.joinCase.caseNumber}
-                            label={t("homeScreen_caseNumber")}
-                          />
+                          <CaseTypeInline record={entry.joinCase}>
+                            <Identifier
+                              value={entry.joinCase.caseNumber}
+                              label={t("homeScreen_caseNumber")}
+                            />
+                          </CaseTypeInline>
                         </p>
                         <p>
                           <span className="font-medium text-foreground">

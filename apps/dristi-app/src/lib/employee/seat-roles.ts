@@ -40,7 +40,6 @@ export type StaffRole =
   | "process-signer"
   | "process-dispatcher"
   | "process-reporter"
-  | "evidence-marker"
   | "a-diary-editor"
   | "a-diary-signer"
   | "document-submitter"
@@ -62,7 +61,6 @@ const MAGISTRATE: readonly StaffRole[] = [
   "hearing-controller",
   "application-onboarder",
   "process-signer",
-  "evidence-marker",
   "document-submitter",
   ...VIEWER,
   "bulk-rescheduler",
@@ -82,7 +80,6 @@ const READER_PROCESS: readonly StaffRole[] = [
   "process-signer",
   "process-dispatcher",
   "process-reporter",
-  "evidence-marker",
 ];
 
 const BENCH_CLERK: readonly StaffRole[] = [
@@ -113,20 +110,14 @@ const SEAT_ROLES: Record<CourtId, Partial<Record<CourtRole, readonly StaffRole[]
     magistrate: KERALA_MAGISTRATE,
     "scrutiny-officer": ["scrutiny-officer", "account-approver", ...VIEWER],
     "bench-clerk": BENCH_CLERK,
-    typist: [
-      "order-drafter",
-      "order-data-filler",
-      "next-hearing-setter",
-      "evidence-marker",
-      ...VIEWER,
-    ],
+    typist: ["order-drafter", "order-data-filler", "next-hearing-setter", ...VIEWER],
     "post-officer": POST_OFFICER,
   },
   gujarat: {
     magistrate: MAGISTRATE,
     "scrutiny-officer": ["scrutiny-officer", "case-registerer", "account-approver", ...VIEWER],
     "bench-clerk": BENCH_CLERK,
-    typist: ["order-drafter", "order-data-filler", "evidence-marker", ...VIEWER],
+    typist: ["order-drafter", "order-data-filler", ...VIEWER],
     "post-officer": POST_OFFICER,
   },
   "punjab-haryana": {

@@ -7,6 +7,7 @@ import { ArrowLeftRightIcon, ChevronRightIcon, CreditCardIcon, FilePlusIcon } fr
 import { CASE_TYPE, PSS_CASE_TYPE } from "@/lib/filing/options";
 import { NEW_FILING, NEW_PSS_FILING } from "@/lib/filing/steps";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useCourt } from "@/components/court/court-provider";
 import { useFlag } from "@/components/flags/flags-provider";
 import { useTranslations } from "next-intl";
 
@@ -51,11 +52,15 @@ function CaseTypeRow({
   );
 }
 
-/** The case types a filing can start from: cheque bounce, and the PSS Act, whose row opens a placeholder until its flow is built. */
+/**
+ * The case types a filing can start from: cheque bounce, and the PSS Act, whose row opens
+ * a placeholder until its flow is built. Only a court that hears PSS Act cases offers it.
+ */
 export function StartFilingCard() {
   const t = useTranslations();
   const titleId = React.useId();
-  const pssFiling = useFlag("FF_PSS_FILING");
+  const hearsPss = useCourt().profile.caseTypes.includes(PSS_CASE_TYPE.code);
+  const pssFiling = useFlag("FF_PSS_FILING") && hearsPss;
   return (
     <Card variant="raised" className="gap-0">
       <CardHeader className="flex flex-row items-start gap-3">

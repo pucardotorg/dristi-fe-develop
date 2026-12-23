@@ -66,7 +66,8 @@ import type {
 import { useTemplates } from "@/lib/templates/use-templates";
 import { cn } from "@/lib/utils";
 
-import { CASE_TYPE_LABEL, CASE_TYPE_ORDER, PLACE_COPY } from "./template-copy";
+import { useCourt } from "@/components/court/court-provider";
+import { CASE_TYPE_LABEL, PLACE_COPY, templateCaseTypes } from "./template-copy";
 import { TemplateEditorDialog } from "./template-editor-dialog";
 
 export type TemplatesPanelProps = {
@@ -474,6 +475,7 @@ function TemplatesFilter({
   onClear,
   disabled,
 }: TemplatesFilterProps) {
+  const { profile } = useCourt();
   const t = useTranslations();
   const count = picked.length + casesPicked.length;
   return (
@@ -519,7 +521,7 @@ function TemplatesFilter({
         ) : null}
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t("templates_appliesTo")}</DropdownMenuLabel>
-          {CASE_TYPE_ORDER.map((caseType) => (
+          {templateCaseTypes(profile.caseTypes).map((caseType) => (
             <DropdownMenuCheckboxItem
               key={caseType}
               checked={casesPicked.includes(caseType)}

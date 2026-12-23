@@ -38,6 +38,7 @@ import { SectionNotice } from "@/components/filing/notices";
 import { AddressBlockList, ContactList } from "@/components/filing/repeat-lists";
 import { SectionTabs } from "@/components/filing/section-tabs";
 import { FileField } from "@/components/cases/filing-form-shared";
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import {
   PartyApplicationDocument,
   PartySignatureDialog,
@@ -94,6 +95,7 @@ export function AddWitnessDialog({
   caseRef: CaseRef;
 }) {
   const t = useTranslations();
+  const caseType = useCaseType(caseRef);
   const [step, setStep] = useState<1 | 2>(1);
   const [witnesses, setWitnesses] = useState<DialogWitness[]>(() => [newWitness()]);
   const [activeId, setActiveId] = useState(() => witnesses[0].id);
@@ -305,7 +307,11 @@ export function AddWitnessDialog({
                     <Textarea
                       value={w.prove}
                       onChange={(e) => setField("prove", e.target.value)}
-                      placeholder={t("addWitnessForm_eGConfirmsTheChequeWas")}
+                      placeholder={t(
+                        caseType === "pss25"
+                          ? "addWitnessForm_eGConfirmsTheMandateWas"
+                          : "addWitnessForm_eGConfirmsTheChequeWas",
+                      )}
                     />
                   </FormField>
                 </section>

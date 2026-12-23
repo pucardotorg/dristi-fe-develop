@@ -18,6 +18,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { CheckCircle2Icon, InfoIcon, UnplugIcon } from "lucide-react";
 import { updateVak } from "@/lib/vakalatnama/store";
 import { COURTS, STANDARD_TERMS, configFor, type FiledCase } from "@/lib/vakalatnama/registries";
+import { matchFiledCases } from "@/lib/vakalatnama/match-filed-cases";
 import { useFiledCases } from "@/lib/vakalatnama/use-filed-cases";
 import type { Scope, Terms, Vakalatnama } from "@/lib/vakalatnama/types";
 import { Identifier } from "@/components/chrome/identifier";
@@ -35,7 +36,7 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
   const s = vak.scope;
   const filed = useFiledCases();
   const picked = filed.cases.find((c) => c.caseNumber === s.caseNumber);
-  const [caseQuery, setCaseQuery] = React.useState(s.caseNumber);
+  const [caseQuery, setCaseQuery] = React.useState(() => courtText(s.caseNumber));
 
   const scopeOptions = [
     { value: "specific", label: tr("scope_aSpecificCase") },
@@ -95,9 +96,10 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
                   <ComboField
                     value={caseQuery}
                     onChange={setCaseQuery}
-                    items={filed.cases}
+                    items={matchFiledCases(filed.cases, caseQuery, courtText)}
+                    filter={null}
                     itemKey={(c) => (c as FiledCase).caseNumber}
-                    itemLabel={(c) => (c as FiledCase).caseNumber}
+                    itemLabel={(c) => courtText((c as FiledCase).caseNumber)}
                     renderItem={(c) => {
                       const fc = c as FiledCase;
                       return (
@@ -120,7 +122,7 @@ export function ScopeStep({ vak }: { vak: Vakalatnama }) {
                     onSelect={(c) => {
                       const fc = c as FiledCase;
                       setScope({ caseNumber: fc.caseNumber, court: fc.court });
-                      setCaseQuery(fc.caseNumber);
+                      setCaseQuery(courtText(fc.caseNumber));
                     }}
                     placeholder={tr("scope_searchByCaseNumberOrParty")}
                     emptyLabel={

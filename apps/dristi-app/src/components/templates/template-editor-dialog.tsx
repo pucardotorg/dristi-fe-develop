@@ -43,7 +43,8 @@ import {
 import type { Template, TemplateCaseType, TemplatePlace } from "@/lib/templates/types";
 import { cn } from "@/lib/utils";
 
-import { CASE_TYPE_LABEL, CASE_TYPE_ORDER, PLACE_COPY } from "./template-copy";
+import { useCourt } from "@/components/court/court-provider";
+import { CASE_TYPE_LABEL, PLACE_COPY, templateCaseTypes } from "./template-copy";
 
 type TemplateEditorDialogProps = {
   open: boolean;
@@ -83,6 +84,7 @@ export function TemplateEditorDialog({
   onSaved,
 }: TemplateEditorDialogProps) {
   const t = useTranslations();
+  const { profile } = useCourt();
   const [place, setPlace] = React.useState<TemplatePlace>(template?.place ?? places[0]);
   const choosePlace = !template && places.length > 1;
   const copy = PLACE_COPY[place];
@@ -218,7 +220,7 @@ export function TemplateEditorDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {CASE_TYPE_ORDER.map((value) => (
+                    {templateCaseTypes(profile.caseTypes).map((value) => (
                       <SelectItem key={value} value={value}>
                         {t(CASE_TYPE_LABEL[value])}
                       </SelectItem>

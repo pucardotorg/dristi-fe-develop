@@ -84,7 +84,6 @@ const LIB_STILL_USE_STORAGE = [
   "src/lib/filing/profile.tsx",
   "src/lib/filing/sample-drafts.ts",
   "src/lib/filing/scrutiny-demo.ts",
-  "src/lib/vakalatnama/store.ts",
 ];
 // Bulk filing's browser store: a sandbox-only demo (lib/filing/data/http.ts says so).
 const LIB_STILL_IMPORT_IDB = ["src/lib/bulk/store.browser.ts"];

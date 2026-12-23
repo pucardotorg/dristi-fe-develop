@@ -9,7 +9,8 @@
  * written.
  */
 import pack from "./documents-dummy.json";
-import { counselFor, type CaseRecord, type Parties } from "./types";
+import type { CaseTypeCode } from "./case-type";
+import { counselFor, type CaseFileDocument, type CaseRecord, type Parties } from "./types";
 import type { ApplicationRecord } from "./application-record";
 import { isSubmittedToCourt } from "./applications";
 import type { SavedDocumentSubmission } from "./saved-document-submissions";
@@ -396,6 +397,54 @@ function peopleFrom(record: CaseRecord): DocumentPerson[] {
 }
 
 const FEATURED_CASE_ID = "c-1001";
+
+/**
+ * What a Section 25 (PSS Act) case files where a cheque case files the cheque and its
+ * return memo (PSS PRD DCM-P1, DCM-P2). The sample papers are shared by every court, so
+ * the names follow the case's type as the running court files it.
+ */
+const PSS_FILING_TITLES: Record<string, string> = {
+  Cheque: "Debit mandate",
+  "Cheque return memo": "Return memo",
+};
+
+/**
+ * The sample case file's other papers that name a cheque or the cheque law. Neutral words, not PRD names: a
+ * Section 25 case's own papers arrive with PSS filing.
+ */
+const PSS_CASE_FILE_NAMES: Record<string, string> = {
+  ...PSS_FILING_TITLES,
+  "Memo of calculation of cheque amount and interest": "Memo of calculation of amount and interest",
+  "Cheque book of the accused": "Bank record of the accused",
+  /* Worded as the sample's PW-2 row is; which section it is filed under waits on legal. */
+  "PW-1 chief affidavit under section 145 of the Negotiable Instruments Act":
+    "Chief affidavit of PW-1",
+};
+
+/** The case file's documents, each named as a case of `caseType` names it. */
+export function caseFileNamedFor(
+  documents: CaseFileDocument[],
+  caseType: CaseTypeCode,
+): CaseFileDocument[] {
+  if (caseType !== "pss25") return documents;
+  return documents.map((document) => ({
+    ...document,
+    name: PSS_CASE_FILE_NAMES[document.name] ?? document.name,
+  }));
+}
+
+/** The register with each filing named as a case of `caseType` names it. */
+export function documentsNamedFor(file: DocumentsFile, caseType: CaseTypeCode): DocumentsFile {
+  if (caseType !== "pss25") return file;
+  return {
+    ...file,
+    documents: file.documents.map((document) =>
+      document.source === "filing" && PSS_FILING_TITLES[document.title]
+        ? { ...document, title: PSS_FILING_TITLES[document.title] }
+        : document,
+    ),
+  };
+}
 
 export function documentsFile(record: CaseRecord): DocumentsFile {
   if (record.id === FEATURED_CASE_ID) return featuredFile(record);

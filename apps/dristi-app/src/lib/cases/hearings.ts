@@ -7,6 +7,7 @@
  * Laws sentence case; statutory short forms (BNSS, ADR, S. 351) stay as
  * written.
  */
+import { caseTypeOf } from "./case-type";
 import pack from "./hearings-dummy.json";
 import { formatCaseDate, counselFor, type CaseRecord } from "./types";
 
@@ -605,6 +606,17 @@ const LAST_STEP: Record<string, string> = {
   judgment: "Posted for pronouncement of judgment",
 };
 
+/**
+ * The sample sitting's words for this case. A Section 25 (PSS Act) case is not taken on
+ * file under Section 138, so its lines name no law.
+ */
+function businessOfTheDay(record: CaseRecord, stage: string): string | undefined {
+  const text = STAGE_BOTD[stage];
+  return caseTypeOf(record) === "pss25"
+    ? text?.replace(/ under Section \d+ of the NI Act/, "")
+    : text;
+}
+
 function defaultHearings(record: CaseRecord, people: HearingPerson[]): Hearing[] {
   const participantIds = people.map((person) => person.id).slice(0, 4);
   const hearings: Hearing[] = [];
@@ -630,7 +642,7 @@ function defaultHearings(record: CaseRecord, people: HearingPerson[]): Hearing[]
         partiesDisplay: "",
         transcriptAvailability: "not_available",
         depositionIds: [],
-        summary: STAGE_BOTD[stage],
+        summary: businessOfTheDay(record, stage),
       });
     });
 

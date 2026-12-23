@@ -27,12 +27,10 @@ import {
   isApplicationTask,
   isObjectionTask,
   TaskApplicationFlow,
+  TaskCaseLine,
   TaskDocumentsDialog,
   TaskPaymentDialog,
 } from "@/components/tasks/act/task-flows";
-import { Identifier } from "@/components/chrome/identifier";
-import { useCourtText } from "@/components/court/court-provider";
-import { useTranslations } from "next-intl";
 
 /** The document column reads better with room; pay is a summary and stays narrow. */
 const WIDTH: Record<ActMode, string> = {
@@ -73,8 +71,6 @@ export function TaskActModal({
   /** Called with the task to flash once a step lands — the created re-filing task, or this one. */
   onFinished?: (taskId: TaskId) => void;
 }) {
-  const t = useTranslations();
-  const courtText = useCourtText();
   const { user, people, online } = useTasks();
 
   const finish = React.useCallback(
@@ -144,25 +140,6 @@ export function TaskActModal({
     return <TaskDocumentsDialog key={task.id} ctx={ctx} open={open} onOpenChange={onOpenChange} />;
   }
 
-  const caseLine = (
-    <>
-      {kase.parties}
-      {kase.stNumber ? (
-        <>
-          {" · "}
-          {/* Inside the dialog's accessible description — a copy control here would be
-              announced as part of the description and could take the dialog's first focus,
-              so the face is restored without the affordance. */}
-          <Identifier value={kase.stNumber} label={t("actModal_caseNumber")} copyable={false} />
-        </>
-      ) : (
-        t("actModal_notYetNumbered")
-      )}
-      {" · "}
-      {courtText(kase.court)}
-    </>
-  );
-
   // One dialog at every width. On a phone `FlowDialogContent` turns it into the
   // window that slides in from the right (lead designer, Sept 21: no full-height
   // sheets for a workflow); it replaced a bottom `Sheet` that stood the full
@@ -179,8 +156,8 @@ export function TaskActModal({
           <DialogTitle className="text-title-s font-semibold text-balance">
             {task.title}
           </DialogTitle>
-          <DialogDescription className="text-caption text-muted-foreground">
-            {caseLine}
+          <DialogDescription className="text-body-compact text-muted-foreground">
+            <TaskCaseLine kase={kase} />
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-6">

@@ -13,6 +13,7 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 
+import { PSS_LONG_TITLE, type CaseTypeCode } from "./case-type";
 import { isCaseFileFolder, type CaseFileNode } from "./case-file";
 
 export type BundleCase = {
@@ -20,6 +21,8 @@ export type BundleCase = {
   /** "Complainant vs accused". */
   title: string;
   court: string;
+  /** As the running court files it (`useCaseType`): the law named on the cover. */
+  caseType: CaseTypeCode;
 };
 
 type Entry = {
@@ -196,7 +199,9 @@ export async function buildCaseFileBundle(
   centred(cover, "IN THE COURT OF", height - 230, regular, 12);
   centred(cover, bundleCase.court.toUpperCase(), height - 248, regular, 12);
   centred(cover, bundleCase.caseNumber, height - 340, bold, 28);
-  centred(cover, "Section 138, Negotiable Instruments Act", height - 368, regular, 12);
+  const law =
+    bundleCase.caseType === "pss25" ? PSS_LONG_TITLE : "Section 138, Negotiable Instruments Act";
+  centred(cover, law, height - 368, regular, 12);
   centred(cover, complainant, height - 450, bold, 20);
   centred(cover, "Complainant", height - 470, regular, 12);
   centred(cover, "vs.", height - 505, regular, 12);

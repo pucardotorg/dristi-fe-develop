@@ -14,6 +14,8 @@ import {
   SearchXIcon,
   WalletIcon,
 } from "lucide-react";
+import { useCaseType } from "@/components/cases/use-case-type-label";
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { OutcomeAmount, OutcomeHeader, StatusLine, notify } from "@/components/feedback";
 
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
@@ -81,7 +83,13 @@ import {
   useObjectUrl,
 } from "@/components/document-preview";
 import { pick, type Locale } from "@/lib/onboarding/content";
-import { fill, joinDialog, type CaseParty, type JoinCase } from "@/lib/join/content";
+import {
+  demoJoinCaseFor,
+  fill,
+  joinDialog,
+  type CaseParty,
+  type JoinCase,
+} from "@/lib/join/content";
 import type { JoinResume } from "@/lib/join/use-join-resume";
 import {
   advDialog,
@@ -104,7 +112,7 @@ import {
 } from "@/components/access/people-invite-field";
 import { useAccess } from "@/components/access/access-state";
 import { joinOfficeCopy, registerAccessCase, shareCopy } from "@/lib/access/content";
-import { JOIN_DEMO_CASE_ID } from "@/lib/cases/party-cases";
+import { joinDemoCaseId } from "@/lib/cases/party-cases";
 import { useCourt } from "@/components/court/court-provider";
 import { cn } from "@/lib/utils";
 import { isAcceptedDocument } from "@/lib/uploads/accepted-document";
@@ -452,6 +460,7 @@ export function AdvocateJoinCaseDialog({
   const coAdvocatesNeeded = vkCountValid ? vkCountNumber : 0;
   /* Kerala bills per advocate named; Gujarat and Punjab & Haryana charge one flat fee
      for the vakalatnama (owner, 2026-10-13). */
+  const isPss = useCaseType(summonsCase ?? {}) === "pss25";
   const { court: joinCourt, profile: joinProfile } = useCourt();
   const flatJoinFee = joinProfile.fees.joinBilling === "flat";
   const advocatesPaidFor = !flatJoinFee && needsCoAdvocates && vkCountValid ? vkCountNumber + 1 : 1;
@@ -525,7 +534,7 @@ export function AdvocateJoinCaseDialog({
   /* View case opens the joined case's own page (owner, 2026-10-12). */
   function viewCase() {
     handleOpenChange(false);
-    router.push(`/cases/${JOIN_DEMO_CASE_ID}`);
+    router.push(`/cases/${joinDemoCaseId(joinCase)}`);
   }
 
   function openBail() {
@@ -586,7 +595,7 @@ export function AdvocateJoinCaseDialog({
     }
     setLookupMiss(false);
     setSearched(true);
-    setJoinCase(ADVOCATE_JOIN_CASE);
+    setJoinCase(demoJoinCaseFor(trimmed));
     // Already named and paid for by another advocate: nothing to join, only the case
     // to open.
     if (alreadyAdded) {
@@ -701,12 +710,13 @@ export function AdvocateJoinCaseDialog({
     if (!joinedCnr || !joinCase) return;
     // The real case the demo join lands on, so the people added here show on its
     // page (OFC-42). The advocate is now on its vakalatnama.
-    const caseId = JOIN_DEMO_CASE_ID;
+    const caseId = joinDemoCaseId(joinCase);
     registerAccessCase({
       id: caseId,
       viewerAccess: "vakalatnama",
       title: joinCase.title,
       caseNumber: joinCase.caseNumber,
+      caseType: joinCase.caseType,
       court: joinCase.court,
       nextHearing: joinCase.hearingDate,
     });
@@ -719,7 +729,7 @@ export function AdvocateJoinCaseDialog({
     // Office access to the joined case as a specific case (OFC-42).
     invite(
       team.map((person) => person.phone ?? ""),
-      [JOIN_DEMO_CASE_ID],
+      [joinDemoCaseId(joinCase)],
     );
     // The confirmation shows the batch just sent and replaces any earlier one — a
     // later send swaps the old notification out rather than growing it.
@@ -743,7 +753,7 @@ export function AdvocateJoinCaseDialog({
         : stage === "details"
           ? isSummonsIntro
             ? {
-                title: pick(advDialog.summonsHeading, locale),
+                title: pick(isPss ? advDialog.summonsHeadingPss : advDialog.summonsHeading, locale),
                 body: pick(advDialog.summonsBody, locale),
               }
             : { title: pick(advDialog.title, locale), body: pick(advDialog.detailsBody, locale) }
@@ -1491,10 +1501,12 @@ export function AdvocateJoinCaseDialog({
                       <DescriptionRow className="border-hairline">
                         <DescriptionTerm>{pick(advDialog.payCase, locale)}</DescriptionTerm>
                         <DescriptionDetails>
-                          <Identifier
-                            value={joinCase.caseNumber}
-                            label={t("advocateJoinCaseDialog_caseNumber")}
-                          />
+                          <CaseTypeInline record={joinCase}>
+                            <Identifier
+                              value={joinCase.caseNumber}
+                              label={t("advocateJoinCaseDialog_caseNumber")}
+                            />
+                          </CaseTypeInline>
                         </DescriptionDetails>
                       </DescriptionRow>
                       {gujaratFee ? (
@@ -1538,10 +1550,12 @@ export function AdvocateJoinCaseDialog({
                         {
                           label: pick(advDialog.payCase, locale),
                           value: (
-                            <Identifier
-                              value={joinCase.caseNumber}
-                              label={t("advocateJoinCaseDialog_caseNumber")}
-                            />
+                            <CaseTypeInline record={joinCase}>
+                              <Identifier
+                                value={joinCase.caseNumber}
+                                label={t("advocateJoinCaseDialog_caseNumber")}
+                              />
+                            </CaseTypeInline>
                           ),
                         },
                         {
@@ -2033,7 +2047,7 @@ export function AdvocateJoinCaseDialog({
           joinCase={joinCase}
           accused={selectedParties.map((party) => party.name)}
           as="advocate"
-          onViewCase={() => router.push(`/cases/${JOIN_DEMO_CASE_ID}`)}
+          onViewCase={() => router.push(`/cases/${joinDemoCaseId(joinCase)}`)}
           onClose={() => {
             setBailOpen(false);
             handleOpenChange(false);

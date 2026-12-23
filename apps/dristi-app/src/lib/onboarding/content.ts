@@ -19,6 +19,7 @@
  */
 
 import { getMessageCatalog, translateMessage } from "@/i18n/messages";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { LANGUAGE_NAME, SECOND_LANGUAGE } from "@/lib/locale-config";
 
 export type Locale = "en" | "ml" | "hi" | "gu" | "pa";
@@ -30,6 +31,8 @@ export const LOCALES: { value: Locale; label: string }[] = [
 ];
 
 export type CaseSummary = {
+  /** Absent on a Section 138 case, as on every case record. */
+  caseType?: CaseTypeCode;
   accusedName?: string;
   caseNumber?: string;
   cnr?: string;
@@ -96,7 +99,7 @@ export const ui = {
 } satisfies Record<string, Copy>;
 
 export const summaryFields: {
-  key: keyof CaseSummary;
+  key: Exclude<keyof CaseSummary, "caseType">;
   label: Copy;
   fallback: Copy;
 }[] = [
@@ -273,6 +276,41 @@ export const join = {
   ),
   cta: t("onboarding_continueToSignIn", "സൈൻ ഇൻ ചെയ്യാൻ തുടരുക"),
 };
+
+/* --------------------------------------------------------- PSS Act wording */
+
+/**
+ * The lines that speak of a cheque, as a Section 25 PSS Act case says them, keyed by the
+ * cheque line's message. `null` is a help answer that explains cheque law and has no PSS
+ * version yet: it is left out rather than told wrongly (`docs/product/open-questions.md`).
+ */
+const PSS_COPY: Record<string, Copy | null> = {
+  onboarding_youHaveReceivedASummonsIn: { en: "onboarding_youHaveReceivedASummonsInPss" },
+  onboarding_theComplainantSaysYourChequeWas: { en: "onboarding_theComplainantSaysADebitFailed" },
+  onboarding_payTheChequeAmount: { en: "onboarding_payTheAmountOfTheTransfer" },
+  onboarding_ifYouPleadNotGuiltyThe: { en: "onboarding_ifYouPleadNotGuiltyThePss" },
+  onboarding_section138OfTheNegotiableInstruments: { en: "onboarding_section25OfThePaymentAnd" },
+  onboarding_ifTheCaseRunsToThe: { en: "onboarding_ifTheCaseRunsToThePss" },
+  onboarding_youSpeakForYourselfInCourt: { en: "onboarding_youSpeakForYourselfInCourtPss" },
+  onboarding_yesByVideoYouCanAlso: { en: "onboarding_firstHearingInPersonPss" },
+  onboarding_theJudgeAsksWhetherTheCheque: null,
+  onboarding_yesPayingTheChequeAmountBefore: null,
+  onboarding_thatTheChequeWasGivenOnly: null,
+  onboarding_theLawBeginsByAssumingThe: null,
+  onboarding_chequeCasesAreTriedInA: null,
+};
+
+/** The line as a case of this type says it. */
+export function copyFor(copy: Copy, caseType: CaseTypeCode): Copy {
+  return (caseType === "pss25" && PSS_COPY[copy.en]) || copy;
+}
+
+/** The facts a case of this type states: a PSS Act case has no cheque to name. */
+export function summaryFieldsFor(caseType: CaseTypeCode): typeof summaryFields {
+  return caseType === "pss25"
+    ? summaryFields.filter(({ key }) => key !== "chequeNumber" && key !== "chequeDate")
+    : summaryFields;
+}
 
 /* ------------------------------------------------- right column: help panel */
 
@@ -524,6 +562,14 @@ export const videos: Record<StepId, OnboardingVideo> = {
   help: { title: t("onboarding_canIGetAFreeLawyer", "സൗജന്യ അഭിഭാഷകനെ കിട്ടുമോ?") },
   join: { title: t("onboarding_howDoIJoinMyCase", "കേസിൽ എങ്ങനെ ചേരും?") },
 };
+
+/** A step's questions for a case of this type, without those that have no answer for it. */
+export function helpFor(step: StepId, caseType: CaseTypeCode): HelpEntry[] {
+  if (caseType !== "pss25") return helpPanel[step];
+  return helpPanel[step]
+    .filter((entry) => PSS_COPY[entry.a.en] !== null)
+    .map((entry) => ({ ...entry, a: copyFor(entry.a, caseType) }));
+}
 
 /**
  * The string in this locale. `copy.en` holds a message key, read from the catalogs

@@ -21,6 +21,7 @@ import type { RichTextValue } from "@/components/cases/rich-text-field";
 import { type ApplicationDraft, type LitigantDetailsDraft } from "./application-draft";
 import { applicationsFile, submissionTypeLabel } from "./applications";
 import { caseLitigants } from "./application-options";
+import { PSS_LONG_TITLE, type CaseTypeCode } from "./case-type";
 import { formatCaseDate, type CaseRecord } from "./types";
 import type { Address } from "@/lib/filing/types";
 import { ACCUSED_ENTITY_TYPES, ENTITY_TYPES, GENDER_OPTIONS } from "@/lib/filing/options";
@@ -352,6 +353,9 @@ export function buildGeneratedApplication(
   /** The side filing it, where the draft does not say (the court's task
    *  screens pass it). The draft's own side wins. */
   side?: "complainant" | "accused",
+  /** The case's type as the running court files it (`useCaseType`). The court's own
+   *  screens do not pass it yet, and keep Section 138. */
+  caseType: CaseTypeCode = "s138",
 ): GeneratedApplication | null {
   const draft = side && !given.filedForSide ? { ...given, filedForSide: side } : given;
   if (!draft.type) return null;
@@ -399,7 +403,9 @@ export function buildGeneratedApplication(
         },
       ]),
   );
-  parties.push([{ term: "Offence", value: APPLICATION_OFFENCE }]);
+  parties.push([
+    { term: "Offence", value: caseType === "pss25" ? PSS_LONG_TITLE : APPLICATION_OFFENCE },
+  ]);
 
   const title =
     draft.type === "application-others"
@@ -522,8 +528,9 @@ export function downloadGeneratedApplication(
   draft: ApplicationDraft,
   record: CaseRecord,
   side?: "complainant" | "accused",
+  caseType?: CaseTypeCode,
 ): void {
-  const generated = buildGeneratedApplication(draft, record, side);
+  const generated = buildGeneratedApplication(draft, record, side, caseType);
   if (generated) downloadApplicationText(generated, record);
 }
 

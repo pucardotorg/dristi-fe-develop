@@ -11,7 +11,7 @@ import { AdvocateJoinCaseDialog } from "@/components/advocate/join-case-dialog";
 import { useFlag } from "@/components/flags/flags-provider";
 import { useLocale } from "@/components/shell/locale";
 import { useProfile } from "@/components/shell/profile";
-import { ADVOCATE_JOIN_CASE } from "@/lib/advocate/content";
+import { demoJoinCaseFor } from "@/lib/join/content";
 import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
 import { useJoinResume } from "@/lib/join/use-join-resume";
 
@@ -36,7 +36,7 @@ function AdvocatePage() {
 
   const token = searchParams.get("token");
   const hasCase = searchParams.get("nocase") !== "1";
-  const summonsCase = token && hasCase ? ADVOCATE_JOIN_CASE : undefined;
+  const summonsCase = token && hasCase ? demoJoinCaseFor(token) : undefined;
 
   const firstName = displayName.replace(/^Adv\.\s*/, "").split(" ")[0];
   /* A new advocate — just registered, nothing listed — gets the shell home, and only

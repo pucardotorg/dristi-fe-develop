@@ -25,9 +25,9 @@ import { HearingsTodayCard } from "@/components/advocate/home-v2/hearings-today-
 import { TodosCard } from "@/components/advocate/home-v2/todos-card";
 import { RecentCasesCard } from "@/components/advocate/home-v2/recent-card";
 import { CardBoard, type SlotId } from "@/components/advocate/home-v2/card-board";
+import { useOpenHomeTask } from "@/components/advocate/home-v2/use-open-home-task";
 import { useMinWidth } from "@/hooks/use-min-width";
 import { useLocalStorageValue, writeLocalStorageValue } from "@/hooks/use-local-storage-value";
-import { notify } from "@/components/feedback";
 import { PANEL_CLASS } from "@/components/shell/panel";
 import { useProfile } from "@/components/shell/profile";
 import { createVak } from "@/lib/vakalatnama/store";
@@ -52,7 +52,7 @@ import {
 } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { comingUp, HOME_CALENDAR, longDay, shortDay } from "@/lib/advocate/home-dashboard";
-import type { HomeDay, HomeTask } from "@/lib/advocate/types";
+import type { HomeDay } from "@/lib/advocate/types";
 import { homeMomentDue, homeVisitDay, markHomeMoment } from "@/lib/advocate/home-visit";
 import {
   useHomeDashboard,
@@ -75,8 +75,9 @@ import { cn } from "@/lib/utils";
  * keep their own order and are only marked; ③ and ④ put bookmarked cases first; ⑤ counts
  * them above the day.
  *
- * Reads the day through `useHomeDashboard()`; acting on a task completes it for this visit only
- * (a refresh restores the day), so ②'s list and ⑤ move together.
+ * Reads the day through `useHomeDashboard()`; a to-do's button opens the same window as Take
+ * action (`use-open-home-task.ts`), and finishing it there takes it off ②'s list and ⑤
+ * together. A refresh restores the demo day.
  */
 
 const START: { label: MessageKey; hint: MessageKey; href: string; icon: LucideIcon }[] = [
@@ -240,34 +241,24 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
       window.removeEventListener("resize", check);
     };
   }, []);
-  /* Completed on this visit: task id → when. Held in memory, so a refresh restores the day. */
-  const [doneNow, setDoneNow] = React.useState<Record<string, string>>({});
+  const { open: openTask, isDone, layer: taskLayer } = useOpenHomeTask();
 
-  const tasks = React.useMemo(
-    () =>
-      base.tasks.map((t) =>
-        doneNow[t.id]
-          ? {
-              ...t,
-              completions: [
-                ...(t.completions ?? []),
-                { at: doneNow[t.id], type: "completed" as const },
-              ],
-            }
-          : t,
-      ),
-    [base.tasks, doneNow],
-  );
-  const day = React.useMemo(() => ({ ...base, tasks }), [base, tasks]);
-  const nowDate = React.useMemo(() => new Date(base.now), [base.now]);
-
-  const act = (task: HomeTask) => {
-    setDoneNow((prev) => ({
-      ...prev,
-      [task.id]: new Date(base.now).toISOString(),
-    }));
-    notify.success(tr("dashboardHome_taskDone", { title: task.title }));
+  /* Finished in its window on this visit: it counts as done now. */
+  const day: HomeDay = {
+    ...base,
+    tasks: base.tasks.map((t) =>
+      isDone(t)
+        ? {
+            ...t,
+            completions: [
+              ...(t.completions ?? []),
+              { at: new Date(base.now).toISOString(), type: "completed" as const },
+            ],
+          }
+        : t,
+    ),
   };
+  const nowDate = React.useMemo(() => new Date(base.now), [base.now]);
 
   /* The cards' order, set by dragging. Kept on this device across visits (owner, 2026-11-20:
      the one exception to "a refresh restores the demo", since redoing your layout on every visit
@@ -291,7 +282,9 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
           />
         );
       case "todos":
-        return <TodosCard tasks={day.tasks} today={day.today} onAct={act} />;
+        return (
+          <TodosCard tasks={day.tasks} today={day.today} onAct={(task) => void openTask(task)} />
+        );
       case "week":
         return <ComingUpCard day={day} entrance={entrance} />;
       case "recent":
@@ -400,6 +393,7 @@ function HomeBoard({ firstName, data }: { firstName: string; data: HomeDashboard
         )}
       </div>
       <FloatingQuickActions show={away} top={barH + 12} />
+      {taskLayer}
     </main>
   );
 }

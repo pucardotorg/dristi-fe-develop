@@ -20,6 +20,7 @@ import type { AccessPerson } from "@/lib/access/content";
 import { useCaseBail } from "@/components/cases/case-bail-flow";
 import { useCaseReader } from "@/components/cases/case-reader";
 import { Identifier } from "@/components/chrome/identifier";
+import { WindowCaseLines } from "@/components/cases/window-case-lines";
 import { SubmitDocumentsDialog } from "@/components/cases/submit-documents-form";
 import { useCourt } from "@/components/court/court-provider";
 import { useCourtSession } from "@/components/employee/use-court-role";
@@ -267,11 +268,9 @@ export function CaseHeaderActions({
             : undefined
         }
         caseLine={
-          <>
+          <WindowCaseLines name={accessCase.title}>
             <Identifier value={accessCase.caseNumber} label={t("caseHeaderActions_caseNumber")} />
-            <span aria-hidden> · </span>
-            {accessCase.title}
-          </>
+          </WindowCaseLines>
         }
         // Lands on the register the submission is designed to appear in.
         onSubmitted={() =>

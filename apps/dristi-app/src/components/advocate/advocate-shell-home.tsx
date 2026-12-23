@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
 import { useJoinResume } from "@/lib/join/use-join-resume";
 import { useRouter } from "next/navigation";
@@ -19,7 +20,7 @@ import {
 import { useProfile } from "@/components/shell/profile";
 import { useFlag } from "@/components/flags/flags-provider";
 import { advShellHome } from "@/lib/advocate/content";
-import { JOIN_DEMO_CASE_ID } from "@/lib/cases/party-cases";
+import { joinDemoCaseId } from "@/lib/cases/party-cases";
 import { fill } from "@/lib/join/content";
 import { pick, type Locale } from "@/lib/onboarding/content";
 import { useTranslations } from "next-intl";
@@ -83,10 +84,12 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
                             {pick(advShellHome.caseNumberLabel, locale)}
                           </span>
                           <br />
-                          <Identifier
-                            value={entry.joinCase.caseNumber}
-                            label={t("advocateShellHome_caseNumber")}
-                          />
+                          <CaseTypeInline record={entry.joinCase}>
+                            <Identifier
+                              value={entry.joinCase.caseNumber}
+                              label={t("advocateShellHome_caseNumber")}
+                            />
+                          </CaseTypeInline>
                         </p>
                         <p>
                           <span className="font-medium text-foreground">
@@ -99,7 +102,7 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
                       <Button
                         variant="outline"
                         className="mt-auto w-full"
-                        onClick={() => router.push(`/cases/${JOIN_DEMO_CASE_ID}`)}
+                        onClick={() => router.push(`/cases/${joinDemoCaseId(entry.joinCase)}`)}
                       >
                         {pick(advShellHome.viewCase, locale)}
                         <ArrowRightIcon data-icon="inline-end" aria-hidden />

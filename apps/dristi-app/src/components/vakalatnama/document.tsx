@@ -18,6 +18,8 @@ import {
 } from "@/lib/vakalatnama/format";
 import type { Vakalatnama } from "@/lib/vakalatnama/types";
 import { configFor } from "@/lib/vakalatnama/registries";
+import { useFiledCases } from "@/lib/vakalatnama/use-filed-cases";
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { useTranslations } from "next-intl";
 
 function Line({ label, value }: { label: string; value: React.ReactNode }) {
@@ -41,6 +43,15 @@ export function VakalatnamaDocument({ vak, className }: { vak: Vakalatnama; clas
       : vak.scope.caseState === "filed"
         ? vak.scope.caseNumber.trim() || "—"
         : vak.boundCaseNumber?.trim() || "______ of " + new Date().getFullYear();
+  /* A filed case is named by its own type (`PSS-02`; owner, Dec 23). A standing
+     appointment, and a case not filed yet, keep the Section 138 line. */
+  const filed = useFiledCases();
+  const caseType = useCaseType(
+    (vak.scope.type === "specific" &&
+      vak.scope.caseState === "filed" &&
+      filed.cases.find((c) => c.caseNumber === vak.scope.caseNumber.trim())) ||
+      {},
+  );
 
   return (
     <Card variant="raised" className={cn("gap-8 p-8 md:p-12", className)}>
@@ -51,7 +62,9 @@ export function VakalatnamaDocument({ vak, className }: { vak: Vakalatnama; clas
         </p>
         <h2 className="text-title-s font-semibold">{vak.scope.court || config.court}</h2>
         <p className="text-body-compact text-muted-foreground">
-          {t("document_chequeBounceSection138NegotiableInstruments")}
+          {caseType === "pss25"
+            ? t("document_section25PaymentAndSettlementSystems")
+            : t("document_chequeBounceSection138NegotiableInstruments")}
         </p>
         <p className="mt-2 text-body-compact tabular-nums">
           {t("document_caseNoCaseNo", { caseNo })}

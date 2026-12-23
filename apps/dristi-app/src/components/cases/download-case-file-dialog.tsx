@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { StatusLine, notify } from "@/components/feedback";
@@ -104,6 +105,7 @@ export function DownloadCaseFileDialog({
   // it: re-voice for the selected state here, as the header shows them.
   const localNumber = useCaseNumber();
   const localText = useCourtText();
+  const caseType = useCaseType(record);
   /* The choices outlive a close, so discarding is what puts them back. */
   const guard = useDiscardGuard(
     !preparing && (format !== defaultFormat || picked.size > 0 || leftOut.size > 0),
@@ -168,6 +170,7 @@ export function DownloadCaseFileDialog({
         caseNumber: number,
         title: localText(title),
         court: localText(court),
+        caseType,
       });
       saveBlob(blob, `${number.replace(/[^\w-]+/g, "-")}-case-file.pdf`);
       onOpenChange(false);

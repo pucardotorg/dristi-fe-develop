@@ -3,6 +3,7 @@
 import { Fragment, useMemo } from "react";
 import { DownloadIcon, XIcon } from "lucide-react";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { Fact, FactGroup } from "@/components/cases/application-record-dialog";
 import { ReviewRow } from "@/components/cases/filing-form-shared";
 import { RichTextValueView } from "@/components/cases/rich-text-field";
@@ -57,9 +58,10 @@ export function GeneratedApplicationDialog({
   signLabel?: string;
 }) {
   const t = useTranslations();
+  const caseType = useCaseType(record);
   const document = useMemo(
-    () => buildGeneratedApplication(draft, record, side),
-    [draft, record, side],
+    () => buildGeneratedApplication(draft, record, side, caseType),
+    [draft, record, side, caseType],
   );
   // Day precision, so recomputing per render never changes the text.
   const generatedOn = formatCaseDate(new Date().toISOString());
@@ -100,7 +102,7 @@ export function GeneratedApplicationDialog({
                   variant="ghost"
                   size="icon-sm"
                   aria-label={t("generatedApplicationDialog_download")}
-                  onClick={() => downloadGeneratedApplication(draft, record, side)}
+                  onClick={() => downloadGeneratedApplication(draft, record, side, caseType)}
                 >
                   <DownloadIcon aria-hidden />
                 </Button>

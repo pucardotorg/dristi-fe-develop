@@ -1,4 +1,5 @@
 import type { MessageKey } from "@/i18n/messages";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { TemplateCaseType, TemplatePlace } from "@/lib/templates/types";
 
 /** The words that change with the place a template is used in. */
@@ -58,7 +59,12 @@ export const PLACE_COPY: Record<
   },
 };
 
-export const CASE_TYPE_ORDER: readonly TemplateCaseType[] = ["all", "s138", "pss25"];
+const CASE_TYPE_ORDER: readonly TemplateCaseType[] = ["all", "s138", "pss25"];
+
+/** The case types a template may be for: only those the running court hears (`PSS-04`). */
+export function templateCaseTypes(offered: readonly CaseTypeCode[]): readonly TemplateCaseType[] {
+  return CASE_TYPE_ORDER.filter((value) => value === "all" || offered.includes(value));
+}
 
 export const CASE_TYPE_LABEL: Record<TemplateCaseType, MessageKey> = {
   all: "templates_caseTypeAll",

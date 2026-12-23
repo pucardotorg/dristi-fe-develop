@@ -29,11 +29,13 @@ import {
   JoinStep,
   PapersStep,
 } from "@/components/onboarding/steps";
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { VideoSlot } from "@/components/onboarding/video-slot";
 import {
   LOCALES,
   STEP_ORDER,
   choices,
+  copyFor,
   dateStep,
   help,
   join,
@@ -75,6 +77,7 @@ export function OnboardingModal({
   open,
   onOpenChange,
   caseSummary,
+  token,
   caseNotConnected,
   locale,
   onLocaleChange,
@@ -82,6 +85,8 @@ export function OnboardingModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   caseSummary?: CaseSummary;
+  /** The summons link's token, when the reader came by one. */
+  token?: string;
   /** The backend does not answer the summons case yet. */
   caseNotConnected?: boolean;
   locale: Locale;
@@ -101,7 +106,8 @@ export function OnboardingModal({
     bodyRef.current?.scrollTo({ top: 0 });
   }, [index]);
 
-  const stepProps = { locale, caseSummary, caseNotConnected };
+  const caseType = useCaseType(caseSummary ?? {});
+  const stepProps = { locale, caseSummary, caseType, token, caseNotConnected };
 
   function resetFlow() {
     setIndex(0);
@@ -206,7 +212,7 @@ export function OnboardingModal({
             <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-8 p-6 md:max-w-6xl md:grid-cols-12 md:items-start md:gap-12 md:p-8 lg:p-12">
               <section className="flex min-w-0 flex-col gap-6 md:col-span-7 lg:col-span-8">
                 <DialogTitle className="max-w-3xl text-title font-semibold text-pretty text-foreground md:text-title-l">
-                  {pick(stepHeadings[step], locale)}
+                  {pick(copyFor(stepHeadings[step], caseType), locale)}
                 </DialogTitle>
 
                 {step === "papers" && <PapersStep {...stepProps} />}
@@ -221,7 +227,7 @@ export function OnboardingModal({
                   <VideoSlot step={step} locale={locale} />
                 </div>
                 <div className="min-w-0">
-                  <HelpPanel step={step} locale={locale} />
+                  <HelpPanel step={step} locale={locale} caseType={caseType} />
                 </div>
               </aside>
             </div>

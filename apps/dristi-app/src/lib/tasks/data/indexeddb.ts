@@ -151,6 +151,19 @@ async function settledDb(): Promise<Db> {
   return db();
 }
 
+/**
+ * Sandbox only: hold another feature's demo task (Home's to-dos) with its case. One already
+ * held is left as it stands, so what was done to it this visit is kept.
+ */
+export async function addSandboxTask(task: Task, kase: Case): Promise<Task> {
+  const d = await readyDb();
+  const held = await d.get("tasks", task.id);
+  if (held) return held;
+  if (!(await d.get("cases", kase.id))) await putAll(d, "cases", [kase]);
+  await putAll(d, "tasks", [task]);
+  return task;
+}
+
 export class IndexedDbTasksRepository implements TasksRepository {
   async listPeople(): Promise<Person[]> {
     return orderBySeed(await (await readyDb()).getAll("people"), PEOPLE);

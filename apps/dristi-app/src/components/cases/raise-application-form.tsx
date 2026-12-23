@@ -21,6 +21,7 @@ import {
 } from "@/components/cases/filing-form-shared";
 import { GeneratedApplicationDialog } from "@/components/cases/generated-application-dialog";
 import { Identifier } from "@/components/chrome/identifier";
+import { WindowCaseLines } from "@/components/cases/window-case-lines";
 import { CaseTypeLine } from "@/components/cases/case-type-line";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { useBackCloses, useFlowWindow } from "@/components/chrome/flow-window";
@@ -651,14 +652,17 @@ export function RaiseApplicationForm({
               </p>
             ) : null}
             <p className="text-caption text-muted-foreground">
-              <Identifier value={record.caseNumber} label={t("raiseApplicationForm_caseNumber")} />
-              <span aria-hidden> · </span>
-              {partiesLabel(record)}
-              {resume
-                ? t("raiseApplicationForm_startedFormatCaseDate", {
-                    formatCaseDate: formatCaseDate(resume.addedOn),
-                  })
-                : null}
+              <WindowCaseLines name={partiesLabel(record)}>
+                <Identifier
+                  value={record.caseNumber}
+                  label={t("raiseApplicationForm_caseNumber")}
+                />
+                {resume
+                  ? t("raiseApplicationForm_startedFormatCaseDate", {
+                      formatCaseDate: formatCaseDate(resume.addedOn),
+                    })
+                  : null}
+              </WindowCaseLines>
             </p>
           </DialogHeader>
 

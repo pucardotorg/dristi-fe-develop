@@ -91,6 +91,9 @@ export function caseFileRegisterDocumentId(docId: string): string | undefined {
 const FILING_SLOT_DOC: Record<string, string> = {
   Cheque: "dishonoured-cheque",
   "Cheque return memo": "cheque-return-memo",
+  /* The same two slots on a Section 25 (PSS Act) case (`documentsNamedFor`). */
+  "Debit mandate": "dishonoured-cheque",
+  "Return memo": "cheque-return-memo",
   "Legal demand notice": "legal-demand-notice",
   "Proof of dispatch of demand notice": "proof-of-dispatch",
 };

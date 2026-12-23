@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { documentsFile, documentTypeShown, withProvisionalIds } from "./documents";
+import {
+  caseFileNamedFor,
+  documentsFile,
+  documentsNamedFor,
+  documentTypeShown,
+  withProvisionalIds,
+} from "./documents";
+import { caseFileDocIdForRegister } from "./case-file-digital";
 import { SandboxCasesRepository } from "./data/sandbox";
+import { hearingsFile } from "./hearings";
 import { findCaseRecord } from "./party-cases";
 
 describe("A document's number is the id it was stored under (DOC-15)", () => {
@@ -125,5 +133,49 @@ describe("Documents lists every source in §10.1 (DOC-07)", () => {
       attached.map((document) => [document.title, documentTypeShown(document)]),
       [["Surety bail bond of S. Mohanan", "Surety bail bond of S. Mohanan"]],
     );
+  });
+});
+
+describe("A Section 25 (PSS Act) case names its own filing papers (DCM-P1, DCM-P2)", () => {
+  const record = findCaseRecord("tw-c-88");
+  assert.ok(record);
+  const file = documentsFile(record);
+  const titles = (caseType: "s138" | "pss25") =>
+    documentsNamedFor(file, caseType).documents.map((document) => document.title);
+
+  it("reads Debit mandate and Return memo, and names no cheque", () => {
+    assert.ok(titles("pss25").includes("Debit mandate"));
+    assert.ok(titles("pss25").includes("Return memo"));
+    assert.ok(!titles("pss25").some((title) => /cheque/i.test(title)));
+  });
+
+  it("stays as it was where the court files the case under Section 138", () => {
+    assert.deepEqual(
+      titles("s138"),
+      file.documents.map((document) => document.title),
+    );
+  });
+
+  it("names no cheque and no cheque law in the case file, and changes no other court's", async () => {
+    const papers = await new SandboxCasesRepository().getCaseFile(record.id);
+    const named = caseFileNamedFor(papers, "pss25");
+    assert.ok(!named.some((paper) => /cheque|negotiable|NI Act/i.test(paper.name)));
+    assert.deepEqual(
+      named.map((paper) => paper.id),
+      papers.map((paper) => paper.id),
+    );
+    assert.equal(caseFileNamedFor(papers, "s138"), papers);
+  });
+
+  it("is not taken on file under Section 138", () => {
+    const summaries = hearingsFile(record).hearings.map((hearing) => hearing.summary ?? "");
+    assert.ok(summaries.some((text) => text.startsWith("Complaint taken on file.")));
+    assert.ok(!summaries.some((text) => /NI Act|138/.test(text)));
+  });
+
+  it("still finds the case file paper each one is", () => {
+    const ids = (caseType: "s138" | "pss25") =>
+      documentsNamedFor(file, caseType).documents.map(caseFileDocIdForRegister);
+    assert.deepEqual(ids("pss25"), ids("s138"));
   });
 });

@@ -23,16 +23,18 @@ import {
 } from "@/components/ui/description-list";
 import {
   choices,
+  copyFor,
   dateStep,
   help,
   join,
   papers,
   pick,
-  summaryFields,
+  summaryFieldsFor,
   ui,
   type CaseSummary,
   type Locale,
 } from "@/lib/onboarding/content";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { StatusLine } from "@/components/feedback";
 import { OthersPopover } from "@/components/join/others-popover";
 import { foldNames } from "@/lib/join/others";
@@ -48,6 +50,10 @@ import { foldNames } from "@/lib/join/others";
 type StepProps = {
   locale: Locale;
   caseSummary?: CaseSummary;
+  /** The case's type as this court files it: it decides whose words the steps use. */
+  caseType: CaseTypeCode;
+  /** The summons link's token, passed on to the original summons. */
+  token?: string;
   /** The backend does not answer the summons case yet: said as itself, not as a failure. */
   caseNotConnected?: boolean;
 };
@@ -78,7 +84,7 @@ function NamesWithOthers({ names, locale }: { names: readonly string[]; locale: 
   );
 }
 
-export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps) {
+export function PapersStep({ locale, caseSummary, caseType, token, caseNotConnected }: StepProps) {
   const [notMeOpen, setNotMeOpen] = React.useState(false);
   // The summons the person was sent, as their state's court wrote it (`/summons`).
   const { court } = useCourt();
@@ -89,7 +95,9 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
     <div className="flex flex-col gap-6">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
         <div className="flex flex-col gap-3">
-          <p className="text-body text-pretty text-foreground">{pick(papers.body, locale)}</p>
+          <p className="text-body text-pretty text-foreground">
+            {pick(copyFor(papers.body, caseType), locale)}
+          </p>
           <p className="text-body text-pretty text-muted-foreground">
             {pick(papers.reassurance, locale)}
           </p>
@@ -97,7 +105,11 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
         {showSummons ? (
           <div className="flex flex-col items-start lg:items-end">
             <Button asChild variant="outline">
-              <a href={`/summons?court=${court}`} target="_blank" rel="noreferrer">
+              <a
+                href={`/summons?${new URLSearchParams({ court, ...(token ? { token } : {}) })}`}
+                target="_blank"
+                rel="noreferrer"
+              >
                 {pick(papers.originalSummons, locale)}
                 <ExternalLinkIcon data-icon="inline-end" aria-hidden />
               </a>
@@ -124,7 +136,7 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
                 sits over its value, as the join pop-up does on phones (owner,
                 2026-11-26). */}
             <DescriptionList className="@container">
-              {summaryFields.map((field) => {
+              {summaryFieldsFor(caseType).map((field) => {
                 const value = caseSummary?.[field.key];
                 return (
                   <DescriptionRow
@@ -173,7 +185,7 @@ export function PapersStep({ locale, caseSummary, caseNotConnected }: StepProps)
 
 /* ------------------------------------------------------------ 2 · choices */
 
-export function ChoicesStep({ locale }: StepProps) {
+export function ChoicesStep({ locale, caseType }: StepProps) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4">
@@ -194,7 +206,7 @@ export function ChoicesStep({ locale }: StepProps) {
                     </Badge>
                     <span className="flex min-w-0 flex-1 flex-col gap-1.5 pr-4 text-left">
                       <span className="text-body font-medium text-pretty text-foreground">
-                        {pick(card.title, locale)}
+                        {pick(copyFor(card.title, caseType), locale)}
                       </span>
                       <span className="text-body font-normal text-pretty text-muted-foreground">
                         {pick(card.summary, locale)}
@@ -214,7 +226,9 @@ export function ChoicesStep({ locale }: StepProps) {
                           ) : (
                             <InfoIcon aria-hidden />
                           )}
-                          <AlertDescription>{pick(card.note, locale)}</AlertDescription>
+                          <AlertDescription>
+                            {pick(copyFor(card.note, caseType), locale)}
+                          </AlertDescription>
                         </Alert>
                       )}
                     </div>

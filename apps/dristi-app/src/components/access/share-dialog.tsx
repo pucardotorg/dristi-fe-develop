@@ -3,6 +3,7 @@
 import * as React from "react";
 import { SearchIcon, UserXIcon } from "lucide-react";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import {
   AlertDialog,
@@ -188,11 +189,13 @@ export function ShareDialog({
           {single ? (
             <div className="flex min-w-0 flex-col gap-0.5">
               <p className="truncate text-body-compact font-medium">{single.title}</p>
-              <Identifier
-                value={single.caseNumber}
-                label={t("shareDialog_caseNumber")}
-                className="self-start text-caption text-muted-foreground"
-              />
+              <CaseTypeInline record={single}>
+                <Identifier
+                  value={single.caseNumber}
+                  label={t("shareDialog_caseNumber")}
+                  className="self-start text-caption text-muted-foreground"
+                />
+              </CaseTypeInline>
             </div>
           ) : (
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -354,6 +357,7 @@ export function ShareDialog({
           title: single?.title ?? "",
           caseNumber: single?.caseNumber ?? "",
           court: single?.court ?? "",
+          caseType: single?.caseType,
         }}
       />
     </Dialog>

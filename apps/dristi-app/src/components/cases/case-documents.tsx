@@ -101,6 +101,7 @@ import {
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { displayName } from "@/lib/cases/names";
 import { Identifier } from "@/components/chrome/identifier";
+import { WindowCaseLines } from "@/components/cases/window-case-lines";
 import { ApplicationRecordDialog } from "@/components/cases/application-record-dialog";
 import {
   NeedsAction,
@@ -676,11 +677,9 @@ function DocumentsReady({
           }}
           caseId={record.id}
           caseLine={
-            <>
+            <WindowCaseLines name={partiesLabel(record)}>
               <Identifier value={record.caseNumber} label={t("casesCaseDocuments_caseNumber")} />
-              <span aria-hidden> · </span>
-              {partiesLabel(record)}
-            </>
+            </WindowCaseLines>
           }
           resume={resuming}
           onSubmitted={() => setResuming(null)}

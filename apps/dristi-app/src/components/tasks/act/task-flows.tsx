@@ -4,6 +4,7 @@ import * as React from "react";
 import { FlaskConicalIcon } from "lucide-react";
 
 import { CaseTypeInline } from "@/components/cases/case-type-inline";
+import { WindowCaseLines } from "@/components/cases/window-case-lines";
 import { Identifier } from "@/components/chrome/identifier";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { RaiseApplicationForm } from "@/components/cases/raise-application-form";
@@ -112,26 +113,30 @@ function documentTitleOf(task: Task): string {
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-/** The case line every act window carries under its title. */
+/** The case every act window names under its title. */
 export function TaskCaseLine({ kase }: { kase: Case }) {
   const tr = useTranslations();
   const courtText = useCourtText();
   return (
-    <>
-      {kase.parties}
+    <WindowCaseLines name={kase.parties}>
       {kase.stNumber ? (
         <>
-          {" · "}
+          {/* Inside a dialog's accessible description: no copy control, which would be read
+              as part of it and could take the dialog's first focus. */}
           <CaseTypeInline record={kase}>
             <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} copyable={false} />
           </CaseTypeInline>
+          <span aria-hidden> · </span>
+          {courtText(kase.court)}
         </>
       ) : (
-        tr("taskFlows_notYetNumbered")
+        <>
+          {tr("taskFlows_notYetNumbered")}
+          <span aria-hidden> · </span>
+          {courtText(kase.court)}
+        </>
       )}
-      {" · "}
-      {courtText(kase.court)}
-    </>
+    </WindowCaseLines>
   );
 }
 
@@ -259,9 +264,7 @@ export function TaskPaymentDialog({
                   <DescriptionTerm>{tr("taskFlows_case")}</DescriptionTerm>
                   <DescriptionDetails>
                     {kase.stNumber ? (
-                      <CaseTypeInline record={kase}>
-                        <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} />
-                      </CaseTypeInline>
+                      <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} />
                     ) : (
                       kase.parties
                     )}
@@ -302,9 +305,7 @@ export function TaskPaymentDialog({
                 {
                   label: tr("taskFlows_case"),
                   value: kase.stNumber ? (
-                    <CaseTypeInline record={kase}>
-                      <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} />
-                    </CaseTypeInline>
+                    <Identifier value={kase.stNumber} label={tr("taskFlows_caseNumber")} />
                   ) : (
                     kase.parties
                   ),

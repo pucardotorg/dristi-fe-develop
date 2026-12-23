@@ -9,7 +9,7 @@
 
 import * as React from "react";
 
-import { blankVak } from "./data";
+import { blankVak } from "./registries";
 import type { CreatorRole, Vakalatnama } from "./types";
 
 const KEY = "vak.store.v2";

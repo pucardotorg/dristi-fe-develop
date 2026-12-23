@@ -21,7 +21,7 @@ import {
   STANDARD_TERMS,
   configFor,
   type FiledCase,
-} from "@/lib/vakalatnama/data";
+} from "@/lib/vakalatnama/registries";
 import type { Scope, Terms, Vakalatnama } from "@/lib/vakalatnama/types";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";

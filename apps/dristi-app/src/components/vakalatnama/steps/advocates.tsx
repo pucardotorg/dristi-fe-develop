@@ -25,7 +25,7 @@ import {
   EMPTY_ADDRESS,
   makeAdvocateId,
   type BarAdvocate,
-} from "@/lib/vakalatnama/data";
+} from "@/lib/vakalatnama/registries";
 import type { Address, Advocate, Vakalatnama } from "@/lib/vakalatnama/types";
 import { Identifier } from "@/components/chrome/identifier";
 import { useTranslations } from "next-intl";

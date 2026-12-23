@@ -156,10 +156,10 @@ describe("A Section 25 (PSS Act) case names its own filing papers (DCM-P1, DCM-P
     );
   });
 
-  it("names no cheque in the case file, and changes no other court's", async () => {
+  it("names no cheque and no cheque law in the case file, and changes no other court's", async () => {
     const papers = await new SandboxCasesRepository().getCaseFile(record.id);
     const named = caseFileNamedFor(papers, "pss25");
-    assert.ok(!named.some((paper) => /cheque/i.test(paper.name)));
+    assert.ok(!named.some((paper) => /cheque|negotiable|NI Act/i.test(paper.name)));
     assert.deepEqual(
       named.map((paper) => paper.id),
       papers.map((paper) => paper.id),
@@ -170,7 +170,7 @@ describe("A Section 25 (PSS Act) case names its own filing papers (DCM-P1, DCM-P
   it("is not taken on file under Section 138", () => {
     const summaries = hearingsFile(record).hearings.map((hearing) => hearing.summary ?? "");
     assert.ok(summaries.some((text) => text.startsWith("Complaint taken on file.")));
-    assert.ok(!summaries.some((text) => text.includes("138")));
+    assert.ok(!summaries.some((text) => /NI Act|138/.test(text)));
   });
 
   it("still finds the case file paper each one is", () => {

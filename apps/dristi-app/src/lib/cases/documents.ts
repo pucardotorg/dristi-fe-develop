@@ -409,13 +409,16 @@ const PSS_FILING_TITLES: Record<string, string> = {
 };
 
 /**
- * The sample case file's other papers that say cheque. Neutral words, not PRD names: a
+ * The sample case file's other papers that name a cheque or the cheque law. Neutral words, not PRD names: a
  * Section 25 case's own papers arrive with PSS filing.
  */
 const PSS_CASE_FILE_NAMES: Record<string, string> = {
   ...PSS_FILING_TITLES,
   "Memo of calculation of cheque amount and interest": "Memo of calculation of amount and interest",
   "Cheque book of the accused": "Bank record of the accused",
+  /* Worded as the sample's PW-2 row is; which section it is filed under waits on legal. */
+  "PW-1 chief affidavit under section 145 of the Negotiable Instruments Act":
+    "Chief affidavit of PW-1",
 };
 
 /** The case file's documents, each named as a case of `caseType` names it. */

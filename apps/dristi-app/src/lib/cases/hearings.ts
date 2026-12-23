@@ -608,12 +608,12 @@ const LAST_STEP: Record<string, string> = {
 
 /**
  * The sample sitting's words for this case. A Section 25 (PSS Act) case is not taken on
- * file under Section 138, so its line names no law.
+ * file under Section 138, so its lines name no law.
  */
 function businessOfTheDay(record: CaseRecord, stage: string): string | undefined {
   const text = STAGE_BOTD[stage];
   return caseTypeOf(record) === "pss25"
-    ? text?.replace(" under Section 138 of the NI Act", "")
+    ? text?.replace(/ under Section \d+ of the NI Act/, "")
     : text;
 }
 

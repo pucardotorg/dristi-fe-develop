@@ -9,6 +9,7 @@
  * written.
  */
 import pack from "./documents-dummy.json";
+import type { CaseTypeCode } from "./case-type";
 import { counselFor, type CaseRecord, type Parties } from "./types";
 import type { ApplicationRecord } from "./application-record";
 import { isSubmittedToCourt } from "./applications";
@@ -396,6 +397,29 @@ function peopleFrom(record: CaseRecord): DocumentPerson[] {
 }
 
 const FEATURED_CASE_ID = "c-1001";
+
+/**
+ * What a Section 25 (PSS Act) case files where a cheque case files the cheque and its
+ * return memo (PSS PRD DCM-P1, DCM-P2). The sample papers are shared by every court, so
+ * the names follow the case's type as the running court files it.
+ */
+const PSS_FILING_TITLES: Record<string, string> = {
+  Cheque: "Debit mandate",
+  "Cheque return memo": "Return memo",
+};
+
+/** The register with each filing named as a case of `caseType` names it. */
+export function documentsNamedFor(file: DocumentsFile, caseType: CaseTypeCode): DocumentsFile {
+  if (caseType !== "pss25") return file;
+  return {
+    ...file,
+    documents: file.documents.map((document) =>
+      document.source === "filing" && PSS_FILING_TITLES[document.title]
+        ? { ...document, title: PSS_FILING_TITLES[document.title] }
+        : document,
+    ),
+  };
+}
 
 export function documentsFile(record: CaseRecord): DocumentsFile {
   if (record.id === FEATURED_CASE_ID) return featuredFile(record);

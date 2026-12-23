@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { documentsFile, documentTypeShown, withProvisionalIds } from "./documents";
+import {
+  documentsFile,
+  documentsNamedFor,
+  documentTypeShown,
+  withProvisionalIds,
+} from "./documents";
+import { caseFileDocIdForRegister } from "./case-file-digital";
 import { SandboxCasesRepository } from "./data/sandbox";
 import { findCaseRecord } from "./party-cases";
 
@@ -125,5 +131,32 @@ describe("Documents lists every source in §10.1 (DOC-07)", () => {
       attached.map((document) => [document.title, documentTypeShown(document)]),
       [["Surety bail bond of S. Mohanan", "Surety bail bond of S. Mohanan"]],
     );
+  });
+});
+
+describe("A Section 25 (PSS Act) case names its own filing papers (DCM-P1, DCM-P2)", () => {
+  const record = findCaseRecord("tw-c-88");
+  assert.ok(record);
+  const file = documentsFile(record);
+  const titles = (caseType: "s138" | "pss25") =>
+    documentsNamedFor(file, caseType).documents.map((document) => document.title);
+
+  it("reads Debit mandate and Return memo, and names no cheque", () => {
+    assert.ok(titles("pss25").includes("Debit mandate"));
+    assert.ok(titles("pss25").includes("Return memo"));
+    assert.ok(!titles("pss25").some((title) => /cheque/i.test(title)));
+  });
+
+  it("stays as it was where the court files the case under Section 138", () => {
+    assert.deepEqual(
+      titles("s138"),
+      file.documents.map((document) => document.title),
+    );
+  });
+
+  it("still finds the case file paper each one is", () => {
+    const ids = (caseType: "s138" | "pss25") =>
+      documentsNamedFor(file, caseType).documents.map(caseFileDocIdForRegister);
+    assert.deepEqual(ids("pss25"), ids("s138"));
   });
 });

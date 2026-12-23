@@ -3,6 +3,8 @@
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronDownIcon, FileSearchIcon, FileTextIcon } from "lucide-react";
 
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { DocumentRecordDialog } from "@/components/cases/document-record-dialog";
 import { DownloadFilingButton } from "@/components/cases/download-filing-button";
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +66,7 @@ import {
   documentSourceLabel,
   documentTypeShown,
   documentsFile,
+  documentsNamedFor,
   documentFromFiling,
   documentsFromApplication,
   documentsFromCourt,
@@ -144,13 +147,14 @@ const filterFieldClass = "min-w-0 w-full md:w-72";
  * inside Documents — bail bonds are a sibling population, not a type.
  */
 export function CaseDocuments({ record }: { record: CaseRecord }) {
+  const caseType = useCaseType(record);
   const file = useMemo(() => {
     try {
-      return documentsFile(record);
+      return documentsNamedFor(documentsFile(record), caseType);
     } catch {
       return null;
     }
-  }, [record]);
+  }, [record, caseType]);
   /* Memos and affidavits filed on the case come from the filings record the
      Applications tab reads, so a step taken on either shows on both. */
   const { register } = useFilingsRegister(record);
@@ -674,7 +678,9 @@ function DocumentsReady({
           caseId={record.id}
           caseLine={
             <>
-              <Identifier value={record.caseNumber} label={t("casesCaseDocuments_caseNumber")} />
+              <CaseTypeInline record={record}>
+                <Identifier value={record.caseNumber} label={t("casesCaseDocuments_caseNumber")} />
+              </CaseTypeInline>
               <span aria-hidden> · </span>
               {partiesLabel(record)}
             </>

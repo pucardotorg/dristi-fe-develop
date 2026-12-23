@@ -1567,12 +1567,12 @@ export function OrderEditorComposer({
         className="sticky bottom-0 z-30 shrink-0 border-t border-hairline bg-card px-4 py-3 md:px-8 md:py-4 lg:static"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          {/* Empty on a fresh draft: no row of its own then, which on a phone is a 40px
-              gap at the head of the sticky footer. */}
+          {/* Empty on a fresh draft: nothing is drawn then, or it takes a 40px row of its
+              own at the head of the footer wherever the rest wraps under it. */}
           <div
             className={cn(
               "min-h-10 flex-wrap items-center gap-x-6 gap-y-2",
-              finished || !empty || entry ? "flex" : "hidden sm:flex",
+              finished || !empty || entry ? "flex" : "hidden",
             )}
           >
             {finished ? (
@@ -1620,7 +1620,7 @@ export function OrderEditorComposer({
             </Button>
           ) : null}
           {finished ? null : (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 sm:ml-auto">
               {/* What is left before the order can go, each a way to its field; gone once
                   nothing is (design review 2026-12-10, 1.16). */}
               {sendGaps.length > 0 ? (

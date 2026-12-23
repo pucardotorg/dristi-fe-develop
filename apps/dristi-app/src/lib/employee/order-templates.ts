@@ -1055,6 +1055,49 @@ export function likelyTemplatesFor(purpose: string): OrderTemplate[] {
   return (LIKELY_BY_PURPOSE[purpose] ?? []).map((id) => orderTemplate(id));
 }
 
+export type CatalogueGroup = {
+  id: OrderGroupId | "likely" | "blocked";
+  rows: OrderTemplate[];
+};
+
+/**
+ * What the item search lists, in order. *Likely at this hearing* holds only what can be
+ * added (`ITM-02`). Browsing keeps every item in its category, blocked ones last. A search
+ * puts everything that can be added first and gathers the blocked ones at the end, so its
+ * first result is never a dead end (`ITM-03`).
+ */
+export function catalogueGroups({
+  purpose,
+  query,
+  blocked,
+}: {
+  purpose?: string;
+  query: string;
+  blocked: (template: OrderTemplate) => boolean;
+}): CatalogueGroup[] {
+  const needle = query.trim().toLowerCase();
+  const matches = (template: OrderTemplate) => template.label.toLowerCase().includes(needle);
+  const all = browsableTemplates().filter(matches);
+  const refused = all.filter(blocked);
+  const groups: CatalogueGroup[] = [
+    {
+      id: "likely",
+      rows: (purpose ? likelyTemplatesFor(purpose) : []).filter(
+        (template) => matches(template) && !blocked(template),
+      ),
+    },
+    ...ORDER_GROUPS.map(({ id }) => ({
+      id,
+      rows: [
+        ...all.filter((template) => template.group === id && !blocked(template)),
+        ...(needle ? [] : refused.filter((template) => template.group === id)),
+      ],
+    })),
+    { id: "blocked", rows: needle ? refused : [] },
+  ];
+  return groups.filter((group) => group.rows.length > 0);
+}
+
 /** Process order items — the ones that carry a `recipients` field. */
 export function isProcessTemplate(id: OrderTemplateId): boolean {
   return orderTemplate(id).fields.some((field) => field.kind === "recipients");

@@ -108,7 +108,7 @@ function attendanceWho(appearance: Appearance): { names: readonly string[]; role
     appearance.advocates && appearance.advocates.length > 0
       ? appearance.advocates
       : [appearance.name];
-  const role = appearance.role === appearance.name ? null : appearance.role;
+  const role = appearance.role === names[0] ? null : appearance.role;
   return { names, role };
 }
 

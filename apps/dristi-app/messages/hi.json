@@ -4776,6 +4776,7 @@
   "orderItemFields_postalAddresses": "डाक पते",
   "orderItems_addAnItem": "मद जोड़ें",
   "orderItems_backToItems": "मदों पर वापस जाएँ",
+  "orderItems_cantBeAdded": "नहीं जोड़ी जा सकतीं",
   "orderItems_done": "हो गया",
   "orderItems_editLabel": "{label} संपादित करें",
   "orderItems_fieldsToFill": "{count, plural, one {# फ़ील्ड भरना है} other {# फ़ील्ड भरने हैं}}",

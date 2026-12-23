@@ -65,6 +65,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/ui/field";
 import {
   InputGroup,
   InputGroupAddon,
@@ -1045,34 +1046,37 @@ function OrderTitleSection({
       >
         <label htmlFor="order-title">{t("orderEditor_title")}</label>
       </OrderDataLabel>
-      <InputGroup>
-        <InputGroupInput
-          id="order-title"
-          value={title}
-          placeholder={
-            fromItems ? t("orderEditor_followsTheOrderItems", { title: suggestion }) : suggestion
-          }
-          disabled={locked}
-          onChange={(event) => onChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (!offered) return;
-            if (event.key !== "Enter" && event.key !== "ArrowRight") return;
-            event.preventDefault();
-            onChange(suggestion);
-          }}
-        />
-        {offered ? (
-          <InputGroupAddon align="inline-end">
-            <InputGroupButton
-              size="sm"
-              aria-label={t("orderEditor_useTitle", { title: suggestion })}
-              onClick={() => onChange(suggestion)}
-            >
-              {t("orderEditor_use")}
-            </InputGroupButton>
-          </InputGroupAddon>
-        ) : null}
-      </InputGroup>
+      {/* In a `Field`: outside one the DS input drops its id, and the label with it. */}
+      <Field>
+        <InputGroup>
+          <InputGroupInput
+            id="order-title"
+            value={title}
+            placeholder={
+              fromItems ? t("orderEditor_followsTheOrderItems", { title: suggestion }) : suggestion
+            }
+            disabled={locked}
+            onChange={(event) => onChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (!offered) return;
+              if (event.key !== "Enter" && event.key !== "ArrowRight") return;
+              event.preventDefault();
+              onChange(suggestion);
+            }}
+          />
+          {offered ? (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="sm"
+                aria-label={t("orderEditor_useTitle", { title: suggestion })}
+                onClick={() => onChange(suggestion)}
+              >
+                {t("orderEditor_use")}
+              </InputGroupButton>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
+      </Field>
     </section>
   );
 }

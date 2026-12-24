@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 
 import { REGISTER_CARDS_QUERY } from "@/components/cases/register-layout";
 import { SIDE_PANEL_INSET, SidePanel, SidePanelRegion } from "@/components/ui/side-panel";
@@ -205,25 +205,14 @@ function CasePeekPanel({
       title={partiesLabel(record)}
       subtitle={
         <>
-          {/* Each `Identifier` holds a 14px box for its copy glyph, which read
-              as a gap before the next dot. The second number rests pulled
-              back over that box and steps aside while the first is hovered,
-              focused or showing its tick: the header's `CaseNumberLine`
-              move. The court has its own line, so nothing that can wrap
-              ever carries the offset. */}
-          <p className="flex flex-wrap items-baseline text-body-compact text-muted-foreground">
+          {/* The main number only (design critique, Dec 24): two numbers side by side read
+              as the same fact twice. The other number stays in the case page's number
+              history. */}
+          <p className="text-body-compact text-muted-foreground">
             <Identifier value={record.caseNumber} label={t("casePeek_caseNumber")} />
-            {extras.altCaseNumber ? (
-              <>
-                <span aria-hidden className="whitespace-pre">
-                  {" · "}
-                </span>
-                <Identifier value={extras.altCaseNumber} label={t("casePeek_otherCaseNumber")} />
-              </>
-            ) : null}
           </p>
           {/* A step of air and a step of weight, so the court reads as its
-              own fact and not as a third number (owner, Sept 18). */}
+              own fact and not as a second number (owner, Sept 18). */}
           <p className="mt-1.5 text-body-compact font-medium text-foreground">
             {courtText(record.court)}
           </p>
@@ -233,11 +222,10 @@ function CasePeekPanel({
         <>
           <div className={cn(SIDE_PANEL_INSET, "flex flex-col gap-4 pb-4")}>
             {hideLongPendingFlag ? null : <CaseFlags record={record} />}
-            <Button variant="secondary" className="w-fit" asChild>
+            <Button className="w-fit" asChild>
               <Link
                 href={caseDetailHref(record.id, hideLongPendingFlag ? "long-pending" : undefined)}
               >
-                <ExternalLinkIcon data-icon="inline-start" aria-hidden />
                 {t("casePeek_openCaseFile")}
               </Link>
             </Button>
@@ -310,7 +298,13 @@ function CasePeekOverview({
             {isSameDay(record.nextHearing.on, now)
               ? t("casePeek_today")
               : formatCaseDate(record.nextHearing.on)}
-            {record.nextHearing.purpose ? <> — {record.nextHearing.purpose}</> : null}
+            {/* What it is listed for sits under the date, in the quiet ink the sides'
+                second lines use (design critique, Dec 24). */}
+            {record.nextHearing.purpose ? (
+              <span className="mt-0.5 block font-normal text-muted-foreground">
+                {record.nextHearing.purpose}
+              </span>
+            ) : null}
           </PeekRow>
         ) : null}
         <PartyRow
@@ -343,7 +337,7 @@ function CasePeekOverview({
             {formatChequeAmount(extras.chequeAmount)}
           </PeekRow>
         ) : null}
-        <PeekRow term={t("casePeek_filed")}>{formatCaseDate(record.filedOn)}</PeekRow>
+        <PeekRow term={t("casePeek_caseFiledOn")}>{formatCaseDate(record.filedOn)}</PeekRow>
       </DescriptionList>
 
       {/* Pending work comes before the last hearing: what still has to be done

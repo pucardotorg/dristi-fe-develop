@@ -510,7 +510,7 @@
   "advocate_addExactlyNOtherAdvocatesTo": "Add exactly {n} other advocates, to match the number above.",
   "advocate_addMembersAndViewCaseFile": "Add members and view case file",
   "advocate_addNumber": "Add number",
-  "advocate_addPeopleFromYourOffice": "Add people from your office, or any registered advocate or clerk. They can work on this case, but can't e-sign and won't be on the vakalatnama.",
+  "advocate_addPeopleFromYourOffice": "Add people from your office, or any registered advocate or clerk. They can work on this case, but won't be on the vakalatnama and can't e-sign.",
   "advocate_addsCasesYouSeeThroughOffice": "Adds cases you see through office access",
   "advocate_addTheOtherAdvocatesOnThis": "Add the other advocates on this vakalatnama",
   "advocate_addYourTeam": "Add your team",

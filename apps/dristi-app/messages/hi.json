@@ -510,7 +510,7 @@
   "advocate_addExactlyNOtherAdvocatesTo": "ऊपर दी गई संख्या से मिलाने के लिए ठीक {n} अन्य अधिवक्ता जोड़ें।",
   "advocate_addMembersAndViewCaseFile": "सदस्य जोड़ें और मामले की फ़ाइल देखें",
   "advocate_addNumber": "नंबर जोड़ें",
-  "advocate_addPeopleFromYourOffice": "अपने कार्यालय के लोगों, या किसी भी पंजीकृत अधिवक्ता या क्लर्क को जोड़ें। वे इस मामले पर काम कर सकते हैं, लेकिन ई-हस्ताक्षर नहीं कर सकते और वकालतनामा में शामिल नहीं होंगे।",
+  "advocate_addPeopleFromYourOffice": "अपने कार्यालय के लोगों, या किसी भी पंजीकृत अधिवक्ता या क्लर्क को जोड़ें। वे इस मामले पर काम कर सकते हैं, लेकिन वकालतनामा में शामिल नहीं होंगे और ई-हस्ताक्षर नहीं कर सकते।",
   "advocate_addsCasesYouSeeThroughOffice": "कार्यालय पहुँच से दिखने वाले मामले जोड़ता है",
   "advocate_addTheOtherAdvocatesOnThis": "इस वकालतनामे पर दर्ज अन्य अधिवक्ताओं को जोड़ें",
   "advocate_addYourTeam": "अपनी टीम जोड़ें",

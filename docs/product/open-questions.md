@@ -265,6 +265,30 @@ its index in the app.
   Recorded statements, the accused's signed statement in Other documents. Both choices decide
   whether the paper can be marked as evidence and where an order links to it.
 
+## Evidence and witness numbers (evidence-marking EVM v2.21)
+
+The PRD leaves nothing open for the main path. These are the small choices the build made
+where it was silent, each to confirm:
+
+- **Renumber where a state has one series.** Gujarat numbers exhibits in a single series, so
+  there is no other series to move a document to. The app offers only Unmark there. Should
+  Renumber give the next number in the same series instead?
+- **Marking again before the order is sent.** While a case's order from Mark as evidence or
+  Mark witness is still a draft, the next marking joins it. Once it is sent for signing, the
+  next marking starts a new order.
+- **Something already in an order.** A document or person named in an order that has not been
+  triggered cannot go into a second one; the case file offers "Open the order" instead.
+  If something changes before the order is triggered so that a step no longer holds (for
+  example, the exhibit was unmarked by another order), that step is skipped and the rest go
+  ahead. The backend has to do the same, or refuse the order.
+- **Which states allow unmark and renumber (EVM-27).** Each state has a switch and all of
+  them are on. Nobody has confirmed the answer per state.
+- **Numbers given before DRISTI (EVM-11a).** The next number has to follow those carried
+  over from the old system. The sandbox starts from its sample exhibits; carrying the real
+  ones over is backend work.
+- **The older Sign evidence queue.** Numbers now come from orders, so the court's Sign
+  evidence screen no longer has a part in marking. Remove it, or does it still have a use?
+
 ## Evidence still needed
 
 - Confirmed product requirements / JTBD from PUCAR (not only statutory Requirements).

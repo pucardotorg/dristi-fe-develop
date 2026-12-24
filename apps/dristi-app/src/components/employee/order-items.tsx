@@ -4,6 +4,7 @@ import * as React from "react";
 import { ArrowLeftIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
 import { OrderItemFields } from "@/components/employee/order-item-fields";
+import { NumberingItemDetail } from "@/components/employee/order-numbering-fields";
 import { OrderDataLabel } from "@/components/employee/order-sections";
 import { StatusFieldControl } from "@/components/feedback";
 import { QueueSearchField } from "@/components/employee/queue-search-field";
@@ -25,6 +26,7 @@ import {
   type OrderTemplate,
   type OrderTemplateId,
 } from "@/lib/employee/order-templates";
+import { isNumberingItem } from "@/lib/employee/order-numbering";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -113,19 +115,33 @@ export function ItemsSection({
               const gaps = missingMandatory(block, context);
               const template = orderTemplate(block.type);
               const asks = template.fields.some((field) => !field.derived);
+              /* A numbering item lists what it is on, so its number and actions sit with
+                 its name at the top rather than half way down the list. */
+              const listed = Boolean(context.numbering) && isNumberingItem(block.type);
               const number = index + (pinned ? 2 : 1);
               const removable = !disabled && !fixedIds.includes(block.id);
               return (
                 <li
                   key={block.id}
                   id={`order-item-${block.id}`}
-                  className="flex min-h-12 min-w-0 items-center gap-2 py-1 pr-1 pl-3"
+                  className={cn(
+                    "flex min-h-12 min-w-0 gap-2 py-1 pr-1 pl-3",
+                    listed ? "items-start" : "items-center",
+                  )}
                 >
-                  <span className="text-body-compact tabular-nums text-muted-foreground">
+                  <span
+                    className={cn(
+                      listed && "py-2",
+                      "text-body-compact tabular-nums text-muted-foreground",
+                    )}
+                  >
                     {number}.
                   </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
+                  <span className={cn("flex min-w-0 flex-1 flex-col", listed && "py-2")}>
                     <span className="text-body-compact">{template.label}</span>
+                    {context.numbering && isNumberingItem(block.type) ? (
+                      <NumberingItemDetail block={block} context={context.numbering} />
+                    ) : null}
                     <GapCaption gaps={gaps.length} />
                   </span>
                   {disabled ? null : (
@@ -580,6 +596,11 @@ export function OrderItemForm({
               onValue={(key, value) => onChange(setItemValue(block, key, value, context))}
               onRecipients={(recipients) => onChange(setItemRecipients(block, recipients, context))}
             />
+            {block.type === "mark-evidence" || block.type === "mark-witness" ? (
+              <p className="text-body-compact text-muted-foreground">
+                {t("numberingDialog_givenWhenSigned")}
+              </p>
+            ) : null}
           </div>
         </StatusFieldControl>
       </div>

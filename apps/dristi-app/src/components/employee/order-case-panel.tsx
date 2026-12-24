@@ -38,12 +38,15 @@ import {
   isCaseFileFolder,
   type CaseFileNode,
 } from "@/lib/cases/case-file";
+import type { ExhibitFor } from "@/lib/cases/case-file-format";
 import { flattenDocuments } from "@/lib/cases/case-file-places";
 import { CaseFileTreeContext, useCaseFileTree } from "@/lib/cases/use-case-file-tree";
 import { canLinkToOrder } from "@/lib/employee/order-links";
 import { IS_SANDBOX } from "@/lib/data/source";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
+
+const NONE_HELD: readonly string[] = [];
 
 type DocumentRow = {
   /** The place in the case file: a document can be in several (CFL-04). */
@@ -80,7 +83,9 @@ type DocumentRow = {
 export function OrderCasePanel({
   className,
   caseId,
-  links,
+  links: chosenLinks,
+  held = NONE_HELD,
+  exhibitFor,
   onLinksChange,
   disabled,
   historyContent,
@@ -99,6 +104,14 @@ export function OrderCasePanel({
   /** The order carries no links (a Roznama): no Link, no linked list. */
   linksOff?: boolean;
   links: readonly string[];
+  /**
+   * Documents an item of this order marks, unmarks or renumbers: linked by that
+   * (evidence-marking `EVM-16`), whatever the order's type, and unlinked only by taking
+   * them out of the item.
+   */
+  held?: readonly string[];
+  /** Each document's exhibit number, once marked (CFL-31). Keep it stable. */
+  exhibitFor?: ExhibitFor;
   onLinksChange: (links: string[]) => void;
   disabled: boolean;
   /** The court's own case history — shows the tab. */
@@ -107,9 +120,10 @@ export function OrderCasePanel({
   dataFlagsContent?: React.ReactNode;
 }) {
   const t = useTranslations();
+  const links = [...held, ...(linksOff ? [] : chosenLinks.filter((id) => !held.includes(id)))];
   const [tab, setTab] = React.useState("case-file");
   const [query, setQuery] = React.useState("");
-  const caseFile = useCaseFileTree(caseId);
+  const caseFile = useCaseFileTree(caseId, exhibitFor);
   const tree = caseFile.tree;
   /* Which sections are open: any holding a paper already linked, once the tree has come. */
   const [openSections, setOpenSections] = React.useState<Set<string>>(() => new Set());
@@ -198,8 +212,15 @@ export function OrderCasePanel({
     .filter((section) => section.rows.length > 0);
 
   function toggle(id: string) {
-    onLinksChange(links.includes(id) ? links.filter((entry) => entry !== id) : [...links, id]);
+    if (held.includes(id)) return;
+    onLinksChange(
+      chosenLinks.includes(id) ? chosenLinks.filter((entry) => entry !== id) : [...chosenLinks, id],
+    );
   }
+
+  /** A paper whose link this panel can neither make nor drop. */
+  const fixed = (row: DocumentRow) =>
+    disabled || linksOff || !row.linkable || held.includes(row.documentId);
 
   /** `from` names the row it was opened from (its `data-opens`), for Back. */
   function open(row: DocumentRow, from: string) {
@@ -296,7 +317,7 @@ export function OrderCasePanel({
                         <TooltipContent>{t("orderCasePanel_fullView")}</TooltipContent>
                       </Tooltip>
                     </TooltipProvider>
-                    {disabled || linksOff || !viewing.linkable ? null : (
+                    {fixed(viewing) ? null : (
                       <Button
                         type="button"
                         variant="outline"
@@ -356,7 +377,7 @@ export function OrderCasePanel({
                   />
                 </div>
 
-                {needle ? null : linksOff ? (
+                {needle ? null : linksOff && linkedRows.length === 0 ? (
                   linksOffNote ? (
                     <p className="px-1 text-body-compact text-muted-foreground">{linksOffNote}</p>
                   ) : null
@@ -394,7 +415,7 @@ export function OrderCasePanel({
                             >
                               <span className="truncate">{row.label}</span>
                             </button>
-                            {disabled ? null : (
+                            {fixed(row) ? null : (
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -448,7 +469,7 @@ export function OrderCasePanel({
                                 />
                               }
                               linked={linkedIds.includes(row.documentId)}
-                              disabled={disabled || linksOff || !row.linkable}
+                              disabled={fixed(row)}
                               onOpen={() => open(row, `list:${row.id}`)}
                               opens={`list:${row.id}`}
                               onToggle={() => toggle(row.documentId)}
@@ -500,7 +521,7 @@ export function OrderCasePanel({
                                   key={row.id}
                                   row={row}
                                   linked={linkedIds.includes(row.documentId)}
-                                  disabled={disabled || linksOff || !row.linkable}
+                                  disabled={fixed(row)}
                                   onOpen={() => open(row, `list:${row.id}`)}
                                   opens={`list:${row.id}`}
                                   onToggle={() => toggle(row.documentId)}
@@ -544,7 +565,7 @@ export function OrderCasePanel({
               <DialogTitle className="text-title-s font-semibold">{viewing?.label}</DialogTitle>
               <DialogDescription>{t("orderCasePanel_fromTheCaseFile")}</DialogDescription>
             </div>
-            {viewing && !disabled && !linksOff && viewing.linkable ? (
+            {viewing && !fixed(viewing) ? (
               <Button
                 type="button"
                 variant={links.includes(viewing.documentId) ? "outline" : "default"}

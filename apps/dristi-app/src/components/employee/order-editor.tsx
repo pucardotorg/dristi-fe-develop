@@ -107,6 +107,11 @@ import {
   type OrderTemplate,
   type OrderTemplateId,
 } from "@/lib/employee/order-templates";
+import {
+  isNumberingItem,
+  numberedDocuments,
+  numberingReason,
+} from "@/lib/employee/order-numbering";
 import { markOrderReady, returnOrderToDraft } from "@/lib/employee/order-signing";
 import {
   moveOrderBackToDraft,
@@ -813,6 +818,8 @@ export function OrderWorkflowFields({
     : null;
 
   function reasonFor(template: OrderTemplate): string | null {
+    const numbering = numberingReason(template.id, context.numbering);
+    if (numbering) return t(numbering);
     return (
       unavailableReason(template, {
         hearingOngoing: inHearing,
@@ -1179,7 +1186,10 @@ export function OrderEditorComposer({
   fixedIds,
   applicationItem,
   evidence,
+  startOnData = false,
 }: {
+  /** Open on the order data: what the way in put there is the first thing to see. */
+  startOnData?: boolean;
   /** An order on an application: its Application item in the order data. */
   applicationItem?: ApplicationOutcomeSubject;
   /** The matter, for the catalogue's items in the workflow. */
@@ -1215,7 +1225,14 @@ export function OrderEditorComposer({
   const wide = useIsWide();
   const [drawerOpen, setDrawerOpen] = React.useState(false);
   const panelInline = wide && panelOpen;
-  const [view, setView] = React.useState<EditorView>("order");
+  const [view, setView] = React.useState<EditorView>(startOnData ? "workflow" : "order");
+  /* The saved draft arrives only after the page's first render on a reload, so the answer can
+     turn yes then: it is taken once, and the reader's own choice of view stands after. */
+  const [startTaken, setStartTaken] = React.useState(startOnData);
+  if (startOnData && !startTaken) {
+    setStartTaken(true);
+    setView("workflow");
+  }
   /* The viewer's Expand in Order data: the order takes the panel's room too. */
   const [documentExpanded, setDocumentExpanded] = React.useState(false);
   const [askOpen, setAskOpen] = React.useState(false);
@@ -1300,9 +1317,13 @@ export function OrderEditorComposer({
   );
 
   /* Once there are words, the order is in Pending orders — every order, a hearing's or
-     not (owner, 2026-10-14). */
+     not (owner, 2026-10-14). One that asks for an exhibit or witness number is there from
+     that item, since it holds the document or person from every other order. */
+  const numbers = draft.blocks.some(
+    (block) => block.kind === "item" && isNumberingItem(block.type),
+  );
   React.useEffect(() => {
-    if (empty) return;
+    if (empty && !numbers) return;
     noteOrderDraft({
       key,
       heading: queueHeading,
@@ -1311,7 +1332,7 @@ export function OrderEditorComposer({
       title,
       orderHref: window.location.pathname + window.location.search,
     });
-  }, [empty, key, queueHeading, caseNumber, origin, title]);
+  }, [empty, numbers, key, queueHeading, caseNumber, origin, title]);
 
   function finish() {
     sendOrderForSigning({
@@ -1322,6 +1343,11 @@ export function OrderEditorComposer({
     markOrderReady(queue.key);
     setSentOpen(true);
   }
+
+  /* Linked by the items on them (evidence-marking `EVM-16`). */
+  const heldDocuments = numberedDocuments(draft.blocks);
+  const exhibits = context.numbering?.numbering?.exhibits;
+  const exhibitFor = React.useCallback((id: string) => exhibits?.[id], [exhibits]);
 
   function setType(next: OrderType) {
     if (next === "alternative" && draft.links.length > 0) {
@@ -1400,6 +1426,8 @@ export function OrderEditorComposer({
          case's id; the sandbox finds a case by either. */
       caseId={queue.caseNumber}
       links={draft.links}
+      held={heldDocuments}
+      exhibitFor={exhibitFor}
       onLinksChange={(links) => setDraft((current) => ({ ...current, links }))}
       disabled={finished}
       linksOff={!carriesLinks}

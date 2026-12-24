@@ -101,8 +101,6 @@ export type CasePeekExtras = {
   chequeAmount?: number;
   /** How the accused is described on the cause title beyond the short name. */
   accusedRepresentation?: string;
-  /** The side the signed-in advocate appears for, marked on that party row. */
-  appearingFor?: CounselSide;
   orderOfTheDay?: string;
   /** Purpose bullets for the next posting, when the list field is one line. */
   postingPurposes?: string[];
@@ -332,7 +330,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
     altCaseNumberOn: "2026-07-03",
     chequeAmount: 450000,
     accusedRepresentation: "represented by proprietor Anand Krishnan",
-    appearingFor: "complainant",
     orderOfTheDay:
       "PW-1 was examined in chief and partly cross-examined. Further cross-examination was deferred at the request of counsel for the accused. The complainant was directed to keep PW-2 present and produce the original bank return memo on the next posting date.",
     postingPurposes: [
@@ -483,13 +480,11 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
     altCaseNumber: "ST 1204/2026",
     altCaseNumberOn: "2026-05-04",
     chequeAmount: 275000,
-    appearingFor: "complainant",
     orderOfTheDay:
       "Recall application heard in part. Complainant to produce the bank's dishonour memo.",
   },
   "c-1005": {
     chequeAmount: 90000,
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-1005-1",
@@ -508,7 +503,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
      seeded bond task. */
   "tw-c-412": {
     chequeAmount: 240000,
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-tw412-1",
@@ -524,7 +518,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
   },
   "tw-c-88": {
     chequeAmount: 130000,
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-tw88-1",
@@ -540,7 +533,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
   // Today's cause-list matters that still owe work before the hearing — the
   // home timeline flags these, and the peek states the task with its action.
   "tw-c-hd3": {
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-twhd3-1",
@@ -555,7 +547,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
     ],
   },
   "tw-c-hd5": {
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-twhd5-1",
@@ -569,7 +560,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
     ],
   },
   "tw-c-hd8": {
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-twhd8-1",

@@ -40,26 +40,29 @@ import {
 } from "@/lib/cases/peek";
 import { hearingRecords } from "@/lib/cases/hearing-record";
 import { useSettledCaseTasks } from "@/lib/cases/settled-tasks";
+import { isViewer, viewerSides } from "@/lib/cases/viewer";
 import { caseDetailHref, caseSectionHref } from "@/lib/cases/sections";
 import {
   formatCaseDate,
-  formatCounselList,
   outcomeLabel,
   partiesLabel,
   stageLabel,
   counselFor,
   type CaseRecord,
+  type CounselSide,
 } from "@/lib/cases/types";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { BotdText } from "@/components/cases/botd-text";
 
 import { AccessCodeLabel, AccessCodeValue, useVisibleAccessCode } from "./access-code-value";
+import { CaseAdvocates } from "./case-advocates";
 import { CaseFlags } from "./case-identity";
 import { CASE_PEEK_ID, useCasePeek } from "./use-case-peek";
 import { useCaseTaskAct } from "./use-case-task-act";
 import { useCaseTypeLabel } from "./use-case-type-label";
 import { Identifier } from "@/components/chrome/identifier";
+import { useProfile } from "@/components/shell/profile";
 import { useCourtText } from "@/components/court/court-provider";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
@@ -283,8 +286,6 @@ function CasePeekOverview({
     [record, now],
   );
   const { run: actOn, layer: actLayer } = useCaseTaskAct(record, now);
-  const complainantCounsel = counselFor(record, "complainant");
-  const accusedCounsel = counselFor(record, "accused");
   const accessCode = useVisibleAccessCode(record);
   const caseType = useCaseTypeLabel(record);
 
@@ -315,14 +316,14 @@ function CasePeekOverview({
         <PartyRow
           term={t("casePeek_complainant")}
           name={record.parties.complainant}
-          counsel={complainantCounsel}
-          appearing={extras.appearingFor === "complainant"}
+          record={record}
+          side="complainant"
         />
         <PartyRow
           term={t("casePeek_accused")}
           name={record.parties.accused}
-          counsel={accusedCounsel}
-          appearing={extras.appearingFor === "accused"}
+          record={record}
+          side="accused"
         />
         {/* Under the sides, as the case page puts it beside the advocates (lead
             designer, Dec 7): the same people see it, the same way. */}
@@ -439,41 +440,47 @@ function PeekRow({ term, children }: { term: ReactNode; children: ReactNode }) {
   );
 }
 
-/** A side of the cause title: who they are, whether you appear, who is on record. */
+/** A side of the cause title: who they are, whether they are your client, and their
+ *  advocates in smaller, quieter type, named as advocates so they never read as parties
+ *  (design critique, Dec 24). */
 function PartyRow({
   term,
   name,
-  counsel,
-  appearing,
+  record,
+  side,
 }: {
   term: string;
   name: string;
-  counsel: string[];
-  /** The signed-in advocate appears for this side. */
-  appearing: boolean;
+  record: CaseRecord;
+  side: CounselSide;
 }) {
   const t = useTranslations();
+  /* A litigant reading their own case has no client, and is none of the advocates. */
+  const asAdvocate = useProfile().profileRole !== "litigant";
+  const yourClient = asAdvocate && viewerSides(record).includes(side);
   return (
     <DescriptionRow className="border-hairline py-2.5">
       <DescriptionTerm>{term}</DescriptionTerm>
-      <DescriptionDetails className="flex flex-col gap-0.5">
-        <span className="font-medium">
+      <DescriptionDetails className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
           {name}
-          {appearing ? (
-            <>
-              {t.rich("casePeek_youAppear", {
-                span: (chunks) => <span aria-hidden>{chunks}</span>,
-              })}
-            </>
+          {yourClient ? (
+            <Badge variant="ghost" className="bg-brand-muted text-brand-muted-foreground">
+              {t("casePeek_yourClient")}
+            </Badge>
           ) : null}
         </span>
-        {counsel.length > 0 ? (
-          <span className="text-caption text-muted-foreground">
-            {t("casePeek_counselFormatCounselList", {
-              formatCounselList: formatCounselList(counsel),
-            })}
-          </span>
-        ) : null}
+        <CaseAdvocates
+          record={record}
+          side={side}
+          more="text"
+          lead={t(
+            counselFor(record, side).length === 1
+              ? "casePeek_advocateLead"
+              : "casePeek_advocatesLead",
+          )}
+          you={yourClient ? isViewer : undefined}
+        />
       </DescriptionDetails>
     </DescriptionRow>
   );

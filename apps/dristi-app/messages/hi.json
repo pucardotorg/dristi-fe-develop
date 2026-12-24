@@ -7091,5 +7091,9 @@
   "linkedDocuments_pagesOf": "{name} के पृष्ठ",
   "linkedDocuments_previousPage": "पिछला पृष्ठ",
   "linkedDocuments_nextPage": "अगला पृष्ठ",
-  "linkedDocuments_ofCount": "/ {count}"
+  "linkedDocuments_ofCount": "/ {count}",
+  "fieldRules_name": "केवल अक्षर, स्पेस और . ' - का उपयोग करें।",
+  "fieldRules_place": "केवल अक्षर, स्पेस और . , ' - ( ) का उपयोग करें।",
+  "fieldRules_street": "केवल अक्षर, अंक, स्पेस और , . / - # ' & ( ) का उपयोग करें।",
+  "fieldRules_email": "name@example.com जैसा ईमेल पता दर्ज करें।"
 }

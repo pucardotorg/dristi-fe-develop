@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { digitsOnly, PIN_DIGITS } from "@/lib/filing/field-rules";
 import {
   CheckIcon,
   ChevronsUpDownIcon,
@@ -246,7 +247,16 @@ export function ProfileSettings({
                 <FieldLabel>
                   {t("profileSettings_pinCode")} {REQUIRED_MARK}
                 </FieldLabel>
-                <Input required inputMode="numeric" maxLength={6} />
+                <Input
+                  required
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={PIN_DIGITS}
+                  onInput={(event) => {
+                    const input = event.currentTarget;
+                    input.value = digitsOnly(input.value, PIN_DIGITS);
+                  }}
+                />
               </Field>
               <Field>
                 <FieldLabel>

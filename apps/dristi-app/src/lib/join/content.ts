@@ -193,7 +193,7 @@ export const joinDialog = {
     "join_enterTheCaseNumberOrFiling",
     "സമൻസിലോ കോടതി രേഖകളിലോ ഉള്ള കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക.",
   ),
-  lookupLabel: t("join_caseNumberOrFilingNumber", "കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ"),
+  lookupLabel: t("join_enterYourCaseNumberOrFiling", "നിങ്ങളുടെ കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക"),
   lookupPlaceholder: t("join_forExampleCc8472026", "ഉദാഹരണം: CC 847/2026"),
   lookupError: t("join_enterTheNumberAsItAppears", "രേഖകളിൽ കാണുന്നതുപോലെ നമ്പർ നൽകുക."),
   lookupMiss: t(

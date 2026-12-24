@@ -923,7 +923,7 @@ export function AdvocateJoinCaseDialog({
                 {stage === "lookup" ? (
                   <form id="adv-lookup" noValidate className={JOIN_PANEL} onSubmit={submitLookup}>
                     <Field data-invalid={queryTouched && query.trim().length < 4}>
-                      <FieldLabel>{pick(advDialog.lookupLabel, locale)}</FieldLabel>
+                      <FieldLabel>{pick(joinDialog.lookupLabel, locale)}</FieldLabel>
                       <Input
                         autoFocus
                         value={query}

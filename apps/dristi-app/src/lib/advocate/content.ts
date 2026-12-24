@@ -589,10 +589,6 @@ export const advDialog = {
   ),
 
   /* lookup */
-  lookupLabel: t(
-    "advocate_enterYourCaseNumberOrFiling",
-    "നിങ്ങളുടെ കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക",
-  ),
   findAndJoin: t("advocate_findCaseAndJoin", "കേസ് കണ്ടെത്തി ചേരുക"),
   lookupSandboxTip: t("advocate_sandboxWhoYouAreOnThis", "സാൻഡ്‌ബോക്സ്: ഈ കേസിൽ നിങ്ങൾ ആര്"),
   lookupSandboxLabel: t("advocate_forTheCaseYouLookUp", "നിങ്ങൾ തിരയുന്ന കേസിന്"),
@@ -856,8 +852,8 @@ export const advDialog = {
   teamTitle: t("advocate_addYourTeam", "നിങ്ങളുടെ ടീമിനെ ചേർക്കുക"),
   teamOptional: t("advocate_optional", "നിർബന്ധമല്ല"),
   teamBody: t(
-    "advocate_theyCanWorkOnThisCase",
-    "അവർക്ക് ഈ കേസിൽ പ്രവർത്തിക്കാം, പക്ഷേ ഇ-സൈൻ ചെയ്യാനാകില്ല, വക്കാലത്ത്നാമയിൽ ഉണ്ടാകുകയുമില്ല.",
+    "advocate_addPeopleFromYourOffice",
+    "നിങ്ങളുടെ ഓഫീസിലുള്ളവരെയോ രജിസ്റ്റർ ചെയ്ത ഏതെങ്കിലും അഭിഭാഷകനെയോ ക്ലർക്കിനെയോ ചേർക്കാം. അവർക്ക് ഈ കേസിൽ പ്രവർത്തിക്കാം, പക്ഷേ ഇ-സൈൻ ചെയ്യാനാകില്ല, വക്കാലത്ത്നാമയിൽ ഉണ്ടാകുകയുമില്ല.",
   ),
   teamPlaceholder: t("advocate_mobileNumber", "മൊബൈൽ നമ്പർ"),
   teamAdd: t("advocate_addNumber", "നമ്പർ ചേർക്കുക"),

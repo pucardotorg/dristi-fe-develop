@@ -45,6 +45,8 @@ export type CaseTask = {
   note?: string;
   /** What fails on the next posting if this is not done. */
   consequence?: string;
+  /** What a `pay` task owes, for the payment window. */
+  fee?: { head: string; amountPaise: number };
   /** The verb the task names, and the section that owns it. Its presence is
    *  what makes an Overview row a plain row with an outline button instead
    *  of a whole-row link. Absent when product has not named the verb. */
@@ -408,6 +410,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
         assignedTo: "Sunil Varghese",
         markedOn: "2026-08-14",
         consequence: "If this is not completed, the witness summons cannot be processed.",
+        fee: { head: "Process fee", amountPaise: 4000 },
         action: { label: "Make payment", section: "applications" },
       },
       {
@@ -527,6 +530,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
         dueOn: "2026-09-14",
         consequence:
           "If it is not paid, the summons cannot issue and the matter may be adjourned, subject to the court's direction.",
+        fee: { head: "Process fee", amountPaise: 800 },
         action: { label: "Pay process fee", section: "applications" },
       },
     ],

@@ -39,6 +39,7 @@ import {
   type CaseTask,
 } from "@/lib/cases/peek";
 import { hearingRecords } from "@/lib/cases/hearing-record";
+import { useSettledCaseTasks } from "@/lib/cases/settled-tasks";
 import { caseDetailHref, caseSectionHref } from "@/lib/cases/sections";
 import {
   formatCaseDate,
@@ -56,6 +57,7 @@ import { BotdText } from "@/components/cases/botd-text";
 import { AccessCodeLabel, AccessCodeValue, useVisibleAccessCode } from "./access-code-value";
 import { CaseFlags } from "./case-identity";
 import { CASE_PEEK_ID, useCasePeek } from "./use-case-peek";
+import { useCaseTaskAct } from "./use-case-task-act";
 import { useCaseTypeLabel } from "./use-case-type-label";
 import { Identifier } from "@/components/chrome/identifier";
 import { useCourtText } from "@/components/court/court-provider";
@@ -273,12 +275,14 @@ function CasePeekOverview({
   extras: ReturnType<typeof peekExtras>;
 }) {
   const t = useTranslations();
-  const tasks = extras.tasks ?? [];
+  const settled = useSettledCaseTasks();
+  const tasks = (extras.tasks ?? []).filter((task) => !settled.has(task.id));
   // The latest sitting that has a business of the day recorded.
   const latest = useMemo(
     () => hearingRecords(record).find((h) => h.summary && h.on <= dayStamp(now)),
     [record, now],
   );
+  const { run: actOn, layer: actLayer } = useCaseTaskAct(record, now);
   const complainantCounsel = counselFor(record, "complainant");
   const accusedCounsel = counselFor(record, "accused");
   const accessCode = useVisibleAccessCode(record);
@@ -344,22 +348,9 @@ function CasePeekOverview({
       {/* Pending work comes before the last hearing: what still has to be done
           before the next posting outranks the record of the one that passed. */}
       {tasks.length > 0 ? (
-        <section className="flex flex-col gap-4">
-          <SectionHeading count={tasks.length}>
-            {t("casePeek_pendingBeforeTheHearing")}
-          </SectionHeading>
-          {/* One divided list, as the Hearings side panel and the case's Take
-              action card draw tasks (owner, Dec 17), not a stack of grey boxes. */}
-          <ItemGroup className="-mt-1">
-            {tasks.map((task, index) => (
-              <Fragment key={task.id}>
-                {index > 0 ? <ItemSeparator className="my-0 bg-hairline" /> : null}
-                <TaskRow caseId={record.id} task={task} now={now} />
-              </Fragment>
-            ))}
-          </ItemGroup>
-        </section>
+        <PendingTasks key={record.id} caseId={record.id} tasks={tasks} now={now} onAct={actOn} />
       ) : null}
+      {actLayer}
 
       {latest ? (
         <LastHearingCard
@@ -377,6 +368,35 @@ function CasePeekOverview({
         />
       ) : null}
     </div>
+  );
+}
+
+function PendingTasks({
+  caseId,
+  tasks,
+  now,
+  onAct,
+}: {
+  caseId: string;
+  tasks: CaseTask[];
+  now: number;
+  onAct: (task: CaseTask) => void;
+}) {
+  const t = useTranslations();
+  return (
+    <section className="flex flex-col gap-4">
+      <SectionHeading count={tasks.length}>{t("casePeek_pendingBeforeTheHearing")}</SectionHeading>
+      {/* One divided list, as the Hearings side panel and the case's Take
+          action card draw tasks (owner, Dec 17), not a stack of grey boxes. */}
+      <ItemGroup className="-mt-1">
+        {tasks.map((task, index) => (
+          <Fragment key={task.id}>
+            {index > 0 ? <ItemSeparator className="my-0 bg-hairline" /> : null}
+            <TaskRow caseId={caseId} task={task} now={now} onAct={onAct} />
+          </Fragment>
+        ))}
+      </ItemGroup>
+    </section>
   );
 }
 
@@ -509,7 +529,17 @@ function LastHearingCard({
  */
 const PEEK_TASK_ROW = "-mx-3 w-auto items-start gap-3 px-3 py-2.5";
 
-function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: number }) {
+function TaskRow({
+  caseId,
+  task,
+  now,
+  onAct,
+}: {
+  caseId: string;
+  task: CaseTask;
+  now: number;
+  onAct: (task: CaseTask) => void;
+}) {
   const t = useTranslations();
   const due = formatDueStatus(task.dueOn, now);
   /* Who holds it beats when it is due — the due status is already on the
@@ -567,8 +597,14 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
         <ItemContent className="min-w-0 gap-1">
           {head}
           {dueLabel}
-          <Button variant="outline" size="sm" className="mt-2 w-full" asChild>
-            <Link href={caseSectionHref(caseId, task.action.section)}>{task.action.label}</Link>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-2 w-full"
+            onClick={() => onAct(task)}
+          >
+            {task.action.label}
           </Button>
         </ItemContent>
       </Item>

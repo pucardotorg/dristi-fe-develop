@@ -11,7 +11,7 @@ import { useJoinResume } from "@/lib/join/use-join-resume";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BookmarkIcon,
-  FileSearchIcon,
+  SearchXIcon,
   FolderOpenIcon,
   SearchIcon,
   Share2Icon,
@@ -22,12 +22,12 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { PageOutcome } from "@/components/feedback";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Toggle } from "@/components/ui/toggle";
@@ -178,7 +178,6 @@ export function CasesScreen({
     source: cases,
     caseTypes,
   });
-  const narrowed = isNarrowed(effective);
   const matched = selection.total;
   /* The long-pending flag repeats the filter when that is the only status shown. */
   const onlyLongPending = effective.status.length === 1 && effective.status[0] === "long-pending";
@@ -308,29 +307,51 @@ export function CasesScreen({
       </Empty>
     );
   } else if (matched === 0) {
+    /* The design system's neutral outcome (owner, Dec 24): a mark, what found nothing,
+       and one way on. Matches waiting in the other tab come before clearing anything. */
+    const otherView = effective.view === "disposed" ? "active" : "disposed";
+    const elsewhere = effective.search ? viewCounts[otherView] : 0;
+    const searchOnly = Boolean(effective.search) && !isNarrowed({ ...effective, search: "" });
     body = (
-      <Empty className="border-0 p-0">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <FileSearchIcon aria-hidden />
-          </EmptyMedia>
-          <EmptyTitle className="text-title-s font-semibold">
-            {t("casesCasesScreen_noCasesMatch")}
-          </EmptyTitle>
-          <EmptyDescription className="text-body">
-            {search
-              ? t("casesCasesScreen_nothingHereMatchesThisSearchTry")
-              : t("casesCasesScreen_nothingHereMatchesTheseFiltersChange")}
-          </EmptyDescription>
-        </EmptyHeader>
-        {narrowed ? (
-          <EmptyContent>
-            <Button variant="outline" onClick={clearAll}>
-              {t("casesCasesScreen_clearAllFilters")}
+      <PageOutcome
+        tone="neutral"
+        icon={SearchXIcon}
+        still
+        as="p"
+        className="[&_p:first-of-type]:text-title-s [&_p:first-of-type]:wrap-anywhere"
+        title={
+          effective.search
+            ? t("casesCasesScreen_noCasesMatchSearch", { search: effective.search })
+            : t("casesCasesScreen_noCasesMatchFilters")
+        }
+        body={
+          elsewhere > 0
+            ? t(
+                otherView === "disposed"
+                  ? "casesCasesScreen_matchesInDisposed"
+                  : "casesCasesScreen_matchesInActive",
+                { count: elsewhere },
+              )
+            : searchOnly
+              ? t("casesCasesScreen_checkTheSpelling")
+              : t("casesCasesScreen_changeFilters")
+        }
+        action={
+          elsewhere > 0 ? (
+            <Button variant="outline" onClick={() => switchView(otherView)}>
+              {otherView === "disposed"
+                ? t("casesCasesScreen_seeDisposed")
+                : t("casesCasesScreen_seeActive")}
             </Button>
-          </EmptyContent>
-        ) : null}
-      </Empty>
+          ) : (
+            <Button variant="outline" onClick={clearAll}>
+              {searchOnly
+                ? t("casesCasesScreen_clearSearch")
+                : t("casesCasesScreen_clearAllFilters")}
+            </Button>
+          )
+        }
+      />
     );
   } else {
     body = (

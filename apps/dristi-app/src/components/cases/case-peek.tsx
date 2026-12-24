@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRightIcon, FolderOpenIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, FolderOpenIcon } from "lucide-react";
 
 import { REGISTER_CARDS_QUERY } from "@/components/cases/register-layout";
 import { SIDE_PANEL_INSET, SidePanel, SidePanelRegion } from "@/components/ui/side-panel";
@@ -371,6 +371,9 @@ function CasePeekOverview({
   );
 }
 
+/** Tasks shown before "Show more": past these the last hearing fell out of sight. */
+const TASKS_SHOWN = 3;
+
 function PendingTasks({
   caseId,
   tasks,
@@ -383,19 +386,39 @@ function PendingTasks({
   onAct: (task: CaseTask) => void;
 }) {
   const t = useTranslations();
+  const [expanded, setExpanded] = useState(false);
+  const more = tasks.length - TASKS_SHOWN;
   return (
     <section className="flex flex-col gap-4">
       <SectionHeading count={tasks.length}>{t("casePeek_pendingBeforeTheHearing")}</SectionHeading>
       {/* One divided list, as the Hearings side panel and the case's Take
           action card draw tasks (owner, Dec 17), not a stack of grey boxes. */}
       <ItemGroup className="-mt-1">
-        {tasks.map((task, index) => (
+        {(expanded ? tasks : tasks.slice(0, TASKS_SHOWN)).map((task, index) => (
           <Fragment key={task.id}>
             {index > 0 ? <ItemSeparator className="my-0 bg-hairline" /> : null}
             <TaskRow caseId={caseId} task={task} now={now} onAct={onAct} />
           </Fragment>
         ))}
       </ItemGroup>
+      {/* Home's "Show N more", so it is one control across the product. */}
+      {more > 0 ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-mt-2 -ml-3 self-start"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? t("casePeek_showFewer") : t("casePeek_showMore", { count: more })}
+          <ChevronDownIcon
+            data-icon="inline-end"
+            aria-hidden
+            className={cn("motion-safe:transition-transform", expanded && "rotate-180")}
+          />
+        </Button>
+      ) : null}
     </section>
   );
 }

@@ -2184,6 +2184,8 @@
   "casePeek_orderOfTheDay": "दिन का आदेश",
   "casePeek_overview": "सारांश",
   "casePeek_pendingBeforeTheHearing": "सुनवाई से पहले लंबित",
+  "casePeek_showFewer": "कम दिखाएँ",
+  "casePeek_showMore": "{count} और दिखाएँ",
   "casePeek_stage": "चरण",
   "casePeek_today": "आज",
   "casePeek_youAppear": "<span> · </span>आप उपस्थित होते हैं",

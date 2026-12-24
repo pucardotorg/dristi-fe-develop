@@ -435,6 +435,25 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
           "If it is not produced, the copy marked as Exhibit P2 may remain provisional, subject to the court's direction.",
         action: { label: "Upload production memo", section: "documents" },
       },
+      /* Two more than the panel shows at once, so "Show 2 more" has a case to be seen on. */
+      {
+        id: "t-1001-4",
+        title: "File the memo with the current address of PW-2",
+        kind: "file",
+        dueOn: "2026-08-19",
+        assignedTo: "Adv. Ramesh Menon",
+        markedOn: "2026-08-14",
+        action: { label: "Upload memo", section: "documents" },
+      },
+      {
+        id: "t-1001-5",
+        title: "File the memo listing the exhibits for PW-2",
+        kind: "file",
+        dueOn: "2026-08-19",
+        assignedTo: "Adv. Ramesh Menon",
+        markedOn: "2026-08-14",
+        action: { label: "Upload memo", section: "documents" },
+      },
     ],
   },
   "c-1003": {

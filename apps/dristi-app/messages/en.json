@@ -2183,6 +2183,8 @@
   "casePeek_orderOfTheDay": "Order of the day",
   "casePeek_overview": "Overview",
   "casePeek_pendingBeforeTheHearing": "Pending before the hearing",
+  "casePeek_showFewer": "Show fewer",
+  "casePeek_showMore": "Show {count} more",
   "casePeek_stage": "Stage",
   "casePeek_today": "Today",
   "casePeek_youAppear": "<span> · </span>you appear",

@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, FolderOpenIcon } from "lucide-react";
 
 import { REGISTER_CARDS_QUERY } from "@/components/cases/register-layout";
 import { SIDE_PANEL_INSET, SidePanel, SidePanelRegion } from "@/components/ui/side-panel";
@@ -226,6 +226,7 @@ function CasePeekPanel({
               <Link
                 href={caseDetailHref(record.id, hideLongPendingFlag ? "long-pending" : undefined)}
               >
+                <FolderOpenIcon data-icon="inline-start" aria-hidden />
                 {t("casePeek_openCaseFile")}
               </Link>
             </Button>

@@ -589,7 +589,10 @@ export const advDialog = {
   ),
 
   /* lookup */
-  lookupBody: t("advocate_enterTheCaseNumberOrFiling", "കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക."),
+  lookupLabel: t(
+    "advocate_enterYourCaseNumberOrFiling",
+    "നിങ്ങളുടെ കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക",
+  ),
   findAndJoin: t("advocate_findCaseAndJoin", "കേസ് കണ്ടെത്തി ചേരുക"),
   lookupSandboxTip: t("advocate_sandboxWhoYouAreOnThis", "സാൻഡ്‌ബോക്സ്: ഈ കേസിൽ നിങ്ങൾ ആര്"),
   lookupSandboxLabel: t("advocate_forTheCaseYouLookUp", "നിങ്ങൾ തിരയുന്ന കേസിന്"),
@@ -843,7 +846,7 @@ export const advDialog = {
   joinedTitle: t("advocate_youHaveJoinedThisCase", "നിങ്ങൾ ഈ കേസിൽ ചേർന്നു"),
   joinedBody: t("advocate_youCanNowActForThe", "ഇനി ഈ കേസിൽ കക്ഷിക്ക് (കക്ഷികൾക്ക്) വേണ്ടി പ്രവർത്തിക്കാം."),
   /* The settled band on the joined case (Oct 6). Malayalam drafted — needs review. */
-  joinedBand: t("advocate_joinedRepresentingNames", "ചേർന്നു · {names}-നെ പ്രതിനിധീകരിക്കുന്നു"),
+  joinedBand: t("advocate_representingNames", "{names}-നെ പ്രതിനിധീകരിക്കുന്നു"),
   viewCaseFile: t("advocate_viewCaseFile", "കേസ് ഫയൽ കാണുക"),
   prototypeCaseFile: t("advocate_thisActionWillOpenTheCase", "ഈ പ്രവർത്തനം കേസ് ഫയൽ തുറക്കും."),
 
@@ -853,8 +856,8 @@ export const advDialog = {
   teamTitle: t("advocate_addYourTeam", "നിങ്ങളുടെ ടീമിനെ ചേർക്കുക"),
   teamOptional: t("advocate_optional", "നിർബന്ധമല്ല"),
   teamBody: t(
-    "advocate_givePeopleInYourOfficeOr",
-    "നിങ്ങളുടെ ഓഫീസിലുള്ളവർക്കോ രജിസ്റ്റർ ചെയ്ത ഏതൊരു അഭിഭാഷകനോ ക്ലർക്കിനോ ഈ കേസിലേക്ക് ആക്‌സസ് നൽകുക. അവർക്ക് ഓഫീസ് ആക്‌സസ് ലഭിക്കും: കേസിൽ പ്രവർത്തിക്കാം, പക്ഷേ വക്കാലത്ത്നാമയിൽ ഉണ്ടാകില്ല, ഇ-സൈൻ ചെയ്യാനാകില്ല.",
+    "advocate_theyCanWorkOnThisCase",
+    "അവർക്ക് ഈ കേസിൽ പ്രവർത്തിക്കാം, പക്ഷേ ഇ-സൈൻ ചെയ്യാനാകില്ല, വക്കാലത്ത്നാമയിൽ ഉണ്ടാകുകയുമില്ല.",
   ),
   teamPlaceholder: t("advocate_mobileNumber", "മൊബൈൽ നമ്പർ"),
   teamAdd: t("advocate_addNumber", "നമ്പർ ചേർക്കുക"),

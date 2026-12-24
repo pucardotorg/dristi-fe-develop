@@ -493,6 +493,7 @@ export const caseDetails = {
   /* Malayalam drafted (Oct 6) — needs review. */
   courtroom: t("join_courtroom", "കോടതി മുറി"),
   hearing: t("join_nextHearing", "അടുത്ത ഹിയറിംഗ്"),
+  caseType: t("join_caseType", "കേസ് തരം"),
   caseNumber: t("join_caseNumber", "കേസ് നമ്പർ"),
   cnr: t("join_cnrNumber", "CNR നമ്പർ"),
   /* The number the case was registered under, not the e-filing number (owner, 12 Oct). */

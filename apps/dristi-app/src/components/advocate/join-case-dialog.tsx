@@ -742,9 +742,11 @@ export function AdvocateJoinCaseDialog({
 
   const joinedParties = selectedParties.filter((party) => party.hasJoined);
 
-  const headerCopy: { title: string; body: string } =
+  const headerCopy: { title: string; body?: string } =
     stage === "lookup"
-      ? { title: pick(advDialog.title, locale), body: pick(advDialog.lookupBody, locale) }
+      ? /* No line under the title: the field's own label asks for the number (design
+           critique, Dec 24). */
+        { title: pick(advDialog.title, locale) }
       : stage === "invited"
         ? {
             title: pick(advDialog.invitedTitle, locale),
@@ -814,6 +816,8 @@ export function AdvocateJoinCaseDialog({
           lang={locale}
           rise
           sheet
+          // Tells the dialog that a step without a description means it.
+          {...(headerCopy.body ? {} : { "aria-describedby": undefined })}
           style={panelStyle}
           className={cn(
             "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl",
@@ -879,9 +883,11 @@ export function AdvocateJoinCaseDialog({
               >
                 {headerCopy.title}
               </DialogTitle>
-              <DialogDescription className="text-body-compact text-muted-foreground">
-                {headerCopy.body}
-              </DialogDescription>
+              {headerCopy.body ? (
+                <DialogDescription className="text-body-compact text-muted-foreground">
+                  {headerCopy.body}
+                </DialogDescription>
+              ) : null}
             </DialogHeader>
           )}
 
@@ -917,7 +923,7 @@ export function AdvocateJoinCaseDialog({
                 {stage === "lookup" ? (
                   <form id="adv-lookup" noValidate className={JOIN_PANEL} onSubmit={submitLookup}>
                     <Field data-invalid={queryTouched && query.trim().length < 4}>
-                      <FieldLabel>{pick(joinDialog.lookupLabel, locale)}</FieldLabel>
+                      <FieldLabel>{pick(advDialog.lookupLabel, locale)}</FieldLabel>
                       <Input
                         autoFocus
                         value={query}
@@ -1287,7 +1293,11 @@ export function AdvocateJoinCaseDialog({
                           {/* The blank form to fill and sign, for an advocate who has not drawn
                         one up (owner, 2026-10-14). A sandbox file for now. */}
                           <div>
-                            <Button asChild variant="outline" size="sm">
+                            <Button
+                              asChild
+                              variant="link"
+                              className="h-auto p-0 has-data-[icon=inline-start]:pl-0"
+                            >
                               <a
                                 href="/case-file/04-vakalats.pdf"
                                 download="vakalatnama-template.pdf"

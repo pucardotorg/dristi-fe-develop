@@ -5,7 +5,7 @@ name: CI
 # against the base branch's data rules run in data-rules.yml.
 on:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
   pull_request:
     branches: ["**"]
 

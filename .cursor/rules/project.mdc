@@ -22,10 +22,13 @@ source; when the task gives exact paths, start there instead of reading the whol
 
 - Design work lives in `pucardotorg/dristi-fe-develop`, the repository engineering uses.
   `pucardotorg/dristi-fe-design` is archived: do not branch from it or push to it.
-- Start from the latest `origin/main` on `feature/<kebab-case>` and return by PR into
-  `main` with the design owner's approval. Never commit directly to `main`. Keep PRs
-  small: one screen, one flow or one fix. Pull `origin/main` before each task and again
-  before opening the PR. DS upgrades also use a dedicated PR branch from `origin/main`;
+- Small design fixes start from the latest `origin/main` on `feature/<kebab-case>` and
+  return by PR into `main` with the design owner's approval. Large UI features start
+  from the latest `origin/fe-design` and return by PR into `fe-design`, which the
+  author may merge themselves once CI passes. Never commit directly to `main` or
+  `fe-design`. Keep PRs small: one screen, one flow or one fix. Pull the base branch
+  before each task and again before opening the PR. Before opening any PR, follow the
+  `npm run check:pr` rule in root `AGENTS.md` ("Git"). DS upgrades also use a dedicated PR branch from `origin/main`;
   never fold a pin upgrade into an unrelated feature.
 - Root `AGENTS.md` and `CLAUDE.md` are shared with engineering. Do not regenerate or
   overwrite them; change them by PR.

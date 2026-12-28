@@ -229,3 +229,12 @@ reuse or extend what's there; if the same logic appears in 2+ places, extract it
   `docs/`). Never commit to `main` directly. Keep PRs small.
 - Commit subjects are imperative and under 70 characters. Keep unrelated changes apart.
 - Open PRs into `main` using the PR template. See `CONTRIBUTING.MD`.
+- Design has two lanes. Small design fixes branch from `main` and PR into `main`. Large
+  UI features branch from `fe-design` and PR into `fe-design`; the author may merge those
+  without an approval, so CI is their only gate. `fe-design` reaches `main` as one PR
+  with the design-sync template (`?template=design-sync.md`), which tags the developer
+  who takes it forward.
+- Before opening any PR, run `npm run check:pr` (add `-- --base fe-design` for that
+  lane): CI's checks except the build. If any fail, tell the person which ones and why,
+  and ask whether to fix them or open the PR anyway; never open it silently. In Claude
+  Code a hook in `.claude/settings.json` runs this before `gh pr create` and asks.

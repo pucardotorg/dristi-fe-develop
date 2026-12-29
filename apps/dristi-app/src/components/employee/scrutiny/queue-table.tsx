@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { CaseTypeLine } from "@/components/cases/case-type-line";
 import { waitTone } from "@/lib/employee/scrutiny/queue";
 import type { Filing } from "@/lib/employee/scrutiny/types";
 import { rowActivation, rowOpener } from "@/lib/employee/row-activation";
@@ -198,14 +199,15 @@ export function ScrutinyQueueItemList({ rows }: { rows: Filing[] }) {
           <div className="text-body-compact">
             <CauseLink filing={filing} />
           </div>
-          <p className="min-w-0 text-body-compact text-muted-foreground">
+          <CaseTypeLine
+            record={{}}
+            label={filing.type}
+            className="text-body-compact text-muted-foreground"
+            typeClassName="text-body-compact"
+          >
             <Identifier value={filing.no} label={t("queueTable_filingNumber")} />
-          </p>
-          <p className="text-caption text-muted-foreground">
-            {filing.type}
-            {" · "}
-            {filing.stage}
-          </p>
+          </CaseTypeLine>
+          <p className="text-caption text-muted-foreground">{filing.stage}</p>
           <p className="text-caption text-muted-foreground">
             {t("queueTable_advocateWithWhoWaiting", { advocate: filing.advocate, who: filing.who })}
             <WaitingCell filing={filing} />

@@ -72,7 +72,7 @@ export function CaseNumberLine({
  * It keeps the title's left edge at every size, 8px below it.
  *
  * Where the two do not fit, the number drops under the type and its divider goes
- * (`CaseTypeLine`). The court's header names no type yet.
+ * (`CaseTypeLine`).
  */
 export function CaseHeaderSubline({
   record,
@@ -81,8 +81,6 @@ export function CaseHeaderSubline({
   record: CaseRecord;
   children: ReactNode;
 }) {
-  const reader = useCaseReader();
-  if (reader === "court") return children;
   return (
     <CaseTypeLine record={record} className="mt-1" typeClassName="text-body">
       {children}

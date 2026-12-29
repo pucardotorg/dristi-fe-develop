@@ -7,6 +7,8 @@
  * channels only (A5, A13), no Recall (A1), signing never sends (A3).
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
+
 /** The instrument. The words are the case register's own. */
 export type ProcessTypeId =
   "notice" | "summons" | "warrant" | "proclamation" | "attachment" | "custom";
@@ -55,6 +57,8 @@ export type ProcessOutcome = {
 export type CourtProcess = {
   id: string;
   caseNumber: string;
+  /** Section 138 or Section 25 PSS Act. Absent means Section 138; the backend sends none yet. */
+  caseType?: CaseTypeCode;
   /** "Complainant vs. Accused". */
   caseName: string;
   type: ProcessTypeId;

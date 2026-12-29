@@ -11,7 +11,12 @@ import { shiftDay } from "@/lib/employee/hearings";
 
 import type { CourtProcess, ProcessOutcome, ProcessReturnReasons } from "./types";
 
-type SeedCase = { name: string; number: string; recipient: string };
+type SeedCase = {
+  name: string;
+  number: string;
+  recipient: string;
+  caseType?: CourtProcess["caseType"];
+};
 
 const CASES: Record<number, SeedCase> = {
   1: {
@@ -23,6 +28,7 @@ const CASES: Record<number, SeedCase> = {
     name: "Sreeja Menon vs. Kollam Cashew Traders",
     number: "eCC/1702/2026",
     recipient: "Kollam Cashew Traders",
+    caseType: "pss25",
   },
   3: {
     name: "Thomas Varghese vs. Anil Kumar P.",
@@ -48,6 +54,7 @@ const CASES: Record<number, SeedCase> = {
     name: "KSFE Ltd. vs. Prakash Chandran",
     number: "eCC/1499/2026",
     recipient: "Prakash Chandran",
+    caseType: "pss25",
   },
   8: {
     name: "Lakshmi Devi vs. Harikrishnan S.",
@@ -68,6 +75,7 @@ const CASES: Record<number, SeedCase> = {
     name: "South Indian Bank Ltd. vs. Joseph Mathew",
     number: "eCC/1690/2026",
     recipient: "Joseph Mathew",
+    caseType: "pss25",
   },
   12: {
     name: "George Kurian vs. Saji Abraham",
@@ -892,6 +900,7 @@ export function seedProcesses(today: string): CourtProcess[] {
     return {
       id: row.id,
       caseNumber: seedCase.number,
+      ...(seedCase.caseType ? { caseType: seedCase.caseType } : {}),
       caseName: seedCase.name,
       type: row.type,
       channel: row.channel,

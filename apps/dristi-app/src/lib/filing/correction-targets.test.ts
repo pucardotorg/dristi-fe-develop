@@ -122,11 +122,11 @@ describe("fieldTargetForRef", () => {
     assert.equal(field("LIT-7[0]"), "complainant:perm:0");
     assert.equal(field("LIT-8[0]"), "complainant:permSame:0");
     assert.equal(field("LIT-10[0]"), "complainant:poa:0");
-    assert.equal(field("ACC-6[0]"), "accused:contacts.0.mobile:0");
-    assert.equal(field("ACC-7[0]"), "accused:contacts.0.email:0");
+    assert.equal(field("ACC-6[0]"), "accused:contacts:0");
+    assert.equal(field("ACC-7[0]"), "accused:contacts:0");
     assert.equal(field("ACC-8[0]"), "accused:addresses.0.addr:0");
-    assert.equal(field("WIT-5[0]"), "witnesses:contacts.0.mobile:0");
-    assert.equal(field("WIT-6[0]"), "witnesses:contacts.0.email:0");
+    assert.equal(field("WIT-5[0]"), "witnesses:contacts:0");
+    assert.equal(field("WIT-6[0]"), "witnesses:contacts:0");
     assert.equal(field("WIT-7[0]"), "witnesses:addresses.0.addr:0");
   });
 

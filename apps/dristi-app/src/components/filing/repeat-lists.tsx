@@ -12,6 +12,7 @@ import { FormRow, FormSubhead, HalfWidth } from "@/components/filing/form-card";
 import { FormField } from "@/components/filing/form-field";
 import { ComboField, TextField } from "@/components/filing/inputs";
 import { MobileField } from "@/components/filing/mobile-field";
+import { useCorrection, useCorrectionInstance } from "@/components/filing/posture";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
 
@@ -69,6 +70,14 @@ export function ContactList({
   mobileConflicts?: (string | undefined)[];
 }) {
   const t = useTranslations();
+  /* In a correction, adding or removing a row is for a party the court opened as a whole. A
+     flagged list is corrected in the panel's card, which holds every row. */
+  const correction = useCorrection();
+  const instance = useCorrectionInstance();
+  const canChangeRows =
+    !correction ||
+    !!correction.unlockAll ||
+    !!correction.isAutoUnlocked?.(correction.step, instance, "contacts.0.mobile");
   const setAt = (i: number, patch: Partial<Contact>) =>
     onChange(contacts.map((c, k) => (k === i ? { ...c, ...patch } : c)));
   return (
@@ -100,7 +109,7 @@ export function ContactList({
               />
             </FormField>
           </FormRow>
-          {contacts.length > 1 ? (
+          {contacts.length > 1 && canChangeRows ? (
             <RemoveButton
               label={t("repeatLists_removeContactValue", { value: String(i + 1) })}
               onClick={() => onChange(contacts.filter((_, k) => k !== i))}
@@ -108,7 +117,7 @@ export function ContactList({
           ) : null}
         </div>
       ))}
-      {allowAdd ? (
+      {allowAdd && canChangeRows ? (
         <Button
           type="button"
           variant="outline"

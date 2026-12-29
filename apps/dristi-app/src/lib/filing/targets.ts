@@ -20,7 +20,7 @@
  */
 
 import type { DefectTarget } from "@/lib/tasks/types";
-import type { Address, Advocate, FilingDraft, OtherCase, StepId } from "./types";
+import type { Address, Advocate, Contact, FilingDraft, OtherCase, StepId } from "./types";
 import type { FilingDropDowns } from "./use-drop-downs";
 
 type Row = Record<string, unknown>;
@@ -87,6 +87,8 @@ export const TARGETABLE_FIELDS = {
   // already give them name= in that form, so the frame can find them.
   accused: [
     "name",
+    // Every mobile and email (ACC-6, ACC-7): one value holds the rows.
+    "contacts",
     "contacts.0.mobile",
     "contacts.0.email",
     "addresses.0.addr",
@@ -105,6 +107,8 @@ export const TARGETABLE_FIELDS = {
   ],
   witnesses: [
     "fullName",
+    // Every mobile and email (WIT-5, WIT-6): one value holds the rows.
+    "contacts",
     "designation",
     "age",
     "prove",
@@ -263,6 +267,9 @@ export function readTarget(draft: FilingDraft, target: DefectTarget): string | u
   if (target.field === OTHER_CASES_FIELD) {
     return Array.isArray(value) ? encodeOtherCases(value as OtherCase[]) : undefined;
   }
+  if (target.field === CONTACTS_FIELD) {
+    return Array.isArray(value) ? encodeContacts(value as Contact[]) : undefined;
+  }
   if (target.step === "advocate" && target.field === ADVOCATE_FIELD) {
     const advocate = draft.advocates[target.instance ?? 0];
     return advocate
@@ -306,6 +313,8 @@ const ADDRESS_FIELDS = new Set([
 ]);
 /** The jurisdiction's list of other complaints pending, held as one value by a defect. */
 const OTHER_CASES_FIELD = "otherCases";
+/** An accused's or a witness's contact rows, held as one value by a defect on either column. */
+const CONTACTS_FIELD = "contacts";
 /** An advocate row, held as one value by a defect on any of its fields. */
 const ADVOCATE_FIELD = "advocate";
 const POLICE_FIELDS = new Set(["addresses.0.police", "reps.0.police"]);
@@ -345,6 +354,8 @@ export type TargetControlKind =
   | "otherCases"
   /** An advocate: who they are, and the complainants they act for. */
   | "advocate"
+  /** An accused's or a witness's mobile numbers and emails, as rows. */
+  | "contacts"
   /** Rich text (the prayer, the affidavit): the same editor the form uses. */
   | "richText"
   | "text"
@@ -392,6 +403,7 @@ export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (targetDropDown(target)) return "dropdown";
   if (POLICE_FIELDS.has(target.field)) return "police";
   if (target.field === OTHER_CASES_FIELD) return "otherCases";
+  if (target.field === CONTACTS_FIELD) return "contacts";
   if (target.step === "advocate" && target.field === ADVOCATE_FIELD) return "advocate";
   if (RICH_TEXT_FIELDS.has(`${target.step}.${target.field}`)) return "richText";
   if (AMOUNT_FIELDS.has(target.field)) return "amount";
@@ -454,6 +466,26 @@ export function decodeOtherCases(value: string): OtherCase[] | null {
   }
 }
 
+/** Contact rows as the one string a defect compares: each row's mobile and email, in order. */
+export function encodeContacts(rows: readonly Contact[]): string {
+  return JSON.stringify(rows.map((row) => ({ mobile: row.mobile, email: row.email })));
+}
+
+/** The rows an `encodeContacts` string holds, or `null` if it holds none. */
+export function decodeContacts(value: string): Contact[] | null {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return null;
+    return parsed.map((row) =>
+      typeof row === "object" && row !== null
+        ? { mobile: textOf(row, "mobile"), email: textOf(row, "email") }
+        : { mobile: "", email: "" },
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** What a defect holds of an advocate: who they are, and the complainants they act for. */
 export type AdvocateValue = Pick<Advocate, "barNumber" | "name" | "forComplainants"> & {
   /** The register's id for them, or empty when none is chosen. */
@@ -505,6 +537,11 @@ export function writeTarget(draft: FilingDraft, target: DefectTarget, value: str
   if (!row) return;
   if (target.field === OTHER_CASES_FIELD) {
     const rows = decodeOtherCases(value);
+    if (rows) setAtPath(row, target.field, rows);
+    return;
+  }
+  if (target.field === CONTACTS_FIELD) {
+    const rows = decodeContacts(value);
     if (rows) setAtPath(row, target.field, rows);
     return;
   }

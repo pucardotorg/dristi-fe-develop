@@ -37,8 +37,10 @@ import { GENDER_OPTIONS } from "@/lib/filing/options";
 import { useDropDowns } from "@/lib/filing/use-drop-downs";
 import {
   decodeAddress,
+  decodeContacts,
   decodeOtherCases,
   encodeAddress,
+  encodeContacts,
   encodeOtherCases,
   targetControlKind,
   targetDropDown,
@@ -55,6 +57,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AddressFields } from "@/components/filing/address-fields";
 import { DateField } from "@/components/filing/date-field";
 import { AdvocateEditor } from "@/components/filing/advocate-editor";
+import { ContactsEditor } from "@/components/filing/contacts-editor";
 import { OtherCasesEditor } from "@/components/filing/other-cases-editor";
 import { PoliceStationCombo } from "@/components/filing/repeat-lists";
 import { RichTextEditor } from "@/components/filing/rich-text-editor";
@@ -193,6 +196,19 @@ function OwnValue({
         label={t("advocateSection_advocate")}
         idPrefix={id}
       />
+    );
+  }
+  if (kind === "contacts") {
+    /* Every mobile and email in one card: the backend flags the whole list. */
+    return (
+      <Field className="gap-3">
+        <FieldTitle className="text-body-compact">{defect.target.label}</FieldTitle>
+        <ContactsEditor
+          rows={decodeContacts(value) ?? []}
+          onChange={(rows) => onChange(encodeContacts(rows))}
+          idPrefix={id}
+        />
+      </Field>
     );
   }
   if (kind === "otherCases") {

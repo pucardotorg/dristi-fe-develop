@@ -9,9 +9,11 @@ import {
   TARGETABLE_FIELDS,
   TARGETABLE_STEPS,
   decodeAddress,
+  decodeContacts,
   decodeOtherCases,
   encodeAddress,
   encodeAdvocate,
+  encodeContacts,
   encodeOtherCases,
   isTargetable,
   readTarget,
@@ -71,14 +73,16 @@ describe("every target the type admits is a place the form can show", () => {
             ? encodeAddress(KOLLAM)
             : kind === "otherCases"
               ? encodeOtherCases([{ court: "JMFC I", caseNumber: "CC 482/2025" }])
-              : kind === "advocate"
-                ? encodeAdvocate({
-                    advocateId: "adv-1",
-                    barNumber: "KL/2026/1",
-                    name: "Test Advocate",
-                    forComplainants: [0],
-                  })
-                : "corrected";
+              : kind === "contacts"
+                ? encodeContacts([{ mobile: "9900000001", email: "a@one.in" }])
+                : kind === "advocate"
+                  ? encodeAdvocate({
+                      advocateId: "adv-1",
+                      barNumber: "KL/2026/1",
+                      name: "Test Advocate",
+                      forComplainants: [0],
+                    })
+                  : "corrected";
         writeTarget(d, target, value);
         assert.equal(readTarget(d, target), value, `${step} › ${field} is not writable`);
       }
@@ -386,5 +390,36 @@ describe("an advocate, as one value", () => {
 
   it("holds nothing for an advocate the draft has no row for", () => {
     assert.equal(readTarget(draft(), { ...target, instance: 5 }), undefined);
+  });
+});
+
+describe("an accused's mobiles and emails, as one value", () => {
+  const target: DefectTarget = {
+    kind: "field",
+    step: "accused",
+    instance: 0,
+    field: "contacts",
+    label: "Mobile number",
+    sectionLabel: "Accused",
+  };
+
+  it("is edited as rows of a mobile and an email", () => {
+    assert.equal(targetControlKind(target), "contacts");
+  });
+
+  it("reads every row, and writes a corrected second row and a new third one", () => {
+    const d = draft();
+    d.accused[0].contacts = [
+      { mobile: "9900000001", email: "a@one.in" },
+      { mobile: "9900000002", email: "" },
+    ];
+    assert.deepEqual(decodeContacts(readTarget(d, target) ?? ""), d.accused[0].contacts);
+    const rows = [
+      { mobile: "9900000001", email: "a@one.in" },
+      { mobile: "9900000009", email: "" },
+      { mobile: "", email: "b@two.in" },
+    ];
+    writeTarget(d, target, encodeContacts(rows));
+    assert.deepEqual(d.accused[0].contacts, rows);
   });
 });

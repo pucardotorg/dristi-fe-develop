@@ -412,9 +412,12 @@ export const joinDialog = {
   backHome: t("join_backToHome", "ഹോമിലേക്ക് മടങ്ങുക"),
 
   /* Who can already work on the joined case (design critique, Dec 24). Malayalam drafted. */
-  teamHeading: t("join_teamHaveAccess", "ഇതിനകം ആക്‌സസ് ഉള്ളവർ"),
-  teamViaAllCases: t("join_teamOnAllCases", "എല്ലാ കേസുകളിലും"),
-  teamViaAdded: t("join_teamAccessGiven", "ആക്‌സസ് നൽകി"),
+  teamAdded: t("join_teamJustAdded", "നിങ്ങൾ ഇപ്പോൾ ആക്‌സസ് നൽകിയവർ"),
+  teamAllCases: t("join_teamThroughAllCases", "എല്ലാ കേസുകളിലൂടെയും ആക്‌സസ് ഉള്ളവർ"),
+  teamAllCasesNote: t(
+    "join_teamThroughAllCasesNote",
+    "നിങ്ങളുടെ എല്ലാ കേസുകളിലും ഇവർ ഉള്ളതിനാൽ ഈ കേസ് ഇവർക്ക് തനിയെ ലഭിച്ചു.",
+  ),
   teamShowMore: t("join_teamShowMore", "{count} പേരെ കൂടി കാണിക്കുക"),
   teamShowLess: t("join_teamShowLess", "ചുരുക്കുക"),
 

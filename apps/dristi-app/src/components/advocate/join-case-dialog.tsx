@@ -462,20 +462,15 @@ export function AdvocateJoinCaseDialog({
      (OFC-25, OFC-41); the step lists them rather than asking again. */
   const allCasesOffice = office.filter((person) => person.allCases);
   const [teamAdded, setTeamAdded] = React.useState<InvitePerson[]>([]);
-  /* Everyone who can work on the case, the ones just added first. */
-  const teamWithAccess: TeamMember[] = [
-    ...teamAdded.map((person) => ({
-      key: personKey(person),
-      name: inviteLabel(person),
-      via: "added" as const,
-    })),
-    ...allCasesOffice.map((person) => ({
-      key: personKey(person),
-      name: person.name,
-      via: "all-cases" as const,
-    })),
-  ];
-  const withAccess = new Set(teamWithAccess.map((person) => person.key));
+  const teamGiven: TeamMember[] = teamAdded.map((person) => ({
+    key: personKey(person),
+    name: inviteLabel(person),
+  }));
+  const teamOnAllCases: TeamMember[] = allCasesOffice.map((person) => ({
+    key: personKey(person),
+    name: person.name,
+  }));
+  const withAccess = new Set([...teamGiven, ...teamOnAllCases].map((person) => person.key));
 
   /* File bail application opens the application form at Bail, in place of
      this window (the join is done; this window closes when the form does). */
@@ -1788,9 +1783,9 @@ export function AdvocateJoinCaseDialog({
                         </p>
                       ) : null}
 
-                      {/* Everyone with access in one list, whoever added them and however
-                    many sends it took (design critique, Dec 24). */}
-                      <CaseTeamList people={teamWithAccess} locale={locale} />
+                      {/* The people just given access, then the ones on All cases, who
+                    were not added here (design critique, Dec 24; owner, Dec 29). */}
+                      <CaseTeamList added={teamGiven} allCases={teamOnAllCases} locale={locale} />
                     </div>
                   </div>
                 ) : null}

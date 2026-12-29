@@ -1,6 +1,7 @@
 "use client";
 
-import { useCaseType } from "@/components/cases/use-case-type-label";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useCaseType, useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { useMemo } from "react";
 
 import { ReviewRow } from "@/components/cases/filing-form-shared";
@@ -92,6 +93,7 @@ function ApplicationBody({
 }) {
   const t = useTranslations();
   const caseType = useCaseType(hearing);
+  const typeShown = useShowsCaseType();
   const document = useMemo(
     () => buildListingApplicationDocument({ ...hearing, caseType }, application),
     [hearing, caseType, application],
@@ -101,19 +103,38 @@ function ApplicationBody({
     <ApplicationReviewOverlay
       title={listingApplicationLabel(application)}
       description={
-        <>
-          {/* The overlay renders this as its accessible description. */}
-          <Identifier
-            value={application.number}
-            label={t("listingApplicationDialog_applicationNumber")}
-            copyable={false}
-          />
-          {t.rich("listingApplicationDialog_itemItemCauseTitle", {
-            item: String(hearing.item),
-            causeTitle: causeTitle(hearing),
-            span: (chunks) => <span className="tabular-nums">{chunks}</span>,
-          })}
-        </>
+        typeShown ? (
+          <>
+            {t.rich("listingApplicationDialog_itemThenCauseTitle", {
+              item: String(hearing.item),
+              causeTitle: causeTitle(hearing),
+              span: (chunks) => <span className="tabular-nums">{chunks}</span>,
+            })}
+            {/* The type and the number stand on a line of their own, as in every other
+                court pop-up (owner, 2026-12-29). */}
+            <CaseTypeLine record={hearing} className="mt-1" typeClassName="text-body-compact">
+              <Identifier
+                value={hearing.caseNumber}
+                label={t("listingApplicationDialog_caseNumberLabel")}
+                copyable={false}
+              />
+            </CaseTypeLine>
+          </>
+        ) : (
+          <>
+            {/* The overlay renders this as its accessible description. */}
+            <Identifier
+              value={application.number}
+              label={t("listingApplicationDialog_applicationNumber")}
+              copyable={false}
+            />{" "}
+            {t.rich("listingApplicationDialog_itemItemCauseTitle", {
+              item: String(hearing.item),
+              causeTitle: causeTitle(hearing),
+              span: (chunks) => <span className="tabular-nums">{chunks}</span>,
+            })}
+          </>
+        )
       }
       facts={
         <>

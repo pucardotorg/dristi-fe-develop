@@ -4473,6 +4473,7 @@
   "listingApplicationDialog_caseNumberLabel": "मामला संख्या",
   "listingApplicationDialog_dateOfApplication": "आवेदन की तिथि",
   "listingApplicationDialog_itemItemCauseTitle": "· मद <span>{item}</span> · {causeTitle}",
+  "listingApplicationDialog_itemThenCauseTitle": "मद <span>{item}</span> · {causeTitle}",
   "listingApplicationDialog_stage": "चरण",
   "listingDateField_chooseASittingDayAfterToday": "आज के बाद का कोई बैठक दिवस चुनें।",
   "listingDateField_nextDateOfHearingInThe": "मामले में सुनवाई की अगली तारीख।",

@@ -53,6 +53,7 @@ import {
   formatCount,
   REGISTER_PERIODS,
   registerCsv,
+  registerNamesCaseType,
   registerView,
   type RegisterPeriod,
   type RegisterResult,
@@ -107,7 +108,7 @@ function Register({ register }: { register: RegisterMeta }) {
   /* The register holds only the case's number, so its type is looked up by that. */
   const { profile } = useCourt();
   const caseNumber = useCaseNumber();
-  const typed = register.id === "calendar" && showsCaseType(profile.caseTypes);
+  const typed = registerNamesCaseType(register.id) && showsCaseType(profile.caseTypes);
   const filingNumbers = React.useMemo(
     () => (typed ? docket.cases.map((c) => c.filingNumber) : []),
     [typed, docket],

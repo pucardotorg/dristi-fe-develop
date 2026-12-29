@@ -28,8 +28,8 @@ export const CODE_LENGTH = 6;
 
 /**
  * The six-digit access code, asked the same way in the advocate's and the litigant's join
- * windows. Hidden as it is typed, with the eye the case page's access code has
- * (`AccessCodeValue`): the digits turn to dots, one per digit (design critique, Dec 24).
+ * windows. Hidden as it is typed, one dot per digit, with the eye at the end of the field,
+ * where a password has it (design critique, Dec 24; owner, Dec 29).
  * It also says how the check went: too short or wrong on the field itself, a long wait or
  * no connection on a line under it.
  */
@@ -61,57 +61,59 @@ export function AccessCodeField({
 
   return (
     <Field data-invalid={Boolean(error)}>
-      <div className="flex items-center justify-between gap-2">
-        <FieldLabel htmlFor={id}>{pick(joinDialog.codeLabel, locale)}</FieldLabel>
+      <FieldLabel htmlFor={id}>{pick(joinDialog.codeLabel, locale)}</FieldLabel>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <StatusFieldControl attempt={attempt}>
+            <InputOTP
+              id={id}
+              maxLength={CODE_LENGTH}
+              pattern={REGEXP_ONLY_DIGITS}
+              inputMode="numeric"
+              autoComplete="off"
+              value={value}
+              readOnly={busy}
+              aria-busy={busy}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? `${id}-error` : undefined}
+              onChange={onChange}
+            >
+              <InputOTPGroup className="w-full">
+                {Array.from({ length: CODE_LENGTH }, (_, index) => (
+                  <InputOTPSlot
+                    key={index}
+                    index={index}
+                    aria-invalid={Boolean(error) || undefined}
+                    className={cn(
+                      "h-12 w-auto flex-1",
+                      // The dot is drawn small for its size, so it takes a larger one.
+                      shown
+                        ? "text-body font-semibold"
+                        : "text-title-l font-semibold [-webkit-text-security:disc]",
+                      busy && "text-muted-foreground",
+                    )}
+                  />
+                ))}
+              </InputOTPGroup>
+            </InputOTP>
+          </StatusFieldControl>
+        </div>
         <Button
           type="button"
           variant="ghost"
-          size="icon-xs"
+          size="icon-lg"
           aria-label={pick(joinDialog.codeShow, locale)}
           aria-pressed={shown}
           onClick={() => setShown((current) => !current)}
-          className="relative -my-1 text-muted-foreground after:absolute after:-inset-2"
+          className="-mr-2 shrink-0 text-foreground"
         >
           {shown ? (
-            <EyeOffIcon aria-hidden className="size-4" />
+            <EyeOffIcon aria-hidden className="size-5" />
           ) : (
-            <EyeIcon aria-hidden className="size-4" />
+            <EyeIcon aria-hidden className="size-5" />
           )}
         </Button>
       </div>
-      <StatusFieldControl attempt={attempt}>
-        <InputOTP
-          id={id}
-          maxLength={CODE_LENGTH}
-          pattern={REGEXP_ONLY_DIGITS}
-          inputMode="numeric"
-          autoComplete="off"
-          value={value}
-          readOnly={busy}
-          aria-busy={busy}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${id}-error` : undefined}
-          onChange={onChange}
-        >
-          <InputOTPGroup className="w-full">
-            {Array.from({ length: CODE_LENGTH }, (_, index) => (
-              <InputOTPSlot
-                key={index}
-                index={index}
-                aria-invalid={Boolean(error) || undefined}
-                className={cn(
-                  "h-12 w-auto flex-1",
-                  // The dot is drawn small for its size, so it takes a larger one.
-                  shown
-                    ? "text-body font-semibold"
-                    : "text-title-l font-semibold [-webkit-text-security:disc]",
-                  busy && "text-muted-foreground",
-                )}
-              />
-            ))}
-          </InputOTPGroup>
-        </InputOTP>
-      </StatusFieldControl>
       {error ? (
         <div id={`${id}-error`}>
           <StatusFieldError attempt={attempt}>{error}</StatusFieldError>

@@ -4,7 +4,6 @@ import { useCaseType } from "@/components/cases/use-case-type-label";
 import { SUMMONS_FACTS } from "@/lib/summons/content";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -32,7 +31,6 @@ import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/componen
 import { DocumentSlot } from "@/components/ui/document-slot";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
@@ -66,7 +64,16 @@ import {
   type CaseParty,
   type JoinCase,
 } from "@/lib/join/content";
-import { OutcomeHeader, StatusLine } from "@/components/feedback";
+import { OutcomeHeader, StatusLine, useRefusal } from "@/components/feedback";
+import {
+  AccessCodeField,
+  CODE_LENGTH,
+  CodeAnswerMenu,
+  CodeSubmitButton,
+} from "@/components/join/access-code-field";
+import { JoinStepCount } from "@/components/join/step-count";
+import { litigantJoinStep } from "@/lib/join/steps";
+import { useCodeCheck } from "@/lib/join/use-code-check";
 import { ProfileSwitchVisual } from "@/components/advocate/profile-switch-visual";
 import { Spinner } from "@/components/ui/spinner";
 import type { JoinReturnReason } from "@/lib/join/handoff";
@@ -107,8 +114,6 @@ export type JoinResult = {
   kind: "self" | "poa";
   partyInPerson: boolean;
 };
-
-const CODE_LENGTH = 6;
 
 function fileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -203,7 +208,11 @@ export function JoinCaseDialog({
   const [searched, setSearched] = React.useState(false);
 
   const [code, setCode] = React.useState("");
-  const [codeTouched, setCodeTouched] = React.useState(false);
+  const codeRefusal = useRefusal();
+  const codeCheck = useCodeCheck({
+    onMatch: () => setStage("details"),
+    onWrong: codeRefusal.refuse,
+  });
 
   const [query, setQuery] = React.useState("");
   const [queryTouched, setQueryTouched] = React.useState(false);
@@ -270,7 +279,9 @@ export function JoinCaseDialog({
     setQueryTouched(false);
     setLookupMiss(false);
     setCode("");
-    setCodeTouched(false);
+    codeRefusal.reset();
+    codeCheck.clear();
+    codeCheck.setAnswer("match");
     setKind(initialKind);
     setPartyId(initialKind ? soleAccusedId(summonsCase) : "");
     setAppearance("");
@@ -360,9 +371,12 @@ export function JoinCaseDialog({
 
   function submitCode(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setCodeTouched(true);
-    if (code.length !== CODE_LENGTH) return;
-    setStage("details");
+    if (codeCheck.busy) return;
+    if (code.length !== CODE_LENGTH) {
+      codeRefusal.refuse();
+      return;
+    }
+    codeCheck.start();
   }
 
   function chooseKind(next: JoinerKind) {
@@ -399,6 +413,7 @@ export function JoinCaseDialog({
   }
 
   const isSummonsIntro = mode === "summons" && stage === "details";
+  const stepCount = switchingBack ? null : litigantJoinStep(stage, mode !== "summons" || searched);
   // The first screen a summoned person sees after sign-in (field feedback row 92).
   const isSummonsFirst = mode === "summons" && stage === "code" && Boolean(joinCase);
 
@@ -460,26 +475,33 @@ export function JoinCaseDialog({
             <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 text-left">
               {/* Only the title keeps clear of the close button; the lines under it run
                   the full width (owner, 2026-10-27). */}
-              <DialogTitle
-                ref={titleRef}
-                tabIndex={-1}
-                className="pr-10 text-title-s font-semibold text-balance outline-none"
-              >
-                {switchingBack ? (
-                  pick(switchBackCopy.title, locale)
-                ) : (
-                  <>
-                    {isSummonsIntro
-                      ? pick(isPss ? summonsModal.headingPss : summonsModal.heading, locale)
-                      : isSummonsFirst
-                        ? pick(
-                            isPss ? summonsModal.firstHeadingPss : summonsModal.firstHeading,
-                            locale,
-                          )
-                        : pick(joinDialog.title, locale)}
-                  </>
-                )}
-              </DialogTitle>
+              <div className="flex items-baseline justify-between gap-4">
+                <DialogTitle
+                  ref={titleRef}
+                  tabIndex={-1}
+                  aria-describedby={stepCount ? "join-step" : undefined}
+                  className={cn(
+                    "text-title-s font-semibold text-balance outline-none",
+                    !stepCount && "pr-10",
+                  )}
+                >
+                  {switchingBack ? (
+                    pick(switchBackCopy.title, locale)
+                  ) : (
+                    <>
+                      {isSummonsIntro
+                        ? pick(isPss ? summonsModal.headingPss : summonsModal.heading, locale)
+                        : isSummonsFirst
+                          ? pick(
+                              isPss ? summonsModal.firstHeadingPss : summonsModal.firstHeading,
+                              locale,
+                            )
+                          : pick(joinDialog.title, locale)}
+                    </>
+                  )}
+                </DialogTitle>
+                <JoinStepCount id="join-step" count={stepCount} locale={locale} />
+              </div>
               <DialogDescription className="text-body-compact text-pretty text-muted-foreground">
                 {switchingBack ? (
                   pick(
@@ -589,34 +611,18 @@ export function JoinCaseDialog({
                       )}
                     </Banner>
                     <div className={JOIN_PANEL}>
-                      <Field data-invalid={codeTouched && code.length !== CODE_LENGTH}>
-                        <FieldLabel>{pick(joinDialog.codeLabel, locale)}</FieldLabel>
-                        <InputOTP
-                          maxLength={CODE_LENGTH}
-                          pattern={REGEXP_ONLY_DIGITS}
-                          inputMode="numeric"
-                          value={code}
-                          onChange={(value) => {
-                            setCode(value);
-                            setCodeTouched(false);
-                          }}
-                        >
-                          <InputOTPGroup className="w-full">
-                            {Array.from({ length: CODE_LENGTH }, (_, index) => (
-                              <InputOTPSlot
-                                key={index}
-                                index={index}
-                                className="h-12 w-auto flex-1 text-body font-semibold"
-                              />
-                            ))}
-                          </InputOTPGroup>
-                        </InputOTP>
-                        <FieldError>
-                          {codeTouched && code.length !== CODE_LENGTH
-                            ? pick(joinDialog.codeError, locale)
-                            : null}
-                        </FieldError>
-                      </Field>
+                      <AccessCodeField
+                        id="join-code-input"
+                        value={code}
+                        onChange={(value) => {
+                          setCode(value);
+                          codeRefusal.reset();
+                          codeCheck.clear();
+                        }}
+                        attempt={codeRefusal.attempt}
+                        check={codeCheck.check}
+                        locale={locale}
+                      />
                     </div>
                   </form>
                 ) : null}
@@ -1008,7 +1014,8 @@ export function JoinCaseDialog({
                         variant="outline"
                         onClick={() => {
                           setCode("");
-                          setCodeTouched(false);
+                          codeRefusal.reset();
+                          codeCheck.clear();
                           setStage("lookup");
                         }}
                       >
@@ -1018,17 +1025,24 @@ export function JoinCaseDialog({
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={() => setStage("lookup")}
+                        onClick={() => {
+                          codeCheck.clear();
+                          setStage("lookup");
+                        }}
                         data-icon="inline-start"
                       >
                         <ArrowLeftIcon aria-hidden />
                         {pick(joinDialog.back, locale)}
                       </Button>
                     )}
-                    <Button type="submit" form="join-code" data-icon="inline-end">
-                      {pick(joinDialog.codeVerify, locale)}
-                      <ArrowRightIcon aria-hidden />
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <CodeAnswerMenu
+                        value={codeCheck.answer}
+                        onChange={codeCheck.setAnswer}
+                        locale={locale}
+                      />
+                      <CodeSubmitButton form="join-code" busy={codeCheck.busy} locale={locale} />
+                    </div>
                   </>
                 ) : null}
 

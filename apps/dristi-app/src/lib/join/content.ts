@@ -233,6 +233,22 @@ export const joinDialog = {
   ),
   codeError: t("join_enterTheSixDigitAccessCodeSentence", "ആറക്ക ആക്‌സസ് കോഡ് നൽകുക."),
   codeVerify: t("join_verifyAccessCode", "ആക്‌സസ് കോഡ് പരിശോധിക്കുക"),
+  /* Hidden as it is typed, and what the check can answer (design critique, Dec 24).
+     Malayalam drafted, needs review. */
+  codeChecking: t("join_checkingAccessCode", "കോഡ് പരിശോധിക്കുന്നു…"),
+  codeShow: t("join_showTheAccessCode", "ആക്‌സസ് കോഡ് കാണിക്കുക"),
+  codeWrong: t("join_codeDoesntMatch", "ഈ കോഡ് ഈ കേസിന്റേതല്ല. പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക."),
+  codeSlow: t("join_codeTakingLonger", "ഇതിന് പതിവിലും കൂടുതൽ സമയമെടുക്കുന്നു. ഈ വിൻഡോ തുറന്നുതന്നെ വയ്ക്കുക."),
+  codeOffline: t(
+    "join_codeCouldntConnect",
+    "കണക്റ്റ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക. നൽകിയ കോഡ് ഇവിടെത്തന്നെയുണ്ട്.",
+  ),
+  codeSandboxTip: t("join_codeSandboxTip", "സാൻഡ്‌ബോക്സ്: കോഡ് പരിശോധനയുടെ ഫലം തിരഞ്ഞെടുക്കുക"),
+  codeSandboxLabel: t("join_codeSandboxLabel", "സാൻഡ്‌ബോക്സ് കോഡ് പരിശോധന"),
+  codeSandboxMatch: t("join_codeSandboxMatch", "കോഡ് ശരിയാണ്"),
+  codeSandboxWrong: t("join_codeSandboxWrong", "തെറ്റായ കോഡ്"),
+  codeSandboxSlow: t("join_codeSandboxSlow", "കൂടുതൽ സമയമെടുക്കുന്നു"),
+  codeSandboxOffline: t("join_codeSandboxOffline", "ഇന്റർനെറ്റ് ഇല്ല"),
 
   /* details */
   detailsBody: t("join_checkThatThisIsYourCase", "തുടരുന്നതിന് മുൻപ് ഇത് നിങ്ങളുടെ കേസാണെന്ന് ഉറപ്പാക്കുക."),
@@ -395,7 +411,15 @@ export const joinDialog = {
   ),
   backHome: t("join_backToHome", "ഹോമിലേക്ക് മടങ്ങുക"),
 
+  /* Who can already work on the joined case (design critique, Dec 24). Malayalam drafted. */
+  teamHeading: t("join_teamHaveAccess", "ഇതിനകം ആക്‌സസ് ഉള്ളവർ"),
+  teamViaAllCases: t("join_teamOnAllCases", "എല്ലാ കേസുകളിലും"),
+  teamViaAdded: t("join_teamAccessGiven", "ആക്‌സസ് നൽകി"),
+  teamShowMore: t("join_teamShowMore", "{count} പേരെ കൂടി കാണിക്കുക"),
+  teamShowLess: t("join_teamShowLess", "ചുരുക്കുക"),
+
   /* shared chrome */
+  stepOf: t("join_stepOfTotal", "ഘട്ടം {step} / {total}"),
   back: t("common_back", "പുറകോട്ട്"),
   close: t("common_close", "അടയ്ക്കുക"),
   continue: t("join_continue", "തുടരുക"),

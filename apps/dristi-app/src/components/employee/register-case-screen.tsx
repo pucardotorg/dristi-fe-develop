@@ -51,6 +51,7 @@ import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { CaseFileView } from "@/components/employee/register-case-file";
 import { CASE_REVIEW_STATUS, SUMMARY_TERMS, SYNOPSIS_FIELDS } from "@/lib/employee/case-review";
 import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { causeTitle, formatListingDate } from "@/lib/employee/hearings";
 import type { RegisterCase } from "@/lib/employee/register-cases";
 import {
@@ -1112,6 +1113,7 @@ function ActBody({
 }) {
   const t = useTranslations();
   const { act, settled } = stage;
+  const typeShown = useShowsCaseType();
   const sending = act === "send-back";
   const [reason, setReason] = React.useState("");
   const [touched, setTouched] = React.useState(false);
@@ -1250,13 +1252,30 @@ function ActBody({
         </DialogTitle>
         <DialogDescription className="text-body-compact text-muted-foreground">
           {/* No copy control inside the dialog's accessible description. */}
-          <Identifier
-            value={detail.filingNumber}
-            label={t("registerCaseScreen_filingNumber")}
-            copyable={false}
-          />
-          {" · "}
-          {causeTitle({ parties: splitParties(detail.parties) })}
+          {typeShown ? (
+            <>
+              {causeTitle({ parties: splitParties(detail.parties) })}
+              {/* The type and the number stand on a line of their own, as in every other
+                  court pop-up (owner, 2026-12-29). */}
+              <CaseTypeLine record={detail} className="mt-1" typeClassName="text-body-compact">
+                <Identifier
+                  value={detail.filingNumber}
+                  label={t("registerCaseScreen_filingNumber")}
+                  copyable={false}
+                />
+              </CaseTypeLine>
+            </>
+          ) : (
+            <>
+              <Identifier
+                value={detail.filingNumber}
+                label={t("registerCaseScreen_filingNumber")}
+                copyable={false}
+              />
+              {" · "}
+              {causeTitle({ parties: splitParties(detail.parties) })}
+            </>
+          )}
         </DialogDescription>
       </DialogHeader>
 

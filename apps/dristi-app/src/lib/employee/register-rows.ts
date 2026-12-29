@@ -196,8 +196,8 @@ export type RegisterOptions = {
   /** Pending only: the year whose cases are listed. */
   year?: number;
   /**
-   * Calendar only: a case's type in the court's words, or `null` while it is not known.
-   * Absent where the court names no type, and the column keeps the note's own words.
+   * A case's type in the court's words, or `null` while it is not known. Absent where the
+   * court names no type: Calendar keeps the note's own words, the others have no column.
    */
   caseTypeLabel?: (filingNumber: string) => string | null;
 };
@@ -220,6 +220,38 @@ export type RegisterResult = {
   /** Depositions month-wise: the depositions behind the monthly rows, after filters. */
   entries?: number;
 };
+
+/** The registers that list cases, and the column their case type stands after. */
+const CASE_TYPE_AFTER: Partial<Record<RegisterId, string>> = {
+  "hearing-book": "Filing no.",
+  "cmp-apps": "Filing no.",
+  disposed: "Case name",
+  pending: "Case",
+  bails: "ST no.",
+  depositions: "Filing no.",
+  ctc: "Copy application no.",
+};
+
+/** Whether the register names each case's type, in a court that names one. */
+export function registerNamesCaseType(id: string): boolean {
+  return id === "calendar" || id in CASE_TYPE_AFTER;
+}
+
+/** The columns with the case type among them; as they came where the court names none. */
+function withCaseType(
+  id: RegisterId,
+  columns: RegisterColumn[],
+  caseTypeLabel: RegisterOptions["caseTypeLabel"],
+): RegisterColumn[] {
+  const after = CASE_TYPE_AFTER[id];
+  if (!caseTypeLabel || !after) return columns;
+  const at = columns.findIndex((entry) => entry.header === after) + 1;
+  const type = column<DocketCase | { case: DocketCase }>("Case type", (row) => {
+    const label = caseTypeLabel(("case" in row ? row.case : row).filingNumber);
+    return label ? text(label) : EMPTY;
+  });
+  return [...columns.slice(0, at), type, ...columns.slice(at)];
+}
 
 const desc = <T>(list: T[], key: (row: T) => number | null) =>
   list.slice().sort((a, b) => (key(b) ?? 0) - (key(a) ?? 0));
@@ -654,6 +686,11 @@ export function registerView(
   const id = register.id as RegisterId;
   if (id === "pending") {
     const pending = pendingDefinition(docket, view ?? "st", options.year);
+    pending.definition.columns = withCaseType(
+      id,
+      pending.definition.columns,
+      options.caseTypeLabel,
+    );
     return {
       ...base,
       columns: pending.definition.columns,
@@ -668,6 +705,7 @@ export function registerView(
   }
 
   const definition = definitionFor(docket, id, view, options);
+  definition.columns = withCaseType(id, definition.columns, options.caseTypeLabel);
   const rows = applyFilters(definition, docket, query, period);
   const searchable = id !== "statements" && id !== "fees";
 

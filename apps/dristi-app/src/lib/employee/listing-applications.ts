@@ -158,7 +158,7 @@ export function buildListingApplicationDocument(
 
   return {
     court: `Before the ${CURRENT_STAFF.court}`,
-    caseNumber: application.number,
+    caseNumber: hearing.caseNumber,
     matter: causeTitle(hearing),
     title: otherApplicationTypeLabel(application.type),
     filedFor: `the ${side}`,

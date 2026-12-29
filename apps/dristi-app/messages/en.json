@@ -4472,6 +4472,7 @@
   "listingApplicationDialog_caseNumberLabel": "case number",
   "listingApplicationDialog_dateOfApplication": "Date of application",
   "listingApplicationDialog_itemItemCauseTitle": "· item <span>{item}</span> · {causeTitle}",
+  "listingApplicationDialog_itemThenCauseTitle": "Item <span>{item}</span> · {causeTitle}",
   "listingApplicationDialog_stage": "Stage",
   "listingDateField_chooseASittingDayAfterToday": "Choose a sitting day after today.",
   "listingDateField_nextDateOfHearingInThe": "Next date of hearing in the case.",

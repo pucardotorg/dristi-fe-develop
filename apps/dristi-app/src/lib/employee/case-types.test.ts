@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { caseTypeOf } from "@/lib/cases/case-type";
 
 import { registerView, cellText } from "./register-rows";
-import { courtDocket } from "./court-docket";
+import { courtDocket, docketCaseType } from "./court-docket";
 import { causeListAsListed } from "./cause-list-days";
 import { reschedulableHearings } from "./bulk-reschedule";
 import {
@@ -74,5 +74,29 @@ describe("the case type on the court's lists", () => {
     const listed = causeListAsListed("2026-10-23", TODAY);
     assert.ok(listed.length > 0);
     for (const row of listed) assert.equal(row.caseType, byNumber.get(row.caseNumber));
+  });
+
+  it("names the type in every register that lists cases, and in none where the court has one", () => {
+    const docket = courtDocket(TODAY);
+    const listing = [
+      "hearing-book",
+      "cmp-apps",
+      "disposed",
+      "pending",
+      "bails",
+      "depositions",
+      "ctc",
+    ];
+    for (const id of listing) {
+      const named = registerView(docket, id, { caseTypeLabel: docketCaseType })!;
+      const column = named.columns.find((c) => c.header === "Case type");
+      assert.ok(column, id);
+      assert.deepEqual(
+        new Set(named.rows.map((row) => cellText(column.cell(row)))),
+        new Set(["pss25", "s138"]),
+        id,
+      );
+      assert.ok(!registerView(docket, id)!.columns.some((c) => c.header === "Case type"), id);
+    }
   });
 });

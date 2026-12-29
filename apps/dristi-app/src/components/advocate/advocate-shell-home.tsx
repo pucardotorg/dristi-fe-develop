@@ -3,8 +3,6 @@
 import * as React from "react";
 
 import { CaseTypeInline } from "@/components/cases/case-type-inline";
-import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
-import { useJoinResume } from "@/lib/join/use-join-resume";
 import { useRouter } from "next/navigation";
 import { ArrowRightIcon, FilePlus2Icon, ScaleIcon } from "lucide-react";
 
@@ -13,10 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import {
-  AdvocateJoinCaseDialog,
-  type AdvocateJoinResult,
-} from "@/components/advocate/join-case-dialog";
+import { useJoinCase } from "@/components/join/join-case-provider";
 import { useProfile } from "@/components/shell/profile";
 import { useFlag } from "@/components/flags/flags-provider";
 import { advShellHome } from "@/lib/advocate/content";
@@ -36,12 +31,9 @@ import { useTranslations } from "next-intl";
 export function AdvocateShellHome({ locale }: { locale: Locale }) {
   const t = useTranslations();
   const router = useRouter();
-  const { displayName, switchProfile } = useProfile();
+  const { displayName } = useProfile();
   const name = displayName.replace(/^Adv\.\s*/, "");
-  /* Back from the litigant side reopens the pop-up where it left off (row 164). */
-  const { resume, endResume } = useJoinResume("manual");
-  const [joinOpen, setJoinOpen] = React.useState(Boolean(resume));
-  const [joined, setJoined] = React.useState<AdvocateJoinResult[]>([]);
+  const { openJoinCase, joined } = useJoinCase();
   // Hidden from the release build (`lib/flags/flags.ts`): only the welcome and the File a
   // case card are left.
   const showCases = useFlag("FF_HOME_CASES");
@@ -137,7 +129,7 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
                       {pick(advShellHome.joinBody, locale)}
                     </p>
                   </div>
-                  <Button className="shrink-0" onClick={() => setJoinOpen(true)}>
+                  <Button className="shrink-0" onClick={openJoinCase}>
                     {pick(advShellHome.joinAction, locale)}
                     <ArrowRightIcon data-icon="inline-end" aria-hidden />
                   </Button>
@@ -170,32 +162,6 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
           </div>
         </div>
       </main>
-
-      {showJoin ? (
-        <AdvocateJoinCaseDialog
-          key={resume ? "resume" : "fresh"}
-          open={joinOpen}
-          onOpenChange={(open) => {
-            setJoinOpen(open);
-            if (!open) endResume();
-          }}
-          mode="manual"
-          resume={resume}
-          locale={locale}
-          onJoined={(result) =>
-            setJoined((current) => [
-              result,
-              ...current.filter((entry) => entry.joinCase.cnr !== result.joinCase.cnr),
-            ])
-          }
-          onJoinAsLitigant={(kind, code) => {
-            startJoinHandoff({ kind, mode: "manual", code, from: currentPage() });
-            setJoinOpen(false);
-            switchProfile();
-            router.push(`/home?join=handoff&as=${kind}`);
-          }}
-        />
-      ) : null}
     </>
   );
 }

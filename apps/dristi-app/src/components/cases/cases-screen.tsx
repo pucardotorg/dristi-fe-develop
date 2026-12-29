@@ -6,8 +6,6 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import * as React from "react";
 
-import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
-import { useJoinResume } from "@/lib/join/use-join-resume";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BookmarkIcon,
@@ -47,7 +45,7 @@ import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { useCourt } from "@/components/court/court-provider";
 import { ShareDialog } from "@/components/access/share-dialog";
 import { type AccessCase } from "@/lib/access/content";
-import { AdvocateJoinCaseDialog } from "@/components/advocate/join-case-dialog";
+import { useJoinCase } from "@/components/join/join-case-provider";
 import { advJoinPage } from "@/lib/advocate/content";
 import { pick } from "@/lib/onboarding/content";
 import { useLocale } from "@/components/shell/locale";
@@ -110,14 +108,13 @@ export function CasesScreen({
     () => new Set(initialBookmarks),
   );
   const { locale } = useLocale();
-  const { profileRole, switchProfile } = useProfile();
+  const { profileRole } = useProfile();
 
   // Bulk share: select cases in the list, then Share access adds staff to all at once.
   const [selectedCases, setSelectedCases] = React.useState<Set<string>>(() => new Set());
   const [shareOpen, setShareOpen] = React.useState(false);
   /* Back from the litigant side reopens the pop-up where it left off (row 164). */
-  const { resume: joinResume, endResume: endJoinResume } = useJoinResume("manual");
-  const [joinOpen, setJoinOpen] = React.useState(Boolean(joinResume));
+  const { openJoinCase } = useJoinCase();
   const toggleSelected = React.useCallback((id: string) => {
     setSelectedCases((prev) => {
       const next = new Set(prev);
@@ -228,25 +225,21 @@ export function CasesScreen({
       router.push("/home?join=manual");
       return;
     }
-    setJoinOpen(true);
+    openJoinCase();
   }
 
-  /* The rail's Join a case lands here with `?join=1`: open the same journey the
-     header button does, then drop the flag so the rail can open it again. */
+  /* A link here with `?join=1` opens the same journey the header button does, then drops
+     the flag so it can open again. */
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const joinRequested = searchParams.get("join") === "1";
-  const [joinSeen, setJoinSeen] = React.useState(false);
-  if (joinRequested !== joinSeen) {
-    setJoinSeen(joinRequested);
-    if (joinRequested && profileRole !== "litigant") setJoinOpen(true);
-  }
   React.useEffect(() => {
     if (!joinRequested) return;
     if (profileRole === "litigant") {
       router.push("/home?join=manual");
       return;
     }
+    openJoinCase();
     const rest = new URLSearchParams(searchParams.toString());
     rest.delete("join");
     const qs = rest.toString();
@@ -318,7 +311,7 @@ export function CasesScreen({
         icon={SearchXIcon}
         still
         as="p"
-        className="[&_p:first-of-type]:text-title-s [&_p:first-of-type]:wrap-anywhere"
+        className="[&_p:first-of-type]:text-title-s [&_p:first-of-type]:font-semibold [&_p:first-of-type]:wrap-anywhere"
         title={
           effective.search
             ? t("casesCasesScreen_noCasesMatchSearch", { search: effective.search })
@@ -488,32 +481,6 @@ export function CasesScreen({
         onOpenChange={setShareOpen}
         cases={shareCases}
         locale={locale}
-      />
-      {/* The join journey — lookup → code → details → role → vakalatnama → pay → done —
-          runs here, over the list it will add to. Discovering mid-journey that you
-          are a party rather than a representative hands off to the same profile
-          switch the rail's foot offers. */}
-      <AdvocateJoinCaseDialog
-        key={joinResume ? "resume" : "fresh"}
-        open={joinOpen}
-        onOpenChange={(open) => {
-          setJoinOpen(open);
-          if (!open) endJoinResume();
-        }}
-        mode="manual"
-        resume={joinResume}
-        locale={locale}
-        onJoined={() => {
-          /* The dialog's done-stage reports the outcome (joined, or waiting on an
-             approver). A joined case surfaces in this list once the backend lands. */
-        }}
-        onJoinAsLitigant={(kind, code) => {
-          startJoinHandoff({ kind, mode: "manual", code, from: currentPage() });
-          setJoinOpen(false);
-          if (profileRole === "advocate") switchProfile();
-          // Carry on with the case already found and verified (JOIN-20).
-          router.push(`/home?join=handoff&as=${kind}`);
-        }}
       />
     </CasesSelectionProvider>
   );

@@ -243,7 +243,6 @@ function HearingOverview({ hearing }: { hearing: CourtHearing }) {
  */
 export function HearingOverviewCaption({ hearing }: { hearing: CourtHearing }) {
   const t = useTranslations();
-  const typeShown = useShowsCaseType();
   return (
     <>
       {/* The item is a *position* in today's board and keeps plain figures; the case
@@ -252,8 +251,7 @@ export function HearingOverviewCaption({ hearing }: { hearing: CourtHearing }) {
       {t.rich("hearingOverviewScreen_itemItem", {
         item: String(hearing.item),
         span: (chunks) => <span className="tabular-nums">{chunks}</span>,
-      })}
-      {typeShown ? " " : null}
+      })}{" "}
       <CaseTypeInline record={hearing} typeClassName="font-semibold">
         <Identifier value={hearing.caseNumber} label={t("hearingOverviewScreen_caseNumber")} />
       </CaseTypeInline>

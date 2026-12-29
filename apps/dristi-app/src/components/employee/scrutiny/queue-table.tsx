@@ -216,7 +216,7 @@ export function ScrutinyQueueItemList({ rows }: { rows: Filing[] }) {
             {filing.stage}
           </p>
           <p className="text-caption text-muted-foreground">
-            {t("queueTable_advocateWithWhoWaiting", { advocate: filing.advocate, who: filing.who })}
+            {t("queueTable_advocateWithWhoWaiting", { advocate: filing.advocate, who: filing.who })}{" "}
             <WaitingCell filing={filing} />
           </p>
         </QueueItemRow>

@@ -988,16 +988,16 @@ export function AdvocateJoinCaseDialog({
                the full width, and both wrap plainly, filling each line, as in the
                litigant's pop-up (owner, 2026-10-27; row 164 phone breaks, 2026-11-27). */
             <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 text-left">
-              <div className="flex items-baseline justify-between gap-4">
+              <div className="flex flex-col gap-1 pr-12">
+                <JoinStepCount id="adv-join-step" count={stepCount} locale={locale} />
                 <DialogTitle
                   ref={titleRef}
                   tabIndex={-1}
                   aria-describedby={stepCount ? "adv-join-step" : undefined}
-                  className={cn("text-title-s font-semibold outline-none", !stepCount && "pr-10")}
+                  className="text-title-s font-semibold outline-none"
                 >
                   {headerCopy.title}
                 </DialogTitle>
-                <JoinStepCount id="adv-join-step" count={stepCount} locale={locale} />
               </div>
               {headerCopy.body ? (
                 <DialogDescription className="text-body-compact text-muted-foreground">

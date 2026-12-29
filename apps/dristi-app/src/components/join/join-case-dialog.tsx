@@ -475,15 +475,13 @@ export function JoinCaseDialog({
             <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 text-left">
               {/* Only the title keeps clear of the close button; the lines under it run
                   the full width (owner, 2026-10-27). */}
-              <div className="flex items-baseline justify-between gap-4">
+              <div className="flex flex-col gap-1 pr-12">
+                <JoinStepCount id="join-step" count={stepCount} locale={locale} />
                 <DialogTitle
                   ref={titleRef}
                   tabIndex={-1}
                   aria-describedby={stepCount ? "join-step" : undefined}
-                  className={cn(
-                    "text-title-s font-semibold text-balance outline-none",
-                    !stepCount && "pr-10",
-                  )}
+                  className="text-title-s font-semibold text-balance outline-none"
                 >
                   {switchingBack ? (
                     pick(switchBackCopy.title, locale)
@@ -500,7 +498,6 @@ export function JoinCaseDialog({
                     </>
                   )}
                 </DialogTitle>
-                <JoinStepCount id="join-step" count={stepCount} locale={locale} />
               </div>
               <DialogDescription className="text-body-compact text-pretty text-muted-foreground">
                 {switchingBack ? (

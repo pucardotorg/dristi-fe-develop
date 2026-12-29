@@ -248,7 +248,8 @@ function ValueLines({ field }: { field: FlatField }) {
       <div
         ref={ref}
         className={cn(
-          "text-body-compact break-words",
+          "text-body-compact",
+          field.breaks ? "wrap-anywhere" : "break-words",
           // Prose keeps the paragraph breaks it was filed with.
           field.long ? "whitespace-pre-line text-muted-foreground" : "font-medium",
           field.long && !expanded && "line-clamp-4",

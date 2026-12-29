@@ -11,6 +11,8 @@ import type { AiMode } from "@/lib/court/profiles";
 import type { Ball, Rect, ScrutinyCase } from "@/lib/employee/scrutiny/types";
 import { useScrutinyState } from "@/lib/employee/scrutiny/use-scrutiny-state";
 import { ScrutinyCaseProvider } from "@/components/employee/scrutiny/scrutiny-case-context";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { Identifier } from "@/components/chrome/identifier";
 import { ARRIVAL } from "@/components/chrome/motion";
 import { useArrival } from "@/components/employee/use-arrival";
@@ -143,6 +145,7 @@ export function CaseWorkbench({
      Keying it off the seat offered Forward for registration to a typist in a court
      that has no Register cases queue. */
   const { court } = useCourt();
+  const typeShown = useShowsCaseType();
   const canRegister = scrutinyRegistersIn(court);
   // One line of text, not two names: the officer may correct anything in it.
   const [title, setTitle] = React.useState(
@@ -289,13 +292,19 @@ export function CaseWorkbench({
               The advocate is in the fields and on the queue row; it does not need a third
               home in the eyebrow. */}
               <p className="text-body-compact font-medium text-muted-foreground">
-                <Identifier value={filingNo} label={tr("caseWorkbench_filingNumber")} />
-                {returned
-                  ? tr("caseWorkbench_resubmittedResubmittedByResubmittedBy", {
-                      resubmitted: returned.resubmitted,
-                      resubmittedBy: returned.resubmittedBy,
-                    })
-                  : ` · ${translateText(tr, party.submitted)}`}
+                <CaseTypeLine
+                  record={caseData.filing}
+                  label={typeShown ? caseData.filing.type : undefined}
+                  typeClassName="text-body-compact"
+                >
+                  <Identifier value={filingNo} label={tr("caseWorkbench_filingNumber")} />
+                  {returned
+                    ? tr("caseWorkbench_resubmittedResubmittedByResubmittedBy", {
+                        resubmitted: returned.resubmitted,
+                        resubmittedBy: returned.resubmittedBy,
+                      })
+                    : ` · ${translateText(tr, party.submitted)}`}
+                </CaseTypeLine>
               </p>
               {editingTitle ? (
                 <TitleEditor

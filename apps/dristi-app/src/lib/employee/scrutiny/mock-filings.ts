@@ -31,6 +31,9 @@ import type {
   SignInstrument,
   Witness,
 } from "@/lib/filing/types";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
+import type { ScrutinyMandate } from "@/lib/employee/scrutiny/mandate";
+import { PSS_CASE_TYPE } from "@/lib/filing/options";
 import type { BundleDoc, HistoryEvent } from "@/lib/employee/scrutiny/types";
 
 /**
@@ -100,8 +103,13 @@ const FILE_STEM: Record<IntakeDocType, [string, string, string]> = {
   supporting: ["invoice", "PDF", "application/pdf"],
 };
 
-function upload(slot: IntakeSlot, read?: Read, poor?: boolean) {
-  const [stem, ext, type] = FILE_STEM[slot.docType];
+/** The papers a PSS Act complaint uploads in the cheque's place. */
+const PSS_FILE_STEM: Partial<typeof FILE_STEM> = {
+  "cheque-front": ["debit-mandate", "PDF", "application/pdf"],
+};
+
+function upload(slot: IntakeSlot, read?: Read, poor?: boolean, pss?: boolean) {
+  const [stem, ext, type] = (pss && PSS_FILE_STEM[slot.docType]) || FILE_STEM[slot.docType];
   const suffix = /\d+/.exec(slot.key)?.[0] ?? "1";
   slot.file = {
     id: `file-${slot.key}`,
@@ -175,6 +183,11 @@ interface Spec {
   advocates: { name: string; barNumber: string; forComplainants: number[] }[];
   accused: Partial<Accused>[];
   cheques: Partial<ChequeDetails>[];
+  /**
+   * The same filing as a PSS Act complaint, for a court that hears them: its mandate, and
+   * what else differs from the cheque complaint above.
+   */
+  pss?: { mandate: ScrutinyMandate; over: Partial<Omit<Spec, "no" | "pss">> };
   notices: Partial<DemandNotice>[];
   jurisdiction: Partial<Jurisdiction>;
   adr?: Partial<AdrPrayer>;
@@ -200,8 +213,9 @@ interface Spec {
   resubmission?: { signedAt: string; resubmittedAt: string };
 }
 
-function build(spec: Spec): FilingDraft {
+function build(spec: Spec, caseType?: CaseTypeCode): FilingDraft {
   const draft = createBlankDraft(`scrutiny-${spec.no}`);
+  if (caseType) draft.caseType = caseType;
   const key = spec.no.replace(/\W/g, "");
 
   draft.complainants = spec.complainants.map((over, i) => ({
@@ -257,7 +271,12 @@ function build(spec: Spec): FilingDraft {
         if (v === null) delete read[k];
         else read[k] = v;
       }
-      upload(slot, spec.notRead ? undefined : read, poor.has(slot.key));
+      upload(
+        slot,
+        spec.notRead ? undefined : read,
+        poor.has(slot.key),
+        caseType === PSS_CASE_TYPE.code,
+      );
     }
   });
   draft.complainants.forEach((c, i) => {
@@ -600,6 +619,64 @@ const SPECS: Spec[] = [
         returnReason: "payment-stopped",
       },
     ],
+    pss: {
+      mandate: {
+        type: "NACH",
+        umrn: "ICIC7000412345",
+        // The scan's last digit reads 6, as the cheque's MICR band does above.
+        umrnRead: "ICIC7000412346",
+        datedOn: "2026-02-10",
+        agreementNumber: "LN-2026-00417",
+        ifsc: "ICIC0000221",
+        bankName: "ICICI Bank",
+        bankBranch: "Nikol",
+        accountNumber: "0221 0150 4471",
+        filed: true,
+        debits: [
+          {
+            amount: "2,40,000",
+            presentedOn: "2026-03-20",
+            dishonouredOn: "2026-03-21",
+            bankInformedOn: "2026-03-23",
+            reason: "Balance insufficient",
+          },
+        ],
+      },
+      over: {
+        witnesses: [
+          {
+            fullName: "Suresh Mehta",
+            age: "46",
+            prove: "Gave the loan and was present when the accused signed the mandate.",
+            contacts: [{ mobile: "9879930021", email: "" }],
+            addresses: [
+              { addr: addr("12, Nilkanth Society, Nikol", "Ahmedabad", "382350"), police: "Nikol" },
+            ],
+          },
+          {
+            designation: "Branch Manager, ICICI Bank, Nikol",
+            prove: "That the debit was returned unpaid because the balance was insufficient.",
+            contacts: [blankContact()],
+            addresses: [
+              { addr: addr("ICICI Bank, Nikol Road", "Ahmedabad", "382350"), police: "Nikol" },
+            ],
+          },
+        ],
+        notices: [
+          {
+            natureDebt: "loan",
+            dispatchDate: "2026-03-30",
+            modeService: "rpad",
+            tracking: "RG118274635IN",
+            delivered: "no",
+            returnDate: "2026-04-06",
+            nonDeliveryReason: "refused",
+            replied: "no",
+            paymentStatus: "none",
+          },
+        ],
+      },
+    },
     notices: [
       {
         natureDebt: "goods",
@@ -1115,6 +1192,8 @@ export interface MockFiling {
   poorScans?: string[];
   /** A hand-written history, when the derived one would not tell this case's story. */
   history?: { events: HistoryEvent[]; summary: string; round: number };
+  /** A PSS Act complaint's mandate and failed debits, beside its draft. */
+  mandate?: ScrutinyMandate;
 }
 
 /** The authored case's real scans and legible generated pages. */
@@ -1130,8 +1209,23 @@ const HERO_PAGES: Record<string, Pick<BundleDoc, "kind" | "src">> = {
 
 let cache: Map<string, MockFiling> | null = null;
 
-/** The filing behind a queue row, as e-filing wrote it — `undefined` for a PSA matter. */
-export function mockFiling(no: string): MockFiling | undefined {
+const pssCache = new Map<string, MockFiling>();
+
+/** The sample filing as a PSS Act complaint, where it is written as one. */
+function pssFiling(no: string): MockFiling | undefined {
+  const found = pssCache.get(no);
+  if (found) return found;
+  const spec = SPECS.find((entry) => entry.no === no);
+  if (!spec?.pss) return undefined;
+  const draft = build({ ...spec, ...spec.pss.over }, PSS_CASE_TYPE.code);
+  const filing = { draft, poorScans: spec.poor, mandate: spec.pss.mandate };
+  pssCache.set(no, filing);
+  return filing;
+}
+
+/** The filing behind a queue row, as e-filing wrote it; `undefined` where none is. */
+export function mockFiling(no: string, caseType?: CaseTypeCode): MockFiling | undefined {
+  if (caseType === PSS_CASE_TYPE.code) return pssFiling(no);
   if (!cache) {
     cache = new Map(
       SPECS.map((spec) => [

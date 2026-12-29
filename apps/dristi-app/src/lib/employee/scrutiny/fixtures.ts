@@ -1,5 +1,5 @@
 import type { Filing } from "@/lib/employee/scrutiny/types";
-import { CASE_TYPE } from "@/lib/filing/options";
+import { CASE_TYPE, PSS_CASE_TYPE } from "@/lib/filing/options";
 
 /**
  * The scrutiny queue.
@@ -13,8 +13,8 @@ import { CASE_TYPE } from "@/lib/filing/options";
  * real API replaces; the selectors in `queue.ts` and the screens above them are written
  * against the types, not against these rows.
  *
- * S.138 complaints only (owner, 2026-10-12): the PSA S25 rows were removed, because
- * there is no e-filing form behind them yet, so nothing filed to scrutinise.
+ * One PSS Act complaint, for the courts that hear them (`filingIn` in `case.ts`); in a
+ * court that hears Section 138 alone it reads as a cheque complaint, as it always has.
  */
 export const QUEUE: Filing[] = [
   {
@@ -43,7 +43,8 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00319",
     parties: "Nirmala Ben v. Girish Thakkar",
-    type: CASE_TYPE.short,
+    type: PSS_CASE_TYPE.short,
+    caseType: PSS_CASE_TYPE.code,
     stage: "Awaiting scrutiny",
     ball: "registry",
     reason: "Filer skipped an AI warning",

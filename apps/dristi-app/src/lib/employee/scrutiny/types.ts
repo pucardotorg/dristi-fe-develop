@@ -7,6 +7,7 @@
  * screens noticing.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { CaseDocumentKind } from "@/lib/employee/case-review";
 
 /* ── the case bundle ─────────────────────────────────────────────────────── */
@@ -70,6 +71,8 @@ export interface Field {
    * (`ident`, not `id`: `id` above is this row's own key.)
    */
   ident?: boolean;
+  /** A long unbroken number that may split across lines where the column is narrow. */
+  breaks?: boolean;
 
   /** Bundle doc this value was read from, plus the region it was read at. */
   doc?: string;
@@ -233,6 +236,8 @@ export interface Filing {
   caseId?: string;
   parties: string;
   type: string;
+  /** The case type's code. Absent means Section 138. */
+  caseType?: CaseTypeCode;
   stage: string;
   ball: Ball;
   reason: string;

@@ -4,6 +4,8 @@ import * as React from "react";
 import { CalendarCheck2Icon, SearchXIcon } from "lucide-react";
 
 import { CounselCell } from "@/components/employee/counsel-cell";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { CourtDataState } from "@/components/employee/court-data-state";
 import { ListFooter } from "@/components/employee/list-footer";
 import { QueueAnnouncer } from "@/components/employee/queue-announcer";
@@ -300,6 +302,7 @@ function ScheduleItemList({
   onOpen: (matter: SchedulingCase) => void;
 }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((matter) => (
@@ -314,7 +317,10 @@ function ScheduleItemList({
             {causeTitle(matter)}
           </button>
           <p className="text-caption text-muted-foreground">
-            <Identifier value={matter.caseNumber} label={t("scheduleScreen_caseNumber")} /> ·{" "}
+            <CaseTypeLine record={matter} typeClassName="text-caption">
+              <Identifier value={matter.caseNumber} label={t("scheduleScreen_caseNumber")} />
+            </CaseTypeLine>
+            {typeShown ? null : " · "}
             {caseStageLabel(matter.stage)}
           </p>
           {/* Comfortable, not dense: on a phone the +N chip gets the full 40×40 target,

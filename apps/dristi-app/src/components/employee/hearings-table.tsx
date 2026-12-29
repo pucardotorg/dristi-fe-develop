@@ -20,6 +20,8 @@ import {
   tableRowClass,
 } from "@/components/chrome/table-plate";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeText } from "@/components/cases/case-type-text";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { CounselCell } from "@/components/employee/counsel-cell";
 import { NextDateField, NextPurposeField } from "@/components/employee/next-hearing-fields";
 import { useOrderDrafts } from "@/components/employee/use-order-draft";
@@ -893,6 +895,7 @@ export function HearingRowActions({
 const COLUMN_CLASS: Record<CauseListColumnId, string> = {
   item: "w-16 whitespace-nowrap",
   caseName: "min-w-40 whitespace-normal",
+  caseType: "whitespace-nowrap",
   caseNumber: "whitespace-nowrap",
   advocates: "min-w-48 whitespace-nowrap",
   purpose: "min-w-32 whitespace-normal",
@@ -901,6 +904,25 @@ const COLUMN_CLASS: Record<CauseListColumnId, string> = {
   orders: cn(ORDERS_COLUMN_CLASS, "whitespace-nowrap"),
   action: cn(ACTION_COLUMN_CLASS, "whitespace-nowrap"),
   nextHearing: cn(NEXT_HEARING_COLUMN_CLASS, "whitespace-nowrap"),
+};
+
+/**
+ * The same columns where the court names the case type: one more of them in the same
+ * panel, so each gives a little and the magistrate's board still fits a 1512px laptop with
+ * the rail open (owner, 2026-12-28).
+ */
+const FITTED_COLUMN_CLASS: Record<CauseListColumnId, string> = {
+  item: "w-12.5 px-3 whitespace-nowrap",
+  caseName: "min-w-33.5 px-3 whitespace-normal",
+  caseType: "px-3 whitespace-nowrap",
+  caseNumber: "px-3 whitespace-nowrap",
+  advocates: "w-50 min-w-48 px-3 whitespace-nowrap",
+  purpose: "min-w-26 px-3 whitespace-normal",
+  stage: "min-w-26 px-3 whitespace-normal",
+  status: "px-3 whitespace-nowrap",
+  orders: "w-16.5 px-3 whitespace-nowrap",
+  action: "w-48.5 min-w-48 px-3 whitespace-nowrap",
+  nextHearing: "w-50 min-w-48 px-3 whitespace-nowrap",
 };
 
 const COLUMNS_HINT_ID = "cause-list-columns-hint";
@@ -960,6 +982,9 @@ export function HearingsTable({
 }) {
   const t = useTranslations();
   const drafts = useOrderDrafts();
+  const fitted = useShowsCaseType();
+  const columnClass = fitted ? FITTED_COLUMN_CLASS : COLUMN_CLASS;
+  const pickClass = fitted ? "w-9 min-w-9 pr-0 pl-3" : "w-12";
   const [dragging, setDragging] = React.useState<CauseListColumnId | null>(null);
   const [over, setOver] = React.useState<{
     id: CauseListColumnId;
@@ -1036,6 +1061,8 @@ export function HearingsTable({
         return (
           <HearingCaseButton hearing={hearing} onOpen={onOpenCase} className="flex items-center" />
         );
+      case "caseType":
+        return <CaseTypeText record={hearing} />;
       case "caseNumber":
         /* The product's one identifier treatment; it stops its own click from reaching
            the row opener. */
@@ -1102,7 +1129,7 @@ export function HearingsTable({
         <TableHeader>
           <TableRow className={TABLE_HEAD_ROW} onDragOver={dragging ? autoScroll : undefined}>
             {selection ? (
-              <TableHead className={cn(TABLE_HEAD, "w-12")}>
+              <TableHead className={cn(TABLE_HEAD, pickClass)}>
                 <Checkbox
                   checked={selection.all}
                   onCheckedChange={(next) => selection.onToggleAll(next === true)}
@@ -1129,7 +1156,7 @@ export function HearingsTable({
                   onKeyDown={(event) => onHeaderKeyDown(event, column.id)}
                   className={cn(
                     TABLE_HEAD,
-                    COLUMN_CLASS[column.id],
+                    columnClass[column.id],
                     "relative cursor-grab select-none active:cursor-grabbing",
                     dragging === column.id && "opacity-50",
                   )}
@@ -1149,7 +1176,11 @@ export function HearingsTable({
                       measured to fit a 1512px laptop. */}
                   <GripVerticalIcon
                     aria-hidden
-                    className="absolute top-1/2 left-0.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                    className={cn(
+                      "absolute top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground",
+                      /* A narrower left padding, so the grip steps out to keep its gap. */
+                      fitted ? "-left-1" : "left-0.5",
+                    )}
                   />
                   {translateText(t, column.label)}
                 </TableHead>
@@ -1170,7 +1201,7 @@ export function HearingsTable({
               {...rowActivation(tableRowClass({ selectable: Boolean(selection) }))}
             >
               {selection ? (
-                <TableCell className={cn(TABLE_CELL, "w-12")}>
+                <TableCell className={cn(TABLE_CELL, pickClass)}>
                   <Checkbox
                     checked={selection.selected.has(hearing.id)}
                     onCheckedChange={() => selection.onToggle(hearing.id)}
@@ -1187,7 +1218,7 @@ export function HearingsTable({
                   key={column.id}
                   className={cn(
                     TABLE_CELL,
-                    COLUMN_CLASS[column.id],
+                    columnClass[column.id],
                     column.id === "caseName" && "font-medium",
                   )}
                 >

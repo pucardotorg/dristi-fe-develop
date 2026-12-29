@@ -12,6 +12,8 @@ import {
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { StagedOverlay, useStagedFlow } from "@/components/chrome/staged-overlay";
 
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { BulkRescheduleTable } from "@/components/employee/bulk-reschedule-table";
 import { CourtDataState } from "@/components/employee/court-data-state";
 import { NewDateFilterField } from "@/components/employee/new-date-filter";
@@ -1211,6 +1213,7 @@ function RescheduleItemList({
 }) {
   const t = useTranslations();
   const courtText = useCourtText();
+  const typeShown = useShowsCaseType();
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((row) => {
@@ -1255,7 +1258,10 @@ function RescheduleItemList({
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <p className="text-body-compact font-medium">{row.title}</p>
               <p className="text-caption text-muted-foreground">
-                <Identifier value={row.caseNumber} label={t("bulkRescheduleScreen_caseNumber")} /> ·{" "}
+                <CaseTypeLine record={row} typeClassName="text-caption">
+                  <Identifier value={row.caseNumber} label={t("bulkRescheduleScreen_caseNumber")} />
+                </CaseTypeLine>
+                {typeShown ? null : " · "}
                 {courtCaseStageLabel(row.stage)} · {courtHearingPurposeLabel(row.purpose)}
               </p>
               <p className="text-body-compact tabular-nums text-muted-foreground">

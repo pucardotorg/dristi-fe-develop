@@ -7,13 +7,16 @@
  * (`hearing-session.ts`) is laid over these lists by the screens.
  */
 
+import { caseTypeOf, type CaseTypeCode } from "@/lib/cases/case-type";
+import { CASES } from "@/lib/cases/fixtures";
+
 import { addDays, reschedulableHearings, type ReschedulableHearing } from "../bulk-reschedule";
 import { COURT_CASES, type CourtCase } from "../cases";
 import { causeListAsListed } from "../cause-list-days";
 import { COGNIZANCE_QUEUE, cognizanceCaseById, type CognizanceCase } from "../cognizance";
 import { hearingById, isoDay, type CourtHearing } from "../hearings";
 import { SCHEDULING_QUEUE, type SchedulingCase } from "../schedule";
-import type { CauseLists, EmployeeRepository } from "./repository";
+import type { CaseTypes, CauseLists, EmployeeRepository } from "./repository";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** More days than any screen asks for at once, as a backend would cap a span. */
@@ -51,6 +54,22 @@ export class SandboxEmployeeRepository implements EmployeeRepository {
 
   async listCourtCases(): Promise<CourtCase[]> {
     return COURT_CASES;
+  }
+
+  async listCaseTypes(caseNumbers: readonly string[]): Promise<CaseTypes> {
+    /* The court's own lists last: where a demo number appears twice, theirs is the case. */
+    const known = new Map(
+      [...CASES, ...COGNIZANCE_QUEUE, ...COURT_CASES].map((record) => [
+        record.caseNumber,
+        caseTypeOf(record),
+      ]),
+    );
+    const types: Record<string, CaseTypeCode> = {};
+    for (const caseNumber of caseNumbers) {
+      const type = known.get(caseNumber);
+      if (type) types[caseNumber] = type;
+    }
+    return types;
   }
 
   async listCognizanceCases(): Promise<CognizanceCase[]> {

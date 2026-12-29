@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { waitTone } from "@/lib/employee/scrutiny/queue";
 import type { Filing } from "@/lib/employee/scrutiny/types";
 import { rowActivation, rowOpener } from "@/lib/employee/row-activation";
@@ -192,6 +193,7 @@ export function ScrutinyQueueTable({ rows }: { rows: Filing[] }) {
  */
 export function ScrutinyQueueItemList({ rows }: { rows: Filing[] }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((filing) => (
@@ -199,15 +201,20 @@ export function ScrutinyQueueItemList({ rows }: { rows: Filing[] }) {
           <div className="text-body-compact">
             <CauseLink filing={filing} />
           </div>
-          <CaseTypeLine
-            record={{}}
-            label={filing.type}
-            className="text-body-compact text-muted-foreground"
-            typeClassName="text-body-compact"
-          >
-            <Identifier value={filing.no} label={t("queueTable_filingNumber")} />
-          </CaseTypeLine>
-          <p className="text-caption text-muted-foreground">{filing.stage}</p>
+          <div className="min-w-0 text-body-compact text-muted-foreground">
+            <CaseTypeLine
+              record={{}}
+              label={typeShown ? filing.type : undefined}
+              typeClassName="text-body-compact"
+            >
+              <Identifier value={filing.no} label={t("queueTable_filingNumber")} />
+            </CaseTypeLine>
+          </div>
+          <p className="text-caption text-muted-foreground">
+            {/* A court that names no type keeps its card as it was. */}
+            {typeShown ? null : `${filing.type} · `}
+            {filing.stage}
+          </p>
           <p className="text-caption text-muted-foreground">
             {t("queueTable_advocateWithWhoWaiting", { advocate: filing.advocate, who: filing.who })}
             <WaitingCell filing={filing} />

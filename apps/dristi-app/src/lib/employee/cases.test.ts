@@ -185,6 +185,7 @@ describe("filtering the register", () => {
       query: "",
       stage: "evidence",
       priority: "stayed",
+      caseType: null,
     });
     assert.ok(rows.length > 0);
     assert.ok(rows.every((r) => r.stage === "evidence" && r.flags.includes("stayed")));

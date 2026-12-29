@@ -81,8 +81,15 @@ export function CaseHeaderSubline({
   record: CaseRecord;
   children: ReactNode;
 }) {
+  const reader = useCaseReader();
   return (
-    <CaseTypeLine record={record} className="mt-1" typeClassName="text-body">
+    <CaseTypeLine
+      record={record}
+      /* The court's header keeps the height it had, and its number is read whole: it never
+         breaks at its hyphens beside the actions. */
+      className={reader === "court" ? "min-w-min whitespace-nowrap" : "mt-1"}
+      typeClassName="text-body"
+    >
       {children}
     </CaseTypeLine>
   );

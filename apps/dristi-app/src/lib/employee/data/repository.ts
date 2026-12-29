@@ -13,6 +13,8 @@
  * `../scrutiny/data`).
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
+
 import type { ReschedulableHearing } from "../bulk-reschedule";
 import type { CourtCase } from "../cases";
 import type { CognizanceCase } from "../cognizance";
@@ -21,6 +23,9 @@ import type { SchedulingCase } from "../schedule";
 
 /** The hearings listed on each day, by day (`YYYY-MM-DD`), in the court's serial. */
 export type CauseLists = Readonly<Record<string, CourtHearing[]>>;
+
+/** Each case's type, by its case number. */
+export type CaseTypes = Readonly<Record<string, CaseTypeCode>>;
 
 export interface EmployeeRepository {
   /**
@@ -36,6 +41,11 @@ export interface EmployeeRepository {
   listReschedulableHearings(): Promise<ReschedulableHearing[]>;
   /** Every case on this court's file. */
   listCourtCases(): Promise<CourtCase[]>;
+  /**
+   * The type of each case, by case number, for a list that holds only the number. A number
+   * this court has no case for is left out.
+   */
+  listCaseTypes(caseNumbers: readonly string[]): Promise<CaseTypes>;
   /** Registered complaints waiting for cognizance, in register order. */
   listCognizanceCases(): Promise<CognizanceCase[]>;
   /** One complaint waiting for cognizance, or null when none has that id. */

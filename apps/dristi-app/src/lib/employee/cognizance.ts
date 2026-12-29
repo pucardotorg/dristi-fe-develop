@@ -38,6 +38,7 @@
 import type { CaseRecord } from "@/lib/cases/types";
 import { COURT_DISTRICT, CURRENT_STAFF } from "./content";
 import { formatListingDate, isoDay, parseIsoDay, type CourtCounsel } from "./hearings";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { caseSearchKey } from "@/lib/court/localize";
 import { courtProfile, DEFAULT_COURT, type CourtId } from "@/lib/court/profiles";
 
@@ -47,6 +48,8 @@ export type CognizanceCase = {
   id: string;
   /** `CMP/…`. Cognizance is what renumbers it; every row here is before that. */
   caseNumber: string;
+  /** Section 138 or Section 25 PSS Act. Absent means Section 138; the backend sends none yet. */
+  caseType?: CaseTypeCode;
   /** What the e-filing was called before the register gave it a number. */
   filingNumber: string;
   parties: { complainant: string; accused: string };
@@ -157,6 +160,7 @@ export const COGNIZANCE_QUEUE: CognizanceCase[] = [
        2026-09-16). */
     id: "c-2041",
     caseNumber: "CMP/2041/2025",
+    caseType: "pss25",
     filingNumber: "KL-001629-2025",
     parties: { complainant: "Sainaba Beevi", accused: "Thangasseri Marine Exports" },
     counsel: [{ name: "Adv. Suresh Menon", side: "complainant" }],
@@ -608,6 +612,7 @@ export const COGNIZANCE_QUEUE: CognizanceCase[] = [
   {
     id: "c-1825",
     caseNumber: "CMP/1825/2025",
+    caseType: "pss25",
     filingNumber: "KL-001228-2025",
     parties: { complainant: "Vasanthi", accused: "Mevaram Furniture" },
     counsel: [{ name: "Adv. Latha Krishnan", side: "complainant" }],

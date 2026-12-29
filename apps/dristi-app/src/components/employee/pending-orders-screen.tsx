@@ -13,6 +13,8 @@ import {
   tableBodyClass,
   tableRowClass,
 } from "@/components/chrome/table-plate";
+import { CaseTypeText } from "@/components/cases/case-type-text";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { QueueAnnouncer } from "@/components/employee/queue-announcer";
 import { useCourt } from "@/components/court/court-provider";
 import { useCourtRole } from "@/components/employee/use-court-role";
@@ -82,6 +84,8 @@ import {
   type PendingOrder,
   type PendingOrderStage,
 } from "@/lib/employee/pending-orders";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
+import { useCaseTypes } from "@/lib/employee/use-court-data";
 import { rowActivation, rowOpener, rowOpenerClass } from "@/lib/employee/row-activation";
 import { cn } from "@/lib/utils";
 import { ConfirmMark, IrreversibleNote, notify } from "@/components/feedback";
@@ -135,6 +139,12 @@ export function PendingOrdersScreen({
   const pending = usePendingOrders();
   const signing = useOrderSigning();
   const move = pendingOrderStageFor(seat, court);
+  /* The case type, read from the case: an order keeps only its case number. */
+  const typeShown = useShowsCaseType();
+  const caseTypes = useCaseTypes(Object.values(pending).map((order) => order.caseNumber));
+  /* One more column in the same panel, so each gives a little and the row still fits a
+     1512px laptop with the rail open (owner, 2026-12-28). */
+  const fit = typeShown && "px-3";
   const [tab, setTab] = React.useState<Tab>(() => initialTab ?? openingTab(seat, court));
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(() => new Set());
   const [askSign, setAskSign] = React.useState(false);
@@ -198,7 +208,8 @@ export function PendingOrdersScreen({
   const chosen = signable.filter((row) => selected.has(row.key));
   /* The order's first words, on the tab where the steno works through them. */
   const showText = tab === "workflow-to-fill";
-  const columns = 5 + (picking ? 1 : 0) + (showText ? 1 : 0) + (showType ? 1 : 0);
+  const columns =
+    5 + (typeShown ? 1 : 0) + (picking ? 1 : 0) + (showText ? 1 : 0) + (showType ? 1 : 0);
   const awaitingCompanions = companionRows.filter(
     (row) => row.stage === "awaiting-signature",
   ).length;
@@ -295,7 +306,7 @@ export function PendingOrdersScreen({
               <TableHeader>
                 <TableRow className={TABLE_HEAD_ROW}>
                   {picking ? (
-                    <TableHead className={cn(TABLE_HEAD, "w-px")}>
+                    <TableHead className={cn(TABLE_HEAD, fit, "w-px", typeShown && "min-w-9")}>
                       <Checkbox
                         aria-label={
                           signer
@@ -310,29 +321,41 @@ export function PendingOrdersScreen({
                       />
                     </TableHead>
                   ) : null}
-                  <TableHead className={cn(TABLE_HEAD, "min-w-48 whitespace-normal")}>
+                  <TableHead className={cn(TABLE_HEAD, fit, "min-w-48 whitespace-normal")}>
                     {t("pendingOrdersScreen_caseName")}
                   </TableHead>
-                  <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+                  {typeShown ? (
+                    <TableHead className={cn(TABLE_HEAD, fit, "whitespace-nowrap")}>
+                      {t("pendingOrdersScreen_caseType")}
+                    </TableHead>
+                  ) : null}
+                  <TableHead className={cn(TABLE_HEAD, fit, "whitespace-nowrap")}>
                     {t("pendingOrdersScreen_caseNumber")}
                   </TableHead>
-                  <TableHead className={cn(TABLE_HEAD, "min-w-40 whitespace-normal")}>
+                  <TableHead
+                    className={cn(
+                      TABLE_HEAD,
+                      fit,
+                      typeShown ? "min-w-33" : "min-w-40",
+                      "whitespace-normal",
+                    )}
+                  >
                     {t("pendingOrdersScreen_title")}
                   </TableHead>
                   {showType ? (
-                    <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+                    <TableHead className={cn(TABLE_HEAD, fit, "whitespace-nowrap")}>
                       {t("pendingOrdersScreen_type")}
                     </TableHead>
                   ) : null}
                   {showText ? (
-                    <TableHead className={cn(TABLE_HEAD, "min-w-56 whitespace-normal")}>
+                    <TableHead className={cn(TABLE_HEAD, fit, "min-w-56 whitespace-normal")}>
                       {t("pendingOrdersScreen_order")}
                     </TableHead>
                   ) : null}
-                  <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+                  <TableHead className={cn(TABLE_HEAD, fit, "whitespace-nowrap")}>
                     {t("pendingOrdersScreen_status")}
                   </TableHead>
-                  <TableHead className={cn(TABLE_HEAD, "w-px whitespace-nowrap")}>
+                  <TableHead className={cn(TABLE_HEAD, fit, "w-px whitespace-nowrap")}>
                     <span className="sr-only">{t("pendingOrdersScreen_action")}</span>
                   </TableHead>
                 </TableRow>
@@ -348,7 +371,7 @@ export function PendingOrdersScreen({
                     {...rowActivation(tableRowClass({ selectable: picking }))}
                   >
                     {picking ? (
-                      <TableCell className={cn(TABLE_CELL, "w-px")}>
+                      <TableCell className={cn(TABLE_CELL, fit, "w-px", typeShown && "min-w-9")}>
                         {pickable(row) ? (
                           <Checkbox
                             aria-label={t("pendingOrdersScreen_selectHeading", {
@@ -360,7 +383,7 @@ export function PendingOrdersScreen({
                         ) : null}
                       </TableCell>
                     ) : null}
-                    <TableCell className={cn(TABLE_CELL, "min-w-48 whitespace-normal")}>
+                    <TableCell className={cn(TABLE_CELL, fit, "min-w-48 whitespace-normal")}>
                       <button
                         type="button"
                         {...rowOpener}
@@ -370,19 +393,34 @@ export function PendingOrdersScreen({
                         {row.heading}
                       </button>
                     </TableCell>
-                    <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                    {typeShown ? (
+                      <TableCell className={cn(TABLE_CELL, fit, "whitespace-nowrap")}>
+                        <OrderCaseType
+                          type={caseTypes.data[row.caseNumber]}
+                          settled={caseTypes.status !== "loading"}
+                        />
+                      </TableCell>
+                    ) : null}
+                    <TableCell className={cn(TABLE_CELL, fit, "whitespace-nowrap")}>
                       <Identifier
                         value={row.caseNumber}
                         label={t("pendingOrdersScreen_caseNumberLabel")}
                       />
                     </TableCell>
-                    <TableCell className={cn(TABLE_CELL, "min-w-40 whitespace-normal")}>
+                    <TableCell
+                      className={cn(
+                        TABLE_CELL,
+                        fit,
+                        typeShown ? "min-w-33" : "min-w-40",
+                        "whitespace-normal",
+                      )}
+                    >
                       {/* The order's title (`PND-03`, `TIT-06`) — where it came from is no
                           longer shown. */}
                       {row.title ?? t("pendingOrdersScreen_order")}
                     </TableCell>
                     {showType ? (
-                      <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                      <TableCell className={cn(TABLE_CELL, fit, "whitespace-nowrap")}>
                         {row.typeLabel}
                       </TableCell>
                     ) : null}
@@ -390,6 +428,7 @@ export function PendingOrdersScreen({
                       <TableCell
                         className={cn(
                           TABLE_CELL,
+                          fit,
                           "min-w-56 whitespace-normal text-muted-foreground",
                         )}
                       >
@@ -399,8 +438,14 @@ export function PendingOrdersScreen({
                     ) : null}
                     {/* Signature and order data, two pills side by side in one column
                         (owner, 2026-10-15). Each pill says which it is. */}
-                    <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
-                      <div className="flex items-center gap-1.5">
+                    <TableCell className={cn(TABLE_CELL, fit, "whitespace-nowrap")}>
+                      <div
+                        className={cn(
+                          "flex gap-1.5",
+                          /* Stacked where the case type takes a column (owner, 2026-12-28). */
+                          typeShown ? "flex-col items-start" : "items-center",
+                        )}
+                      >
                         <SignatureBadge stage={row.stage} />
                         {row.companionOf ? null : (
                           <Badge
@@ -421,7 +466,7 @@ export function PendingOrdersScreen({
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className={cn(TABLE_CELL, "w-px whitespace-nowrap")}>
+                    <TableCell className={cn(TABLE_CELL, fit, "w-px whitespace-nowrap")}>
                       <Button
                         type="button"
                         variant="outline"
@@ -614,6 +659,12 @@ function headline(
   if (move === "workflow-to-fill")
     return `${plural(count("workflow-to-fill"), "order has its", "orders have their")} order data still to complete.`;
   return "Orders being typed, awaiting a signature, or with order data still to trigger.";
+}
+
+/** The order's case type; a dash where the court has no case under its number. */
+function OrderCaseType({ type, settled }: { type?: CaseTypeCode; settled: boolean }) {
+  if (type) return <CaseTypeText record={{ caseType: type }} />;
+  return settled ? "-" : null;
 }
 
 function SignatureBadge({ stage }: { stage: PendingOrderStage }) {

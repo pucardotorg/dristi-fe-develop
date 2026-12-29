@@ -7,6 +7,8 @@ import {
   tableBodyClass,
   tableRowClass,
 } from "@/components/chrome/table-plate";
+import { CaseTypeText } from "@/components/cases/case-type-text";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { NewDateFilter } from "@/components/employee/new-date-filter";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -96,9 +98,10 @@ export function BulkRescheduleTable({
   const selectedHere = selection ? rows.filter((row) => selection.selected.has(row.id)).length : 0;
   const allChecked = selectedHere === rows.length;
 
-  /* Four facts, one date, and then whatever the variant adds: a checkbox column on the
+  /* Four facts (five where the court names the case type), one date, and then whatever the variant adds: a checkbox column on the
      board, a second date column on the record. */
-  const columns = 5 + (selection ? 1 : 0) + (newDate ? 1 : 0);
+  const typeShown = useShowsCaseType();
+  const columns = 5 + (typeShown ? 1 : 0) + (selection ? 1 : 0) + (newDate ? 1 : 0);
 
   /* **The record's two date columns cost it 36px it did not have** (measured at 1280:
      946px of table in a 910px panel), and what overflowed was the far right — where the
@@ -132,6 +135,11 @@ export function BulkRescheduleTable({
           <TableHead className={cn(TABLE_HEAD, title, "whitespace-normal")}>
             {t("bulkRescheduleTable_caseTitle")}
           </TableHead>
+          {typeShown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {t("bulkRescheduleTable_caseType")}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("bulkRescheduleTable_caseNumber")}
           </TableHead>
@@ -217,6 +225,11 @@ export function BulkRescheduleTable({
               <TableCell className={cn(TABLE_CELL, title, "font-medium whitespace-normal")}>
                 {row.title}
               </TableCell>
+              {typeShown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  <CaseTypeText record={row} />
+                </TableCell>
+              ) : null}
               <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
                 <Identifier
                   value={row.caseNumber}

@@ -35,12 +35,15 @@ import {
   type CourtCaseStage,
   type CourtHearingPurposeId,
 } from "./hearings";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { caseSearchKey } from "@/lib/court/localize";
 import { localizeForDownload, voicedForDownload } from "@/lib/court/browser";
 
 export type ReschedulableHearing = {
   id: string;
   caseNumber: string;
+  /** Section 138 or Section 25 PSS Act. Absent means Section 138; the backend sends none yet. */
+  caseType?: CaseTypeCode;
   /** "A v. B" — the cause title, the same way the case record writes it. */
   title: string;
   /** How far the case has got. */
@@ -120,6 +123,7 @@ const UPCOMING: UpcomingListing[] = [
   {
     id: "r-267",
     caseNumber: "ST/267/2026",
+    caseType: "pss25",
     title: "Noushad Ali v. Meridian Tyres and Retreading Works Pvt Ltd",
     stage: "evidence",
     purpose: "evidence-of-complainant",
@@ -385,6 +389,7 @@ export function reschedulableHearings(today: string): ReschedulableHearing[] {
   ).map((hearing) => ({
     id: hearing.id,
     caseNumber: hearing.caseNumber,
+    caseType: hearing.caseType,
     title: causeTitle(hearing),
     stage: hearing.stage,
     purpose: hearing.purpose,
@@ -405,6 +410,7 @@ export function reschedulableHearings(today: string): ReschedulableHearing[] {
       ahead.push({
         id: listing.id,
         caseNumber: listing.caseNumber,
+        caseType: listing.caseType,
         title: listing.title,
         stage: listing.stage,
         purpose: listing.purpose,

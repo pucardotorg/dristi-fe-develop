@@ -519,3 +519,30 @@ test("http: shows a filed date and amount as the complaint prints them", async (
   assert.equal(result?.fieldById["CHQ-1[0]"]?.value, "15 January 2025");
   assert.match(result?.fieldById["CHQ-2[0]"]?.value ?? "", /^₹4,50,000/);
 });
+
+test("http: says a field the filing has no value for is not provided", async () => {
+  const { client } = fakeClient({
+    case: { id: "c4", parties: "A v. B" },
+    round: { number: 1 },
+    sections: [
+      {
+        id: "LIT",
+        title: "Complainant",
+        groups: [
+          {
+            title: "Complainant 1",
+            fields: [
+              { ref: "LIT-6[0]", label: "Email address", value: null },
+              { ref: "LIT-4[0]", label: "Full name", value: "Asha" },
+            ],
+          },
+        ],
+      },
+    ],
+    bundle: [],
+    flags: { draft: [], raised_last_round: [] },
+  });
+  const result = await new HttpScrutinyRepository(client).getCaseDetail("c4");
+  assert.equal(result?.fieldById["LIT-6[0]"]?.value, "Not provided");
+  assert.equal(result?.fieldById["LIT-4[0]"]?.value, "Asha");
+});

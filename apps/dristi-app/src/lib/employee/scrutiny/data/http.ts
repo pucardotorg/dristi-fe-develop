@@ -16,7 +16,7 @@ import { api, isApiError, type ApiClient } from "@/lib/api";
 import { PAPER_REASON_CODES } from "@/lib/filing/data/cases-api";
 import { PAPER_FALLBACK_REASONS } from "@/lib/filing/options";
 import { isContactListRef } from "@/lib/employee/contact-fields";
-import { printedValue } from "@/lib/employee/filed-value";
+import { NOT_PROVIDED, printedValue } from "@/lib/employee/filed-value";
 import { htmlToText } from "@/lib/rich-text/plain";
 
 import type {
@@ -309,7 +309,9 @@ function normalizeValue(value: unknown, ref = ""): { text: string; long: boolean
 
 function toField(body: FieldBody): Field {
   const doc = text(body.source_document_id);
-  const { text: value, long } = normalizeValue(body.value, text(body.ref));
+  const { text: shown, long } = normalizeValue(body.value, text(body.ref));
+  // A field the filing has no value for says so, as the case file does, not a blank.
+  const value = shown || NOT_PROVIDED;
   return {
     id: text(body.ref),
     label: text(body.label),

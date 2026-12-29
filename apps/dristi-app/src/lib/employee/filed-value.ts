@@ -8,6 +8,12 @@ import { toLongDate } from "@/lib/filing/format";
 
 import { formatRupees } from "./register-rows";
 
+/**
+ * What a court screen shows for a value the filing has none for, as the case file does: an
+ * unanswered field reads as said, not as a blank where a value should be.
+ */
+export const NOT_PROVIDED = "Not provided";
+
 /** The filed amounts: the cheque's (`CHQ-2`) and a part payment's (`LDN-11`). */
 const AMOUNT_FIELDS = new Set(["CHQ-2", "LDN-11"]);
 

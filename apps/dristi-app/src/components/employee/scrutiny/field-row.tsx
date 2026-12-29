@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+
+import { NOT_PROVIDED } from "@/lib/employee/filed-value";
 import { notify } from "@/components/feedback";
 import { FileTextIcon, FlagIcon, HistoryIcon, TriangleAlertIcon } from "lucide-react";
 
@@ -223,7 +225,6 @@ export function FieldRow({
 }
 
 /** What `from-draft.ts` writes for a question the filer left unanswered. */
-const NOT_PROVIDED = "Not provided";
 
 /** The filed value. A raised item never replaces it — the advocate makes the fix. */
 function ValueLines({ field }: { field: FlatField }) {

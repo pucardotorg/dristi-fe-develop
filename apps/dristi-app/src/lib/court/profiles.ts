@@ -199,7 +199,7 @@ export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
     registrationTypes: [
       { code: "eCC", name: "Criminal Case" },
       { code: "eCR EN", name: "Criminal Inquiry Case" },
-      { code: "eCR MA", name: "Criminal Miscellaneous Application" },
+      { code: "eCRMA J", name: "Criminal Miscellaneous Application" },
     ],
     orderTypes: {
       alternative: "Roznama",

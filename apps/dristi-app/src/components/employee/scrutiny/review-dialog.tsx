@@ -706,7 +706,7 @@ function TypeChoice({
               <RadioGroupItem id={`rv-type-${index}`} value={String(index)} />
               <FieldLabel htmlFor={`rv-type-${index}`} className="font-normal">
                 {type.code && type.code !== type.name ? (
-                  <span className="w-16 shrink-0 font-medium">{type.code}</span>
+                  <span className="w-20 shrink-0 font-medium">{type.code}</span>
                 ) : null}
                 {type.name}
               </FieldLabel>

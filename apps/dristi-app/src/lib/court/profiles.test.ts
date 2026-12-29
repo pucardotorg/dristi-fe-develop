@@ -19,7 +19,7 @@ describe("registration types", () => {
   it("gives Gujarat its three, each with its own number series", () => {
     assert.deepEqual(
       COURT_PROFILES.gujarat.registrationTypes.map((t) => t.code),
-      ["eCC", "eCR EN", "eCR MA"],
+      ["eCC", "eCR EN", "eCRMA J"],
     );
   });
 });

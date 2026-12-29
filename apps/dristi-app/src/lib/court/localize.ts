@@ -17,7 +17,7 @@
  *   ("JMFC Court 1, Gujarat") where Kerala's demo left the district out.
  * - **Filing number.** Kerala's `KL-000049-2025` — Gujarat's e-filing number keeps the
  *   platform's shape with its own tenant; Punjab & Haryana's is `NACT/49/2025`.
- * - **Registration (CMP).** Gujarat allots `eCC`, `eCR EN` or `eCR MA` by the case's
+ * - **Registration (CMP).** Gujarat allots `eCC`, `eCR EN` or `eCRMA J` by the case's
  *   classification at scrutiny; Punjab & Haryana allot the `NACT` case number.
  * - **Cognizance (ST).** Gujarat's case number is always `eCC`; Punjab & Haryana's case
  *   number was allotted at registration and carries on.
@@ -94,11 +94,11 @@ function gujaratRegistrationType(sequence: number): GujaratCaseType {
   if (known) return known;
   const slot = sequence % 5;
   if (slot === 3) return "eCR EN";
-  if (slot === 4) return "eCR MA";
+  if (slot === 4) return "eCRMA J";
   return "eCC";
 }
 
-export type GujaratCaseType = "eCC" | "eCR EN" | "eCR MA";
+export type GujaratCaseType = "eCC" | "eCR EN" | "eCRMA J";
 
 /**
  * The type a registered complaint carries in Gujarat, from its case number as filed
@@ -106,7 +106,7 @@ export type GujaratCaseType = "eCC" | "eCR EN" | "eCR MA";
  * way, so a screen and the list it came from cannot disagree.
  */
 export function gujaratCaseTypeOf(caseNumber: string): GujaratCaseType {
-  const shown = /^(eCR EN|eCR MA|eCC)\//.exec(caseNumber);
+  const shown = /^(eCR EN|eCRMA J|eCC)\//.exec(caseNumber);
   if (shown) return shown[1] as GujaratCaseType;
   const filed = /\bCMP[ /](\d+)\//.exec(caseNumber);
   return filed ? gujaratRegistrationType(Number(filed[1])) : "eCC";
@@ -404,7 +404,7 @@ export function caseSearchKey(query: string): string {
     query
       .trim()
       .toLowerCase()
-      .replace(/\b(?:e\s*cr\s*(?:en|ma)|e\s*cc|nact)\s*\//g, "")
+      .replace(/\b(?:e\s*cr\s*(?:en|ma(?:\s*j)?)|e\s*cc|nact)\s*\//g, "")
       // A state code, with or without its district (GJ-…, GJAH01…, HRPK03…, PB/…), is
       // dropped: what follows it is what the stored Kerala number contains too.
       // A whole CNR keeps only its sequence and year: the court code differs too.

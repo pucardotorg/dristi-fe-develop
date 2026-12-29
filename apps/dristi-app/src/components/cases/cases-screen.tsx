@@ -345,9 +345,7 @@ export function CasesScreen({
             </Button>
           ) : (
             <Button variant="outline" onClick={clearAll}>
-              {searchOnly
-                ? t("casesCasesScreen_clearSearch")
-                : t("casesCasesScreen_clearAllFilters")}
+              {t("casesFilters_clearFilters")}
             </Button>
           )
         }

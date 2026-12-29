@@ -4,7 +4,7 @@ import { CASE, HISTORY, HISTORY_ROUND, HISTORY_SUMMARY } from "@/lib/employee/sc
 import { mockFiling, SCRUTINY_SIGNING } from "@/lib/employee/scrutiny/mock-filings";
 import { findFiling } from "@/lib/employee/scrutiny/queue";
 import { returnRoundFor } from "@/lib/employee/scrutiny/returns";
-import { CHECKS } from "@/lib/employee/scrutiny/sections";
+import { CHECKS, PSS_CHECKS } from "@/lib/employee/scrutiny/sections";
 import { caseTypeIn, caseTypeShort, type CaseTypeCode } from "@/lib/cases/case-type";
 import type { SigningRules } from "@/lib/filing/config";
 import type {
@@ -83,7 +83,7 @@ export function buildScrutinyCase(
       bundle: read.bundle,
       docById: indexBy<BundleDoc>(read.bundle),
       docRow: read.docRow,
-      checks: CHECKS,
+      checks: filing.caseType === "pss25" ? PSS_CHECKS : CHECKS,
       ...history,
       returned,
     };

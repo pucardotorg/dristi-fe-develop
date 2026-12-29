@@ -1,5 +1,6 @@
 "use client";
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import * as React from "react";
 import { CheckCircle2Icon, HourglassIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
@@ -170,7 +171,14 @@ export function startEvidenceRecord(
  * order page, which stays the signed order's rendering (`ORD-13`), and it works whether
  * the order is a draft or already sent for signing.
  */
-export function EvidenceView({ context }: { context: EvidenceContext }) {
+export function EvidenceView({
+  context,
+  caseType,
+}: {
+  context: EvidenceContext;
+  /** The case's type as the running court files it (`useCaseType`). */
+  caseType: CaseTypeCode;
+}) {
   const t = useTranslations();
   const records = useHearingEvidence(context.hearingId);
   const deponents = useDeponents(context);
@@ -292,6 +300,7 @@ export function EvidenceView({ context }: { context: EvidenceContext }) {
           key={active.id}
           record={active}
           context={context}
+          caseType={caseType}
           deponents={deponents}
           onOpenRecord={(id) => {
             focusActiveTab.current = true;
@@ -363,18 +372,20 @@ function textErrorFor(type: StatementType): string {
 function EvidenceRecordEditor({
   record,
   context,
+  caseType,
   deponents,
   onOpenRecord,
 }: {
   record: EvidenceRecord;
   context: EvidenceContext;
+  caseType: CaseTypeCode;
   deponents: readonly Deponent[];
   /** Shows another statement at this hearing, in place of this one. */
   onOpenRecord: (id: string) => void;
 }) {
   const t = useTranslations();
   const type = statementTypeOf(record);
-  const suggestion = useDepositionSuggestion(record.kind);
+  const suggestion = useDepositionSuggestion(record.kind, caseType);
   const typeFieldId = React.useId();
   const personFieldId = React.useId();
   const textLabelId = React.useId();
@@ -720,6 +731,7 @@ function EvidenceRecordEditor({
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
         initialPlace="statement"
+        caseType={caseType}
         onInsert={(entry) => {
           updateEvidence(record.id, {
             html: `${record.html}${entry.html}`,

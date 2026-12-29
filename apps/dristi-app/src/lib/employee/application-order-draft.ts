@@ -56,7 +56,8 @@ function counselOf(record: CaseRecord): CourtCounsel[] {
 
 /**
  * The matter the order is on: its people, for the catalogue's items, and the hearing the
- * case is listed for (`listedOn`) — what a *Rescheduling of hearing date* moves.
+ * case is listed for (`listedOn`) — what a *Rescheduling of hearing date* moves. Its type is
+ * the one the running court files it as (`filedAs`).
  */
 export function applicationOrderContext(record: CaseRecord, listedOn?: string): ComposerContext {
   return {
@@ -64,6 +65,7 @@ export function applicationOrderContext(record: CaseRecord, listedOn?: string): 
       caseNumber: record.caseNumber,
       parties: record.parties,
       counsel: counselOf(record),
+      caseType: record.caseType,
     }),
     scheduledHearing: listedOn
       ? {

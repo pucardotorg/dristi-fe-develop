@@ -1,5 +1,7 @@
 "use client";
 
+import { fitsCaseType } from "@/lib/templates/templates";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import * as React from "react";
 
 import type { RichTextSuggestion } from "@/components/cases/rich-text-field";
@@ -29,8 +31,13 @@ export function useOrderShortcuts(): readonly OrderShortcut[] {
  * The editor's `/` completion over the shortcuts: names only — a sentence being typed is
  * never finished for the typist — and the shortcut's text in place of `/` and the query.
  */
-export function useShortcutSuggestion(): RichTextSuggestion {
-  const shortcuts = useOrderShortcuts();
+export function useShortcutSuggestion(caseType: CaseTypeCode): RichTextSuggestion {
+  const every = useOrderShortcuts();
+  /* Only the texts that apply to the case's type (TMP-12). */
+  const shortcuts = React.useMemo(
+    () => every.filter((entry) => fitsCaseType(entry, caseType)),
+    [every, caseType],
+  );
   return React.useMemo(
     () => ({
       resolve: (query, mode) =>
@@ -62,6 +69,7 @@ export function OrderTemplatesDialog({
   onOpenChange,
   onInsert,
   initialPlace = "order",
+  caseType,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -69,6 +77,8 @@ export function OrderTemplatesDialog({
   onInsert: (template: Template) => void;
   /** The place it inserts into, and lists: Statements when opened from Record statements. */
   initialPlace?: TemplatePlace;
+  /** The case's type as the running court files it (`useCaseType`). */
+  caseType: CaseTypeCode;
 }) {
   const t = useTranslations();
   return (
@@ -84,7 +94,7 @@ export function OrderTemplatesDialog({
       >
         <TemplatesPanel
           places={["order", "statement"]}
-          insert={{ place: initialPlace, onInsert }}
+          insert={{ place: initialPlace, onInsert, caseType }}
           frame={(body, newButton) => (
             <>
               {/* The title and “New … template” share the header, as in Settings; the

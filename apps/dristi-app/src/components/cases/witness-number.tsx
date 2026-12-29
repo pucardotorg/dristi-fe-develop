@@ -6,6 +6,7 @@
  * otherwise server-rendered page. Mark witness is the court's, and leads to the order.
  */
 
+import { filedAs } from "@/lib/cases/case-type";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -151,6 +152,7 @@ function MarkWitness({
   name: string;
   onClose: () => void;
 }) {
+  const { profile } = useCourt();
   const t = useTranslations();
   const router = useRouter();
   const context = useNumberingContext({ caseId: record.id, record });
@@ -174,7 +176,13 @@ function MarkWitness({
             record,
             "mark-witness",
             { party: id, sequence },
-            { ...applicationOrderContext(record, record.nextHearing?.on), numbering: context },
+            {
+              ...applicationOrderContext(
+                filedAs(record, profile.caseTypes),
+                record.nextHearing?.on,
+              ),
+              numbering: context,
+            },
           ),
         )
       }

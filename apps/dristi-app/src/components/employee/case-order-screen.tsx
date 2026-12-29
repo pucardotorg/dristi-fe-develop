@@ -1,5 +1,6 @@
 "use client";
 
+import { filedAs } from "@/lib/cases/case-type";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -56,14 +57,14 @@ function CaseOrder({ record, round }: { record: CaseRecord; round: number }) {
 
 export function useCaseOrderDoor(record: CaseRecord, round: number): OrderDoor {
   const t = useTranslations();
-  const { court } = useCourt();
+  const { court, profile } = useCourt();
   const courtText = useCourtText();
   const today = useCourtToday();
   const shown = React.useMemo(() => localizeDeep(record, court), [record, court]);
   const matter = partiesLabel(shown);
   const context = React.useMemo(
-    () => applicationOrderContext(shown, shown.nextHearing?.on),
-    [shown],
+    () => applicationOrderContext(filedAs(shown, profile.caseTypes), shown.nextHearing?.on),
+    [shown, profile],
   );
   return {
     draftKey: caseOrderKey(record.id, round),

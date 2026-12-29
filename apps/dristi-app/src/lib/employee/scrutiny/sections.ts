@@ -5,6 +5,17 @@
 export const DOC_REASONS = ["Blurry / unreadable", "Wrong document", "Page missing"] as const;
 
 /** The officer's standing checks — visible, tickable, never hover-gated. */
+/** The checklist for a Section 25 (PSS Act) filing: a mandate and failed debits, no cheque. */
+export const PSS_CHECKS = [
+  "Names match across the mandate, ID and notice",
+  "Mandate details match the debit mandate",
+  "Notice within 30 days of the bank informing the complainant",
+  "Filing within limitation (or condonation prayed)",
+  "Jurisdiction consistent with addresses",
+  "Signatures on complaint & affidavit",
+  "All documents legible and the right ones",
+];
+
 export const CHECKS = [
   "Names match across cheque, ID and notice",
   "Cheque details match the instrument",

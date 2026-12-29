@@ -42,6 +42,7 @@ export function FlagComposer({
 }) {
   const t = useTranslations();
   const { draft, pendingFocus } = controller;
+  const { filing } = useScrutinyCase();
   const noteRef = React.useRef<HTMLTextAreaElement>(null);
   /* This flag is being written to the backend: the composer holds, showing the save, so a
      failure keeps the note on screen to retry rather than losing it. */
@@ -114,7 +115,11 @@ export function FlagComposer({
           className="max-h-32 min-h-16"
           disabled={isSaving}
           placeholder={
-            isDocRow ? t("flagComposer_eGOnlyTheAddressSide") : t("flagComposer_eGTheAmountDoesNot")
+            isDocRow
+              ? t("flagComposer_eGOnlyTheAddressSide")
+              : filing.caseType === "pss25"
+                ? t("flagComposer_eGTheAmountDoesNotPss")
+                : t("flagComposer_eGTheAmountDoesNot")
           }
           value={draft.text}
           onClick={(event) => event.stopPropagation()}

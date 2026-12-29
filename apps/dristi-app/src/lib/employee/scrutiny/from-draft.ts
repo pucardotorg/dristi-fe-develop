@@ -1,6 +1,7 @@
 import { affidavitBody, htmlToParagraphs } from "@/components/filing/sections/preview/derive";
 import { addressToString, plural, rupees, toDisplayDate, toLongDate } from "@/lib/filing/format";
 import {
+  PSS_CASE_TYPE,
   ACCUSED_ENTITY_TYPES,
   ENTITY_TYPES,
   GENDER_OPTIONS,
@@ -93,6 +94,11 @@ export interface DraftCase {
   sections: SectionDef[];
   bundle: BundleDoc[];
   docRow: Record<string, string>;
+}
+
+/** A complaint under Section 25 of the PSS Act: the sheet asks about a failed debit. */
+function isPss(draft: FilingDraft): boolean {
+  return draft.caseType === PSS_CASE_TYPE.code;
 }
 
 /* ── value helpers ───────────────────────────────────────────────────────── */
@@ -741,7 +747,7 @@ function noticeGroups(draft: FilingDraft): FieldGroupDef[] {
       },
       {
         id: `${p}-pay`,
-        label: "Payment made by the drawer",
+        label: isPss(draft) ? "Payment made by the accused" : "Payment made by the drawer",
         value: shown(nt.paymentStatus && optionLabel(PAYMENT_STATUS, nt.paymentStatus)),
       },
     );
@@ -764,13 +770,16 @@ function noticeGroups(draft: FilingDraft): FieldGroupDef[] {
 function jurisdictionGroup(draft: FilingDraft): FieldGroupDef {
   const j = draft.jurisdiction;
   const lim = limitationView(draft);
-  const fields: Field[] = [
-    {
-      id: "j-deposit",
-      label: "Cheque deposited in the payee's own account?",
-      value: yesNo(j.deposited),
-    },
-  ];
+  /* A failed debit has no cheque to deposit, and the PSS form does not ask (JUR). */
+  const fields: Field[] = isPss(draft)
+    ? []
+    : [
+        {
+          id: "j-deposit",
+          label: "Cheque deposited in the payee's own account?",
+          value: yesNo(j.deposited),
+        },
+      ];
   if (j.deposited === "yes") {
     fields.push(
       { id: "j-ifsc", label: "IFSC code", value: shown(j.ifsc), ident: true },
@@ -787,7 +796,7 @@ function jurisdictionGroup(draft: FilingDraft): FieldGroupDef {
   }
   fields.push({
     id: "j-other",
-    label: "Other §138 complaint pending between the same parties?",
+    label: `Other §${isPss(draft) ? "25" : "138"} complaint pending between the same parties?`,
     value: yesNo(j.otherPending),
   });
   if (j.otherPending === "yes") {

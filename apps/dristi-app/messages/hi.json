@@ -4022,6 +4022,7 @@
   "flagComposer_alsoRaisingDocNameReUpload": "यह भी उठाया जा रहा है: {docName} — फिर से अपलोड करें",
   "flagComposer_eGOnlyTheAddressSide": "जैसे केवल पते वाला भाग अपलोड हुआ है — कृपया सामने का भाग अपलोड करें।",
   "flagComposer_eGTheAmountDoesNot": "जैसे राशि चेक से मेल नहीं खाती — इसे लिखत से मिलाकर जाँचें।",
+  "flagComposer_eGTheAmountDoesNotPss": "जैसे राशि वापसी मेमो से मेल नहीं खाती। इसे मेमो से मिलाकर जाँचें।",
   "flagComposer_flagTheEntireDocumentInstead": "इसके बजाय पूरे दस्तावेज़ को चिह्नित करें",
   "flagComposer_noteForTheAdvocate": "अधिवक्ता के लिए टिप्पणी",
   "flagComposer_noteForTheAdvocateOptional": "अधिवक्ता के लिए टिप्पणी (वैकल्पिक)",

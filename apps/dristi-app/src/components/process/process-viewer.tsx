@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import {
   ClockIcon,
   DownloadIcon,
@@ -147,7 +148,8 @@ export function ProcessPaperPane({
 
 function ProcessSheet({ process, zoom }: { process: CourtProcess; zoom: number }) {
   const t = useTranslations();
-  const paper = buildProcessDocument(process);
+  const caseType = useCaseType(process);
+  const paper = buildProcessDocument({ ...process, caseType });
   return (
     <article
       aria-label={t("processViewer_sheetLabel", {

@@ -7,6 +7,7 @@ import {
   SUMMARY_TERMS,
   CASE_REVIEW_STATUS,
   FACT_TERMS,
+  PAYMENT_AGAINST_DEBIT,
   FILING_WINDOW_DAYS,
   NOTICE_WINDOW_DAYS,
   PAYMENT_WINDOW_DAYS,
@@ -1061,6 +1062,16 @@ describe("the case file's order and chunks", () => {
         }
       }
     }
+  });
+
+  it("keeps a part payment under the failed debit on a PSS Act complaint", () => {
+    const titles = (term: string) =>
+      chunkFacts("debt", [
+        { fact: { term, value: "Part payment made" } },
+        { fact: { term: FACT_TERMS.partAmount, value: "₹1,000" } },
+      ]).map((chunk) => [chunk.title, chunk.kind === "list" ? chunk.items.length : 0]);
+    assert.deepEqual(titles(PAYMENT_AGAINST_DEBIT), [["Payment against the failed debit", 2]]);
+    assert.deepEqual(titles(FACT_TERMS.paymentAgainstCheque), [["Payment against the cheque", 2]]);
   });
 
   it("reads the two banks as one comparison, a column each", () => {

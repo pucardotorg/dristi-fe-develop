@@ -15,6 +15,7 @@
 import {
   caseBundleFor,
   FACT_TERMS,
+  PAYMENT_AGAINST_DEBIT,
   caseFileGroups,
   caseSummaryFor,
   caseReviewFor,
@@ -263,7 +264,10 @@ export class SandboxRegistrationRepository implements RegistrationRepository {
         const fields: RegistrationFileField[] = [
           ...(group.facts?.map((fact, i): RegistrationFileField => ({
             id: `${group.id}-f${i}`,
-            label: fact.term,
+            label:
+              pss && fact.term === FACT_TERMS.paymentAgainstCheque
+                ? PAYMENT_AGAINST_DEBIT
+                : fact.term,
             value: fact.value ?? "",
           })) ?? []),
           ...(group.records?.flatMap((record, ri) =>

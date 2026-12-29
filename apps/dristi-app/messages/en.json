@@ -4021,6 +4021,7 @@
   "flagComposer_alsoRaisingDocNameReUpload": "Also raising: {docName} — re-upload",
   "flagComposer_eGOnlyTheAddressSide": "e.g. Only the address side was uploaded — please upload the front.",
   "flagComposer_eGTheAmountDoesNot": "e.g. The amount does not match the cheque — check it against the instrument.",
+  "flagComposer_eGTheAmountDoesNotPss": "e.g. The amount does not match the return memo. Check it against the memo.",
   "flagComposer_flagTheEntireDocumentInstead": "Flag the entire document instead",
   "flagComposer_noteForTheAdvocate": "Note for the advocate",
   "flagComposer_noteForTheAdvocateOptional": "Note for the advocate (optional)",

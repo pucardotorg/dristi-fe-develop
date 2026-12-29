@@ -353,8 +353,7 @@ export function buildGeneratedApplication(
   /** The side filing it, where the draft does not say (the court's task
    *  screens pass it). The draft's own side wins. */
   side?: "complainant" | "accused",
-  /** The case's type as the running court files it (`useCaseType`). The court's own
-   *  screens do not pass it yet, and keep Section 138. */
+  /** The case's type as the running court files it (`useCaseType`). */
   caseType: CaseTypeCode = "s138",
 ): GeneratedApplication | null {
   const draft = side && !given.filedForSide ? { ...given, filedForSide: side } : given;

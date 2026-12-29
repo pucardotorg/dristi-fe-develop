@@ -7,7 +7,9 @@
  * sign-process module with the screen it served.
  */
 
-import { localizeForDownload, voicedForDownload } from "@/lib/court/browser";
+import { filedAs } from "@/lib/cases/case-type";
+import { browserCourt, localizeForDownload, voicedForDownload } from "@/lib/court/browser";
+import { courtProfile } from "@/lib/court/profiles";
 import { CURRENT_STAFF } from "@/lib/employee/content";
 
 import { formatLongDay, isExecuted } from "./process";
@@ -61,21 +63,25 @@ function addresseeFor(process: CourtProcess): string | undefined {
 function paragraphsFor(process: CourtProcess): string[] {
   const { complainant, accused } = parties(process);
   const returnable = formatLongDay(process.hearingDate);
+  const law =
+    process.caseType === "pss25"
+      ? "section 25 of the Payment and Settlement Systems Act, 2007"
+      : "section 138 of the Negotiable Instruments Act, 1881";
   switch (process.type) {
     case "summons":
       return [
-        `Whereas your attendance is necessary to answer a charge under section 138 of the Negotiable Instruments Act, 1881, on the complaint of ${complainant}, you are required to appear in person before this court on ${returnable} at 11:00 AM.`,
+        `Whereas your attendance is necessary to answer a charge under ${law}, on the complaint of ${complainant}, you are required to appear in person before this court on ${returnable} at 11:00 AM.`,
         "If you do not appear on the date fixed, this court may issue a warrant for your arrest.",
       ];
     case "notice":
       if (process.noticeKind === "dca") {
         return [
-          `The complainant, ${complainant}, has applied to this court to condone the delay in filing the complaint against you under section 138 of the Negotiable Instruments Act, 1881.`,
+          `The complainant, ${complainant}, has applied to this court to condone the delay in filing the complaint against you under ${law}.`,
           `You are required to appear before this court on ${returnable} to show cause why the delay should not be condoned.`,
         ];
       }
       return [
-        `A complaint under section 138 of the Negotiable Instruments Act, 1881 has been filed against you by ${complainant}. Before taking cognizance of the offence, this court has to give you an opportunity of being heard.`,
+        `A complaint under ${law} has been filed against you by ${complainant}. Before taking cognizance of the offence, this court has to give you an opportunity of being heard.`,
         `You are given notice to appear before this court on ${returnable} and to state what you have to say on the complaint.`,
       ];
     case "warrant":
@@ -90,7 +96,7 @@ function paragraphsFor(process: CourtProcess): string[] {
       ];
     case "custom":
       return [
-        `In the matter of the complaint of ${complainant} under section 138 of the Negotiable Instruments Act, 1881, you are directed to do as this court's order requires and to appear before this court on ${returnable}.`,
+        `In the matter of the complaint of ${complainant} under ${law}, you are directed to do as this court's order requires and to appear before this court on ${returnable}.`,
       ];
     case "attachment":
       return [
@@ -100,6 +106,7 @@ function paragraphsFor(process: CourtProcess): string[] {
   }
 }
 
+/** The paper. `process.caseType` is the type as the running court files it (`filedAs`). */
 export function buildProcessDocument(process: CourtProcess): ProcessDocument {
   return {
     court: `Before the ${CURRENT_STAFF.court}`,
@@ -158,8 +165,10 @@ function save(filename: string, text: string): void {
  * boxes ask for eleven papers, not eleven saves. Plain text until the backend serves the
  * signed PDF.
  */
-export function downloadProcesses(rows: readonly CourtProcess[]): void {
-  if (rows.length === 0) return;
+export function downloadProcesses(chosen: readonly CourtProcess[]): void {
+  if (chosen.length === 0) return;
+  const { caseTypes } = courtProfile(browserCourt());
+  const rows = chosen.map((process) => filedAs(process, caseTypes));
   if (rows.length === 1) {
     save(
       processDocumentFilename(voicedForDownload(rows[0])),

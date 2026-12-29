@@ -51,6 +51,20 @@ describe("a PSS Act complaint in the registration queue", () => {
     );
   });
 
+  it("names the failed debit, not the cheque, in every particular of the case file", async () => {
+    const labels = async (id: string) =>
+      (await repository.getCaseFile(id))?.sections
+        .flatMap((section) => section.groups)
+        .flatMap((group) => [group.title, ...group.fields.map((field) => field.label)]) ?? [];
+    inCourt("gujarat");
+    const pss = await labels("r-1722");
+    assert.ok(pss.includes("Payment against the failed debit"));
+    assert.ok(!pss.some((label) => /cheque|drawer|payee/i.test(label)));
+    assert.ok((await labels("r-1654")).includes("Payment against the cheque"));
+    inCourt("kerala");
+    assert.ok((await labels("r-1722")).includes("Payment against the cheque"));
+  });
+
   it("reads as a Section 138 complaint in a court that hears one type", async () => {
     inCourt("kerala");
     const detail = await repository.getCaseDetail("r-1722");

@@ -26,6 +26,7 @@
  * `order-draft.ts` and `hearing-session.ts` already make.
  */
 
+import { PSS_LONG_TITLE } from "@/lib/cases/case-type";
 import type { CourtApplicationDocument } from "@/components/employee/application-review-dialog";
 
 import { CURRENT_STAFF } from "./content";
@@ -148,7 +149,10 @@ export function buildListingApplicationDocument(
     },
     {
       term: "Offence",
-      value: "S. 138 of the Negotiable Instruments Act, 1881",
+      value:
+        hearing.caseType === "pss25"
+          ? PSS_LONG_TITLE
+          : "S. 138 of the Negotiable Instruments Act, 1881",
     },
   );
 
@@ -263,7 +267,7 @@ const LISTING_APPLICATIONS: Partial<Record<string, ListingApplication[]>> = {
       filedFor: "complainant",
       filedOn: "2026-09-04",
       reason:
-        "The cheque amount and the costs have been paid in full since the last posting, and the complainant does not wish to prosecute the complaint further.",
+        "The amount due and the costs have been paid in full since the last posting, and the complainant does not wish to prosecute the complaint further.",
     },
   ],
   "h-253": [

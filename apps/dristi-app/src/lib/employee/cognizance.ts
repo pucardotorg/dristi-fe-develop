@@ -39,6 +39,7 @@ import type { CaseRecord } from "@/lib/cases/types";
 import { COURT_DISTRICT, CURRENT_STAFF } from "./content";
 import { formatListingDate, isoDay, parseIsoDay, type CourtCounsel } from "./hearings";
 import type { CaseTypeCode } from "@/lib/cases/case-type";
+import { CASE_TYPE, PSS_CASE_TYPE } from "@/lib/filing/options";
 import { caseSearchKey } from "@/lib/court/localize";
 import { courtProfile, DEFAULT_COURT, type CourtId } from "@/lib/court/profiles";
 
@@ -96,6 +97,26 @@ export type CognizanceCase = {
    * whose memo came back earliest, which is the memo the notice check counts from.
    */
   cheques: CognizanceCheque[];
+  /** The mandate and its failed debits, which a PSS Act complaint is on in place of cheques. */
+  mandate?: CognizanceMandate;
+};
+
+export type CognizanceMandate = {
+  /** Days between the date of the mandate and the first failed debit's presentation. */
+  datedBeforeDays: number;
+  /** Whether the mandate itself was filed with the complaint (`MND-9`). */
+  filed: boolean;
+  /** The failed debits, earliest dishonour first. */
+  debits: CognizanceDebit[];
+};
+
+export type CognizanceDebit = {
+  /** What the bank gave as the reason. */
+  returnReason: string;
+  /** Days from the dishonour to the bank telling the complainant of it. */
+  informedAfterDays: number;
+  /** Days after the first failed debit this one was dishonoured. The first is 0. */
+  dishonouredAfterFirstDays: number;
 };
 
 export type CognizanceCheque = {
@@ -180,6 +201,14 @@ export const COGNIZANCE_QUEUE: CognizanceCase[] = [
     cheques: [
       { presentedAfterDays: 21, returnReason: "Funds insufficient", returnedAfterFirstDays: 0 },
     ],
+    /* A reason other than the two the Act names, so the return reason check fires too. */
+    mandate: {
+      datedBeforeDays: 45,
+      filed: true,
+      debits: [
+        { returnReason: "Account closed", informedAfterDays: 2, dishonouredAfterFirstDays: 0 },
+      ],
+    },
   },
   {
     id: "c-2038",
@@ -627,6 +656,17 @@ export const COGNIZANCE_QUEUE: CognizanceCase[] = [
     cheques: [
       { presentedAfterDays: 5, returnReason: "Funds insufficient", returnedAfterFirstDays: 0 },
     ],
+    mandate: {
+      datedBeforeDays: 102,
+      filed: true,
+      debits: [
+        {
+          returnReason: "Balance insufficient",
+          informedAfterDays: 2,
+          dishonouredAfterFirstDays: 0,
+        },
+      ],
+    },
   },
 ];
 
@@ -689,6 +729,8 @@ export function hasDelay(matter: CognizanceCase): boolean {
 export type CognizanceChain = {
   /** One per cheque, in the row's order. The first memo is the earliest. */
   cheques: CognizanceChequeChain[];
+  /** A PSS Act complaint's dates; `null` on a row with no mandate. */
+  mandate: CognizanceMandateChain | null;
   noticeDispatchedOn: string;
   /** The day it reached the drawer, or `null` when it never did. */
   noticeDeliveredOn: string | null;
@@ -707,6 +749,11 @@ export type CognizanceChequeChain = {
   presentedOn: string;
   /** The date on the return memo. The first cheque's is what the notice check counts from. */
   returnedOn: string;
+};
+
+export type CognizanceMandateChain = {
+  datedOn: string;
+  debits: { presentedOn: string; dishonouredOn: string; informedOn: string }[];
 };
 
 function plus(day: string, days: number): string {
@@ -733,8 +780,21 @@ export function chainFor(matter: CognizanceCase, today: string): CognizanceChain
     return { chequeDatedOn, presentedOn, returnedOn };
   });
 
+  const debits = matter.mandate?.debits.map((debit) => {
+    const dishonouredOn = plus(firstReturnedOn, debit.dishonouredAfterFirstDays);
+    return {
+      presentedOn: minus(dishonouredOn, PRESENTED_TO_RETURN_DAYS),
+      dishonouredOn,
+      informedOn: plus(dishonouredOn, debit.informedAfterDays),
+    };
+  });
+
   return {
     cheques,
+    mandate:
+      matter.mandate && debits?.length
+        ? { datedOn: minus(debits[0].presentedOn, matter.mandate.datedBeforeDays), debits }
+        : null,
     noticeDispatchedOn,
     noticeDeliveredOn: matter.noticeDelivered ? deemedServedOn : null,
     noticeReturnedOn: matter.noticeDelivered ? null : deemedServedOn,
@@ -747,7 +807,8 @@ export function chainFor(matter: CognizanceCase, today: string): CognizanceChain
 
 /* ──────────────────────────────── the findings ──────────────────────────────── */
 
-export type CognizanceFindingId = "limitation" | "notice-window" | "jurisdiction";
+export type CognizanceFindingId =
+  "limitation" | "notice-window" | "jurisdiction" | `return-reason-${number}`;
 
 /**
  * How much a finding matters.
@@ -766,19 +827,82 @@ export type CognizanceFinding = {
   weight: CognizanceFindingWeight;
   /** The sentence the PRD gives this check, quoted rather than rewritten. */
   statement: string;
-  /** What follows from it, where the PRD's sentence leaves the consequence unsaid. */
+  /** What follows from it, where the PRD's sentence leaves the consequence unsaid; may be "". */
   consequence: string;
   /** The term on the file this was read from, so the arithmetic can be checked. */
   term: string;
+  /** The one field it was read from, where several share the term (one per failed debit). */
+  fieldId?: string;
 };
 
 /** The term each check reads. Named once, so the finding and the fact cannot drift. */
 export const FILED_ON_TERM = "Date of complaint filing";
 export const NOTICE_DISPATCHED_TERM = "Date of dispatch of demand notice";
+export const DEBIT_REASON_TERM = "Reason for return";
 
 /** The branch term changes with whose account the cheque went into. */
 export function branchTerm(matter: CognizanceCase): string {
   return matter.depositedByComplainant ? "Bank branch (complainant)" : "Bank branch (accused)";
+}
+
+/**
+ * Whether the branch that decides jurisdiction stands outside this court's place. Kept
+ * apart from the finding: the PRD gives a PSS Act complaint no jurisdiction message, but
+ * the type it was registered as still follows from it (`tabFor`).
+ */
+function outsideJurisdiction(matter: CognizanceCase): boolean {
+  return matter.branch.place !== COURT_PLACE;
+}
+
+/** The mandate a complaint is read by: only where the court files it under the PSS Act. */
+function mandateOf(matter: CognizanceCase, caseType: CaseTypeCode): CognizanceMandate | null {
+  return caseType === PSS_CASE_TYPE.code ? (matter.mandate ?? null) : null;
+}
+
+/** The reasons a debit can be returned for that the Act names (cheat sheet v12, P6). */
+const PSS_RETURN_REASONS = ["Balance insufficient", "Exceeds arrangement"];
+
+/**
+ * The PSS Act checks that differ from Section 138's (cheat sheet v12, P6 and P7). The
+ * notice is late only when it is late for every debit dishonoured by the day it went out,
+ * so the days counted are those from the latest such debit.
+ */
+function mandateFindings(matter: CognizanceCase, mandate: CognizanceMandate): CognizanceFinding[] {
+  const findings: CognizanceFinding[] = [];
+  const noticeDays = mandate.debits
+    .filter((debit) => debit.dishonouredAfterFirstDays <= matter.noticeAfterDays)
+    .map(
+      (debit) => matter.noticeAfterDays - debit.dishonouredAfterFirstDays - debit.informedAfterDays,
+    );
+  const days = Math.min(...noticeDays);
+  if (noticeDays.length > 0 && days > NOTICE_WINDOW_DAYS) {
+    findings.push({
+      id: "notice-window",
+      weight: "critical",
+      statement:
+        "Demand notice not issued within 30 days of the complainant being informed of the dishonour by the bank.",
+      consequence: `The notice went out ${days} days after the bank informed the complainant.`,
+      term: NOTICE_DISPATCHED_TERM,
+    });
+  }
+  mandate.debits.forEach((debit, index) => {
+    if (PSS_RETURN_REASONS.includes(debit.returnReason)) return;
+    findings.push({
+      id: `return-reason-${index + 1}`,
+      weight: "critical",
+      statement:
+        "The debit was returned for a reason other than insufficient balance or exceeding the arrangement.",
+      consequence: "",
+      term: DEBIT_REASON_TERM,
+      fieldId: debitFieldId("reason", index),
+    });
+  });
+  return findings;
+}
+
+/** A failed debit's field id: one id per debit, so a check marks only its own. */
+function debitFieldId(field: string, index: number): string {
+  return `debit-${field}-${index + 1}`;
 }
 
 /**
@@ -788,10 +912,14 @@ export function branchTerm(matter: CognizanceCase): string {
  * decide three things should meet the one that can end the case before the one that is
  * ordinary work.
  */
-export function findingsFor(matter: CognizanceCase): CognizanceFinding[] {
-  const findings: CognizanceFinding[] = [];
+export function findingsFor(
+  matter: CognizanceCase,
+  caseType: CaseTypeCode = CASE_TYPE.code,
+): CognizanceFinding[] {
+  const mandate = mandateOf(matter, caseType);
+  const findings: CognizanceFinding[] = mandate ? mandateFindings(matter, mandate) : [];
 
-  if (matter.noticeAfterDays > NOTICE_WINDOW_DAYS) {
+  if (!mandate && matter.noticeAfterDays > NOTICE_WINDOW_DAYS) {
     findings.push({
       id: "notice-window",
       weight: "critical",
@@ -801,7 +929,7 @@ export function findingsFor(matter: CognizanceCase): CognizanceFinding[] {
     });
   }
 
-  if (matter.branch.place !== COURT_PLACE) {
+  if (!mandate && outsideJurisdiction(matter)) {
     findings.push({
       id: "jurisdiction",
       weight: "critical",
@@ -829,8 +957,11 @@ export function findingsFor(matter: CognizanceCase): CognizanceFinding[] {
 export function findingForTerm(
   findings: CognizanceFinding[],
   term: string,
+  fieldId?: string,
 ): CognizanceFinding | undefined {
-  return findings.find((finding) => finding.term === term);
+  return findings.find(
+    (finding) => finding.term === term && (!finding.fieldId || finding.fieldId === fieldId),
+  );
 }
 
 /* ───────────────────────────── the case summary ─────────────────────────────── */
@@ -902,7 +1033,9 @@ export type CognizanceChunk = {
 export function summaryChunksFor(
   matter: CognizanceCase,
   chain: CognizanceChain,
+  caseType: CaseTypeCode = CASE_TYPE.code,
 ): CognizanceChunk[] {
+  const mandate = mandateOf(matter, caseType);
   const chunks: CognizanceChunk[] = [];
   const late = delayDays(matter);
 
@@ -927,10 +1060,13 @@ export function summaryChunksFor(
   }
   chunks.push({ id: "complaint", label: "Complaint", fields: complaint });
 
+  if (mandate && chain.mandate) chunks.push(...mandateChunks(mandate, chain.mandate));
+
   /* Fields 2–5 repeat per cheque (cheat sheet §4). One cheque keeps the plain "Cheque" and
      "Dishonour"; several are numbered, each cheque followed by its own dishonour. */
-  const several = matter.cheques.length > 1;
-  matter.cheques.forEach((cheque, index) => {
+  const cheques = mandate ? [] : matter.cheques;
+  const several = cheques.length > 1;
+  cheques.forEach((cheque, index) => {
     const dates = chain.cheques[index];
     const n = several ? ` ${index + 1}` : "";
     const docs = chequeDocumentKeys(index);
@@ -1013,15 +1149,75 @@ export function summaryChunksFor(
     fields: [
       {
         id: "branch",
-        term: branchTerm(matter),
+        /* A PSS Act complaint always goes by the complainant's branch (P11), which the
+           mandate, drawn on the accused's account, does not state. */
+        term: mandate ? "Bank branch (complainant)" : branchTerm(matter),
         value: `${matter.branch.bank}, ${matter.branch.branch}`,
         note: matter.branch.place,
-        source: "cheque",
+        ...(mandate ? {} : { source: "cheque" }),
       },
     ],
   });
 
   return chunks;
+}
+
+/** The mandate once, then the four facts of each failed debit (cheat sheet v12, P2 to P6). */
+function mandateChunks(
+  mandate: CognizanceMandate,
+  chain: CognizanceMandateChain,
+): CognizanceChunk[] {
+  const several = mandate.debits.length > 1;
+  return [
+    {
+      id: "mandate",
+      label: "Mandate",
+      fields: [
+        {
+          id: "mandate-dated",
+          term: "Date of mandate",
+          value: formatListingDate(chain.datedOn),
+          ...(mandate.filed ? { source: MANDATE_KEY } : {}),
+        },
+      ],
+    },
+    ...mandate.debits.map((debit, index): CognizanceChunk => {
+      const dates = chain.debits[index];
+      const { memo } = chequeDocumentKeys(index);
+      return {
+        id: `debit-${index + 1}`,
+        label: several ? `Failed debit ${index + 1}` : "Failed debit",
+        caption: several ? `Failed debit ${index + 1} of ${mandate.debits.length}` : undefined,
+        fields: [
+          {
+            id: debitFieldId("presented", index),
+            term: "Date the debit was presented",
+            value: formatListingDate(dates.presentedOn),
+            source: memo,
+            tooltip:
+              "Date on which the complainant sent the debit request to the accused's bank under the mandate.",
+          },
+          {
+            id: debitFieldId("dishonoured", index),
+            term: "Date of dishonour",
+            value: formatListingDate(dates.dishonouredOn),
+            source: memo,
+          },
+          {
+            id: debitFieldId("informed", index),
+            term: "Date the bank informed the complainant",
+            value: formatListingDate(dates.informedOn),
+          },
+          {
+            id: debitFieldId("reason", index),
+            term: DEBIT_REASON_TERM,
+            value: debit.returnReason,
+            source: memo,
+          },
+        ],
+      };
+    }),
+  ];
 }
 
 /* ──────────────────────────────── the documents ─────────────────────────────── */
@@ -1038,7 +1234,7 @@ export type CognizanceDocument = {
   key: string;
   no: number;
   title: string;
-  kind: "cheque" | "memo" | "letter";
+  kind: "cheque" | "memo" | "letter" | "form";
   /** A scan to show in place of the facsimile. */
   src?: string;
 };
@@ -1053,7 +1249,11 @@ const SAMPLE_SCANS: Record<CognizanceDocument["kind"], string> = {
   cheque: "/employee/bundle/cheque.jpg",
   memo: "/employee/bundle/memo.jpg",
   letter: "/employee/bundle/notice.jpg",
+  /* The mandate, the one form here: a drawn page, there being no scan of one yet. */
+  form: "/employee/bundle/mandate.svg",
 };
+
+const MANDATE_KEY = "debit-mandate";
 
 /**
  * The document keys for one cheque. The first keeps the plain keys, so a one-cheque file
@@ -1072,14 +1272,20 @@ export function chequeDocumentKeys(index: number): { cheque: string; memo: strin
 export function cognizanceDocumentsFor(
   matter: CognizanceCase,
   court: CourtId = DEFAULT_COURT,
+  caseType: CaseTypeCode = CASE_TYPE.code,
 ): CognizanceDocument[] {
   const scans = court === "gujarat";
-  const several = matter.cheques.length > 1;
+  const mandate = mandateOf(matter, caseType);
+  const returned = mandate ? mandate.debits : matter.cheques;
+  const several = returned.length > 1;
   const docs: CognizanceDocument[] = [];
-  matter.cheques.forEach((_, index) => {
+  if (mandate?.filed) {
+    docs.push({ key: MANDATE_KEY, no: 0, title: "Debit mandate", kind: "form" });
+  }
+  returned.forEach((_, index) => {
     const keys = chequeDocumentKeys(index);
     const n = several ? ` ${index + 1}` : "";
-    docs.push({ key: keys.cheque, no: 0, title: `Cheque${n}`, kind: "cheque" });
+    if (!mandate) docs.push({ key: keys.cheque, no: 0, title: `Cheque${n}`, kind: "cheque" });
     docs.push({ key: keys.memo, no: 0, title: `Return memo${n}`, kind: "memo" });
   });
   docs.push({ key: "demand-notice", no: 0, title: "Demand notice", kind: "letter" });
@@ -1167,7 +1373,7 @@ export function tabFor(matter: CognizanceCase, court: CourtId = DEFAULT_COURT): 
   if (courtProfile(court).cognizanceSplit === "case-type") {
     /* Jurisdiction first where both apply: a complaint in the wrong court is an inquiry
        whatever its delay. */
-    if (findingsFor(matter).some((finding) => finding.id === "jurisdiction")) {
+    if (outsideJurisdiction(matter)) {
       return "criminal-inquiry";
     }
     return hasDelay(matter) ? "criminal-misc" : "criminal-case";
@@ -1374,6 +1580,7 @@ export function cognizanceCaseRecord(matter: CognizanceCase, today: string): Cas
   return {
     id: matter.id,
     caseNumber: matter.caseNumber,
+    ...(matter.caseType ? { caseType: matter.caseType } : {}),
     parties: matter.parties,
     counsel:
       complainant.length || accused.length

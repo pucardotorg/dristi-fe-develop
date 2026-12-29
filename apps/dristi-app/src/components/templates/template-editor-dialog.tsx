@@ -113,7 +113,7 @@ export function TemplateEditorDialog({
   const variables = place === "additional-details" ? variablesIn(text.html) : [];
   const nameError = !name.trim()
     ? t("templates_giveItAName")
-    : templateNameTaken(all, place, name, template?.id)
+    : templateNameTaken(all, place, name, template?.id, caseType)
       ? t("templates_nameTaken")
       : null;
   const textError = !text.text.trim()

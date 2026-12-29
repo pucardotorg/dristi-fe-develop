@@ -14,6 +14,8 @@
  * anything the edit is kept over this (`order-drafts.ts` holds the real one).
  */
 
+import { PSS_LONG_TITLE } from "@/lib/cases/case-type";
+
 import { addDays } from "./bulk-reschedule";
 import {
   parseIsoDay,
@@ -43,6 +45,8 @@ import type { OrderTemplateId } from "./order-templates";
  * block (`assembleNextListing`), and an item that also said it would print the date
  * twice on the same page.
  */
+const CHEQUE_LAW = "Section 138 of the Negotiable Instruments Act, 1881";
+
 const ITEM_TEXT: Record<CourtHearingPurposeId, string> = {
   admission:
     "The complaint under Section 138 of the Negotiable Instruments Act, 1881 was taken up for admission. Counsel for the complainant was heard on maintainability, and the sworn statement of the complainant was recorded.",
@@ -65,6 +69,17 @@ const ITEM_TEXT: Record<CourtHearingPurposeId, string> = {
     "Judgement was pronounced in open court and the operative portion was read out. The judgement, signed and dated, is placed on the file.",
   plea: "The substance of the accusation was read over and explained to the accused in a language known to the accused. The accused pleaded not guilty and claimed to be tried.",
 };
+
+/** The paragraphs that name the law, as a Section 25 (PSS Act) case says them. */
+const PSS_ITEM_TEXT: Partial<Record<CourtHearingPurposeId, string>> = {
+  admission: ITEM_TEXT.admission.replace(CHEQUE_LAW, PSS_LONG_TITLE),
+  cognizance: ITEM_TEXT.cognizance.replace(CHEQUE_LAW, PSS_LONG_TITLE),
+};
+
+function itemText(hearing: CourtHearing): string {
+  const own = hearing.caseType === "pss25" ? PSS_ITEM_TEXT[hearing.purpose] : undefined;
+  return own ?? ITEM_TEXT[hearing.purpose];
+}
 
 /**
  * The order items the sitting passed, by what it was listed for. `null` where the
@@ -137,7 +152,8 @@ function attendanceOf(hearing: CourtHearing): Record<string, AttendanceMark> {
  * actively wrong. `status` is the live one — the sitting's own mark laid over the fixture.
  *
  * Block ids are built from the listing, so the same completed matter opens on the same
- * blocks every time.
+ * blocks every time. `hearing.caseType` is the type as the running court files it
+ * (`filedAs`): it decides which law the order names.
  */
 export function initialOrderDraft(
   hearing: CourtHearing,
@@ -160,13 +176,13 @@ export function initialOrderDraft(
   const items: ComposerBlock[] = ITEM_TYPES[hearing.purpose].map((type, index) => {
     const id = `${hearing.id}-block-${index + 1}`;
     if (type === null) {
-      return { id, kind: "text", text: ITEM_TEXT[hearing.purpose] };
+      return { id, kind: "text", text: itemText(hearing) };
     }
     const block = createItemBlock(type, context, { id });
     /* The first item carries the paragraph the sitting produced, typed over the
        template's words — which is what a hand-edited item is. */
-    return index === 0 && ITEM_TEXT[hearing.purpose]
-      ? { ...block, text: ITEM_TEXT[hearing.purpose], edited: true }
+    return index === 0 && itemText(hearing)
+      ? { ...block, text: itemText(hearing), edited: true }
       : block;
   });
 

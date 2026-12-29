@@ -22,7 +22,7 @@
 
 import { readTemplates, subscribeToTemplates } from "@/lib/templates/store";
 import { templatesIn } from "@/lib/templates/templates";
-import type { Template } from "@/lib/templates/types";
+import type { Template, TemplateCaseType } from "@/lib/templates/types";
 
 import { FORMATTED_SAMPLE_SHORTCUTS } from "./order-shortcut-samples";
 import { ORDER_TEMPLATES } from "./order-templates";
@@ -34,16 +34,23 @@ export type OrderShortcut = {
   text: string;
   /** The words as formatted. Absent on a shortcut saved before shortcuts had formatting. */
   html?: string;
+  /** The case types it is for (TMP-09). Absent means all of them. */
+  caseType?: TemplateCaseType;
 };
 
 /** The catalogue's variable-free order items. */
 const CATALOGUE_SHORTCUTS: readonly OrderShortcut[] = ORDER_TEMPLATES.filter(
   (template) => template.botd && !template.botd.includes("["),
-).map((template) => ({
-  id: `sample-${template.id}`,
-  name: template.label,
-  text: template.botd,
-}));
+).flatMap((template): OrderShortcut[] => {
+  const entry = { id: `sample-${template.id}`, name: template.label, text: template.botd };
+  /* One that names the law is written once for each case type. */
+  return template.pssBotd
+    ? [
+        { ...entry, caseType: "s138" },
+        { ...entry, id: `${entry.id}-pss`, text: template.pssBotd, caseType: "pss25" },
+      ]
+    : [{ ...entry, caseType: "all" }];
+});
 
 /** The shortcuts a browser starts on: the catalogue's one-liners, then the longer orders. */
 export const SAMPLE_SHORTCUTS: readonly OrderShortcut[] = Object.freeze([
@@ -103,11 +110,12 @@ export function readOrderShortcuts(): readonly OrderShortcut[] {
   const { templates } = readTemplates();
   if (templates !== cachedFrom) {
     cachedFrom = templates;
-    cached = templatesIn(templates, "order").map(({ id, name, text, html }) => ({
+    cached = templatesIn(templates, "order").map(({ id, name, text, html, caseType }) => ({
       id,
       name,
       text,
       html,
+      caseType,
     }));
   }
   return cached;

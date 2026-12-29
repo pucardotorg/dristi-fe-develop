@@ -33,7 +33,11 @@ import type {
 } from "@/lib/filing/types";
 import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { ScrutinyMandate } from "@/lib/employee/scrutiny/mandate";
-import { PSS_CASE_TYPE } from "@/lib/filing/options";
+import {
+  PSS_CASE_TYPE,
+  PSS_FINAL_RELIEF_TEMPLATE,
+  PSS_INTERIM_RELIEF_TEMPLATE,
+} from "@/lib/filing/options";
 import type { BundleDoc, HistoryEvent } from "@/lib/employee/scrutiny/types";
 
 /**
@@ -240,7 +244,13 @@ function build(spec: Spec, caseType?: CaseTypeCode): FilingDraft {
     id: `${key}-n${i + 1}`,
   }));
   draft.jurisdiction = { ...draft.jurisdiction, ...spec.jurisdiction };
-  draft.adr = { ...draft.adr, ...spec.adr };
+  draft.adr = {
+    ...draft.adr,
+    ...(caseType === PSS_CASE_TYPE.code
+      ? { interimRelief: PSS_INTERIM_RELIEF_TEMPLATE, finalRelief: PSS_FINAL_RELIEF_TEMPLATE }
+      : {}),
+    ...spec.adr,
+  };
   draft.witnesses = (spec.witnesses ?? []).map((over, i) => ({
     ...blankWitness(),
     ...over,

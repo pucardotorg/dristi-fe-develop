@@ -39,6 +39,14 @@ export function caseTypeIn(
   return offered.includes(code) ? code : CASE_TYPE.code;
 }
 
+/** The record with its type as a court that hears `offered` files it, for what is written from it. */
+export function filedAs<T extends { caseType?: CaseTypeCode }>(
+  record: T,
+  offered: readonly CaseTypeCode[],
+): T & { caseType: CaseTypeCode } {
+  return { ...record, caseType: caseTypeIn(record, offered) };
+}
+
 /**
  * Whether a court's screens name the case type at all: one that hears a single type
  * (Kerala) has nothing to tell apart.

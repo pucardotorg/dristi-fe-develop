@@ -157,6 +157,8 @@ export type OrderTemplate = {
   dropdown: OrderDropdownRule;
   /** The template. Empty where the catalogue gives none (Judgement). */
   botd: string;
+  /** The template in a Section 25 (PSS Act) case, where it names the law. Same tokens. */
+  pssBotd?: string;
   locked: OrderVariable[];
   optional: OrderVariable[];
   fields: OrderField[];
@@ -587,6 +589,8 @@ export const ORDER_TEMPLATES: OrderTemplate[] = [
     group: "case-management",
     dropdown: "always",
     botd: "Considering the materials produced before the Court, I am prima facie satisfied that the offence punishable under S. 138 of NI Act is made out. Accordingly cognizance of the offence is taken and the case is taken on file.",
+    pssBotd:
+      "Considering the materials produced before the Court, I am prima facie satisfied that the offence punishable under S. 25 of PSS Act is made out. Accordingly cognizance of the offence is taken and the case is taken on file.",
     ...NO_VARIABLES,
   },
   {
@@ -616,6 +620,8 @@ export const ORDER_TEMPLATES: OrderTemplate[] = [
     group: "filings",
     dropdown: "always",
     botd: "Accused is released on bail. Particulars of offences u/s.138 of NI Act were read over and explained to the Accused to which he pleaded [Plea] and claimed to be tried.",
+    pssBotd:
+      "Accused is released on bail. Particulars of offences u/s.25 of PSS Act were read over and explained to the Accused to which he pleaded [Plea] and claimed to be tried.",
     locked: [],
     optional: [{ name: "Plea", role: "guilty / not guilty" }],
     fields: [

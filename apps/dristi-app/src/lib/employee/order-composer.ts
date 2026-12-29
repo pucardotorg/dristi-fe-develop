@@ -23,6 +23,7 @@
  * Pure: no React, so the rules are tested under node.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { courtHearingPurposeLabel, formatOrderDate, type CourtHearingPurposeId } from "./hearings";
 import {
   hasTemplateText,
@@ -71,6 +72,8 @@ export type ComposerContext = {
   people: readonly CasePerson[];
   /** Whether the accused has joined the case — it moves the process default (`AUT-05/06`). */
   accusedJoined: boolean;
+  /** The case's type, for the items that name the law. Absent means Section 138. */
+  caseType?: CaseTypeCode;
   /**
    * The hearing the case is already listed for, outside a hearing — what a *Rescheduling
    * of hearing date* moves and takes its purpose from. Absent when nothing is listed.
@@ -184,7 +187,8 @@ export function writeItemText(block: ItemBlock, context: ComposerContext): strin
   if (!hasTemplateText(template)) return "";
   const byKey = new Map(template.fields.map((field) => [field.key, field]));
 
-  let botd = template.botd;
+  const full = (context.caseType === "pss25" && template.pssBotd) || template.botd;
+  let botd = full;
   if (template.conditional) {
     const field = byKey.get(template.conditional.field);
     if (field && !fieldWording(block, field, context)) {
@@ -194,7 +198,7 @@ export function writeItemText(block: ItemBlock, context: ComposerContext): strin
   /* The slots index the full template's tokens; a dropped clause takes its token with
      it, so the slots it held are skipped by counting them out of the clause. */
   const dropped =
-    botd === template.botd ? 0 : (template.conditional?.clause.match(/\[[^\]]+\]/g) ?? []).length;
+    botd === full ? 0 : (template.conditional?.clause.match(/\[[^\]]+\]/g) ?? []).length;
   let at = dropped;
 
   const written = botd.replace(/\[[^\]]+\]/g, (token) => {

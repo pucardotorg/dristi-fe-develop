@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -1256,7 +1257,8 @@ export function OrderEditorComposer({
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   /* Bumped when Insert in Shortcuts changes the text, so the page re-reads it. */
   const [revision, setRevision] = React.useState(0);
-  const shortcuts = useShortcutSuggestion();
+  const filedType = useCaseType({ caseType });
+  const shortcuts = useShortcutSuggestion(filedType);
   const pending = usePendingOrders();
   const signing = useOrderSigning();
   const { profile } = useCourt();
@@ -1533,7 +1535,7 @@ export function OrderEditorComposer({
             {view === "evidence" && evidence ? (
               <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:overflow-y-auto">
                 {reopen ? <div className="flex justify-end">{reopen}</div> : null}
-                <EvidenceView context={evidence} />
+                <EvidenceView context={evidence} caseType={filedType} />
               </div>
             ) : finished ? (
               <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:overflow-y-auto">
@@ -1861,6 +1863,7 @@ export function OrderEditorComposer({
       <OrderTemplatesDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
+        caseType={filedType}
         onInsert={(shortcut) => {
           setDraft((current) => ({
             ...current,

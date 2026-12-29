@@ -13,51 +13,114 @@
  * `[…]` marks a blank: the editor selects the first one when the shortcut goes in.
  */
 
+import type { TemplateCaseType } from "@/lib/templates/types";
+
 import type { OrderShortcut } from "./order-shortcuts";
 
-type Sample = { id: string; name: string; html: string };
+type Sample = {
+  id: string;
+  name: string;
+  html: string;
+  /** Absent means every case; a text that names a cheque or its law is for one type. */
+  caseType?: TemplateCaseType;
+};
+
+/** Phrases a cheque order turns on, and what a Section 25 (PSS Act) order says instead. */
+type Swap = readonly [cheque: string, pss: string];
+
+/** The Section 25 copy of a cheque order: every phrase is swapped, or this throws. */
+function forPss(sample: Sample, swaps: readonly Swap[]): Sample[] {
+  const html = swaps.reduce((text, [cheque, pss]) => {
+    if (!text.includes(cheque)) throw new Error(`"${sample.name}" does not say "${cheque}".`);
+    return text.replaceAll(cheque, pss);
+  }, sample.html);
+  return [
+    { ...sample, caseType: "s138" },
+    { ...sample, id: `${sample.id}-pss`, html, caseType: "pss25" },
+  ];
+}
 
 const SAMPLES: readonly Sample[] = [
-  {
-    id: "sample-rich-cognizance-process",
-    name: "Cognizance and issue of process",
-    html: [
-      "<p>Complainant present through counsel. Perused the complaint, the sworn statement of the complainant filed on affidavit under <b>Section 145 of the Negotiable Instruments Act, 1881</b>, and the documents produced, namely:</p>",
-      "<ol>",
-      "<li>the original cheque No. [Cheque Number] dated [Cheque Date] for <b>₹[Cheque Amount]</b>;</li>",
-      '<li>the bank\'s return memo dated [Return Memo Date] stating the reason "[Return Reason]";</li>',
-      "<li>the copy of the statutory demand notice dated [Notice Date] with its postal receipt; and</li>",
-      "<li>the proof of delivery of the notice on [Delivery Date].</li>",
-      "</ol>",
-      "<p>The complaint is filed within time. The accused has not paid the cheque amount within fifteen days of receipt of the notice. On the materials placed, I am prima facie satisfied that the offence punishable under <b>Section 138 of the NI Act</b> is made out against the accused.</p>",
-      "<p><b>Cognizance taken.</b> Register the case as a Summary Trial. Issue summons to the accused, returnable on the next date. The complainant shall take steps within <u>seven days</u>.</p>",
-    ].join(""),
-  },
-  {
-    id: "sample-rich-plea-not-guilty",
-    name: "Plea recorded — not guilty",
-    html: [
-      "<p>Accused present on bail. Counsel for both sides present.</p>",
-      "<p>The particulars of the offence under Section 138 of the NI Act were stated to the accused in [Language], the language the accused understands. The accused <b>pleaded not guilty</b> and claimed to be tried. Plea recorded and signed.</p>",
-      "<p>The complainant's affidavit under Section 145 of the NI Act is read as the evidence in chief. The accused shall file any application under Section 145(2) to recall the complainant for cross-examination on or before the next date.</p>",
-      "<p>Posted for <b>evidence of the complainant</b>.</p>",
-    ].join(""),
-  },
-  {
-    id: "sample-rich-interim-compensation",
-    name: "Interim compensation under Section 143A",
-    html: [
-      "<p>Heard counsel for the complainant on the application for interim compensation under <b>Section 143A of the NI Act</b>, and counsel for the accused in opposition.</p>",
-      "<p>The accused has pleaded not guilty. The cheque amount is ₹[Cheque Amount]. Having regard to the documents produced, the stage of the case and the conduct of the accused so far, I find this a fit case to direct interim compensation. Accordingly:</p>",
-      "<ul>",
-      "<li>The accused shall pay interim compensation of <b>₹[Amount]</b> to the complainant, being [Percentage]% of the cheque amount (not exceeding twenty per cent).</li>",
-      "<li>The amount shall be paid <b>within sixty days</b> of this order, by deposit in this court.</li>",
-      "<li>If unpaid, it may be recovered as if it were a fine.</li>",
-      "<li>If the accused is acquitted, the complainant shall repay the amount with interest at the rate the Reserve Bank of India prescribes.</li>",
-      "</ul>",
-      "<p>The application is <b>allowed</b> in the above terms.</p>",
-    ].join(""),
-  },
+  ...forPss(
+    {
+      id: "sample-rich-cognizance-process",
+      name: "Cognizance and issue of process",
+      html: [
+        "<p>Complainant present through counsel. Perused the complaint, the sworn statement of the complainant filed on affidavit under <b>Section 145 of the Negotiable Instruments Act, 1881</b>, and the documents produced, namely:</p>",
+        "<ol>",
+        "<li>the original cheque No. [Cheque Number] dated [Cheque Date] for <b>₹[Cheque Amount]</b>;</li>",
+        '<li>the bank\'s return memo dated [Return Memo Date] stating the reason "[Return Reason]";</li>',
+        "<li>the copy of the statutory demand notice dated [Notice Date] with its postal receipt; and</li>",
+        "<li>the proof of delivery of the notice on [Delivery Date].</li>",
+        "</ol>",
+        "<p>The complaint is filed within time. The accused has not paid the cheque amount within fifteen days of receipt of the notice. On the materials placed, I am prima facie satisfied that the offence punishable under <b>Section 138 of the NI Act</b> is made out against the accused.</p>",
+        "<p><b>Cognizance taken.</b> Register the case as a Summary Trial. Issue summons to the accused, returnable on the next date. The complainant shall take steps within <u>seven days</u>.</p>",
+      ].join(""),
+    },
+    [
+      [
+        "Section 145 of the Negotiable Instruments Act, 1881</b>",
+        "Section 145 of the Negotiable Instruments Act, 1881, read with Section 25(5) of the Payment and Settlement Systems Act, 2007</b>",
+      ],
+      [
+        "the original cheque No. [Cheque Number] dated [Cheque Date] for <b>₹[Cheque Amount]</b>;",
+        "the debit mandate, UMRN [Mandate Number], dated [Mandate Date];",
+      ],
+      [
+        "the bank's return memo dated [Return Memo Date] stating",
+        "the return memo dated [Return Memo Date] for the failed debit of <b>₹[Amount of the Transfer]</b>, stating",
+      ],
+      ["has not paid the cheque amount", "has not paid the amount of the transfer"],
+      ["Section 138 of the NI Act", "Section 25 of the PSS Act"],
+    ],
+  ),
+  ...forPss(
+    {
+      id: "sample-rich-plea-not-guilty",
+      name: "Plea recorded — not guilty",
+      html: [
+        "<p>Accused present on bail. Counsel for both sides present.</p>",
+        "<p>The particulars of the offence under Section 138 of the NI Act were stated to the accused in [Language], the language the accused understands. The accused <b>pleaded not guilty</b> and claimed to be tried. Plea recorded and signed.</p>",
+        "<p>The complainant's affidavit under Section 145 of the NI Act is read as the evidence in chief. The accused shall file any application under Section 145(2) to recall the complainant for cross-examination on or before the next date.</p>",
+        "<p>Posted for <b>evidence of the complainant</b>.</p>",
+      ].join(""),
+    },
+    [
+      ["Section 138 of the NI Act", "Section 25 of the PSS Act"],
+      [
+        "Section 145 of the NI Act is read",
+        "Section 145 of the NI Act, read with Section 25(5) of the PSS Act, is read",
+      ],
+    ],
+  ),
+  ...forPss(
+    {
+      id: "sample-rich-interim-compensation",
+      name: "Interim compensation under Section 143A",
+      html: [
+        "<p>Heard counsel for the complainant on the application for interim compensation under <b>Section 143A of the NI Act</b>, and counsel for the accused in opposition.</p>",
+        "<p>The accused has pleaded not guilty. The cheque amount is ₹[Cheque Amount]. Having regard to the documents produced, the stage of the case and the conduct of the accused so far, I find this a fit case to direct interim compensation. Accordingly:</p>",
+        "<ul>",
+        "<li>The accused shall pay interim compensation of <b>₹[Amount]</b> to the complainant, being [Percentage]% of the cheque amount (not exceeding twenty per cent).</li>",
+        "<li>The amount shall be paid <b>within sixty days</b> of this order, by deposit in this court.</li>",
+        "<li>If unpaid, it may be recovered as if it were a fine.</li>",
+        "<li>If the accused is acquitted, the complainant shall repay the amount with interest at the rate the Reserve Bank of India prescribes.</li>",
+        "</ul>",
+        "<p>The application is <b>allowed</b> in the above terms.</p>",
+      ].join(""),
+    },
+    [
+      [
+        "Section 143A of the NI Act</b>",
+        "Section 143A of the NI Act, read with Section 25(5) of the PSS Act</b>",
+      ],
+      [
+        "The cheque amount is ₹[Cheque Amount].",
+        "The amount of the transfer is ₹[Amount of the Transfer].",
+      ],
+      ["% of the cheque amount", "% of the amount of the transfer"],
+    ],
+  ),
   {
     id: "sample-rich-summons-unserved",
     name: "Summons unserved — fresh steps",
@@ -86,29 +149,43 @@ const SAMPLES: readonly Sample[] = [
       "<p>Bond and sureties accepted. Posted for <b>plea</b>.</p>",
     ].join(""),
   },
-  {
-    id: "sample-rich-compounding",
-    name: "Compounding under Section 147",
-    html: [
-      "<p>Complainant and accused present in person with counsel. A joint petition to compound the offence under <b>Section 147 of the NI Act</b> is filed.</p>",
-      "<p>The parties state that the dispute is settled on these terms:</p>",
-      "<ul>",
-      "<li>The accused has paid <b>₹[Settlement Amount]</b> to the complainant by [Mode of Payment] on [Payment Date].</li>",
-      "<li>The complainant acknowledges full satisfaction of the claim under the cheque.</li>",
-      "<li>Neither party has any further claim against the other in respect of this cheque.</li>",
-      "</ul>",
-      "<p>I have questioned both parties and am satisfied that the settlement is voluntary. <b>Compounding permitted.</b> The accused is <b>acquitted</b> of the offence under Section 138 of the NI Act. The bail bond stands cancelled and the sureties are discharged.</p>",
-    ].join(""),
-  },
-  {
-    id: "sample-rich-adjournment-costs",
-    name: "Adjournment — last chance with costs",
-    html: [
-      "<p>Complainant's witness absent. Counsel for the complainant seeks time, stating [Reason].</p>",
-      "<p>The case has been adjourned on [Number] earlier occasions at the instance of the complainant. Summary trials under the NI Act are to be concluded expeditiously. Time granted as a <b>last chance</b>, on payment of costs of <b>₹[Costs]</b> to the accused.</p>",
-      "<p><i>No further adjournment will be granted for this purpose.</i></p>",
-    ].join(""),
-  },
+  ...forPss(
+    {
+      id: "sample-rich-compounding",
+      name: "Compounding under Section 147",
+      html: [
+        "<p>Complainant and accused present in person with counsel. A joint petition to compound the offence under <b>Section 147 of the NI Act</b> is filed.</p>",
+        "<p>The parties state that the dispute is settled on these terms:</p>",
+        "<ul>",
+        "<li>The accused has paid <b>₹[Settlement Amount]</b> to the complainant by [Mode of Payment] on [Payment Date].</li>",
+        "<li>The complainant acknowledges full satisfaction of the claim under the cheque.</li>",
+        "<li>Neither party has any further claim against the other in respect of this cheque.</li>",
+        "</ul>",
+        "<p>I have questioned both parties and am satisfied that the settlement is voluntary. <b>Compounding permitted.</b> The accused is <b>acquitted</b> of the offence under Section 138 of the NI Act. The bail bond stands cancelled and the sureties are discharged.</p>",
+      ].join(""),
+    },
+    [
+      [
+        "Section 147 of the NI Act</b>",
+        "Section 147 of the NI Act, read with Section 25(5) of the PSS Act</b>",
+      ],
+      ["the claim under the cheque", "the claim for the failed debit"],
+      ["in respect of this cheque", "in respect of this debit"],
+      ["Section 138 of the NI Act", "Section 25 of the PSS Act"],
+    ],
+  ),
+  ...forPss(
+    {
+      id: "sample-rich-adjournment-costs",
+      name: "Adjournment — last chance with costs",
+      html: [
+        "<p>Complainant's witness absent. Counsel for the complainant seeks time, stating [Reason].</p>",
+        "<p>The case has been adjourned on [Number] earlier occasions at the instance of the complainant. Summary trials under the NI Act are to be concluded expeditiously. Time granted as a <b>last chance</b>, on payment of costs of <b>₹[Costs]</b> to the accused.</p>",
+        "<p><i>No further adjournment will be granted for this purpose.</i></p>",
+      ].join(""),
+    },
+    [["Summary trials under the NI Act", "Summary trials under the PSS Act"]],
+  ),
 ];
 
 /** The plain words of a sample, for the list and the search. */
@@ -125,4 +202,5 @@ export const FORMATTED_SAMPLE_SHORTCUTS: readonly OrderShortcut[] = SAMPLES.map(
   name: sample.name,
   html: sample.html,
   text: plainText(sample.html),
+  caseType: sample.caseType ?? "all",
 }));

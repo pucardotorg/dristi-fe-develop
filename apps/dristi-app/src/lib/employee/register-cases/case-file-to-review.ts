@@ -52,7 +52,10 @@ const GROUP_PATTERNS: { words: string[]; mapping: GroupMapping }[] = [
   { words: ["complainant"], mapping: { id: "complainant", icon: UsersRoundIcon } },
   { words: ["accused"], mapping: { id: "accused", icon: UsersRoundIcon } },
   { words: ["advocate"], mapping: { id: "advocates", icon: ScaleIcon } },
-  { words: ["cheque", "check"], mapping: { id: "cheque", icon: BanknoteIcon } },
+  {
+    words: ["cheque", "check", "mandate", "failed debit"],
+    mapping: { id: "cheque", icon: BanknoteIcon },
+  },
   { words: ["debt", "liability"], mapping: { id: "debt", icon: ReceiptIndianRupeeIcon } },
   { words: ["notice"], mapping: { id: "demand-notice", icon: ScrollTextIcon } },
   {

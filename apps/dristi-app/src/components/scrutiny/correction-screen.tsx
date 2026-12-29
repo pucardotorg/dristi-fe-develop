@@ -26,6 +26,7 @@
  */
 
 import { isOpenedByFlaggedAnswer } from "@/lib/filing/correction-dependents";
+import { unlockedBy } from "@/lib/filing/correction-draft";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -736,7 +737,7 @@ export function CorrectionScreen({
     showAll: wholeStep,
     unlockAll: openAll,
     isAutoUnlocked: (s, instance, field) =>
-      !!autoUnlocked?.has(`${s}:${instance}:${field}`) ||
+      (!!autoUnlocked && unlockedBy(autoUnlocked, s, instance, field)) ||
       isOpenedByFlaggedAnswer(defects, draft, s, instance, field),
     registerReplace,
     replaceFor,

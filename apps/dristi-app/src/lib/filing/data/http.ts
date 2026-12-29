@@ -174,7 +174,17 @@ type CorrectionsBody = {
   mode?: unknown;
   flags?: unknown;
   document_issues?: unknown;
+  open_refs?: unknown;
+  open_sections?: unknown;
+  open_records?: unknown;
 };
+
+/** A list of strings as the backend sent it; anything else in it is left out. */
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
 
 /** The backend's `DocumentIssue` codes → the human label the correction view shows. */
 const REASON_LABEL: Record<string, string> = {
@@ -375,6 +385,9 @@ export function createCaseFilingApi(client: ApiClient = api) {
           mode: mode === "MARKED" || mode === "ALL" ? mode : null,
           flags: toCorrectionList(body?.flags),
           documentIssues: toCorrectionList(body?.document_issues),
+          openRefs: stringList(body?.open_refs),
+          openSections: stringList(body?.open_sections),
+          openRecords: stringList(body?.open_records),
         };
       } catch (error) {
         // No such case for this filer is a real answer, not a failure to retry.

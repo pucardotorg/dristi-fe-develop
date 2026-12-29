@@ -8,7 +8,9 @@ import {
   buildCorrectionDefects,
   hydrateCorrectionDraft,
   isCorrectionDraft,
+  openedByBackend,
   recordCorrectionBaselines,
+  unlockedBy,
 } from "./correction-draft";
 import type { CaseRead } from "./data/cases-api";
 import type { Corrections, CorrectionDefect } from "./data/repository";
@@ -600,5 +602,43 @@ describe("a flag the form cannot correct", () => {
       },
     );
     assert.equal(defects[0]?.target.sectionLabel, "Complainant 2");
+  });
+});
+
+describe("what the backend opened beyond the flags", () => {
+  it("unlocks the fields a flagged answer controls, whole parties and whole sections", () => {
+    const draft = createBlankDraft("d-open");
+    const keys = openedByBackend(
+      corrections({
+        openRefs: ["LDN-5[0]", "LDN-7[0]", "JUR-2", "JUR-9"],
+        openRecords: ["LIT[0]"],
+        openSections: ["ADV"],
+      }),
+      draft,
+    );
+    assert.ok(keys.has("demand-notice:0:delivered"));
+    assert.ok(keys.has("demand-notice:0:returnDate"));
+    assert.ok(keys.has("jurisdiction:0:ifsc"));
+    // A computed date has no field the filer edits, so nothing is unlocked for it.
+    assert.ok(![...keys].some((key) => key.includes("causeDate")));
+    assert.ok(keys.has("complainant:0:*"));
+    assert.ok(keys.has("advocate:*:*"));
+  });
+
+  it("joins them to the unlocked fields of the correction", () => {
+    const { autoUnlocked } = buildCorrectionDefects(
+      corrections({ openRefs: ["LDN-8[1]"] }),
+      createBlankDraft("d-open-2"),
+    );
+    assert.ok(autoUnlocked.has("demand-notice:1:nonDeliveryReason"));
+  });
+
+  it("reads a field as unlocked by its own key, its record, its step or a field it is part of", () => {
+    const keys = new Set(["complainant:0:res", "accused:1:*", "advocate:*:*"]);
+    assert.equal(unlockedBy(keys, "complainant", 0, "res.line1"), true);
+    assert.equal(unlockedBy(keys, "complainant", 1, "res.line1"), false);
+    assert.equal(unlockedBy(keys, "accused", 1, "contacts.1.mobile"), true);
+    assert.equal(unlockedBy(keys, "advocate", 3, "advocate"), true);
+    assert.equal(unlockedBy(keys, "cheque", 0, "amount"), false);
   });
 });

@@ -190,6 +190,11 @@ export function accusedRowForOrdinal(draft: FilingDraft, ordinal: number): numbe
   return undefined;
 }
 
+/** The form step a backend section code sits on (`LDN` → demand notice), or `undefined`. */
+export function stepOfSection(code: string): TargetableStep | ExplainOnlyStep | undefined {
+  return SECTION_STEP[code];
+}
+
 /** The step a backend section sits on, for a flag the form cannot correct. */
 const SECTION_STEP: Record<string, TargetableStep | ExplainOnlyStep> = {
   LIT: "complainant",

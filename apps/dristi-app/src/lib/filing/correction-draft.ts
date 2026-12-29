@@ -30,6 +30,7 @@ import {
   accusedRowForOrdinal,
   explainOnlyTargetForRef,
   fieldTargetForRef,
+  stepOfSection,
 } from "./correction-targets";
 import type { CaseDocumentRead, CaseRead } from "./data/cases-api";
 import type { CorrectionDefect, Corrections } from "./data/repository";
@@ -181,6 +182,79 @@ function fieldDefectTarget(item: CorrectionDefect, draft: FilingDraft): DefectTa
     target.instance = row;
   }
   return target;
+}
+
+/**
+ * The accused row (index into `draft.accused`) that holds the accused a record index names,
+ * a company's included: the backend numbers every accused person in turn, the form keeps one
+ * row per accused party. `undefined` when it falls in no row.
+ */
+function accusedRowHolding(draft: FilingDraft, ordinal: number): number | undefined {
+  let seen = 0;
+  for (const [row, accused] of draft.accused.entries()) {
+    const people = Math.max(accused.caseParticipantIds?.length ?? 0, 1);
+    if (ordinal < seen + people) return row;
+    seen += people;
+  }
+  return undefined;
+}
+
+/**
+ * What the backend lets the filer change, beyond the flags themselves, as the keys the
+ * correction screen unlocks (`step:instance:field`, with `*` for a whole record or step): each
+ * open field ref (`open_refs`, which holds the fields a flagged answer controls), each party open
+ * as a whole (`open_records`) and each section open as a whole (`open_sections`). A ref the form
+ * has no field for is left out; the backend still allows it, but there is nothing to unlock.
+ */
+export function openedByBackend(corrections: Corrections, draft: FilingDraft): Set<string> {
+  const keys = new Set<string>();
+  for (const ref of corrections.openRefs ?? []) {
+    const target = fieldTargetForRef(ref, "", "");
+    if (!target || target.kind !== "field") continue;
+    let instance = target.instance ?? 0;
+    if (target.step === "accused") {
+      const row = accusedRowForOrdinal(draft, instance);
+      if (row === undefined) continue;
+      instance = row;
+    }
+    keys.add(`${target.step}:${instance}:${target.field}`);
+  }
+  for (const record of corrections.openRecords ?? []) {
+    const parsed = /^([A-Z]+)\[(\d+)\]$/.exec(record);
+    const step = parsed ? stepOfSection(parsed[1] ?? "") : undefined;
+    if (!parsed || !step) continue;
+    let instance = Number(parsed[2]);
+    if (step === "accused") {
+      const row = accusedRowHolding(draft, instance);
+      if (row === undefined) continue;
+      instance = row;
+    }
+    keys.add(`${step}:${instance}:*`);
+  }
+  for (const section of corrections.openSections ?? []) {
+    const step = stepOfSection(section);
+    if (step) keys.add(`${step}:*:*`);
+  }
+  return keys;
+}
+
+/**
+ * Whether `key`s unlock this field: its own key, its record's or its step's wildcard, or the
+ * key of a structured field it is part of (`res` covers `res.line1`).
+ */
+export function unlockedBy(
+  keys: ReadonlySet<string>,
+  step: string,
+  instance: number,
+  field: string,
+): boolean {
+  if (keys.has(`${step}:${instance}:${field}`)) return true;
+  if (keys.has(`${step}:${instance}:*`) || keys.has(`${step}:*:*`)) return true;
+  const parts = field.split(".");
+  for (let end = parts.length - 1; end > 0; end -= 1) {
+    if (keys.has(`${step}:${instance}:${parts.slice(0, end).join(".")}`)) return true;
+  }
+  return false;
 }
 
 /** Every flag the screen turns into a card, fields and documents alike. */
@@ -343,5 +417,8 @@ export function buildCorrectionDefects(
     });
     byN.set(n, item);
   }
+  // What the backend opened beyond the flags: the fields their answers control, and whole
+  // parties or sections. Each is unlocked in the form, which saves it as the filing does.
+  for (const key of openedByBackend(corrections, draft)) autoUnlocked.add(key);
   return { defects, byN, autoUnlocked };
 }

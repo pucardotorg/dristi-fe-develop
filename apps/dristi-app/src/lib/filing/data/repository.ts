@@ -164,6 +164,16 @@ export type Corrections = {
   flags: CorrectionDefect[];
   /** Documents the advocate re-uploads. */
   documentIssues: CorrectionDefect[];
+  /**
+   * Every field ref the backend lets the filer change now: the flagged ones, the fields their
+   * answers control, and the condonation reason a late filing needs (`JUR-9…11` never). Empty
+   * when `mode` is `ALL`, or before the backend sent it.
+   */
+  openRefs?: string[];
+  /** Sections open as a whole (`LDN`): any value, and adding or removing an item. */
+  openSections?: string[];
+  /** Parties open as a whole (`ACC[1]`): any of that party's values. */
+  openRecords?: string[];
 };
 
 export interface CaseFilingRepository {

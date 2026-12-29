@@ -461,3 +461,34 @@ test("http: shows a yes/no answer as Yes or No, and a police station beside its 
   assert.match(paper?.value ?? "", /The OTP didn't arrive/);
   assert.equal(paper?.flaggable, false);
 });
+
+test("http: shows every mobile number and email of an accused on its own line", async () => {
+  const { client } = fakeClient({
+    case: { id: "c2", parties: "A v. B" },
+    round: { number: 1 },
+    sections: [
+      {
+        id: "ACC",
+        title: "Accused",
+        groups: [
+          {
+            title: "Accused 1",
+            fields: [
+              {
+                ref: "ACC-6[0]",
+                label: "Mobile number",
+                value: ["+919900000001", "+919900000002"],
+              },
+              { ref: "ACC-7[0]", label: "Email address", value: ["a@one.in"] },
+            ],
+          },
+        ],
+      },
+    ],
+    bundle: [],
+    flags: { draft: [], raised_last_round: [] },
+  });
+  const result = await new HttpScrutinyRepository(client).getCaseDetail("c2");
+  assert.equal(result?.fieldById["ACC-6[0]"]?.value, "+919900000001\n+919900000002");
+  assert.equal(result?.fieldById["ACC-7[0]"]?.value, "a@one.in");
+});

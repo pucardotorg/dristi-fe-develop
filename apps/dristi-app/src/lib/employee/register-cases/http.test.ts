@@ -30,3 +30,39 @@ describe("HttpRegistrationRepository.getCaseDetail", () => {
     );
   });
 });
+
+describe("HttpRegistrationRepository.getCaseFile", () => {
+  it("shows every mobile number of an accused, and every address, on its own line", async () => {
+    const repo = new HttpRegistrationRepository(
+      clientReturning({
+        sections: [
+          {
+            id: "ACC",
+            title: "Accused",
+            groups: [
+              {
+                title: "Accused 1",
+                fields: [
+                  { ref: "ACC-6[0]", label: "Mobile number", value: ["+911", "+912"] },
+                  {
+                    ref: "ACC-8[0]",
+                    label: "Addresses",
+                    value: [
+                      { line1: "1 Hill Road", city: "Kollam" },
+                      { line1: "2 Lake Road", city: "Kochi" },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        bundle: [],
+      }),
+    );
+    const file = await repo.getCaseFile("case-1");
+    const fields = file?.sections[0]?.groups[0]?.fields ?? [];
+    assert.equal(fields[0]?.value, "+911\n+912");
+    assert.equal(fields[1]?.value, "1 Hill Road, Kollam\n2 Lake Road, Kochi");
+  });
+});

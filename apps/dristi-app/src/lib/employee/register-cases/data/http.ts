@@ -14,6 +14,7 @@
 
 import { api, isApiError, type ApiClient } from "@/lib/api";
 import type { RegisterCase } from "@/lib/employee/register-cases";
+import { isContactListRef } from "@/lib/employee/contact-fields";
 import { formatRupees } from "@/lib/employee/register-rows";
 import { htmlToText } from "@/lib/rich-text/plain";
 
@@ -304,15 +305,25 @@ function toDetail(body: DetailBody): RegistrationDetail {
   };
 }
 
-/** Flatten a backend field value to plain text — handles HTML, objects, arrays. */
-function fieldText(value: unknown): string {
+/**
+ * Flatten a backend field value to plain text — handles HTML, objects, arrays. A list of
+ * contacts, or of addresses, reads one entry per line, as the complaint prints it.
+ */
+function fieldText(value: unknown, ref = ""): string {
+  if (Array.isArray(value)) {
+    const stacked =
+      isContactListRef(ref) || value.some((item) => typeof item === "object" && item !== null);
+    return value
+      .map((item) => fieldText(item))
+      .filter(Boolean)
+      .join(stacked ? "\n" : ", ");
+  }
   if (value === null || value === undefined) return "";
   if (typeof value === "string") {
     return /<[^>]+>/.test(value) ? htmlToText(value) : value;
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") return String(value);
-  if (Array.isArray(value)) return value.map(fieldText).filter(Boolean).join(", ");
   if (typeof value === "object") {
     return Object.values(value as Record<string, unknown>)
       .filter((v): v is string | number => typeof v === "string" || typeof v === "number")
@@ -396,7 +407,7 @@ export class HttpRegistrationRepository implements RegistrationRepository {
                     ? (group.fields as ScrutinyFieldBody[]).map((field, fi) => ({
                         id: text(field.ref) || `${si}-${gi}-${fi}`,
                         label: text(field.label),
-                        value: fieldText(field.value),
+                        value: fieldText(field.value, text(field.ref)),
                         ...(text(field.source_document_id)
                           ? { sourceDocumentId: text(field.source_document_id) }
                           : {}),

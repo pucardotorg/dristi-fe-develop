@@ -15,6 +15,7 @@
 import { api, isApiError, type ApiClient } from "@/lib/api";
 import { PAPER_REASON_CODES } from "@/lib/filing/data/cases-api";
 import { PAPER_FALLBACK_REASONS } from "@/lib/filing/options";
+import { isContactListRef } from "@/lib/employee/contact-fields";
 import { htmlToText } from "@/lib/rich-text/plain";
 
 import type {
@@ -276,7 +277,12 @@ function scalarValue(value: unknown): { text: string; long: boolean } {
   return { text: "", long: false };
 }
 
-function normalizeValue(value: unknown): { text: string; long: boolean } {
+/** A list of contacts reads one per line, as the complaint prints it. */
+function normalizeValue(value: unknown, ref = ""): { text: string; long: boolean } {
+  if (Array.isArray(value) && isContactListRef(ref)) {
+    const lines = value.map((item) => scalarValue(item).text).filter(Boolean);
+    return { text: lines.join("\n"), long: lines.length > 1 };
+  }
   if (Array.isArray(value)) {
     // Police stations come one per address, `null` where none was given: keep each in its
     // address's place rather than closing the gap.
@@ -299,7 +305,7 @@ function normalizeValue(value: unknown): { text: string; long: boolean } {
 
 function toField(body: FieldBody): Field {
   const doc = text(body.source_document_id);
-  const { text: value, long } = normalizeValue(body.value);
+  const { text: value, long } = normalizeValue(body.value, text(body.ref));
   return {
     id: text(body.ref),
     label: text(body.label),
@@ -617,7 +623,7 @@ function toReturnRound(
       note: text(flag.note),
       // Format the JSON value_at_flag the same way a live field value is formatted, so the
       // word-diff has matching token boundaries. Documents store null; they show no Before text.
-      was: type === "FIELD" ? normalizeValue(flag.value_at_flag).text : "",
+      was: type === "FIELD" ? normalizeValue(flag.value_at_flag, ref).text : "",
       answer,
       ...(reasonText && answer === "kept" ? { reason: reasonText } : {}),
       answered: isoToDate(lastResponse.responded_at),

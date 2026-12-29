@@ -138,6 +138,7 @@ type TimelineBody = {
   step?: unknown;
   date?: unknown;
   cheque_index?: unknown;
+  notice_index?: unknown;
   qualifier?: unknown;
   warning?: unknown;
 };
@@ -149,6 +150,7 @@ function toTimelineStep(body: TimelineBody): RegistrationTimelineStep {
     label: TIMELINE_STEP_LABELS[key] ?? key,
     date: typeof body.date === "string" ? body.date : "",
     ...(typeof body.cheque_index === "number" ? { chequeIndex: body.cheque_index } : {}),
+    ...(typeof body.notice_index === "number" ? { noticeIndex: body.notice_index } : {}),
     qualifier: typeof body.qualifier === "string" ? body.qualifier : "",
     warning: body.warning === true,
   };

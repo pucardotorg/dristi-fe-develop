@@ -48,6 +48,8 @@ export type RegistrationTimelineStep = {
   label: string;
   /** Which cheque the step belongs to, 0-based; absent for a step of the case as a whole. */
   chequeIndex?: number;
+  /** Which demand notice the step belongs to, 0-based: a notice is tied to no cheque. */
+  noticeIndex?: number;
   /** The day the step closed, "YYYY-MM-DD", or "" when the filing has no such date. */
   date: string;
   /** The statutory qualifier the backend computed under the step, or "". */

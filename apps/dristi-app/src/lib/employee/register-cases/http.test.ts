@@ -143,3 +143,24 @@ describe("HttpRegistrationRepository.getCaseDetail — the synopsis", () => {
     assert.equal(summary?.demandNotices, undefined);
   });
 });
+
+describe("HttpRegistrationRepository.getCaseDetail — the timeline's notices", () => {
+  it("says which demand notice a step belongs to, apart from the cheques", async () => {
+    const repo = new HttpRegistrationRepository(
+      clientReturning({
+        timeline: [
+          { step: "RETURNED", date: "2026-01-07", cheque_index: 1, notice_index: null },
+          { step: "NOTICE_SENT", date: "2026-01-10", cheque_index: null, notice_index: 1 },
+        ],
+      }),
+    );
+    const timeline = (await repo.getCaseDetail("case-1"))?.timeline ?? [];
+    assert.deepEqual(
+      timeline.map((step) => [step.chequeIndex, step.noticeIndex]),
+      [
+        [1, undefined],
+        [undefined, 1],
+      ],
+    );
+  });
+});

@@ -981,8 +981,12 @@ function TimelinePanel({ timeline }: { timeline: RegistrationTimelineStep[] }) {
   const t = useTranslations();
   const inCourt = timeline.filter((step) => IN_COURT_STEPS.has(step.key));
   const beforeFiling = timeline.filter((step) => !IN_COURT_STEPS.has(step.key));
-  /* Each cheque repeats the same steps, so they are numbered once there is more than one. */
-  const manyCheques = timeline.some((step) => (step.chequeIndex ?? 0) > 0);
+  /* Each cheque repeats the same steps, and so does each demand notice, which is tied to no
+     cheque: the steps are numbered by their own record once there is more than one of it. */
+  const numbered = {
+    cheques: timeline.some((step) => (step.chequeIndex ?? 0) > 0),
+    notices: timeline.some((step) => (step.noticeIndex ?? 0) > 0),
+  };
 
   return (
     <Panel id="timeline-heading" label={SUMMARY_TERMS.timeline} className="xl:col-span-2">
@@ -996,14 +1000,14 @@ function TimelinePanel({ timeline }: { timeline: RegistrationTimelineStep[] }) {
           {beforeFiling.length > 0 ? (
             <StepGroup heading={t("registerCaseScreen_beforeFiling")}>
               {beforeFiling.map((step, index) => (
-                <TimelineStep key={`${step.key}-${index}`} step={step} numbered={manyCheques} />
+                <TimelineStep key={`${step.key}-${index}`} step={step} numbered={numbered} />
               ))}
             </StepGroup>
           ) : null}
           {inCourt.length > 0 ? (
             <StepGroup heading={t("registerCaseScreen_inCourt")}>
               {inCourt.map((step, index) => (
-                <TimelineStep key={`${step.key}-${index}`} step={step} numbered={manyCheques} />
+                <TimelineStep key={`${step.key}-${index}`} step={step} numbered={numbered} />
               ))}
             </StepGroup>
           ) : null}
@@ -1021,14 +1025,22 @@ const IN_COURT_STEPS = new Set(["COMPLAINT_FILED", "SCRUTINY", "WAITING"]);
  * the backend computed under it (warning ink only where it is outside a window). The
  * last step, WAITING, is where the file is now.
  */
-function TimelineStep({ step, numbered }: { step: RegistrationTimelineStep; numbered: boolean }) {
+function TimelineStep({
+  step,
+  numbered,
+}: {
+  step: RegistrationTimelineStep;
+  numbered: { cheques: boolean; notices: boolean };
+}) {
   const t = useTranslations();
   const i18nKey = `registerCaseScreen_timeline${step.key}` as Parameters<typeof t>[0];
   const name = t.has(i18nKey) ? t(i18nKey) : step.label;
   const label =
-    numbered && step.chequeIndex !== undefined
-      ? t("registerCaseScreen_timelineOfCheque", { step: name, n: String(step.chequeIndex + 1) })
-      : name;
+    numbered.notices && step.noticeIndex !== undefined
+      ? t("registerCaseScreen_timelineOfNotice", { step: name, n: String(step.noticeIndex + 1) })
+      : numbered.cheques && step.chequeIndex !== undefined
+        ? t("registerCaseScreen_timelineOfCheque", { step: name, n: String(step.chequeIndex + 1) })
+        : name;
   return (
     <Step
       status={step.key === "WAITING" ? "current" : "past"}

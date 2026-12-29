@@ -144,7 +144,8 @@ export function useDemandNoticeEvidence() {
     if (!caseId) return { ok: true };
     setError(null);
     try {
-      // In list order, so a notice keeps the same ordinal as its cheque on the backend.
+      // In list order, so each notice keeps its number on the backend. A notice is tied to no
+      // cheque: notice 2 has nothing to do with cheque 2.
       const savedAs = new Map<string, string | undefined>();
       for (let i = 0; i < current.notices.length; i += 1) {
         savedAs.set(

@@ -14,6 +14,7 @@ import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmente
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { type CourtHearingPurposeId } from "@/lib/employee/hearings";
 import type { ListingApplicationDecision } from "@/lib/employee/listing-applications";
 import {
@@ -35,6 +36,8 @@ export type ComposerFact = {
   label: string;
   value: string;
   identifier?: boolean;
+  /** The case, on the fact that gives its number: its type stands before the number. */
+  record?: { caseType?: CaseTypeCode };
 };
 
 /** The hearing's roll, when the order belongs to a hearing (`ATT-01`–`ATT-05`). */

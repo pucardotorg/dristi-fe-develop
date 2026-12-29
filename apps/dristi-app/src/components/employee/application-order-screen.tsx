@@ -159,7 +159,12 @@ export function useApplicationOrderDoor(
     heading: matter,
     facts: [
       { label: t("applicationOrderScreen_application"), value: application.typeLabel },
-      { label: t("applicationOrderScreen_case"), value: record.caseNumber, identifier: true },
+      {
+        label: t("applicationOrderScreen_case"),
+        value: record.caseNumber,
+        identifier: true,
+        record,
+      },
       ...(application.applicationNumber
         ? [
             {
@@ -190,6 +195,7 @@ export function useApplicationOrderDoor(
     context,
     today,
     document: { caseNumber: record.caseNumber, matter },
+    caseType: record.caseType,
     caseRecord: record,
   };
 }

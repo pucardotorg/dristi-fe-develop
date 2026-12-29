@@ -20,7 +20,7 @@ import { participantsFile } from "@/lib/cases/parties";
 import type { CaseFileDocument, CaseRecord } from "@/lib/cases/types";
 import { useCaseFile } from "@/lib/cases/use-case-file";
 import { useCaseNumbering } from "@/lib/cases/use-case-numbering";
-import { caseTypeOf } from "@/lib/cases/case-type";
+import { caseTypeIn, type CaseTypeCode } from "@/lib/cases/case-type";
 import { numberingCaseOf } from "@/lib/employee/case-order";
 import type { ComposerBlock, ComposerContext } from "@/lib/employee/order-composer";
 import type { OrderDraft } from "@/lib/employee/order-draft";
@@ -93,6 +93,7 @@ export function useNumberingHolds(caseId: string | undefined): NumberingHold[] {
 export function useNumberingContext({
   caseId,
   record,
+  caseType,
   people,
   orderKey,
   ownBlocks,
@@ -100,6 +101,8 @@ export function useNumberingContext({
   caseId: string | undefined;
   /** Absent for a hearing's listing, whose people come from `people`. */
   record?: CaseRecord;
+  /** Where there is no record: the type the case's papers are named for. */
+  caseType?: CaseTypeCode;
   people?: readonly NumberingParty[];
   /** The order being written, for what it did once triggered. */
   orderKey?: string;
@@ -107,7 +110,8 @@ export function useNumberingContext({
   ownBlocks?: readonly ComposerBlock[];
 }): NumberingContext {
   const t = useTranslations();
-  const { court } = useCourt();
+  const { court, profile } = useCourt();
+  const namedFor = caseTypeIn({ caseType: caseType ?? record?.caseType }, profile.caseTypes);
   const file = useCaseFile(caseId ?? "", Boolean(caseId));
   const state = useCaseNumbering(caseId);
   const holds = useNumberingHolds(caseId);
@@ -125,7 +129,7 @@ export function useNumberingContext({
       court,
       numbering: file.status === "ready" ? numbering : undefined,
       notConnected: state.status === "not-connected" || file.status === "not-connected",
-      documents: caseFileNamedFor(all, caseTypeOf(record ?? {}))
+      documents: caseFileNamedFor(all, namedFor)
         .filter((document) => isMarkableCaseFileDoc(all, document.id))
         .map(({ id, name, category }) => ({ id, name, category })),
       parties:
@@ -139,7 +143,7 @@ export function useNumberingContext({
       holds: [...holds, ...own],
       results,
     };
-  }, [court, record, people, orderKey, ownBlocks, file, state, holds, recordParties, t]);
+  }, [court, namedFor, people, orderKey, ownBlocks, file, state, holds, recordParties, t]);
 }
 
 /** The door's context with the case's numbering in it. `draft` is the order as it stands. */
@@ -150,6 +154,7 @@ export function useOrderNumbering(door: OrderDoor, draft: OrderDraft): ComposerC
   const numbering = useNumberingContext({
     caseId: numberingCaseOf(draftKey, door.document.caseNumber, applications),
     record: caseRecord,
+    caseType: door.caseType,
     people: context.people,
     orderKey: draftKey,
     ownBlocks: orders[draftKey] ? undefined : draft.blocks,

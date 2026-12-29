@@ -40,6 +40,7 @@ import {
 } from "@/lib/cases/case-file";
 import type { ExhibitFor } from "@/lib/cases/case-file-format";
 import { flattenDocuments } from "@/lib/cases/case-file-places";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { CaseFileTreeContext, useCaseFileTree } from "@/lib/cases/use-case-file-tree";
 import { canLinkToOrder } from "@/lib/employee/order-links";
 import { IS_SANDBOX } from "@/lib/data/source";
@@ -83,6 +84,7 @@ type DocumentRow = {
 export function OrderCasePanel({
   className,
   caseId,
+  caseType,
   links: chosenLinks,
   held = NONE_HELD,
   exhibitFor,
@@ -99,6 +101,8 @@ export function OrderCasePanel({
   className?: string;
   /** The case whose case file this is. */
   caseId: string;
+  /** The case's type, which its papers are named for. */
+  caseType?: CaseTypeCode;
   /** Puts the panel away; shows the button at the tab row's end. */
   onCollapse?: () => void;
   /** The order carries no links (a Roznama): no Link, no linked list. */
@@ -123,7 +127,7 @@ export function OrderCasePanel({
   const links = [...held, ...(linksOff ? [] : chosenLinks.filter((id) => !held.includes(id)))];
   const [tab, setTab] = React.useState("case-file");
   const [query, setQuery] = React.useState("");
-  const caseFile = useCaseFileTree(caseId, exhibitFor);
+  const caseFile = useCaseFileTree(caseId, exhibitFor, caseType);
   const tree = caseFile.tree;
   /* Which sections are open: any holding a paper already linked, once the tree has come. */
   const [openSections, setOpenSections] = React.useState<Set<string>>(() => new Set());

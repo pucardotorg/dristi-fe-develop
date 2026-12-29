@@ -1066,7 +1066,13 @@ export function HearingsTable({
       case "caseNumber":
         /* The product's one identifier treatment; it stops its own click from reaching
            the row opener. */
-        return <Identifier value={hearing.caseNumber} label={t("hearingsTable_caseNumber")} />;
+        return (
+          <Identifier
+            value={hearing.caseNumber}
+            caseType={hearing.caseType}
+            label={t("hearingsTable_caseNumber")}
+          />
+        );
       case "advocates":
         return (
           <CounselCell

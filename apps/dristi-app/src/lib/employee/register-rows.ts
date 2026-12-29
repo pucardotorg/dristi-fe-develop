@@ -13,6 +13,7 @@
  * application fee, which no product source states: it is a demo rate and says so.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { caseSearchKey } from "@/lib/court/localize";
 import { KERALA_FEES } from "@/lib/court/fees";
 
@@ -21,6 +22,7 @@ import {
   courtStatements,
   DAY_MS,
   daysInStage,
+  docketCaseType,
   isPending,
   monthKey,
   monthLabel,
@@ -43,8 +45,9 @@ export type StatusTone = "success" | "warning" | "info" | "neutral" | "destructi
 
 export type CellValue =
   | { kind: "text"; text: string; strong?: boolean }
-  | { kind: "id"; text: string; label: string }
-  | { kind: "case"; number: string; title: string }
+  /** `caseType` settles a case number's prefix where the state writes one for each type. */
+  | { kind: "id"; text: string; label: string; caseType?: CaseTypeCode }
+  | { kind: "case"; number: string; title: string; caseType?: CaseTypeCode }
   | { kind: "date"; ms: number }
   | { kind: "number"; value: number; strong?: boolean }
   | { kind: "money"; value: number; strong?: boolean }
@@ -69,8 +72,13 @@ function column<T>(
 
 const EMPTY: CellValue = { kind: "empty" };
 const text = (value: string, strong = false): CellValue => ({ kind: "text", text: value, strong });
-const id = (value: string | null, label = "case number"): CellValue =>
-  value ? { kind: "id", text: value, label } : EMPTY;
+const id = (value: string | null, label = "case number", of?: DocketCase): CellValue =>
+  value
+    ? { kind: "id", text: value, label, caseType: of && docketCaseType(of.filingNumber) }
+    : EMPTY;
+/** One of a case's own numbers, with its type. */
+const caseId = (c: DocketCase, value: string | null, label?: string): CellValue =>
+  id(value, label, c);
 const date = (ms: number | null): CellValue => (ms === null ? EMPTY : { kind: "date", ms });
 const num = (value: number, strong = false): CellValue => ({ kind: "number", value, strong });
 const money = (value: number, strong = false): CellValue => ({ kind: "money", value, strong });
@@ -230,7 +238,7 @@ function calendarDefinition(
     date: (row) => (row as DocketCase).filed,
     haystack: (row) => caseHaystack(row as DocketCase),
     columns: [
-      column<DocketCase>("Filing no.", (c) => id(c.filingNumber, "filing number")),
+      column<DocketCase>("Filing no.", (c) => caseId(c, c.filingNumber, "filing number")),
       column<DocketCase>("Case title", (c) => text(c.title), { wrap: true }),
       column<DocketCase>("Filed", (c) => date(c.filed)),
       column<DocketCase>("Registered", (c) => date(c.registeredAt)),
@@ -241,8 +249,8 @@ function calendarDefinition(
         const label = caseTypeLabel(c.filingNumber);
         return label ? text(label) : EMPTY;
       }),
-      column<DocketCase>("CMP no.", (c) => id(c.cmpNumber)),
-      column<DocketCase>("ST no.", (c) => id(c.stNumber)),
+      column<DocketCase>("CMP no.", (c) => caseId(c, c.cmpNumber)),
+      column<DocketCase>("ST no.", (c) => caseId(c, c.stNumber)),
       column<DocketCase>("LPR no.", (c) => id(c.lpNumber)),
       column<DocketCase>("Disposal", (c) => (c.disposal ? text(c.disposal.method) : EMPTY)),
       column<DocketCase>("Disposed on", (c) => date(c.disposal?.date ?? null)),
@@ -264,9 +272,9 @@ function hearingBookDefinition(docket: CourtDocket): Definition {
     date: (row) => (row as DocketCase).previousPosting,
     haystack: (row) => caseHaystack(row as DocketCase),
     columns: [
-      column<DocketCase>("Filing no.", (c) => id(c.filingNumber, "filing number")),
-      column<DocketCase>("CMP no.", (c) => id(c.cmpNumber)),
-      column<DocketCase>("ST no.", (c) => id(c.stNumber)),
+      column<DocketCase>("Filing no.", (c) => caseId(c, c.filingNumber, "filing number")),
+      column<DocketCase>("CMP no.", (c) => caseId(c, c.cmpNumber)),
+      column<DocketCase>("ST no.", (c) => caseId(c, c.stNumber)),
       column<DocketCase>("Proceedings so far", (c) => num(c.hearings), { numeric: true }),
       column<DocketCase>("Previous posting", (c) => date(c.previousPosting)),
       column<DocketCase>("Next posting", nextHearingCell),
@@ -293,8 +301,10 @@ function applicationsDefinition(docket: CourtDocket): Definition {
     date: (row) => (row as ApplicationRow).submitted,
     haystack: (row) => caseHaystack((row as ApplicationRow).case),
     columns: [
-      column<ApplicationRow>("Filing no.", (a) => id(a.case.filingNumber, "filing number")),
-      column<ApplicationRow>("Case CMP no.", (a) => id(a.case.cmpNumber)),
+      column<ApplicationRow>("Filing no.", (a) =>
+        caseId(a.case, a.case.filingNumber, "filing number"),
+      ),
+      column<ApplicationRow>("Case CMP no.", (a) => caseId(a.case, a.case.cmpNumber)),
       column<ApplicationRow>("Application no.", (a) => id(a.number, "application number")),
       column<ApplicationRow>("Type", (a) => text(a.type), { wrap: true }),
       column<ApplicationRow>("Status", status),
@@ -319,8 +329,8 @@ function disposedDefinition(docket: CourtDocket, view: string): Definition {
     date: (row) => (row as DocketCase).disposal!.date,
     haystack: (row) => caseHaystack(row as DocketCase),
     columns: [
-      column<DocketCase>("ST no.", (c) => id(c.stNumber)),
-      column<DocketCase>("CMP no.", (c) => id(c.cmpNumber)),
+      column<DocketCase>("ST no.", (c) => caseId(c, c.stNumber)),
+      column<DocketCase>("CMP no.", (c) => caseId(c, c.cmpNumber)),
       column<DocketCase>("Case name", (c) => text(c.title), { wrap: true }),
       column<DocketCase>("Filed", (c) => date(c.filed)),
       column<DocketCase>("Registered", (c) => date(c.registeredAt)),
@@ -356,9 +366,18 @@ function pendingDefinition(docket: CourtDocket, view: string, year: number | und
     rows,
     haystack: (row) => caseHaystack(row as DocketCase),
     columns: [
-      column<DocketCase>("Case", (c) => ({ kind: "case", number: c.caseNumber, title: c.title }), {
-        wrap: true,
-      }),
+      column<DocketCase>(
+        "Case",
+        (c) => ({
+          kind: "case",
+          number: c.caseNumber,
+          title: c.title,
+          caseType: docketCaseType(c.filingNumber),
+        }),
+        {
+          wrap: true,
+        },
+      ),
       column<DocketCase>("Stage", (c) => text(stageLabel(c))),
       column<DocketCase>("Days in stage", (c) => num(daysInStage(c, docket.today)), {
         numeric: true,
@@ -381,7 +400,7 @@ function bailsDefinition(docket: CourtDocket): Definition {
     date: (row) => (row as BailRow).bailAt,
     haystack: (row) => caseHaystack(row as BailRow),
     columns: [
-      column<BailRow>("ST no.", (c) => id(c.stNumber)),
+      column<BailRow>("ST no.", (c) => caseId(c, c.stNumber)),
       column<BailRow>("Bail granted on", (c) => date(c.bailAt)),
     ],
   };
@@ -400,7 +419,9 @@ function depositionsDefinition(docket: CourtDocket): Definition {
     haystack: (row) => caseHaystack((row as DepositionRow).case),
     columns: [
       column<DepositionRow>("Date", (d) => date(d.date)),
-      column<DepositionRow>("Filing no.", (d) => id(d.case.filingNumber, "filing number")),
+      column<DepositionRow>("Filing no.", (d) =>
+        caseId(d.case, d.case.filingNumber, "filing number"),
+      ),
       column<DepositionRow>("Witness", (d) => text(d.witness)),
       column<DepositionRow>("Designation", (d) => text(d.designation)),
       column<DepositionRow>("Party", (d) => text(d.party)),
@@ -556,7 +577,7 @@ function copiesDefinition(docket: CourtDocket): Definition {
       column<CopyApplication>("Copy application no.", (x) =>
         id(x.number, "copy application number"),
       ),
-      column<CopyApplication>("Case no.", (x) => id(x.case.caseNumber)),
+      column<CopyApplication>("Case no.", (x) => caseId(x.case, x.case.caseNumber)),
       column<CopyApplication>("Applied on", (x) => date(x.applied)),
       column<CopyApplication>("Applicant", (x) => text(x.applicant)),
       column<CopyApplication>("Details", (x) => text(x.details), { wrap: true }),
@@ -738,13 +759,27 @@ function csvField(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-/** The rows in view, every page of them, as CSV with the register's own columns. */
-export function registerCsv(result: RegisterResult): string {
+/**
+ * The rows in view, every page of them, as CSV with the register's own columns. `number`
+ * writes a case number the way the state does, with the case's type where the cell has it.
+ */
+export function registerCsv(
+  result: RegisterResult,
+  number: (value: string, caseType?: CaseTypeCode) => string = (value) => value,
+): string {
+  const written = (value: CellValue) =>
+    cellText(
+      value.kind === "id"
+        ? { ...value, text: number(value.text, value.caseType) }
+        : value.kind === "case"
+          ? { ...value, number: number(value.number, value.caseType) }
+          : value,
+    );
   const header = ["Sl. no.", ...result.columns.map((c) => c.header)];
   const lines = [header.map(csvField).join(",")];
   result.rows.forEach((row, index) => {
     lines.push(
-      [String(index + 1), ...result.columns.map((c) => cellText(c.cell(row)))]
+      [String(index + 1), ...result.columns.map((c) => written(c.cell(row)))]
         .map(csvField)
         .join(","),
     );

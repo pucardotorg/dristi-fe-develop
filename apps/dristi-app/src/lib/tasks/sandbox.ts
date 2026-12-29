@@ -10,6 +10,7 @@
  * decides the application. Nothing here has been sent to a real court.
  */
 
+import { isPssCaseNumber } from "@/lib/court/pss-case-numbers";
 import {
   SCRUTINY_DEFECTS,
   SCRUTINY_DEFECTS_LAKSHMI,
@@ -401,8 +402,8 @@ function otherCases(): Case[] {
       parties: `${SCALE_NAMES[(i * 3) % SCALE_NAMES.length]} v. ${SCALE_ORGS[(i * 7) % SCALE_ORGS.length]}`,
       court: SCALE_COURTS[i % SCALE_COURTS.length],
       stage: SCALE_STAGES[i % SCALE_STAGES.length],
-      // One in five is a Section 25 (PSS Act) case, so the cause list holds both types.
-      ...(i % 5 === 1 ? { caseType: "pss25" as const } : {}),
+      // About one in six is a Section 25 (PSS Act) case, so the cause list holds both types.
+      ...(isPssCaseNumber(`ST ${300 + i}/${year}`) ? { caseType: "pss25" as const } : {}),
       // Every third matter reads as passed over; it only shows once concluded.
       passedOver: i % 3 === 0,
       signatories: [lead],

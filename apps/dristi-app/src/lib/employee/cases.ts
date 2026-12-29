@@ -295,8 +295,8 @@ const NOT_LISTED_TODAY: CourtCase[] = [
     flags: ["time-bound"],
   },
   {
-    id: "c-ST-194-2026",
-    caseNumber: "ST/194/2026",
+    id: "c-ST-195-2026",
+    caseNumber: "ST/195/2026",
     caseType: "pss25",
     parties: { complainant: "Abdul Latheef", accused: "Trident Packaging" },
     stage: "evidence",

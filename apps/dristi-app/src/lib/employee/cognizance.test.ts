@@ -679,7 +679,7 @@ describe("Gujarat's case-type split (owner, 2026-10-13)", () => {
     const prefix = {
       "criminal-case": "eCC",
       "criminal-inquiry": "eCR EN",
-      "criminal-misc": "eCR MA",
+      "criminal-misc": "eCRMA J",
     };
     for (const matter of COGNIZANCE_QUEUE) {
       const tab = tabFor(matter, "gujarat") as keyof typeof prefix;

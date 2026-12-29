@@ -18,7 +18,7 @@ test("Gujarat numbers each stage the CIS way", () => {
   // Registration takes the classification; the sequence picks it, stably.
   assert.equal(localizeCaseNumber("CMP/55/2025", "gujarat"), "eCC/55/2025");
   assert.equal(localizeCaseNumber("CMP/58/2025", "gujarat"), "eCR EN/58/2025");
-  assert.equal(localizeCaseNumber("CMP/59/2025", "gujarat"), "eCR MA/59/2025");
+  assert.equal(localizeCaseNumber("CMP/59/2025", "gujarat"), "eCRMA J/59/2025");
   assert.equal(localizeCaseNumber("KL-000049-2025", "gujarat"), "GJ-000049-2025");
   assert.equal(localizeCaseNumber("KLKM520000232025", "gujarat"), "GJAH010000232025");
 });
@@ -115,7 +115,7 @@ test("a number typed the way a state shows it finds the Kerala record underneath
 
 test("scrutiny's Ahmedabad filing numbers stay in Gujarat and become NACT elsewhere", () => {
   assert.equal(localizeCaseNumber("F/AHM/2026/00319", "gujarat"), "F/AHM/2026/00319");
-  assert.equal(localizeCaseNumber("F/AHM/2026/00319", "punjab-haryana"), "NACT/319/2026");
+  assert.equal(localizeCaseNumber("F/AHM/2026/00338", "punjab-haryana"), "NACT/338/2026");
   assert.equal(localizeCaseNumber("F/AHM/2026/00319", "kerala"), "F/AHM/2026/00319");
 });
 

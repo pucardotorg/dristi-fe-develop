@@ -7,6 +7,7 @@ import { useRoomInRem } from "@/hooks/use-min-width";
 import { nextFilingAfter } from "@/lib/employee/scrutiny/queue";
 import { useScrutinyQueue } from "@/lib/employee/scrutiny/use-scrutiny-queue";
 import { returnedDocIds } from "@/lib/employee/scrutiny/returns";
+import { caseTypeOf } from "@/lib/cases/case-type";
 import type { AiMode } from "@/lib/court/profiles";
 import type { Ball, Rect, ScrutinyCase } from "@/lib/employee/scrutiny/types";
 import { useScrutinyState } from "@/lib/employee/scrutiny/use-scrutiny-state";
@@ -510,6 +511,7 @@ export function CaseWorkbench({
           )}
           <ReviewDialog
             decision={decision}
+            caseType={caseTypeOf(caseData.filing)}
             flags={controller.flags}
             onGoToItem={goToItem}
             onSendBack={async () => {

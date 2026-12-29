@@ -9,6 +9,7 @@ import {
   type CourtId,
   type CourtProfile,
 } from "@/lib/court/profiles";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { localizeCaseNumber, localizeCourtText, localizeDeep } from "@/lib/court/localize";
 
 import { setAdvocateSigning, setSigningRules } from "@/lib/filing/config";
@@ -95,10 +96,13 @@ export function useCourtText(): (text: string) => string {
   return (text) => localizeCourtText(text, court);
 }
 
-/** Re-numbers a Kerala case number, CNR or filing number for the selected court. */
-export function useCaseNumber(): (value: string) => string {
+/**
+ * Re-numbers a Kerala case number, CNR or filing number for the selected court. Give the
+ * case's type where the screen has it: Punjab & Haryana's prefix depends on it.
+ */
+export function useCaseNumber(): (value: string, caseType?: CaseTypeCode) => string {
   const { court } = useCourt();
-  return (value) => localizeCaseNumber(value, court);
+  return (value, caseType) => localizeCaseNumber(value, court, caseType);
 }
 
 /**

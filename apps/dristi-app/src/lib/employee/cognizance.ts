@@ -1341,7 +1341,7 @@ export const COGNIZANCE_TABS: CognizanceTabSpec[] = [
  * Gujarat's split (owner, 2026-10-13): by the type the case was registered as. A file
  * with neither delay nor a jurisdiction problem is a criminal case (`eCC`) and
  * recommends taking cognizance; a file outside this court's jurisdiction is a criminal
- * inquiry (`eCR EN`), a late one a criminal miscellaneous application (`eCR MA`), and
+ * inquiry (`eCR EN`), a late one a criminal miscellaneous application (`eCRMA J`), and
  * both recommend a notice, so the parties are heard first. The recommendation is only the primary button — every
  * tab offers all three acts, because a judge unsure on an eCC may still want a hearing
  * before cognizance, and (rarely) the other way round.

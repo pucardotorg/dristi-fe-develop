@@ -253,7 +253,11 @@ export function HearingOverviewCaption({ hearing }: { hearing: CourtHearing }) {
         span: (chunks) => <span className="tabular-nums">{chunks}</span>,
       })}{" "}
       <CaseTypeInline record={hearing} typeClassName="font-semibold">
-        <Identifier value={hearing.caseNumber} label={t("hearingOverviewScreen_caseNumber")} />
+        <Identifier
+          value={hearing.caseNumber}
+          caseType={hearing.caseType}
+          label={t("hearingOverviewScreen_caseNumber")}
+        />
       </CaseTypeInline>
       {" · "}
       {courtHearingPurposeLabel(hearing.purpose)}

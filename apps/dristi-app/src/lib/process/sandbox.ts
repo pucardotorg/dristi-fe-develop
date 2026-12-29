@@ -37,7 +37,7 @@ const CASES: Record<number, SeedCase> = {
   },
   4: {
     name: "Federal Credit Society vs. Rajesh Pillai",
-    number: "eCR MA/1679/2026",
+    number: "eCRMA J/1679/2026",
     recipient: "Rajesh Pillai",
   },
   5: {

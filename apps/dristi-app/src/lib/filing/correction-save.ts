@@ -117,6 +117,10 @@ export async function saveCorrectionField(
   onPartySaved?: PartySaved,
   onAdvocateSaved?: AdvocateSaved,
 ): Promise<boolean> {
+  // A whole section (`LDN`): every record of it is written, each the way its own flag would.
+  if (/^[A-Z]{3}$/.test(ref)) {
+    return saveWholeSection(api, caseId, ref, draft, onPartySaved, onAdvocateSaved);
+  }
   const parsed = parseFieldRef(ref);
   if (!parsed) return false;
   const { fieldId, instance } = parsed;
@@ -265,6 +269,43 @@ export async function saveCorrectionField(
   }
 
   return false;
+}
+
+/**
+ * Write a whole section the officer flagged, as the draft now holds it: each of its records
+ * through the write its own flag would use. The parties and the advocates do not save
+ * themselves during a correction, so this is what puts a change to them on the case; the
+ * cheques, notices and details sections also save as the form does, and a repeat write of an
+ * unchanged party is skipped. Returns whether anything was sent.
+ */
+async function saveWholeSection(
+  api: SaveApi,
+  caseId: string,
+  section: string,
+  draft: FilingDraft,
+  onPartySaved?: PartySaved,
+  onAdvocateSaved?: AdvocateSaved,
+): Promise<boolean> {
+  const refs: string[] = [];
+  const each = (count: number, ...ids: string[]) => {
+    for (let i = 0; i < count; i += 1) for (const id of ids) refs.push(`${id}[${i}]`);
+  };
+  if (section === "LIT") each(draft.complainants.length, "LIT-4");
+  else if (section === "ACC") each(draft.accused.length, "ACC-2");
+  else if (section === "WIT") each(draft.witnesses.length, "WIT-1");
+  else if (section === "ADV") each(draft.advocates.length, "ADV-3");
+  else if (section === "CHQ") each(draft.cheques.length, "CHQ-1", "CHQ-8");
+  else if (section === "LDN") each(draft.notices.length, "LDN-1");
+  else if (section === "JUR") refs.push("JUR-1");
+  else if (section === "PRY") refs.push("PRY-1");
+  let sent = false;
+  for (const ref of refs) {
+    // An accused is found by the people the backend numbers, the form keeps one row per party.
+    if (await saveCorrectionField(api, caseId, ref, draft, onPartySaved, onAdvocateSaved)) {
+      sent = true;
+    }
+  }
+  return sent;
 }
 
 /**

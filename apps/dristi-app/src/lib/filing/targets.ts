@@ -169,7 +169,7 @@ export const TARGETABLE_STEPS = Object.keys(TARGETABLE_FIELDS) as TargetableStep
 /** Is this a target the form can actually render a frame for? */
 export function isTargetable(target: DefectTarget): boolean {
   // A document has its slot; an explain-only flag has no field to find, only its card.
-  if (target.kind === "doc" || target.explainOnly) return true;
+  if (target.kind === "doc" || target.explainOnly || target.wholeSection) return true;
   const fields: readonly string[] | undefined = isTargetableStep(target.step)
     ? TARGETABLE_FIELDS[target.step]
     : undefined;
@@ -261,6 +261,7 @@ export function readTarget(draft: FilingDraft, target: DefectTarget): string | u
   if (target.kind === "doc") return intakeSlot(draft, target.slotKey)?.file?.id;
   // Nothing here can be corrected, so it is always the value scrutiny saw: empty, and unchanged.
   if (target.explainOnly) return "";
+  if (target.wholeSection) return sectionSnapshot(draft, target.step);
   const row = rowFor(draft, target);
   if (!row) return undefined;
   const value = getAtPath(row, target.field);
@@ -356,6 +357,8 @@ export type TargetControlKind =
   | "advocate"
   /** An accused's or a witness's mobile numbers and emails, as rows. */
   | "contacts"
+  /** A whole section: changed in the form, not in the card. */
+  | "section"
   /** Rich text (the prayer, the affidavit): the same editor the form uses. */
   | "richText"
   | "text"
@@ -395,6 +398,7 @@ export function targetDropDown(target: DefectTarget): keyof FilingDropDowns | nu
 
 export function targetControlKind(target: DefectTarget): TargetControlKind {
   if (target.kind !== "field") return "text";
+  if (target.wholeSection) return "section";
   if (target.explainOnly || target.keepOnly) return "none";
   if (ADDRESS_FIELDS.has(target.field)) return "address";
   if (GENDER_FIELDS.has(target.field)) return "gender";
@@ -530,9 +534,50 @@ export function decodeAddress(value: string): Address | null {
   }
 }
 
+/**
+ * What keeps track of a filing's records but is not what the filer filed: ids the case gave
+ * them, what was last saved, a lookup's flag. A section's snapshot leaves these out, so saving
+ * it does not read as a change to it.
+ */
+const BOOKKEEPING = new Set([
+  "id",
+  "caseParticipantIds",
+  "savedBodies",
+  "savedPoaHolder",
+  "chequeEvidenceId",
+  "returnMemoEvidenceId",
+  "noticeEvidenceId",
+  "savedAdvocateId",
+  "representations",
+  "syncError",
+  "ifscFetched",
+  "payeeFetched",
+  "verified",
+  "fetched",
+]);
+
+/** What the form holds for a whole step, as one string: changed when anything filed in it is. */
+export function sectionSnapshot(draft: FilingDraft, step: string): string {
+  const data: Record<string, unknown> = {
+    complainant: draft.complainants,
+    accused: draft.accused,
+    witnesses: draft.witnesses,
+    advocate: draft.advocates,
+    cheque: draft.cheques,
+    "demand-notice": draft.notices,
+    jurisdiction: draft.jurisdiction,
+    "adr-prayer": draft.adr,
+    affidavit: draft.affidavit,
+  };
+  return JSON.stringify(data[step] ?? null, (key, value: unknown) =>
+    BOOKKEEPING.has(key) ? undefined : value,
+  );
+}
+
 /** Write a corrected value at this target. */
 export function writeTarget(draft: FilingDraft, target: DefectTarget, value: string): void {
-  if (target.kind !== "field" || target.explainOnly) return;
+  // A whole section is changed in the form, field by field; it has no one value to write.
+  if (target.kind !== "field" || target.explainOnly || target.wholeSection) return;
   const row = rowFor(draft, target);
   if (!row) return;
   if (target.field === OTHER_CASES_FIELD) {

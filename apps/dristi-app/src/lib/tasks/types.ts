@@ -155,6 +155,12 @@ export type FieldTarget = {
    * Keep as filed.
    */
   keepOnly?: true;
+  /**
+   * The officer flagged a whole section (`SCR-02`), not one field. The section is open in the
+   * form, where the filer makes any change; the card says so and can keep it as filed. Its
+   * value is the section as the form holds it, so any change there counts as a correction.
+   */
+  wholeSection?: true;
 };
 
 /** A whole document, by the intake slot it fills ("n1ad" — the AD card for demand notice 1). */

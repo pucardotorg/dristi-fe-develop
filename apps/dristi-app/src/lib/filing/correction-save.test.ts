@@ -306,6 +306,15 @@ describe("saveCorrectionField — the other parts of the case", () => {
     assert.equal(calls.length, 0);
   });
 
+  it("writes every record of a whole section the officer flagged", async () => {
+    const d = createBlankDraft("d-sec");
+    d.notices[0].noticeEvidenceId = "ev-n1";
+    d.notices[0].dispatchDate = "2026-01-10";
+    const { api, calls } = fakeApi();
+    assert.equal(await saveCorrectionField(api, "case-1", "LDN", d), true);
+    assert.deepEqual([calls[0]?.op, calls[0]?.id], ["evidence", "ev-n1"]);
+  });
+
   it("has no write for an unknown ref", async () => {
     const { api, calls } = fakeApi();
     const d = savedDraft();

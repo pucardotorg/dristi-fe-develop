@@ -36,7 +36,7 @@ import type { CaseDocumentRead, CaseRead } from "./data/cases-api";
 import type { CorrectionDefect, Corrections } from "./data/repository";
 import { caseDocumentRefId } from "./files";
 import { chequeSourceSlot, noticeSourceSlot } from "./selectors";
-import { readTarget } from "./targets";
+import { readTarget, sectionSnapshot } from "./targets";
 import type { FilingDraft, UserProfile } from "./types";
 
 const CORRECTION_DRAFT_PREFIX = "corr-";
@@ -283,6 +283,13 @@ export function recordCorrectionBaselines(
   const known = draft.correctionBaseline ?? {};
   const added: Record<string, string> = {};
   for (const item of flagsOf(corrections)) {
+    if (item.kind === "section" && !(item.id in known)) {
+      // A whole section's baseline is the section as it was, so a reload still sees a change.
+      const step = stepOfSection(item.ref);
+      if (step)
+        added[item.id] = item.answerKind === "CORRECTED" ? "" : sectionSnapshot(draft, step);
+      continue;
+    }
     if (item.kind !== "field" || item.id in known) continue;
     const target = fieldDefectTarget(item, draft);
     // Nothing of an explain-only flag can change, so it has no value to remember.
@@ -373,6 +380,43 @@ export function buildCorrectionDefects(
         // The file scrutiny saw, as the slot named it — not whatever the slot holds now, so
         // the screen still knows it was replaced after a reload.
         valueAtReturn: caseDocumentRefId(item.ref),
+      });
+      byN.set(n, item);
+      continue;
+    }
+    if (item.kind === "section") {
+      // A whole section: open in the form (`open_sections`), answered by any change there.
+      const step = stepOfSection(item.ref);
+      if (!step) continue;
+      const target: DefectTarget = {
+        kind: "field",
+        step,
+        instance: 0,
+        field: "*",
+        label: item.label || item.ref,
+        sectionLabel: item.ref,
+        wholeSection: true,
+      };
+      const betterSection = labels?.section?.(target);
+      if (betterSection) target.sectionLabel = betterSection;
+      const n = defects.length + 1;
+      const valueAtReturn = draft.correctionBaseline?.[item.id] ?? readTarget(draft, target);
+      const reason = (item.answer ?? "").trim();
+      defects.push({
+        n,
+        target,
+        note: item.note,
+        valueAtReturn,
+        ...(item.answerKind === "EXPLAINED"
+          ? {
+              resolution: {
+                how: "kept" as const,
+                value: valueAtReturn ?? "",
+                ...(reason ? { reason } : {}),
+                at: "",
+              },
+            }
+          : {}),
       });
       byN.set(n, item);
       continue;

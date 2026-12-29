@@ -76,6 +76,10 @@ export function canSaveDraft(field: Field, draft: Draft | null): boolean {
  * page has nothing to re-upload, so it takes the plain sentence.
  */
 export function unlocksSentence(field: Field, docRow: Record<string, string>): string {
+  // A whole section (`section:LDN`): anything in it may change, and a record may come or go.
+  if (field.id.startsWith("section:")) {
+    return "Lets the advocate change anything in this section, and add or remove an entry.";
+  }
   if (field.docrow) {
     return "Lets the advocate re-upload this document.";
   }

@@ -178,7 +178,13 @@ test("http: maps the detail payload to a ScrutinyCase, no scan content on a back
   assert.ok(caseDetails, "a Case details tab is present");
   assert.deepEqual(
     caseDetails.groups.map((group) => group.title),
-    ["Cheque 1", "Jurisdiction and limitation"],
+    // Each section is also offered to flag as a whole, after its own groups.
+    [
+      "Cheque 1",
+      "Cheque details: whole section",
+      "Jurisdiction and limitation",
+      "Jurisdiction and limitation: whole section",
+    ],
   );
   // A non-string filed value is shown as a string.
   const chequeNumber = caseDetails.groups[0].fields[0];
@@ -192,8 +198,8 @@ test("http: maps the detail payload to a ScrutinyCase, no scan content on a back
   assert.equal(docRow.label, "Cheque");
   assert.equal(docRow.docrow, "22222222-2222-2222-2222-222222222222");
   assert.equal(result.docRow["22222222-2222-2222-2222-222222222222"], docRow.id);
-  // LIT + CHQ + JUR fields, plus the one document row.
-  assert.equal(result.allFields.length, 4);
+  // LIT + CHQ + JUR fields, a whole-section row for each of the three, and the document row.
+  assert.equal(result.allFields.length, 7);
   // The bundle doc is named and marked, but carries no `src` — the backend cannot serve
   // its content yet, so the viewer shows "preview not available".
   assert.equal(result.bundle[0].id, "22222222-2222-2222-2222-222222222222");
@@ -545,4 +551,48 @@ test("http: says a field the filing has no value for is not provided", async () 
   const result = await new HttpScrutinyRepository(client).getCaseDetail("c4");
   assert.equal(result?.fieldById["LIT-6[0]"]?.value, "Not provided");
   assert.equal(result?.fieldById["LIT-4[0]"]?.value, "Asha");
+});
+
+test("http: offers each section to flag as a whole, and sends and reads it as a section flag", async () => {
+  const posted: unknown[] = [];
+  const body = {
+    case: { id: "c5", parties: "A v. B" },
+    round: { number: 1 },
+    sections: [
+      {
+        id: "LDN",
+        title: "Legal demand notice",
+        groups: [
+          { title: "Notice 1", fields: [{ ref: "LDN-2[0]", label: "Dispatch", value: "" }] },
+        ],
+      },
+    ],
+    bundle: [],
+    flags: {
+      draft: [
+        { id: "f-1", target_type: "SECTION", target_ref: "LDN", note: "Add the second notice" },
+      ],
+      raised_last_round: [],
+    },
+  };
+  const client = {
+    get: async () => body,
+    post: async (_path: string, payload: unknown) => {
+      posted.push(payload);
+      return [{ id: "f-2", target_type: "SECTION", target_ref: "CHQ", note: "Check" }];
+    },
+  } as unknown as ApiClient;
+  const repo = new HttpScrutinyRepository(client);
+  const result = await repo.getCaseDetail("c5");
+  assert.equal(result?.fieldById["section:LDN"]?.label, "Whole section");
+  assert.equal(result?.savedFlags?.["section:LDN"]?.flag.comment, "Add the second notice");
+  const saved = await repo.draftFlag("c5", {
+    target: "field",
+    ref: "section:CHQ",
+    note: "Check",
+    reason: null,
+    documentIssue: null,
+  });
+  assert.deepEqual(posted[0], { target_type: "SECTION", target_ref: "CHQ", note: "Check" });
+  assert.equal(saved["section:CHQ"]?.flagId, "f-2");
 });

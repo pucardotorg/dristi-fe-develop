@@ -5409,6 +5409,7 @@
   "correctionSection_jurisdiction": "क्षेत्राधिकार और परिसीमा",
   "correctionSection_prayer": "प्रार्थना",
   "correctionSection_witnessN": "गवाह {n}",
+  "defectCard_changeThisSectionInTheForm": "जाँच ने यह पूरा खंड चिह्नित किया है। बदलाव फ़ॉर्म में करें: इसमें कुछ भी बदला जा सकता है, और कोई प्रविष्टि जोड़ी या हटाई जा सकती है।",
   "defectCard_cannotBeEditedHere": "इसे यहाँ बदला नहीं जा सकता। यदि यह दाखिल किए अनुसार सही है, तो कारण बताएँ; जांच अधिकारी आपका कारण इसके साथ पढ़ेंगे।",
   "returnedCorrection_roundNumber": "राउंड {round}",
   "returnedCorrection_scrutinyFlaggedCountItems": "जांच ने ठीक करने के लिए {count} आइटम चिह्नित किए।",

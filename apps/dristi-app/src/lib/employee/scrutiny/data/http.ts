@@ -393,7 +393,10 @@ function toSections(raw: unknown, documentsGroup: FieldGroupDef | null): Section
     const tab = SECTION_TAB[code] ?? "case";
     const groups = Array.isArray(section.groups) ? (section.groups as GroupBody[]) : [];
     const mapped = groups.map((group, i) => toGroup(code, group, i));
-    groupsByTab.set(tab, [...(groupsByTab.get(tab) ?? []), ...mapped]);
+    const whole = SECTION_FLAG_CODES.has(code)
+      ? [wholeSectionGroup(code, text(section.title))]
+      : [];
+    groupsByTab.set(tab, [...(groupsByTab.get(tab) ?? []), ...mapped, ...whole]);
   }
   if (documentsGroup) {
     groupsByTab.set("evid", [...(groupsByTab.get("evid") ?? []), documentsGroup]);
@@ -402,6 +405,29 @@ function toSections(raw: unknown, documentsGroup: FieldGroupDef | null): Section
     const groups = groupsByTab.get(tab.id);
     return groups && groups.length ? [{ id: tab.id, num: tab.num, title: tab.title, groups }] : [];
   });
+}
+
+/**
+ * The sections an officer can flag as a whole (`SCR-02`): any value in them may change, and a
+ * record (a party, a cheque, a notice) may be added or taken away. The affidavit is one field
+ * already, so it has no whole-section flag.
+ */
+const SECTION_FLAG_CODES = new Set(["LIT", "ADV", "ACC", "CHQ", "LDN", "JUR", "PRY", "WIT"]);
+
+/** The prefix of a whole section's row id: `section:LDN`. */
+export const WHOLE_SECTION_PREFIX = "section:";
+
+/**
+ * A row standing for a whole section, so the officer flags it with the same composer, and it is
+ * listed and counted with the other flags. Its value is empty: there is nothing filed to read.
+ */
+function wholeSectionGroup(code: string, title: string): FieldGroupDef {
+  return {
+    id: `${code}-whole`,
+    icon: SECTION_ICON[code] ?? "doc",
+    title: `${title || code}: whole section`,
+    fields: [{ id: `${WHOLE_SECTION_PREFIX}${code}`, label: "Whole section", value: "" }],
+  };
 }
 
 const BUNDLE_KIND: Record<string, BundleDocKind> = { GENERATED: "generated", SCAN: "scan" };
@@ -540,6 +566,9 @@ function buildSavedFlags(drafts: FlagBody[], docRow: Record<string, string>): Sa
     if (!flagId) continue;
     if (draft.target_type === "FIELD") {
       feIdByFlag.set(flagId, { feId: ref, isField: true });
+    } else if (draft.target_type === "SECTION" && ref) {
+      // A whole section sits on its own row, and reads like a field flag: a note, no reason.
+      feIdByFlag.set(flagId, { feId: `${WHOLE_SECTION_PREFIX}${ref}`, isField: true });
     } else if (draft.target_type === "DOCUMENT" && docRow[ref]) {
       feIdByFlag.set(flagId, { feId: docRow[ref], isField: false });
     }
@@ -841,8 +870,13 @@ export class HttpScrutinyRepository implements ScrutinyRepository {
   }
 
   async draftFlag(caseId: string, input: FlagDraft): Promise<SavedFlagMap> {
-    const payload =
-      input.target === "document"
+    const payload = input.ref.startsWith(WHOLE_SECTION_PREFIX)
+      ? {
+          target_type: "SECTION",
+          target_ref: input.ref.slice(WHOLE_SECTION_PREFIX.length),
+          note: input.note,
+        }
+      : input.target === "document"
         ? {
             target_type: "DOCUMENT",
             target_ref: input.ref,

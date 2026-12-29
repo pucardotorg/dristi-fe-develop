@@ -16,6 +16,7 @@ import type { CaseRead } from "./data/cases-api";
 import type { Corrections, CorrectionDefect } from "./data/repository";
 import { caseDocumentRefId } from "./files";
 import { chequeSourceSlot, intakeSlots, noticeSourceSlot } from "./selectors";
+import { readTarget } from "./targets";
 
 function defect(over: Partial<CorrectionDefect>): CorrectionDefect {
   return {
@@ -640,5 +641,36 @@ describe("what the backend opened beyond the flags", () => {
     assert.equal(unlockedBy(keys, "accused", 1, "contacts.1.mobile"), true);
     assert.equal(unlockedBy(keys, "advocate", 3, "advocate"), true);
     assert.equal(unlockedBy(keys, "cheque", 0, "amount"), false);
+  });
+});
+
+describe("a whole section the officer flagged", () => {
+  it("becomes a card on the section's step, answered by any change in the section", () => {
+    const draft = createBlankDraft("d-section");
+    draft.notices[0].dispatchDate = "2026-01-10";
+    const { defects } = buildCorrectionDefects(
+      corrections({
+        flags: [
+          defect({ id: "s-1", ref: "LDN", kind: "section", label: "", note: "Add a notice" }),
+        ],
+      }),
+      draft,
+    );
+    assert.equal(defects.length, 1);
+    const target = defects[0]?.target;
+    assert.equal(target?.kind === "field" && target.step, "demand-notice");
+    assert.equal(target?.kind === "field" && target.wholeSection, true);
+    const before = defects[0]?.valueAtReturn;
+    draft.notices[0].dispatchDate = "2026-01-11";
+    assert.notEqual(target && readTarget(draft, target), before);
+  });
+
+  it("remembers the section as it was, so a reload still sees a change", () => {
+    const draft = createBlankDraft("d-section-2");
+    const recorded = recordCorrectionBaselines(
+      corrections({ flags: [defect({ id: "s-2", ref: "CHQ", kind: "section" })] }),
+      draft,
+    );
+    assert.equal(typeof recorded.correctionBaseline?.["s-2"], "string");
   });
 });

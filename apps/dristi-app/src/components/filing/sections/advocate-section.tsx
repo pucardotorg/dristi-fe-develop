@@ -72,7 +72,11 @@ export function AdvocateSection() {
      The search, the choice of complainants and the add / remove buttons are for the open filing
      (or when the registrar has opened all of it), so they stand down while it is a correction. */
   const correction = useCorrection();
-  const frozen = !!correction && !correction.unlockAll;
+  // A section the court flagged as a whole is open here: the advocates can be changed in place.
+  const frozen =
+    !!correction &&
+    !correction.unlockAll &&
+    !correction.isAutoUnlocked?.(correction.step, 0, "advocate");
   const { unsaved, retryUnsaved, autosaveProps } = useCaseAdvocates({ skipAutosave: inCorrection });
   const { progress, dismiss } = useDraftProgress();
 

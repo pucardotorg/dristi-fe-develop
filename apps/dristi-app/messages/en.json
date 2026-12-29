@@ -5408,6 +5408,7 @@
   "correctionSection_jurisdiction": "Jurisdiction & limitation",
   "correctionSection_prayer": "Prayer",
   "correctionSection_witnessN": "Witness {n}",
+  "defectCard_changeThisSectionInTheForm": "Scrutiny flagged this whole section. Make the changes in the form: anything in it can be changed, and an entry added or removed.",
   "defectCard_cannotBeEditedHere": "This can't be changed here. If it is right as filed, say why and scrutiny will read your reason beside it.",
   "returnedCorrection_roundNumber": "Round {round}",
   "returnedCorrection_scrutinyFlaggedCountItems": "Scrutiny flagged {count} item(s) to fix.",

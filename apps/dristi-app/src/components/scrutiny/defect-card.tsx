@@ -147,6 +147,14 @@ function OwnValue({
   const dropDowns = useDropDowns();
   const dropDownKey = targetDropDown(defect.target);
   const mark = focusTarget ? "" : undefined;
+  if (kind === "section") {
+    /* The whole section is open in the form beside this card: the change is made there. */
+    return (
+      <p className="text-body-compact text-muted-foreground">
+        {t("defectCard_changeThisSectionInTheForm")}
+      </p>
+    );
+  }
   if (kind === "none") {
     /* The form has no control to correct this, so the one thing to do is say why it stands. */
     return (
@@ -329,9 +337,11 @@ export function DefectCard({
   const t = useTranslations();
   const resolved = defectState(defect, value) === "resolved";
   const isDoc = defect.target.kind === "doc";
-  // Nothing here can be corrected: the one answer is to keep the filed value, with a reason.
+  // Nothing here can be corrected: the one answer is to keep the filed value, with a reason. A
+  // whole section is corrected in the form, so its card has no value to save either.
   const explainOnly =
-    defect.target.kind === "field" && !!(defect.target.explainOnly || defect.target.keepOnly);
+    defect.target.kind === "field" &&
+    !!(defect.target.explainOnly || defect.target.keepOnly || defect.target.wholeSection);
 
   /*
    * What the advocate is typing stays in the card until Save correction writes it to the

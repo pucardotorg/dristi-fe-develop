@@ -17,6 +17,7 @@ import {
   encodeOtherCases,
   isTargetable,
   readTarget,
+  sectionSnapshot,
   targetControlKind,
   targetDropDown,
   writeTarget,
@@ -421,5 +422,17 @@ describe("an accused's mobiles and emails, as one value", () => {
     ];
     writeTarget(d, target, encodeContacts(rows));
     assert.deepEqual(d.accused[0].contacts, rows);
+  });
+});
+
+describe("a whole section's snapshot", () => {
+  it("changes with what the filer filed, and not with what saving records", () => {
+    const d = draft();
+    const before = sectionSnapshot(d, "cheque");
+    d.cheques[0].chequeEvidenceId = "ev-1";
+    d.cheques[0].ifscFetched = true;
+    assert.equal(sectionSnapshot(d, "cheque"), before);
+    d.cheques[0].amount = "50000";
+    assert.notEqual(sectionSnapshot(d, "cheque"), before);
   });
 });

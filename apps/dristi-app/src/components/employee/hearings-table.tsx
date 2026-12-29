@@ -912,17 +912,17 @@ const COLUMN_CLASS: Record<CauseListColumnId, string> = {
  * the rail open (owner, 2026-12-28).
  */
 const FITTED_COLUMN_CLASS: Record<CauseListColumnId, string> = {
-  item: "w-12.5 px-3 whitespace-nowrap",
-  caseName: "min-w-33.5 px-3 whitespace-normal",
+  item: "w-12.5 pr-2 pl-3 whitespace-nowrap",
+  caseName: "min-w-32 px-3 whitespace-normal",
   caseType: "px-3 whitespace-nowrap",
   caseNumber: "px-3 whitespace-nowrap",
   advocates: "w-50 min-w-48 px-3 whitespace-nowrap",
-  purpose: "min-w-26 px-3 whitespace-normal",
+  purpose: "min-w-24 px-3 whitespace-normal",
   stage: "min-w-26 px-3 whitespace-normal",
   status: "px-3 whitespace-nowrap",
   orders: "w-16.5 px-3 whitespace-nowrap",
   action: "w-48.5 min-w-48 px-3 whitespace-nowrap",
-  nextHearing: "w-50 min-w-48 px-3 whitespace-nowrap",
+  nextHearing: "w-50 min-w-41 pr-0 pl-3 whitespace-nowrap",
 };
 
 const COLUMNS_HINT_ID = "cause-list-columns-hint";

@@ -348,7 +348,14 @@ export function PendingOrdersScreen({
                     </TableHead>
                   ) : null}
                   {showText ? (
-                    <TableHead className={cn(TABLE_HEAD, fit, "min-w-56 whitespace-normal")}>
+                    <TableHead
+                      className={cn(
+                        TABLE_HEAD,
+                        fit,
+                        typeShown ? "min-w-47" : "min-w-56",
+                        "whitespace-normal",
+                      )}
+                    >
                       {t("pendingOrdersScreen_order")}
                     </TableHead>
                   ) : null}
@@ -429,7 +436,8 @@ export function PendingOrdersScreen({
                         className={cn(
                           TABLE_CELL,
                           fit,
-                          "min-w-56 whitespace-normal text-muted-foreground",
+                          typeShown ? "min-w-47" : "min-w-56",
+                          "whitespace-normal text-muted-foreground",
                         )}
                       >
                         {orderTextPreview(drafts[editorDraftKey(row.key)]?.body?.text ?? "") ||

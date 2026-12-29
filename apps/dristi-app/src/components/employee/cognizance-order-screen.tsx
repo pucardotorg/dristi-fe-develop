@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import { CaseHistoryList } from "@/components/employee/grouped-case-history";
 import { cognizanceHistory } from "@/lib/employee/grouped-case-history";
 import * as React from "react";
@@ -96,9 +97,10 @@ export function useCognizanceOrderDoor(matter: CognizanceCase, act: CognizanceAc
   const { court } = useCourt();
   const subject: OrderSubject = { kind: "cognizance", matter, act };
   const back = subjectReturn(subject);
+  const caseType = useCaseType(matter);
   const context = React.useMemo(
-    () => composerContextFor({ ...matter, stage: "cognizance" }),
-    [matter],
+    () => composerContextFor({ ...matter, caseType, stage: "cognizance" }),
+    [matter, caseType],
   );
   const composition = React.useMemo(
     () => cognizanceComposition(matter, act, context),
@@ -144,6 +146,7 @@ export function useCognizanceOrderDoor(matter: CognizanceCase, act: CognizanceAc
       caseNumber: matter.caseNumber,
       matter: subjectCauseTitle(subject),
     },
+    caseType: matter.caseType,
     caseRecord,
     /* Its filing, so the Case history tab is there here too (owner, 2026-10-23). */
     history: <CaseHistoryList rows={cognizanceHistory(matter, today)} />,

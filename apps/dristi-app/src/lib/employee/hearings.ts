@@ -36,6 +36,7 @@
  * the trip. Where they are kept changed; what they claim did not.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { caseSearchKey } from "@/lib/court/localize";
 
 export type CourtHearingStatus =
@@ -388,6 +389,8 @@ export type CourtHearing = {
    */
   item: number;
   caseNumber: string;
+  /** Section 138 or Section 25 PSS Act. Absent means Section 138; the backend sends none yet. */
+  caseType?: CaseTypeCode;
   /** How far the case has got. Independent of `purpose` — see `CourtCaseStage`. */
   stage: CourtCaseStage;
   parties: { complainant: string; accused: string };
@@ -523,6 +526,7 @@ export const CAUSE_LIST: CourtHearing[] = [
     id: "h-247",
     item: 6,
     caseNumber: "ST/247/2026",
+    caseType: "pss25",
     parties: { complainant: "Thomas Kurian", accused: "Highland Rubber Works" },
     counsel: [
       { name: "Adv. Saurabh Verma", side: "complainant" },
@@ -592,6 +596,7 @@ export const CAUSE_LIST: CourtHearing[] = [
     id: "h-252",
     item: 11,
     caseNumber: "ST/252/2026",
+    caseType: "pss25",
     parties: { complainant: "Lakshmi Prasad", accused: "Zenith Auto Spares" },
     counsel: [{ name: "Adv. Saurabh Verma", side: "complainant" }],
     stage: "cognizance",
@@ -635,6 +640,7 @@ export const CAUSE_LIST: CourtHearing[] = [
     id: "h-255",
     item: 14,
     caseNumber: "ST/255/2026",
+    caseType: "pss25",
     parties: { complainant: "Joseph Antony", accused: "Mangala Cashews" },
     counsel: [
       { name: "Adv. Suresh Menon", side: "complainant" },
@@ -674,6 +680,7 @@ export const CAUSE_LIST: CourtHearing[] = [
     id: "h-258",
     item: 17,
     caseNumber: "ST/258/2026",
+    caseType: "pss25",
     parties: { complainant: "Sneha Pillai", accused: "Kerala Spice Traders" },
     counsel: [
       { name: "Adv. Anitha George", side: "complainant" },
@@ -906,21 +913,22 @@ export function hearingsForDay(day: string, today: string): CourtHearing[] {
 }
 
 /**
- * A day's board with its marks applied.
+ * A day's board with its marks applied, from today's listing (`todays`).
  *
  * Today is the live sitting. A past day is shown only when this browser holds its marks
  * — the last day a board was worked here (`hearing-session.ts`) — and it is shown closed:
  * whatever was not heard that day is Abandoned (`HRG-05`). Any other day has nothing
- * listed, as `hearingsForDay` says.
+ * listed.
  */
 export function boardForDay(
   day: string,
   today: string,
   session: HearingMarks & { previous: (HearingMarks & { day: string }) | null },
+  todays: CourtHearing[],
 ): CourtHearing[] {
-  if (day === today) return withHearingSession(hearingsForDay(today, today), session);
+  if (day === today) return withHearingSession(todays, session);
   if (session.previous && session.previous.day === day && day < today) {
-    return closeDay(withHearingSession(hearingsForDay(today, today), session.previous));
+    return closeDay(withHearingSession(todays, session.previous));
   }
   return [];
 }

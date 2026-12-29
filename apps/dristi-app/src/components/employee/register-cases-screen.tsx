@@ -10,6 +10,8 @@ import { ARRIVAL } from "@/components/chrome/motion";
 import { useArrival } from "@/components/employee/use-arrival";
 import { rowActivation } from "@/lib/employee/row-activation";
 import { cn } from "@/lib/utils";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { RegisterCaseLink, RegisterCasesTable } from "@/components/employee/register-cases-table";
 import { Button } from "@/components/ui/button";
 import {
@@ -330,6 +332,7 @@ function RegisterCasesEmpty({ isFiltered, onClear }: { isFiltered: boolean; onCl
  */
 function RegisterCasesItemList({ rows }: { rows: RegisterCase[] }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((matter) => (
@@ -343,9 +346,28 @@ function RegisterCasesItemList({ rows }: { rows: RegisterCase[] }) {
               wants: `min-h-10` for the touch target, and the item's own line rather
               than a cell to fill. */}
           <RegisterCaseLink matter={matter} className="flex min-h-10 min-w-0 items-center" />
+          {typeShown ? (
+            <CaseTypeLine
+              record={matter}
+              className="text-caption text-muted-foreground"
+              typeClassName="text-caption"
+            >
+              <Identifier
+                value={matter.filingNumber}
+                label={t("registerCasesScreen_filingNumber")}
+              />
+            </CaseTypeLine>
+          ) : null}
           <p className="text-caption text-muted-foreground">
-            <Identifier value={matter.filingNumber} label={t("registerCasesScreen_filingNumber")} />
-            {" · "}
+            {typeShown ? null : (
+              <>
+                <Identifier
+                  value={matter.filingNumber}
+                  label={t("registerCasesScreen_filingNumber")}
+                />
+                {" · "}
+              </>
+            )}
             <span className="tabular-nums text-warning-ink">{matter.daysSinceSubmitted}</span>{" "}
             {matter.daysSinceSubmitted === 1
               ? t("registerCasesScreen_daySinceSubmitted")

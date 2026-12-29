@@ -35,12 +35,15 @@ import {
   type CourtCaseStage,
   type CourtHearingPurposeId,
 } from "./hearings";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { caseSearchKey } from "@/lib/court/localize";
 import { localizeForDownload, voicedForDownload } from "@/lib/court/browser";
 
 export type ReschedulableHearing = {
   id: string;
   caseNumber: string;
+  /** Section 138 or Section 25 PSS Act. Absent means Section 138; the backend sends none yet. */
+  caseType?: CaseTypeCode;
   /** "A v. B" — the cause title, the same way the case record writes it. */
   title: string;
   /** How far the case has got. */
@@ -120,6 +123,7 @@ const UPCOMING: UpcomingListing[] = [
   {
     id: "r-267",
     caseNumber: "ST/267/2026",
+    caseType: "pss25",
     title: "Noushad Ali v. Meridian Tyres and Retreading Works Pvt Ltd",
     stage: "evidence",
     purpose: "evidence-of-complainant",
@@ -385,6 +389,7 @@ export function reschedulableHearings(today: string): ReschedulableHearing[] {
   ).map((hearing) => ({
     id: hearing.id,
     caseNumber: hearing.caseNumber,
+    caseType: hearing.caseType,
     title: causeTitle(hearing),
     stage: hearing.stage,
     purpose: hearing.purpose,
@@ -405,6 +410,7 @@ export function reschedulableHearings(today: string): ReschedulableHearing[] {
       ahead.push({
         id: listing.id,
         caseNumber: listing.caseNumber,
+        caseType: listing.caseType,
         title: listing.title,
         stage: listing.stage,
         purpose: listing.purpose,
@@ -419,17 +425,17 @@ export function reschedulableHearings(today: string): ReschedulableHearing[] {
 /**
  * The board as this session left it.
  *
- * The fixture with whatever the bench has already moved written over it, back in board
+ * What is listed, with whatever the bench has already moved written over it, back in board
  * order — a matter moved to next Tuesday has to fall into next Tuesday's block, not stay
- * in the one it was pulled out of. Recomputed from the fixture on every read rather than
+ * in the one it was pulled out of. Recomputed from `rows` on every read rather than
  * held as a mutated list, so there is one source for what is listed and the moves are a
  * layer over it that a reload drops.
  */
 export function boardAfterMoves(
-  today: string,
+  rows: ReschedulableHearing[],
   moved: Readonly<Record<string, string>>,
 ): ReschedulableHearing[] {
-  return reschedulableHearings(today)
+  return rows
     .map((row) => {
       const to = moved[row.id];
       /* A move onto the day the matter is already on is not a move, and a row carrying

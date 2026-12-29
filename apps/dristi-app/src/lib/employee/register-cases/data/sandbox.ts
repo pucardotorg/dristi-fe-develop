@@ -14,6 +14,8 @@
 
 import {
   caseBundleFor,
+  FACT_TERMS,
+  PAYMENT_AGAINST_DEBIT,
   caseFileGroups,
   caseSummaryFor,
   caseReviewFor,
@@ -21,6 +23,7 @@ import {
   type CaseSummaryStep,
   type CaseSummaryWindow,
 } from "@/lib/employee/case-review";
+import { PSS_CASE_TYPE } from "@/lib/filing/options";
 import { isoDay } from "@/lib/employee/hearings";
 import { REGISTER_QUEUE, registerCaseById, type RegisterCase } from "@/lib/employee/register-cases";
 
@@ -37,6 +40,13 @@ import {
   type RegisterOptions,
 } from "../types";
 import type { RegistrationRepository } from "./repository";
+import {
+  mandateDocumentName,
+  mandateFileGroups,
+  mandateFor,
+  mandateTimeline,
+  sandboxCaseType,
+} from "./sandbox-mandate";
 
 const SANDBOX_COURTROOMS: RegistrationCourtroom[] = [
   { id: "cr-1", name: "Courtroom 1" },
@@ -161,14 +171,20 @@ function toScrutiny(summary: CaseSummary): RegistrationScrutiny {
 function toDetail(complaint: RegisterCase): RegistrationDetail {
   const caseName = `${complaint.parties.complainant} v. ${complaint.parties.accused}`;
   const summary = caseSummaryFor(complaint.id, isoDay(new Date()));
+  const caseType = sandboxCaseType(complaint);
+  const pss = caseType === PSS_CASE_TYPE.code;
   return {
     caseId: complaint.id,
+    caseType,
     filingNumber: complaint.filingNumber,
     parties: caseName,
     submittedAt: "",
     advocates: complaint.counsel,
     summary: summary
-      ? toRegistrationSummary(summary)
+      ? {
+          ...toRegistrationSummary(summary),
+          ...(pss ? { cheques: [], ...mandateFor(complaint, summary) } : {}),
+        }
       : {
           parties: {
             complainant: complaint.parties.complainant,
@@ -184,7 +200,11 @@ function toDetail(complaint: RegisterCase): RegistrationDetail {
     scrutiny: summary
       ? toScrutiny(summary)
       : { clearedBy: null, roundCount: 0, daysTaken: 0, rounds: [] },
-    timeline: summary ? toTimeline(summary) : [],
+    timeline: !summary
+      ? []
+      : pss
+        ? mandateTimeline(summary, toTimeline(summary))
+        : toTimeline(summary),
     courtroom: null,
     courtrooms: SANDBOX_COURTROOMS,
     registrationType: "SUMMARY",
@@ -228,15 +248,26 @@ export class SandboxRegistrationRepository implements RegistrationRepository {
   async getCaseFile(caseId: string): Promise<RegistrationCaseFile | null> {
     const review = caseReviewFor(caseId, isoDay(new Date()));
     if (!review) return null;
+    const complaint = registerCaseById(caseId);
+    const summary = caseSummaryFor(caseId, isoDay(new Date()));
+    const pss = complaint && summary && sandboxCaseType(complaint) === PSS_CASE_TYPE.code;
 
     const sections = review.sections.map((section) => ({
       id: section.id,
       title: section.title,
-      groups: section.groups.map((group): RegistrationFileGroup => {
+      groups: section.groups.flatMap((group): RegistrationFileGroup | RegistrationFileGroup[] => {
+        if (pss && group.id === "cheque") {
+          const facts = group.records?.[0]?.facts ?? [];
+          const ifsc = facts.find((fact) => fact.term === FACT_TERMS.payerIfsc)?.value ?? "";
+          return mandateFileGroups(complaint, summary, ifsc);
+        }
         const fields: RegistrationFileField[] = [
           ...(group.facts?.map((fact, i): RegistrationFileField => ({
             id: `${group.id}-f${i}`,
-            label: fact.term,
+            label:
+              pss && fact.term === FACT_TERMS.paymentAgainstCheque
+                ? PAYMENT_AGAINST_DEBIT
+                : fact.term,
             value: fact.value ?? "",
           })) ?? []),
           ...(group.records?.flatMap((record, ri) =>
@@ -267,11 +298,12 @@ export class SandboxRegistrationRepository implements RegistrationRepository {
       }),
     }));
 
-    const bundle = caseBundleFor(review).docs.map((doc) => ({
-      id: doc.key,
-      name: doc.title,
-      no: doc.no,
-    }));
+    const bundle = caseBundleFor(review)
+      .docs.flatMap((doc) => {
+        const name = pss ? mandateDocumentName(doc.key, doc.title) : doc.title;
+        return name === null ? [] : [{ id: doc.key, name }];
+      })
+      .map((doc, index) => ({ ...doc, no: index + 1 }));
 
     return { sections, bundle };
   }
@@ -280,6 +312,10 @@ export class SandboxRegistrationRepository implements RegistrationRepository {
     const review = caseReviewFor(caseId, isoDay(new Date()));
     const doc = review && caseBundleFor(review).docs.find((item) => item.key === caseDocumentId);
     if (!doc) throw new Error("Case document not found.");
+    const complaint = registerCaseById(caseId);
+    if (doc.kind === "cheque" && complaint && sandboxCaseType(complaint) === PSS_CASE_TYPE.code) {
+      return demoFile("/employee/bundle/mandate.svg");
+    }
     if (doc.kind === "cheque") return demoFile("/employee/bundle/cheque.jpg");
     if (doc.kind === "memo") return demoFile("/employee/bundle/memo.jpg");
     if (doc.kind === "id") return demoFile("/employee/bundle/aadhaar.jpg");

@@ -1,5 +1,7 @@
 "use client";
 
+import { useCourt } from "@/components/court/court-provider";
+import { filedAs } from "@/lib/cases/case-type";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -45,6 +47,7 @@ function MarkEvidence({
   documents: MarkTarget[];
   onClose: () => void;
 }) {
+  const { profile } = useCourt();
   const t = useTranslations();
   const router = useRouter();
   const seriesLabel = useExhibitSeriesLabel();
@@ -79,7 +82,13 @@ function MarkEvidence({
             record,
             "mark-evidence",
             { documents: documentsValue(ids), sequence },
-            { ...applicationOrderContext(record, record.nextHearing?.on), numbering: context },
+            {
+              ...applicationOrderContext(
+                filedAs(record, profile.caseTypes),
+                record.nextHearing?.on,
+              ),
+              numbering: context,
+            },
           ),
         )
       }

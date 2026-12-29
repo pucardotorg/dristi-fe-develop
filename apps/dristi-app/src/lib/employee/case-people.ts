@@ -18,6 +18,7 @@
  * here is anyone's real address or number.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { StructuredAddress } from "@/components/cases/structured-address";
 
 import type { CourtId } from "@/lib/court/profiles";
@@ -63,6 +64,8 @@ export type CaseMatter = {
   parties: { complainant: string; accused: string };
   counsel: CourtCounsel[];
   stage?: CourtCaseStage;
+  /** As the running court files it (`filedAs`). Absent means Section 138. */
+  caseType?: CaseTypeCode;
 };
 
 const LOCAL_DISTRICT = { city: "Sample District", district: "Sample District", state: "Kerala" };

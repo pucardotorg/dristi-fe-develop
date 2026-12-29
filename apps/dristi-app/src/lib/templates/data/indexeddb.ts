@@ -27,7 +27,9 @@ const DB_NAME = "dristi-templates";
 // browser on an older version upgrades cleanly. A browser on a newer version (from
 // another branch) is reset, below.
 const DB_VERSION = 1;
-const SEEDED = "seeded";
+/* Named for the set it gave: a new name gives a browser the new samples, over its old
+   ones, and leaves the templates it made alone. */
+const SEEDED = "seeded-by-case-type";
 
 let dbPromise: Promise<IDBPDatabase<Schema>> | null = null;
 

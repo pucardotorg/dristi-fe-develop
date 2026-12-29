@@ -4,6 +4,8 @@ import * as React from "react";
 import { ExternalLinkIcon, FileIcon, PaperclipIcon, XIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { Identifier } from "@/components/chrome/identifier";
 import { StatusLine } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
@@ -161,6 +163,10 @@ const REASONS_UNAVAILABLE: Record<Exclude<ReturnReasonsLoad["state"], "ready">, 
   failed: "processReturns_reasonsFailed",
 };
 
+/** The grey line under the case name: identifiers and channel, a gap apart. */
+const META_CLASS =
+  "flex flex-wrap items-center gap-x-2 gap-y-0.5 text-body-compact text-muted-foreground tabular-nums";
+
 function ReturnRow({
   process,
   reasons,
@@ -175,6 +181,7 @@ function ReturnRow({
   onOpen: () => void;
 }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   const inline = t(processTypeInline(process.type));
   const reasonId = React.useId();
   const fileRef = React.useRef<HTMLInputElement>(null);
@@ -198,12 +205,27 @@ function ReturnRow({
     </Tooltip>
   );
 
+  const numberAndChannel = (
+    <>
+      <Identifier value={process.caseNumber} label={t("processReturns_caseNumber")} />
+      <span aria-hidden>·</span>
+      <span>{t(processChannelLabel(process.channel))}</span>
+    </>
+  );
+
   return (
     <li className="flex flex-col gap-3 border-b border-hairline py-4 first:pt-0 last:border-b-0 last:pb-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-body-compact font-medium text-pretty">{process.caseName}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-body-compact text-muted-foreground tabular-nums">
+          {/* Where the court names the type, it leads the number and the channel, and the
+              process drops to a line of its own (owner, 2026-12-29). */}
+          {typeShown ? (
+            <CaseTypeLine record={process} typeClassName="text-body-compact">
+              <span className={META_CLASS}>{numberAndChannel}</span>
+            </CaseTypeLine>
+          ) : null}
+          <span className={META_CLASS}>
             <Button
               type="button"
               variant="link"
@@ -214,10 +236,12 @@ function ReturnRow({
               <ExternalLinkIcon aria-hidden className="size-3.5" />
               <span className="sr-only">{t("processReturns_opensInNewTab")}</span>
             </Button>
-            <span aria-hidden>·</span>
-            <Identifier value={process.caseNumber} label={t("processReturns_caseNumber")} />
-            <span aria-hidden>·</span>
-            <span>{t(processChannelLabel(process.channel))}</span>
+            {typeShown ? null : (
+              <>
+                <span aria-hidden>·</span>
+                {numberAndChannel}
+              </>
+            )}
           </span>
         </div>
         <SegmentedControl

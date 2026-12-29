@@ -10,6 +10,7 @@
  */
 
 import { Field, FieldLabel } from "@/components/ui/field";
+import { digitsOnly, PIN_DIGITS } from "@/lib/filing/field-rules";
 import { Input } from "@/components/ui/input";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
@@ -98,9 +99,15 @@ export function StructuredAddressFields({
           <Input
             id={`${idPrefix}-${field.key}`}
             inputMode={field.numeric ? "numeric" : undefined}
-            maxLength={field.numeric ? 6 : undefined}
+            maxLength={field.numeric ? PIN_DIGITS : undefined}
             value={value[field.key]}
-            onChange={(event) => onChange({ ...value, [field.key]: event.target.value })}
+            onChange={(event) => {
+              const typed = event.target.value;
+              onChange({
+                ...value,
+                [field.key]: field.numeric ? digitsOnly(typed, PIN_DIGITS) : typed,
+              });
+            }}
           />
         </Field>
       ))}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import * as React from "react";
 import Link from "next/link";
 import { CalendarX2Icon, ChevronRightIcon } from "lucide-react";
@@ -71,11 +72,15 @@ export function useHearingOrderDoor(hearing: CourtHearing): OrderDoor {
   const session = useHearingSession();
   const today = useCourtToday();
   const status = withHearingSession([hearing], session)[0].status;
+  const caseType = useCaseType(hearing);
   const initial = React.useMemo(
-    () => initialOrderDraft(hearing, status, today),
-    [hearing, status, today],
+    () => initialOrderDraft({ ...hearing, caseType }, status, today),
+    [hearing, caseType, status, today],
   );
-  const context = React.useMemo(() => composerContextFor(hearing), [hearing]);
+  const context = React.useMemo(
+    () => composerContextFor({ ...hearing, caseType }),
+    [hearing, caseType],
+  );
   const appearances = React.useMemo(() => appearancesFor(hearing), [hearing]);
   const applications = React.useMemo(() => applicationsForListing(hearing.id), [hearing.id]);
   /* Next case (`HRG-10`) opens the next Ongoing hearing and is not a hearing control:
@@ -91,7 +96,12 @@ export function useHearingOrderDoor(hearing: CourtHearing): OrderDoor {
     heading: causeTitle(hearing),
     facts: [
       { label: t("orderScreen_item"), value: String(hearing.item) },
-      { label: t("orderScreen_case"), value: hearing.caseNumber, identifier: true },
+      {
+        label: t("orderScreen_case"),
+        value: hearing.caseNumber,
+        identifier: true,
+        record: hearing,
+      },
       { label: t("orderScreen_stage"), value: courtCaseStageLabel(hearing.stage) },
       { label: t("orderScreen_purpose"), value: courtHearingPurposeLabel(hearing.purpose) },
     ],
@@ -136,6 +146,7 @@ export function useHearingOrderDoor(hearing: CourtHearing): OrderDoor {
     context,
     today,
     document: { caseNumber: hearing.caseNumber, matter: causeTitle(hearing) },
+    caseType: hearing.caseType,
     hearing: { hearing, appearances, applications, purpose: hearing.purpose },
   };
 }

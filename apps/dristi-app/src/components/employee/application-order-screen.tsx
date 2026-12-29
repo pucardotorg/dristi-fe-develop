@@ -1,10 +1,11 @@
 "use client";
 
+import { filedAs } from "@/lib/cases/case-type";
 import * as React from "react";
 import Link from "next/link";
 import { FileQuestionIcon } from "lucide-react";
 
-import { useCourtText } from "@/components/court/court-provider";
+import { useCourt, useCourtText } from "@/components/court/court-provider";
 import { OrderDoorScreen, type OrderDoor } from "@/components/employee/order-door-screen";
 import { useCourtToday } from "@/components/employee/use-court-today";
 import { Button } from "@/components/ui/button";
@@ -121,13 +122,18 @@ export function useApplicationOrderDoor(
   } = {},
 ): OrderDoor {
   const t = useTranslations();
+  const { profile } = useCourt();
   const today = useCourtToday();
   const courtText = useCourtText();
   const matter = partiesLabel(record);
   const back = backTo(application.id, view);
   const context = React.useMemo(
-    () => applicationOrderContext(record, nextHearingOf(application, today)),
-    [record, application, today],
+    () =>
+      applicationOrderContext(
+        filedAs(record, profile.caseTypes),
+        nextHearingOf(application, today),
+      ),
+    [record, application, today, profile],
   );
   /* The Application item is in the order data from the start (owner, 2026-10-16), so
      it is answered before the order data can be complete — onboarding, the listing
@@ -159,7 +165,12 @@ export function useApplicationOrderDoor(
     heading: matter,
     facts: [
       { label: t("applicationOrderScreen_application"), value: application.typeLabel },
-      { label: t("applicationOrderScreen_case"), value: record.caseNumber, identifier: true },
+      {
+        label: t("applicationOrderScreen_case"),
+        value: record.caseNumber,
+        identifier: true,
+        record,
+      },
       ...(application.applicationNumber
         ? [
             {
@@ -190,6 +201,7 @@ export function useApplicationOrderDoor(
     context,
     today,
     document: { caseNumber: record.caseNumber, matter },
+    caseType: record.caseType,
     caseRecord: record,
   };
 }

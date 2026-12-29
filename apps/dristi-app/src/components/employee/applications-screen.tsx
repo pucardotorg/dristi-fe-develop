@@ -53,6 +53,8 @@ import {
   todayLabel,
   type ApplicationView,
 } from "@/lib/employee/application-queue";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { caseOf, causeTitleOf } from "@/lib/employee/application-tasks";
 import { nextApplicationOrderKey } from "@/lib/employee/application-order-draft";
 import { pendingOrderStage, pendingOrderStageLabel } from "@/lib/employee/pending-orders";
@@ -269,6 +271,7 @@ export function ApplicationsScreen({
                             <p className="text-body-compact text-muted-foreground">
                               {causeTitleOf(app)}
                             </p>
+                            <CaseNumberOf app={app} />
                           </div>
                           <StatusCell app={app} on={on} order={orderOf(app)} />
                         </QueueItemRow>
@@ -382,6 +385,23 @@ function ViewPills({
         })}
       </ToggleGroup>
     </TooltipProvider>
+  );
+}
+
+/** The card's case number behind its type. A court that names no type shows neither, as before. */
+function CaseNumberOf({ app }: { app: LifecycleApplication }) {
+  const t = useTranslations();
+  const typeShown = useShowsCaseType();
+  const record = caseOf(app);
+  if (!record || !typeShown) return null;
+  return (
+    <CaseTypeLine
+      record={record}
+      className="text-body-compact text-muted-foreground"
+      typeClassName="text-body-compact"
+    >
+      <Identifier value={record.caseNumber} label={t("applicationsScreen_caseNumber")} />
+    </CaseTypeLine>
   );
 }
 
@@ -524,12 +544,18 @@ function ApplicationsTable({
                     <span>{causeTitleOf(app)}</span>
                     {record ? (
                       /* A number is read whole: it never breaks at its hyphens. */
-                      <span className="whitespace-nowrap text-muted-foreground">
-                        <Identifier
-                          value={record.caseNumber}
-                          label={t("applicationsScreen_caseNumber")}
-                        />
-                      </span>
+                      <CaseTypeLine
+                        record={record}
+                        className="text-muted-foreground"
+                        typeClassName="text-body-compact"
+                      >
+                        <span className="whitespace-nowrap text-muted-foreground">
+                          <Identifier
+                            value={record.caseNumber}
+                            label={t("applicationsScreen_caseNumber")}
+                          />
+                        </span>
+                      </CaseTypeLine>
                     ) : null}
                   </span>
                 </TableCell>

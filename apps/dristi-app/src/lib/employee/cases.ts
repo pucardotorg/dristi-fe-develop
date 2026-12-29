@@ -38,6 +38,7 @@
  */
 
 import { CAUSE_LIST, isoDay, parseIsoDay, type CourtCaseStage } from "./hearings";
+import { caseTypeOf, type CaseTypeCode } from "@/lib/cases/case-type";
 import { caseSearchKey } from "@/lib/court/localize";
 import type { MessageKey } from "@/i18n/messages";
 
@@ -54,6 +55,8 @@ export type CourtCaseFlag = "utp" | "stayed" | "time-bound" | "appellate-pending
 export type CourtCase = {
   id: string;
   caseNumber: string;
+  /** Section 138 or Section 25 PSS Act. Absent means Section 138; the backend sends none yet. */
+  caseType?: CaseTypeCode;
   parties: { complainant: string; accused: string };
   stage: CourtCaseStage;
   /**
@@ -200,6 +203,7 @@ const LISTED_TODAY: CourtCase[] = CAUSE_LIST.map((hearing) => {
   return {
     id: `c-${hearing.caseNumber.replace(/\//g, "-")}`,
     caseNumber: hearing.caseNumber,
+    caseType: hearing.caseType,
     parties: hearing.parties,
     stage: hearing.stage,
     nextHearingInDays: 0,
@@ -241,6 +245,7 @@ const NOT_LISTED_TODAY: CourtCase[] = [
   {
     id: "c-ST-147-2026",
     caseNumber: "ST/147/2026",
+    caseType: "pss25",
     parties: { complainant: "Abdul Kareem", accused: "Anchalumoodu Quarry" },
     stage: "arguments",
     nextHearingInDays: 2,
@@ -290,8 +295,9 @@ const NOT_LISTED_TODAY: CourtCase[] = [
     flags: ["time-bound"],
   },
   {
-    id: "c-ST-194-2026",
-    caseNumber: "ST/194/2026",
+    id: "c-ST-195-2026",
+    caseNumber: "ST/195/2026",
+    caseType: "pss25",
     parties: { complainant: "Abdul Latheef", accused: "Trident Packaging" },
     stage: "evidence",
     nextHearingInDays: 6,
@@ -367,6 +373,7 @@ const NOT_LISTED_TODAY: CourtCase[] = [
   {
     id: "c-ST-57-2025",
     caseNumber: "ST/57/2025",
+    caseType: "pss25",
     parties: { complainant: "Anwar Sadath", accused: "Riverside Constructions" },
     stage: "process",
     nextHearingInDays: 10,
@@ -451,16 +458,24 @@ export type CourtCaseFilters = {
   stage: CourtCaseStage | null;
   /** The tile that is pressed, if any. `null` is the whole register. */
   priority: CourtPriorityId | null;
+  /** `null` is both types, and the only value where the court names no type. */
+  caseType: CaseTypeCode | null;
 };
 
 export const EMPTY_COURT_CASE_FILTERS: CourtCaseFilters = {
   query: "",
   stage: null,
   priority: null,
+  caseType: null,
 };
 
 export function hasCourtCaseFilters(filters: CourtCaseFilters): boolean {
-  return filters.query.trim() !== "" || filters.stage !== null || filters.priority !== null;
+  return (
+    filters.query.trim() !== "" ||
+    filters.stage !== null ||
+    filters.priority !== null ||
+    filters.caseType !== null
+  );
 }
 
 /**
@@ -471,16 +486,14 @@ export function hasCourtCaseFilters(filters: CourtCaseFilters): boolean {
  * space-insensitive on the number because "st/241/2026" is the same file as "ST/241/2026"
  * and nobody should have to know that.
  */
-export function filterCourtCases(
-  filters: CourtCaseFilters,
-  register: CourtCase[] = COURT_CASES,
-): CourtCase[] {
+export function filterCourtCases(filters: CourtCaseFilters, register: CourtCase[]): CourtCase[] {
   const query = caseSearchKey(filters.query);
   const priority = filters.priority === null ? null : courtPriorityById(filters.priority);
 
   return register.filter((record) => {
     if (filters.stage !== null && record.stage !== filters.stage) return false;
     if (priority && !priority.matches(record)) return false;
+    if (filters.caseType !== null && caseTypeOf(record) !== filters.caseType) return false;
     if (!query) return true;
     return (
       record.caseNumber.toLowerCase().includes(query) ||

@@ -216,7 +216,7 @@ function HearingOverviewBody({
          (owner, 2026-09-12). */
       footer={
         <>
-          <ViewCaseAction variant="outline" />
+          <ViewCaseAction hearing={hearing} variant="outline" />
           {sitting ? (
             <>
               <HearingSessionButton

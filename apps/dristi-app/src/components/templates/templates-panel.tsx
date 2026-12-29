@@ -1,5 +1,6 @@
 "use client";
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { ArrowUpDownIcon, ListFilterIcon, PencilIcon, SearchIcon, Trash2Icon } from "lucide-react";
@@ -50,6 +51,7 @@ import {
 import { PAGE_SIZE, type HearingsPageSize } from "@/lib/employee/hearings";
 import { deleteTemplate, loadTemplates } from "@/lib/templates/store";
 import {
+  fitsCaseType,
   placesShown,
   searchTemplates,
   sortTemplates,
@@ -74,7 +76,12 @@ export type TemplatesPanelProps = {
   /** The places this person uses templates in, listed together in this order. */
   places: readonly TemplatePlace[];
   /** In an order or a statement: put a template from this place into the text. */
-  insert?: { place: TemplatePlace; onInsert: (template: Template) => void };
+  insert?: {
+    place: TemplatePlace;
+    onInsert: (template: Template) => void;
+    /** The case's type: only templates that apply to it are listed (TMP-12). */
+    caseType: CaseTypeCode;
+  };
   /**
    * Where the list sits, and where its “New … template” goes: beside the section's name in
    * a Settings card's header, or beside the window's title (owner, 30 Nov 2026).
@@ -91,7 +98,14 @@ export type TemplatesPanelProps = {
  */
 export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
   const t = useTranslations();
-  const { status, templates, saveFailed } = useTemplates();
+  const { profile } = useCourt();
+  const { status, templates: every, saveFailed } = useTemplates();
+  /* In a case, the ones for its type; in Settings, the ones for the types this court hears. */
+  const templates = every.filter((template) =>
+    insert
+      ? fitsCaseType(template, insert.caseType)
+      : profile.caseTypes.some((caseType) => fitsCaseType(template, caseType)),
+  );
   const [query, setQuery] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [pageSize, setPageSize] = React.useState<HearingsPageSize>(PAGE_SIZE);

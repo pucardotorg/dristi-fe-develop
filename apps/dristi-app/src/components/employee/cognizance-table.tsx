@@ -9,6 +9,8 @@ import {
   tableBodyClass,
   tableRowClass,
 } from "@/components/chrome/table-plate";
+import { CaseTypeText } from "@/components/cases/case-type-text";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { CounselCell } from "@/components/employee/counsel-cell";
 import { markArrival } from "@/components/employee/use-arrival";
 import { rowActivation, rowOpener, rowOpenerClass } from "@/lib/employee/row-activation";
@@ -95,7 +97,7 @@ export function DelayCell({
  * One tab's complaints as a table: the cause, its number, who appears — and, on the With
  * delay tab, how many days late the complaint was.
  *
- * The PRD's columns, per tab: three without delay, four with it. *Days of delay* exists
+ * The PRD's columns, per tab: three without delay, four with it, and the case type where the court names it. *Days of delay* exists
  * only where there is delay to show; on the other tab every row would say the same
  * thing, and a column with one value in it is a column carrying nothing. There is no
  * serial — these complaints have no day yet — no status chip, because every row on this
@@ -109,7 +111,8 @@ export function DelayCell({
 export function CognizanceTable({ rows, tab }: { rows: CognizanceCase[]; tab: CognizanceTab }) {
   const t = useTranslations();
   const showDelay = tab === "with-delay";
-  const columns = showDelay ? 4 : 3;
+  const typeShown = useShowsCaseType();
+  const columns = 3 + (showDelay ? 1 : 0) + (typeShown ? 1 : 0);
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -117,6 +120,11 @@ export function CognizanceTable({ rows, tab }: { rows: CognizanceCase[]; tab: Co
           <TableHead className={cn(TABLE_HEAD, "min-w-64 whitespace-normal")}>
             {t("cognizanceTable_caseName")}
           </TableHead>
+          {typeShown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {t("cognizanceTable_caseType")}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("cognizanceTable_caseNumber")}
           </TableHead>
@@ -144,6 +152,11 @@ export function CognizanceTable({ rows, tab }: { rows: CognizanceCase[]; tab: Co
                   box the text happens to occupy. */}
               <CognizanceCaseLink matter={matter} className="flex min-h-10 w-full items-center" />
             </TableCell>
+            {typeShown ? (
+              <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                <CaseTypeText record={matter} />
+              </TableCell>
+            ) : null}
             <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
               <Identifier value={matter.caseNumber} label={t("cognizanceTable_caseNumberLabel")} />
             </TableCell>

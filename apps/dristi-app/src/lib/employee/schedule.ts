@@ -21,6 +21,7 @@
  */
 
 import { type CourtCounsel } from "./hearings";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { caseSearchKey } from "@/lib/court/localize";
 
 /**
@@ -61,6 +62,8 @@ export type SchedulingCase = {
    * would be the first thing a bench clerk noticed.
    */
   caseNumber: string;
+  /** Section 138 or Section 25 PSS Act. Absent means Section 138; the backend sends none yet. */
+  caseType?: CaseTypeCode;
   parties: { complainant: string; accused: string };
   /**
    * Counsel on record. A side may have none — at cognizance the accused has not been
@@ -88,6 +91,7 @@ export const SCHEDULING_QUEUE: SchedulingCase[] = [
   {
     id: "s-1350",
     caseNumber: "CMP/1350/2026",
+    caseType: "pss25",
     parties: { complainant: "Salma Beevi", accused: "Reshmi Ravindran" },
     counsel: [{ name: "Adv. Anitha George", side: "complainant" }],
     stage: "cognizance",
@@ -133,6 +137,7 @@ export const SCHEDULING_QUEUE: SchedulingCase[] = [
   {
     id: "s-079",
     caseNumber: "ST/79/2026",
+    caseType: "pss25",
     parties: { complainant: "Latha Ammal", accused: "Sajeev Chandran" },
     counsel: [
       { name: "Adv. Nisha Thomas", side: "complainant" },

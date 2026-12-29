@@ -24,7 +24,7 @@ import type { OrderTemplateId } from "./order-templates";
  * at cognizance passes `stage: "cognizance"`: nothing has issued, so nobody has joined.
  */
 export function composerContextFor(matter: CaseMatter): ComposerContext {
-  return casePeopleFor(matter);
+  return { ...casePeopleFor(matter), caseType: matter.caseType };
 }
 
 /**

@@ -23,13 +23,15 @@
  * record or a permission.
  */
 
-import type { CourtId } from "@/lib/court/profiles";
+import { showsCaseType } from "@/lib/cases/case-type";
+import { courtProfile, type CourtId } from "@/lib/court/profiles";
 import type { CourtRole } from "./content";
 import { seatHasBenchControls, seatPostsNextHearing } from "./court-role";
 
 export type CauseListColumnId =
   | "item"
   | "caseName"
+  | "caseType"
   | "caseNumber"
   | "advocates"
   | "purpose"
@@ -49,6 +51,8 @@ export type CauseListColumn = {
 export const CAUSE_LIST_COLUMNS: readonly CauseListColumn[] = [
   { id: "item", label: "causeListColumns_sNo", locked: true },
   { id: "caseName", label: "causeListColumns_caseName", locked: true },
+  /* Only where the court hears two types (`availableColumns`). */
+  { id: "caseType", label: "causeListColumns_caseType", locked: false },
   { id: "caseNumber", label: "causeListColumns_caseNumber", locked: false },
   { id: "advocates", label: "causeListColumns_advocates", locked: false },
   { id: "purpose", label: "causeListColumns_purpose", locked: false },
@@ -87,6 +91,7 @@ export function availableColumns(
   court: CourtId = "kerala",
 ): CauseListColumnId[] {
   return CAUSE_LIST_COLUMNS.map((column) => column.id).filter((id) => {
+    if (id === "caseType") return showsCaseType(courtProfile(court).caseTypes);
     if (id === "action") return seatHasBenchControls(seat, court);
     if (id === "nextHearing") return readerPosts && seatPostsNextHearing(seat, court);
     return true;
@@ -107,6 +112,7 @@ export function defaultColumns(
     const shown: CauseListColumnId[] = [
       "item",
       "caseName",
+      ...(available.includes("caseType") ? (["caseType"] as const) : []),
       "caseNumber",
       "advocates",
       "purpose",

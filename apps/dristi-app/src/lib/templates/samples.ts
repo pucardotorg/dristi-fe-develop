@@ -19,7 +19,7 @@ export function sampleTemplates(): Template[] {
     name: entry.name,
     html: entry.html ?? `<p>${entry.text}</p>`,
     text: entry.text,
-    caseType: "all",
+    caseType: entry.caseType ?? "all",
   }));
   const statements = SAMPLE_DEPOSITION_SHORTCUTS.map((entry): Template => ({
     id: entry.id,
@@ -27,7 +27,7 @@ export function sampleTemplates(): Template[] {
     name: entry.name,
     html: entry.html,
     text: entry.text,
-    caseType: "all",
+    caseType: entry.caseType ?? "all",
   }));
   const details = DEFAULT_FORMATS.map((format): Template => ({
     id: format.id,

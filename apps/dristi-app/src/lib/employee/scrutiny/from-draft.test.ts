@@ -3,15 +3,15 @@ import { describe, it } from "node:test";
 
 import { COURT_PROFILES } from "@/lib/court/profiles";
 
-import { buildScrutinyCase, HERO_FILING_NO } from "./case";
+import { buildScrutinyCase, filingIn, HERO_FILING_NO } from "./case";
 import { QUEUE } from "./fixtures";
 import { mockFiling } from "./mock-filings";
 import type { ScrutinyCase } from "./types";
 
-function open(no: string): ScrutinyCase {
+function open(no: string, offered: readonly ("s138" | "pss25")[] = ["s138"]): ScrutinyCase {
   const filing = QUEUE.find((f) => f.no === no);
   assert.ok(filing, `no queue row ${no}`);
-  return buildScrutinyCase(filing);
+  return buildScrutinyCase(filingIn(filing, offered));
 }
 
 const S138 = QUEUE.filter((f) => mockFiling(f.no));
@@ -176,5 +176,40 @@ describe("provenance comes from the readings on the draft", () => {
         court,
       );
     }
+  });
+});
+
+describe("a PSS Act filing", () => {
+  const no = "F/AHM/2026/00319";
+  const pss = open(no, ["s138", "pss25"]);
+  const details = pss.sections.find((section) => section.id === "case")!;
+
+  it("reads the mandate and the failed debit in place of the cheque", () => {
+    assert.equal(pss.filing.type, "S-25, PSS Act");
+    assert.deepEqual(
+      details.groups.slice(0, 3).map((group) => group.title),
+      ["Mandate details", "Failed debit 1", "Demand notice & debt"],
+    );
+    assert.equal(pss.fieldById["md-umrn"].value, "ICIC7000412345");
+    assert.equal(pss.fieldById["fd1-told"].value, "23/03/2026");
+    assert.equal(pss.fieldById["fd1-txn"].value, "Not provided");
+    assert.ok(!pss.fieldById["q1-no"]);
+  });
+
+  it("names its papers, and points each value at one in the bundle", () => {
+    const names = pss.bundle.map((doc) => doc.name);
+    assert.ok(names.includes("Debit mandate") && names.includes("Return memo"));
+    assert.ok(!names.some((name) => /cheque/i.test(name)));
+    for (const group of details.groups.slice(0, 2)) {
+      for (const field of group.fields) assert.ok(field.doc && pss.docById[field.doc], field.id);
+    }
+    assert.equal(new Set(pss.allFields.map((f) => f.id)).size, pss.allFields.length);
+  });
+
+  it("reads as a cheque complaint in a court that hears Section 138 alone", () => {
+    const cheque = open(no);
+    assert.equal(cheque.filing.type, "S-138, NI Act");
+    assert.equal(cheque.fieldById["q1-no"].value, "771045");
+    assert.ok(!cheque.fieldById["md-umrn"]);
   });
 });

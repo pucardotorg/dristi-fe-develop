@@ -1,10 +1,12 @@
 "use client";
 
+import { useCaseType } from "@/components/cases/use-case-type-label";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileXIcon, KeyboardIcon, PanelRightOpenIcon, Trash2Icon, Undo2Icon } from "lucide-react";
 
+import { CaseTypeLine } from "@/components/cases/case-type-line";
 import { Identifier } from "@/components/chrome/identifier";
 import {
   RichTextField,
@@ -128,6 +130,7 @@ import {
 } from "@/lib/employee/pending-orders";
 import { companionLabel, orderTypeLabel, orderTypeOf } from "@/lib/employee/order-type";
 import { linksForType } from "@/lib/employee/order-links";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { OrderTypeRules } from "@/lib/court/profiles";
 import { cn } from "@/lib/utils";
 import {
@@ -170,7 +173,15 @@ export function OrderEditorHeader({
           {facts.map((fact) => (
             <p key={fact.label} className="flex min-w-0 items-baseline gap-2 text-body-compact">
               <span className="text-muted-foreground">{fact.label}</span>
-              {fact.identifier ? (
+              {fact.record ? (
+                <CaseTypeLine record={fact.record} typeClassName="text-body-compact">
+                  <Identifier
+                    value={fact.value}
+                    caseType={fact.record.caseType}
+                    label={fact.label.toLowerCase()}
+                  />
+                </CaseTypeLine>
+              ) : fact.identifier ? (
                 <Identifier value={fact.value} label={fact.label.toLowerCase()} />
               ) : (
                 <span className="tabular-nums">{fact.value}</span>
@@ -1168,6 +1179,7 @@ type EditorView = "order" | "workflow" | "evidence";
  */
 export function OrderEditorComposer({
   queue,
+  caseType,
   heading,
   facts,
   navAction,
@@ -1198,6 +1210,8 @@ export function OrderEditorComposer({
   fixedIds?: readonly string[];
   /** What the steno's queue lists this order as, less where it is typed. */
   queue: Omit<PendingOrderMeta, "orderHref">;
+  /** The case's type, which its case file's papers are named for. */
+  caseType?: CaseTypeCode;
   heading: string;
   facts: ComposerFact[];
   navAction: React.ReactNode;
@@ -1243,7 +1257,8 @@ export function OrderEditorComposer({
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   /* Bumped when Insert in Shortcuts changes the text, so the page re-reads it. */
   const [revision, setRevision] = React.useState(0);
-  const shortcuts = useShortcutSuggestion();
+  const filedType = useCaseType({ caseType });
+  const shortcuts = useShortcutSuggestion(filedType);
   const pending = usePendingOrders();
   const signing = useOrderSigning();
   const { profile } = useCourt();
@@ -1425,6 +1440,7 @@ export function OrderEditorComposer({
       /* An order screen knows its case only by number until its listing carries the
          case's id; the sandbox finds a case by either. */
       caseId={queue.caseNumber}
+      caseType={caseType}
       links={draft.links}
       held={heldDocuments}
       exhibitFor={exhibitFor}
@@ -1519,7 +1535,7 @@ export function OrderEditorComposer({
             {view === "evidence" && evidence ? (
               <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:overflow-y-auto">
                 {reopen ? <div className="flex justify-end">{reopen}</div> : null}
-                <EvidenceView context={evidence} />
+                <EvidenceView context={evidence} caseType={filedType} />
               </div>
             ) : finished ? (
               <div className="flex min-h-0 min-w-0 flex-col gap-3 lg:overflow-y-auto">
@@ -1847,6 +1863,7 @@ export function OrderEditorComposer({
       <OrderTemplatesDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
+        caseType={filedType}
         onInsert={(shortcut) => {
           setDraft((current) => ({
             ...current,

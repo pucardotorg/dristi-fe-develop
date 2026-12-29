@@ -15,7 +15,7 @@
 import { browserCourt } from "@/lib/court/browser";
 import { courtProfile } from "@/lib/court/profiles";
 
-import { scrutinyCaseFor } from "../case";
+import { filingIn, scrutinyCaseFor } from "../case";
 import { DOC_REASONS } from "../sections";
 import { QUEUE } from "../fixtures";
 import { filterQueue } from "../queue";
@@ -91,18 +91,20 @@ export class SandboxScrutinyRepository implements ScrutinyRepository {
   async listQueue({ tab, claimed, search }: ScrutinyQueueParams): Promise<ScrutinyQueuePage> {
     // Count every tab under the same claimed/search filter, the way the backend's
     // TabCountPagination does; `countByBall` here counts the already-filtered list.
+    const { caseTypes } = courtProfile(browserCourt());
+    const queue = QUEUE.map((filing) => filingIn(filing, caseTypes));
     const counts = Object.fromEntries(
-      BALLS.map((ball) => [ball, filterQueue(QUEUE, ball, claimed, search).length]),
+      BALLS.map((ball) => [ball, filterQueue(queue, ball, claimed, search).length]),
     ) as Record<Ball, number>;
-    return { rows: filterQueue(QUEUE, tab, claimed, search), counts };
+    return { rows: filterQueue(queue, tab, claimed, search), counts };
   }
 
   async getCaseDetail(caseId: string): Promise<ScrutinyCase | null> {
     // The showcase, assembled from fixtures: the hand-authored case keeps its real scans
     // and the rest derive from their queue row. `signing` is the selected court's, which
     // decides whether the affidavit is read with its oath.
-    const signing = courtProfile(browserCourt()).signing;
-    const showcase = scrutinyCaseFor(caseId, signing);
+    const { signing, caseTypes } = courtProfile(browserCourt());
+    const showcase = scrutinyCaseFor(caseId, signing, caseTypes);
     if (!showcase) return null;
     const entry = draftsFor(caseId);
     return { ...showcase, workflowVersion: null, savedFlags: savedFlagsOf(entry) };

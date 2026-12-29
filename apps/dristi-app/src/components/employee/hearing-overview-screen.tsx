@@ -5,6 +5,9 @@ import Link from "next/link";
 import { CalendarX2Icon, ExternalLinkIcon } from "lucide-react";
 
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeInline } from "@/components/cases/case-type-inline";
+import { useCaseType, useShowsCaseType } from "@/components/cases/use-case-type-label";
+import { CourtDataState } from "@/components/employee/court-data-state";
 import { GroupedCaseHistory } from "@/components/employee/grouped-case-history";
 import { OrderDataFlags } from "@/components/employee/order-data-flags";
 import { useHearingSession } from "@/components/employee/use-hearing-session";
@@ -32,7 +35,6 @@ import {
   courtHearingPurposeLabel,
   courtHearingStatusLabel,
   courtHearingStatusVariant,
-  hearingById,
   withHearingSession,
   type CourtHearing,
 } from "@/lib/employee/hearings";
@@ -43,6 +45,8 @@ import {
   hearingCaseExtras,
   type HearingCaseExtras,
 } from "@/lib/employee/hearing-overview";
+import { demoCaseHref } from "@/lib/employee/demo-case";
+import { useHearing } from "@/lib/employee/use-court-data";
 import { useTranslations } from "next-intl";
 
 /**
@@ -120,8 +124,15 @@ const BODY: Record<HearingOverviewSurface, string> = {
  */
 export function HearingOverviewScreen({ hearingId }: { hearingId: string }) {
   const session = useHearingSession();
-  const listed = hearingById(hearingId);
+  const { data: listed, status, reload } = useHearing(hearingId);
 
+  if (status !== "ready") {
+    return (
+      <div className="flex min-w-0 flex-1 flex-col p-6 md:p-8">
+        <CourtDataState status={status} onRetry={reload} />
+      </div>
+    );
+  }
   if (!listed) return <HearingMissing />;
 
   /* The fixture's status is the day's starting position, not where the sitting has
@@ -216,7 +227,7 @@ function HearingOverview({ hearing }: { hearing: CourtHearing }) {
           */}
       <footer className="sticky bottom-0 z-30 mt-8 border-t border-hairline bg-card px-6 py-3 md:px-8 md:py-4">
         <div className="flex flex-col items-end gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-          <ViewCaseAction />
+          <ViewCaseAction hearing={hearing} />
         </div>
       </footer>
     </div>
@@ -240,8 +251,14 @@ export function HearingOverviewCaption({ hearing }: { hearing: CourtHearing }) {
       {t.rich("hearingOverviewScreen_itemItem", {
         item: String(hearing.item),
         span: (chunks) => <span className="tabular-nums">{chunks}</span>,
-      })}
-      <Identifier value={hearing.caseNumber} label={t("hearingOverviewScreen_caseNumber")} />
+      })}{" "}
+      <CaseTypeInline record={hearing} typeClassName="font-semibold">
+        <Identifier
+          value={hearing.caseNumber}
+          caseType={hearing.caseType}
+          label={t("hearingOverviewScreen_caseNumber")}
+        />
+      </CaseTypeInline>
       {" · "}
       {courtHearingPurposeLabel(hearing.purpose)}
     </>
@@ -277,6 +294,7 @@ export function HearingOverviewSections({
 }) {
   const t = useTranslations();
   const extras = hearingCaseExtras(hearing.id);
+  const caseType = useCaseType(hearing);
 
   return (
     <Tabs
@@ -310,7 +328,11 @@ export function HearingOverviewSections({
         {/* Every order on the case, in the case's own Orders tab — a browser tab of its
             own, as View case opens, so the overview stays where the bench left it. */}
         <Button asChild variant="link" size="sm" className="h-auto shrink-0 px-0">
-          <a href={HEARING_DEMO_CASE_ORDERS_HREF} target="_blank" rel="noopener">
+          <a
+            href={demoCaseHref(caseType, "orders-and-notifications")}
+            target="_blank"
+            rel="noopener"
+          >
             {t.rich("hearingOverviewScreen_viewAllOrdersOpensInA", {
               span: (chunks) => <span className="sr-only">{chunks}</span>,
             })}
@@ -381,8 +403,6 @@ const TAB_BODY_HEIGHT: Record<HearingOverviewSurface, string> = {
   panel: "h-[28rem] flex-none",
 };
 
-const HEARING_DEMO_CASE_ORDERS_HREF = "/employee/cases/c-1001?section=orders-and-notifications";
-
 /**
  * The overview's one way further into the case: the court's case view, opened on its
  * case file (owner, 2026-10-14: "make it open that case file by default"). Shared by the
@@ -398,25 +418,24 @@ const HEARING_DEMO_CASE_ORDERS_HREF = "/employee/cases/c-1001?section=orders-and
  *
  * It stays `w-fit` at every width rather than filling the band on a phone: a button
  * stretched edge to edge is not at the right of anything.
+ *
+ * Every listing opens the one demo case of its type (`demoCaseHref`; owner, 2026-10-14:
+ * "keep one case and then open that case for all hearings").
  */
-/**
- * The one case every listing opens for now (owner, 2026-10-14: "keep one case and then
- * open that case for all hearings"). The demo cause list's matters have no case records
- * of their own; this is a case on the shared fixture, its file the same case file index
- * every case reads.
- */
-const HEARING_DEMO_CASE_HREF = "/employee/cases/c-1001?section=case-file";
 
 export function ViewCaseAction({
+  hearing,
   variant = "default",
 }: {
+  hearing: CourtHearing;
   /** `outline` where a real act shares the band — see above. */
   variant?: "default" | "outline";
 }) {
   const t = useTranslations();
+  const caseType = useCaseType(hearing);
   return (
     <Button asChild variant={variant} className="w-fit shrink-0">
-      <a href={HEARING_DEMO_CASE_HREF} target="_blank" rel="noopener">
+      <a href={demoCaseHref(caseType, "case-file")} target="_blank" rel="noopener">
         {t.rich("hearingOverviewScreen_viewCaseOpensInANew", {
           span: (chunks) => <span className="sr-only">{chunks}</span>,
         })}
@@ -447,6 +466,7 @@ function CaseFactsPanel({
   className?: string;
 }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   const complainantCounsel = counselFor(hearing, "complainant").map((entry) => entry.name);
   const accusedCounsel = counselFor(hearing, "accused").map((entry) => entry.name);
 
@@ -479,7 +499,14 @@ function CaseFactsPanel({
           counsel={accusedCounsel}
         />
         {extras.chequeAmount ? (
-          <FactRow surface={surface} term={t("hearingOverviewScreen_chequeAmount")}>
+          <FactRow
+            surface={surface}
+            term={t(
+              typeShown
+                ? "hearingOverviewScreen_dishonouredAmount"
+                : "hearingOverviewScreen_chequeAmount",
+            )}
+          >
             <span className="tabular-nums">{formatChequeAmount(extras.chequeAmount)}</span>
           </FactRow>
         ) : null}

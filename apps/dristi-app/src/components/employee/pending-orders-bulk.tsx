@@ -1,5 +1,7 @@
 "use client";
 
+import { useCourt } from "@/components/court/court-provider";
+import { filedAs } from "@/lib/cases/case-type";
 import * as React from "react";
 import { PlusIcon } from "lucide-react";
 
@@ -66,6 +68,7 @@ export function AddOrderItemsDialog({
 }) {
   const t = useTranslations();
   const today = useCourtToday();
+  const { profile } = useCourt();
   const anchor = useComboboxAnchor();
   const [picked, setPicked] = React.useState<OrderTemplate[]>([]);
   const options = React.useMemo(() => bulkOrderItems(), []);
@@ -90,7 +93,7 @@ export function AddOrderItemsDialog({
     let added = 0;
     const skipped: string[] = [];
     for (const order of hearingOrders) {
-      const hearing = hearingById(order.key)!;
+      const hearing = filedAs(hearingById(order.key)!, profile.caseTypes);
       const key = editorDraftKey(hearing.id);
       const initial = orderInitialDraft(initialOrderDraft(hearing, "completed", today));
       const result = addItemsToDraft(

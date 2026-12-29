@@ -19,7 +19,7 @@
 
 import { readTemplates, subscribeToTemplates } from "@/lib/templates/store";
 import { templatesIn } from "@/lib/templates/templates";
-import type { Template } from "@/lib/templates/types";
+import type { Template, TemplateCaseType } from "@/lib/templates/types";
 
 export type DepositionShortcut = {
   id: string;
@@ -28,6 +28,8 @@ export type DepositionShortcut = {
   text: string;
   /** The words as formatted: a question and its answer are paragraphs of their own. */
   html: string;
+  /** The case types it is for (TMP-09). Absent means all of them. */
+  caseType?: TemplateCaseType;
 };
 
 /**
@@ -39,8 +41,13 @@ function qa(question: string): string {
   return `<p><strong>Q:</strong> ${question}<br><strong>A:</strong> [answer]</p>`;
 }
 
-function sample(id: string, name: string, html: string): DepositionShortcut {
-  return { id: `sample-${id}`, name, text: plainText(html), html };
+function sample(
+  id: string,
+  name: string,
+  html: string,
+  caseType: TemplateCaseType = "all",
+): DepositionShortcut {
+  return { id: `sample-${id}`, name, text: plainText(html), html, caseType };
 }
 
 /**
@@ -60,6 +67,15 @@ export const SAMPLE_DEPOSITION_SHORTCUTS: readonly DepositionShortcut[] = Object
     qa(
       "It is suggested that cheque No. [cheque number] was given only as a blank security when the dealings began, and not to repay any debt. What do you say?",
     ),
+    "s138",
+  ),
+  sample(
+    "cross-security-pss",
+    "Cross: mandate given as security",
+    qa(
+      "It is suggested that the debit mandate, UMRN [mandate number], was given only as security when the dealings began, and not to repay any debt. What do you say?",
+    ),
+    "pss25",
   ),
   sample(
     "cross-source",
@@ -77,6 +93,14 @@ export const SAMPLE_DEPOSITION_SHORTCUTS: readonly DepositionShortcut[] = Object
     "Cross: evidence from records only",
     qa("You were not present when the cheque was presented for collection?") +
       qa("Your evidence is only from the records of the bank?"),
+    "s138",
+  ),
+  sample(
+    "cross-records-pss",
+    "Cross: evidence from records only",
+    qa("You were not present when the debit was presented to the bank?") +
+      qa("Your evidence is only from the records of the bank?"),
+    "pss25",
   ),
   sample(
     "cross-deferred",
@@ -96,6 +120,15 @@ export const SAMPLE_DEPOSITION_SHORTCUTS: readonly DepositionShortcut[] = Object
     qa(
       "PW-1 said that you issued Ext. P1, cheque No. [cheque number] for Rs. [amount], to repay the amount due to the complainant. What do you say?",
     ) + qa("Is the signature on Ext. P1 yours?"),
+    "s138",
+  ),
+  sample(
+    "351-mandate",
+    "Accused: debit mandate (Ext. P1)",
+    qa(
+      "PW-1 said that you gave Ext. P1, the debit mandate, UMRN [mandate number], for Rs. [amount], to repay the amount due to the complainant. What do you say?",
+    ) + qa("Did you sign or approve Ext. P1?"),
+    "pss25",
   ),
   sample(
     "351-dishonour",
@@ -103,6 +136,15 @@ export const SAMPLE_DEPOSITION_SHORTCUTS: readonly DepositionShortcut[] = Object
     qa(
       "It is in evidence that Ext. P1 was returned unpaid for want of funds, as the return memo Ext. P2 shows. What do you say?",
     ),
+    "s138",
+  ),
+  sample(
+    "351-dishonour-pss",
+    "Accused: dishonour (Ext. P2)",
+    qa(
+      "It is in evidence that the debit of Rs. [amount] under Ext. P1 was returned unpaid because the balance was insufficient, as the return memo Ext. P2 shows. What do you say?",
+    ),
+    "pss25",
   ),
   sample(
     "351-notice",
@@ -117,6 +159,15 @@ export const SAMPLE_DEPOSITION_SHORTCUTS: readonly DepositionShortcut[] = Object
     qa(
       "PW-1 said you did not pay the amount within fifteen days of receiving the notice. What do you say?",
     ),
+    "s138",
+  ),
+  sample(
+    "351-non-payment-pss",
+    "Accused: non-payment and Section 25",
+    qa(
+      "PW-1 said you did not pay the amount within fifteen days of receiving the notice. What do you say?",
+    ),
+    "pss25",
   ),
   sample(
     "351-closing",
@@ -169,11 +220,12 @@ export function readDepositionShortcuts(): readonly DepositionShortcut[] {
   const { templates } = readTemplates();
   if (templates !== cachedFrom) {
     cachedFrom = templates;
-    cached = templatesIn(templates, "statement").map(({ id, name, text, html }) => ({
+    cached = templatesIn(templates, "statement").map(({ id, name, text, html, caseType }) => ({
       id,
       name,
       text,
       html,
+      caseType,
     }));
   }
   return cached;

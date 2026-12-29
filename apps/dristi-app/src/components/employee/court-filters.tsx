@@ -396,7 +396,7 @@ export function CourtFilters({
              centres a 36px pill on the 40px input it sits beside. */
           <div className="min-w-0 flex-1 basis-96 pb-0.5">{leading}</div>
         ) : null}
-        <div className="flex min-w-0 items-end gap-3 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
+        <div className="flex min-w-0 items-end gap-3 sm:flex-wrap max-sm:w-full max-sm:flex-col max-sm:items-stretch">
           {searchNode}
           <CourtFiltersSheet fields={fields} multi={multi} date={date} applied={applied} />
           {trailing}

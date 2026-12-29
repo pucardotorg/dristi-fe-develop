@@ -1,5 +1,7 @@
 "use client";
 
+import { useCourt } from "@/components/court/court-provider";
+import { filedAs } from "@/lib/cases/case-type";
 import * as React from "react";
 import { CalendarDaysIcon } from "lucide-react";
 
@@ -555,6 +557,7 @@ function OrderTextDialog({
 }) {
   const t = useTranslations();
   const today = useCourtToday();
+  const { profile } = useCourt();
   const [text, setText] = React.useState("");
 
   const taking = selected.filter((hearing) => stillDrafting(hearing, pending, signing));
@@ -566,7 +569,9 @@ function OrderTextDialog({
     const html = paragraphs(text.trim());
     const plain = text.trim();
     for (const hearing of taking) {
-      const initial = orderInitialDraft(initialOrderDraft(hearing, hearing.status, today));
+      const initial = orderInitialDraft(
+        initialOrderDraft(filedAs(hearing, profile.caseTypes), hearing.status, today),
+      );
       updateOrderDraft(
         editorDraftKey(hearing.id),
         (current) => {

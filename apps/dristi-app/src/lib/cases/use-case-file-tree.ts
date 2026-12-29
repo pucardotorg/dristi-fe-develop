@@ -15,7 +15,9 @@ import { useCourt } from "@/components/court/court-provider";
 
 import type { CaseFileNode } from "./case-file";
 import { caseFileTree, type ExhibitFor } from "./case-file-format";
+import { caseTypeIn, type CaseTypeCode } from "./case-type";
 import { placeCaseFileDocuments } from "./case-file-places";
+import { caseFileNamedFor } from "./documents";
 import { useCaseFile, type CaseFileState } from "./use-case-file";
 
 export type CaseFileTreeState = {
@@ -33,20 +35,25 @@ const NO_EXHIBITS: ExhibitFor = () => undefined;
 export function useCaseFileTree(
   caseId: string,
   exhibitFor: ExhibitFor = NO_EXHIBITS,
+  caseType?: CaseTypeCode,
 ): CaseFileTreeState {
   const t = useTranslations();
-  const { court } = useCourt();
+  const { court, profile } = useCourt();
+  /* The papers as a case of this type names them, where the court hears the type. */
+  const namedFor = caseTypeIn({ caseType }, profile.caseTypes);
   const state = useCaseFile(caseId);
   const documents = state.status === "ready" ? state.documents : undefined;
   const tree = React.useMemo(
     () =>
       documents
         ? placeCaseFileDocuments(
-            caseFileTree(court, documents, exhibitFor, (key, values) => t(key, values)),
+            caseFileTree(court, caseFileNamedFor(documents, namedFor), exhibitFor, (key, values) =>
+              t(key, values),
+            ),
             documents,
           )
         : [],
-    [court, documents, exhibitFor, t],
+    [court, documents, namedFor, exhibitFor, t],
   );
   return { status: state.status, tree };
 }

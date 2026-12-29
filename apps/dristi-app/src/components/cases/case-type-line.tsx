@@ -21,17 +21,21 @@ import { useCaseTypeLabel } from "./use-case-type-label";
  */
 export function CaseTypeLine({
   record,
+  label,
   children,
   className,
   typeClassName,
 }: {
   record: { caseType?: CaseTypeCode };
+  /** The type's words where the row carries them ready, as the scrutiny queue's does. */
+  label?: string;
   children: ReactNode;
   className?: string;
   /** The type's size, matching the number beside it. */
   typeClassName: string;
 }) {
-  const caseType = useCaseTypeLabel(record);
+  const named = useCaseTypeLabel(record);
+  const caseType = label || named;
   if (!caseType) return children;
   return (
     <span className={cn("-ml-1 block min-w-0 overflow-x-clip pl-1", className)}>

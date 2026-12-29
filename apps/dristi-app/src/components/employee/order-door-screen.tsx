@@ -29,6 +29,7 @@ import {
 import type { ComposerContext } from "@/lib/employee/order-composer";
 import { orderDraftKey, orderInitialDraft } from "@/lib/employee/order-door";
 import { withCausePosting, type Appearance, type OrderDraft } from "@/lib/employee/order-draft";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { CaseRecord } from "@/lib/cases/types";
 import { useTranslations } from "next-intl";
 
@@ -61,6 +62,8 @@ export type OrderDoor = {
   today: string;
   /** What the order as paper names. */
   document: { caseNumber: string; matter: string };
+  /** The case's type, which its case file's papers are named for. */
+  caseType?: CaseTypeCode;
   /**
    * The case's own record, where the order is on one: its people are who a witness number
    * is given to. A hearing's listing has none, and its people come from `context`.
@@ -151,6 +154,7 @@ function OrderDoorBody({ door }: { door: OrderDoor }) {
           door.origin ??
           (hearing ? `Hearing · ${courtHearingPurposeLabel(hearing.purpose)}` : "Order"),
       }}
+      caseType={door.caseType}
       heading={door.heading}
       facts={door.facts}
       navAction={door.navAction}

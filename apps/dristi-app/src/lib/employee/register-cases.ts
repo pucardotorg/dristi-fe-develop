@@ -26,11 +26,15 @@
  * complaint waiting to be registered is not also waiting for a hearing date.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
+
 import { type CourtCounsel } from "./hearings";
 import { caseSearchKey } from "@/lib/court/localize";
 
 export type RegisterCase = {
   id: string;
+  /** Section 138 or Section 25 PSS Act. Absent means Section 138; the backend sends none yet. */
+  caseType?: CaseTypeCode;
   filingNumber: string;
   parties: { complainant: string; accused: string };
   /**
@@ -67,6 +71,7 @@ export const REGISTER_QUEUE: RegisterCase[] = [
   },
   {
     id: "r-1722",
+    caseType: "pss25",
     filingNumber: "KL-001722-2025",
     parties: { complainant: "Shiny Varghese", accused: "Thevally Boat Yard" },
     counsel: [{ name: "Adv. Anitha George", side: "complainant" }],
@@ -91,6 +96,7 @@ export const REGISTER_QUEUE: RegisterCase[] = [
   },
   {
     id: "r-1490",
+    caseType: "pss25",
     filingNumber: "KL-001490-2025",
     parties: { complainant: "Shihabudeen", accused: "Kottiyam Steel House" },
     counsel: [],

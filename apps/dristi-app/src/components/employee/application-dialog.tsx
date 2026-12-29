@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useCaseType, useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { useSearchParams } from "next/navigation";
 
 import { ReviewRow } from "@/components/cases/filing-form-shared";
@@ -122,7 +124,9 @@ function ApplicationDialogBody({
   const courtText = useCourtText();
   const on = today();
   const record = caseOf(app);
-  const document = React.useMemo(() => courtDocumentOf(app), [app]);
+  const typeShown = useShowsCaseType();
+  const caseType = useCaseType(record ?? {});
+  const document = React.useMemo(() => courtDocumentOf(app, caseType), [app, caseType]);
   const court = courtText(t("applicationDialog_beforeTheCourt", { court: CURRENT_STAFF.court }));
   const matter = record ? partiesLabel(record) : causeTitleOf(app);
   const [expanded, setExpanded] = React.useState(false);
@@ -156,7 +160,7 @@ function ApplicationDialogBody({
     const formOf = (filed: LifecycleApplication) => {
       if (!record) return {};
       const draft = decodeDraft(filed.form);
-      const generated = buildGeneratedApplication(draft, record, filed.side);
+      const generated = buildGeneratedApplication(draft, record, filed.side, caseType);
       const rows = applicationEntries(draft, record);
       return {
         data: rows.length > 0 ? <FormData rows={rows} /> : undefined,
@@ -214,7 +218,7 @@ function ApplicationDialogBody({
           };
         }
         case "objection": {
-          const objectionDocument = courtDocumentOf(part.objection);
+          const objectionDocument = courtDocumentOf(part.objection, caseType);
           return {
             id,
             group,
@@ -291,7 +295,7 @@ function ApplicationDialogBody({
         }
       }
     });
-  }, [app, all, document, record, court, matter, on, t]);
+  }, [app, all, document, record, caseType, court, matter, on, t]);
 
   return (
     <ChromeDialogContent
@@ -310,11 +314,18 @@ function ApplicationDialogBody({
         </div>
         <DialogDescription className="text-body-compact text-muted-foreground">
           {causeTitleOf(app)}
-          {record ? (
+          {record && !typeShown ? (
             <>
               {" · "}
               <Identifier value={record.caseNumber} label={t("applicationDialog_caseNumber")} />
             </>
+          ) : null}
+          {/* The type and the number stand on a line of their own at every size (owner,
+              2026-12-28). */}
+          {record && typeShown ? (
+            <CaseTypeLine record={record} className="mt-1" typeClassName="text-body-compact">
+              <Identifier value={record.caseNumber} label={t("applicationDialog_caseNumber")} />
+            </CaseTypeLine>
           ) : null}
         </DialogDescription>
       </DialogHeader>

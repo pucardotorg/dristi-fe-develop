@@ -19,7 +19,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { StagedOverlay, useStagedFlow } from "@/components/chrome/staged-overlay";
 import { useScrutinyCase } from "@/components/employee/scrutiny/scrutiny-case-context";
 import { useCourt } from "@/components/court/court-provider";
-import type { RegistrationType } from "@/lib/court/profiles";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
+import { registrationTypesFor, type RegistrationType } from "@/lib/court/profiles";
 import { OutcomeHeader } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 
@@ -100,6 +101,7 @@ const SCENE: Record<Stage, string> = { review: "review", done: "done" };
  */
 export function ReviewDialog({
   decision,
+  caseType,
   flags,
   onOpenChange,
   nextFiling,
@@ -109,6 +111,8 @@ export function ReviewDialog({
   onRegister,
 }: {
   decision: Decision | null;
+  /** The case's type: where a state registers each type as one code, nothing is asked. */
+  caseType: CaseTypeCode;
   flags: FlagMap;
   onOpenChange: (open: boolean) => void;
   /**
@@ -213,7 +217,7 @@ export function ReviewDialog({
 
   /* Where the state has more than one type, Forward and Register both ask for it; with one,
      the case is registered as that type and nothing is asked (`SCR-13`). */
-  const types = profile.registrationTypes;
+  const types = registrationTypesFor(profile, caseType);
   const choosingType = decision !== "send-back" && types.length > 1;
   // Keep `choosing` as an alias so the rest of the render stays unchanged.
   const choosing = choosingType;
@@ -706,7 +710,7 @@ function TypeChoice({
               <RadioGroupItem id={`rv-type-${index}`} value={String(index)} />
               <FieldLabel htmlFor={`rv-type-${index}`} className="font-normal">
                 {type.code && type.code !== type.name ? (
-                  <span className="w-16 shrink-0 font-medium">{type.code}</span>
+                  <span className="w-20 shrink-0 font-medium">{type.code}</span>
                 ) : null}
                 {type.name}
               </FieldLabel>

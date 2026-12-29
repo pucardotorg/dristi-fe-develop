@@ -1,5 +1,7 @@
 "use client";
 
+import { fitsCaseType } from "@/lib/templates/templates";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import * as React from "react";
 
 import type { RichTextSuggestion } from "@/components/cases/rich-text-field";
@@ -23,8 +25,16 @@ export function useDepositionShortcuts(): readonly DepositionShortcut[] {
  * The field's `/` completion over the shortcuts, as on the order screen: names only, and
  * the shortcut's text in place of `/` and the query, as paragraphs of its own.
  */
-export function useDepositionSuggestion(kind: "deposition" | "examination"): RichTextSuggestion {
-  const shortcuts = useDepositionShortcuts();
+export function useDepositionSuggestion(
+  kind: "deposition" | "examination",
+  caseType: CaseTypeCode,
+): RichTextSuggestion {
+  const every = useDepositionShortcuts();
+  /* Only the questions that apply to the case's type (TMP-12). */
+  const shortcuts = React.useMemo(
+    () => every.filter((entry) => fitsCaseType(entry, caseType)),
+    [every, caseType],
+  );
   return React.useMemo(
     () => ({
       resolve: (query, mode) =>

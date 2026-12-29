@@ -50,6 +50,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
 import { CaseFileView } from "@/components/employee/register-case-file";
 import { CASE_REVIEW_STATUS, SUMMARY_TERMS, SYNOPSIS_FIELDS } from "@/lib/employee/case-review";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { causeTitle, formatListingDate } from "@/lib/employee/hearings";
 import type { RegisterCase } from "@/lib/employee/register-cases";
 import {
@@ -255,11 +257,18 @@ function ComplaintHeader({
       className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-8"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Identifier
-          value={detail.filingNumber}
-          label={t("registerCaseScreen_filingNumber")}
-          className="self-start text-body-compact text-muted-foreground"
-        />
+        <CaseTypeLine
+          record={detail}
+          /* The line keeps the height the number alone had. */
+          className="text-body-compact"
+          typeClassName="text-body-compact"
+        >
+          <Identifier
+            value={detail.filingNumber}
+            label={t("registerCaseScreen_filingNumber")}
+            className="self-start text-body-compact text-muted-foreground"
+          />
+        </CaseTypeLine>
         <h1 id="complaint-title" className="text-balance font-semibold text-title">
           {causeTitle({ parties: splitParties(detail.parties) })}
         </h1>
@@ -567,12 +576,16 @@ function SynopsisPanel({ detail }: { detail: RegistrationDetail }) {
   /* The synopsis states one cheque — the first; the timeline carries every cheque's
      dates. Most §138 complaints have a single cheque. */
   const cheque = summary.cheques[0];
+  /* A PSS Act complaint states its mandate and its first failed debit instead. */
+  const { mandate } = summary;
+  const debit = summary.failedDebits?.[0];
+  const notice = (mandate ? debit : cheque)?.demandNotice;
   const advocate = detail.advocates[0]?.name ?? null;
   const jurisdiction =
     summary.causeOfAction.jurisdiction.bankBranch ??
     summary.causeOfAction.jurisdiction.policeStation;
   const otherPending = Boolean(summary.causeOfAction.otherComplaintsPending);
-  const replied = Boolean(cheque?.demandNotice.replied);
+  const replied = Boolean(notice?.replied);
   const none = <Absent>{t("registerCaseScreen_none")}</Absent>;
 
   return (
@@ -587,34 +600,62 @@ function SynopsisPanel({ detail }: { detail: RegistrationDetail }) {
             </Fact>
           </SynopsisSection>
 
-          <SynopsisSection label={SUMMARY_TERMS.cheque}>
-            <Fact term={SYNOPSIS_FIELDS.amount} format="figure">
-              {cheque?.amount ?? none}
-            </Fact>
-            <Fact term={SYNOPSIS_FIELDS.chequeNumber}>
-              {cheque?.number ? (
-                <Identifier value={cheque.number} label={t("registerCaseScreen_chequeNumber")} />
-              ) : (
-                none
-              )}
-            </Fact>
-            <Fact term={SYNOPSIS_FIELDS.drawnOn} note={cheque?.drawnOn.branch ?? undefined}>
-              {cheque?.drawnOn.bank ?? none}
-            </Fact>
-          </SynopsisSection>
+          {mandate ? (
+            <>
+              <SynopsisSection label={SUMMARY_TERMS.mandate}>
+                <Fact term={SYNOPSIS_FIELDS.mandateType}>{mandate.type ?? none}</Fact>
+                <Fact term={SYNOPSIS_FIELDS.umrn}>{mandate.umrn ?? none}</Fact>
+                <Fact term={SYNOPSIS_FIELDS.agreementNumber}>
+                  {mandate.agreementNumber ?? none}
+                </Fact>
+                <Fact term={SYNOPSIS_FIELDS.mandateBank} note={mandate.bank.branch ?? undefined}>
+                  {mandate.bank.bank ?? none}
+                </Fact>
+                <Fact term={SYNOPSIS_FIELDS.accountNumber}>{mandate.accountNumber ?? none}</Fact>
+              </SynopsisSection>
 
-          <SynopsisSection label={SUMMARY_TERMS.dishonour}>
-            <Fact term={SYNOPSIS_FIELDS.returnReason}>
-              {cheque?.dishonour.returnReason ?? none}
-            </Fact>
-          </SynopsisSection>
+              <SynopsisSection label={SUMMARY_TERMS.dishonour}>
+                <Fact term={SYNOPSIS_FIELDS.amount} format="figure">
+                  {debit?.amount ?? none}
+                </Fact>
+                <Fact term={SYNOPSIS_FIELDS.debitReason}>{debit?.returnReason ?? none}</Fact>
+              </SynopsisSection>
+            </>
+          ) : (
+            <>
+              <SynopsisSection label={SUMMARY_TERMS.cheque}>
+                <Fact term={SYNOPSIS_FIELDS.amount} format="figure">
+                  {cheque?.amount ?? none}
+                </Fact>
+                <Fact term={SYNOPSIS_FIELDS.chequeNumber}>
+                  {cheque?.number ? (
+                    <Identifier
+                      value={cheque.number}
+                      label={t("registerCaseScreen_chequeNumber")}
+                    />
+                  ) : (
+                    none
+                  )}
+                </Fact>
+                <Fact term={SYNOPSIS_FIELDS.drawnOn} note={cheque?.drawnOn.branch ?? undefined}>
+                  {cheque?.drawnOn.bank ?? none}
+                </Fact>
+              </SynopsisSection>
+
+              <SynopsisSection label={SUMMARY_TERMS.dishonour}>
+                <Fact term={SYNOPSIS_FIELDS.returnReason}>
+                  {cheque?.dishonour.returnReason ?? none}
+                </Fact>
+              </SynopsisSection>
+            </>
+          )}
 
           <SynopsisSection label={SUMMARY_TERMS.notice}>
-            <Fact term={SYNOPSIS_FIELDS.mode}>{cheque?.demandNotice.mode ?? none}</Fact>
+            <Fact term={SYNOPSIS_FIELDS.mode}>{notice?.mode ?? none}</Fact>
             <Fact term={SYNOPSIS_FIELDS.tracking}>
-              {cheque?.demandNotice.trackingNumber ? (
+              {notice?.trackingNumber ? (
                 <Identifier
-                  value={cheque.demandNotice.trackingNumber}
+                  value={notice.trackingNumber}
                   label={t("registerCaseScreen_trackingNumber")}
                 />
               ) : (
@@ -1072,6 +1113,7 @@ function ActBody({
 }) {
   const t = useTranslations();
   const { act, settled } = stage;
+  const typeShown = useShowsCaseType();
   const sending = act === "send-back";
   const [reason, setReason] = React.useState("");
   const [touched, setTouched] = React.useState(false);
@@ -1210,13 +1252,30 @@ function ActBody({
         </DialogTitle>
         <DialogDescription className="text-body-compact text-muted-foreground">
           {/* No copy control inside the dialog's accessible description. */}
-          <Identifier
-            value={detail.filingNumber}
-            label={t("registerCaseScreen_filingNumber")}
-            copyable={false}
-          />
-          {" · "}
-          {causeTitle({ parties: splitParties(detail.parties) })}
+          {typeShown ? (
+            <>
+              {causeTitle({ parties: splitParties(detail.parties) })}
+              {/* The type and the number stand on a line of their own, as in every other
+                  court pop-up (owner, 2026-12-29). */}
+              <CaseTypeLine record={detail} className="mt-1" typeClassName="text-body-compact">
+                <Identifier
+                  value={detail.filingNumber}
+                  label={t("registerCaseScreen_filingNumber")}
+                  copyable={false}
+                />
+              </CaseTypeLine>
+            </>
+          ) : (
+            <>
+              <Identifier
+                value={detail.filingNumber}
+                label={t("registerCaseScreen_filingNumber")}
+                copyable={false}
+              />
+              {" · "}
+              {causeTitle({ parties: splitParties(detail.parties) })}
+            </>
+          )}
         </DialogDescription>
       </DialogHeader>
 

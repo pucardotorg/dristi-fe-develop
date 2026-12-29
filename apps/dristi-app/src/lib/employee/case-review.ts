@@ -140,7 +140,11 @@ export const FACT_TERMS = {
   receiptNumber: "Receipt number",
 } as const;
 
-export type CaseFactTerm = (typeof FACT_TERMS)[keyof typeof FACT_TERMS];
+/** `paymentAgainstCheque` as a Section 25 (PSS Act) complaint's case file names it. */
+export const PAYMENT_AGAINST_DEBIT = "Payment against the failed debit";
+
+export type CaseFactTerm =
+  (typeof FACT_TERMS)[keyof typeof FACT_TERMS] | typeof PAYMENT_AGAINST_DEBIT;
 
 /** The one row of the file that is not a fact — the documents filed under a head. */
 export const DOCUMENTS_ROW = { term: "Documents" } as const;
@@ -161,6 +165,7 @@ export const SUMMARY_TERMS = {
   scrutiny: "Scrutiny",
   parties: "Parties",
   cheque: "Cheque",
+  mandate: "Mandate",
   dishonour: "Dishonour",
   notice: "Demand notice",
   causeOfAction: "Cause of action",
@@ -184,6 +189,12 @@ export const SYNOPSIS_FIELDS = {
   chequeNumber: "Cheque number",
   drawnOn: "Drawn on",
   returnReason: "Return reason",
+  mandateType: "Type of mandate",
+  umrn: "UMRN",
+  agreementNumber: "Loan / agreement number",
+  mandateBank: "Bank",
+  accountNumber: "Bank account number",
+  debitReason: "Reason for return",
   mode: "Mode of service",
   tracking: "Tracking number",
   replied: "Reply from the accused",
@@ -610,7 +621,12 @@ export function caseFileGroups(review: CaseReview): CaseGroup[] {
  * registrations review's own rule: anything read against something else is a table.
  */
 export type CaseFileChunkSpec =
-  | { title: string; terms: { term: CaseFactTerm; label?: string }[] }
+  | {
+      title: string;
+      /** Left out unless the group states this term: two chunks may then share the rest. */
+      needs?: CaseFactTerm;
+      terms: { term: CaseFactTerm; label?: string }[];
+    }
   | {
       title: string;
       columns: string[];
@@ -700,7 +716,13 @@ export const CASE_FILE_CHUNKS: Partial<Record<CaseGroupId, CaseFileChunkSpec[]>>
       terms: [{ term: FACT_TERMS.natureOfDebt, label: "Nature" }],
     },
     {
+      title: PAYMENT_AGAINST_DEBIT,
+      needs: PAYMENT_AGAINST_DEBIT,
+      terms: [{ term: PAYMENT_AGAINST_DEBIT, label: "Payment" }, { term: FACT_TERMS.partAmount }],
+    },
+    {
       title: "Payment against the cheque",
+      needs: FACT_TERMS.paymentAgainstCheque,
       terms: [
         { term: FACT_TERMS.paymentAgainstCheque, label: "Payment" },
         { term: FACT_TERMS.partAmount },
@@ -739,6 +761,7 @@ export function chunkFacts<T extends { fact: CaseFact }>(
       if (rows.length)
         chunks.push({ kind: "compare", title: spec.title, columns: spec.columns, rows });
     } else {
+      if (spec.needs && !items.some((item) => item.fact.term === spec.needs)) continue;
       const list = spec.terms.flatMap(({ term, label }) => {
         const item = find(term);
         return item ? [{ ...item, label: label ?? item.fact.term }] : [];

@@ -74,10 +74,10 @@ export function sortTemplates(list: readonly Template[], sort: TemplateSort): Te
 
 /** A template is offered only in a case whose type is in its scope (TMP-12). */
 export function fitsCaseType(
-  template: Template,
+  template: Partial<Pick<Template, "caseType">>,
   caseType: Exclude<TemplateCaseType, "all">,
 ): boolean {
-  return template.caseType === "all" || template.caseType === caseType;
+  return (template.caseType ?? "all") === "all" || template.caseType === caseType;
 }
 
 /** Variables only in a template for one case type (TMP-11). */
@@ -87,19 +87,22 @@ export function canHaveVariables(caseType: TemplateCaseType): boolean {
 
 /**
  * Another template in the same place already has this name, ignoring case and spaces at
- * the ends. Two would shadow each other when one is called up by typing its name.
+ * the ends. Two would shadow each other when one is called up by typing its name, so two
+ * that are never offered in the same case may share one: the court's text for each type.
  */
 export function templateNameTaken(
   list: readonly Template[],
   place: TemplatePlace,
   name: string,
   exceptId?: string,
+  caseType: TemplateCaseType = "all",
 ): boolean {
   const wanted = name.trim().toLowerCase();
   return list.some(
     (template) =>
       template.place === place &&
       template.id !== exceptId &&
+      (caseType === "all" || fitsCaseType(template, caseType)) &&
       template.name.trim().toLowerCase() === wanted,
   );
 }

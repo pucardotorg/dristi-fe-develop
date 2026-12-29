@@ -3,6 +3,7 @@
 import { isIndianMobile, toNationalMobile } from "@/lib/auth/mobile";
 import { advocateSigning, signingRules } from "./config";
 import { mobileFieldCopy } from "./content";
+import { chequeAmount } from "./evidence";
 import { emailIssue, nameIssue, placeIssue, streetIssue } from "./field-rules";
 import {
   addDays,
@@ -19,6 +20,7 @@ import {
   IFSC_PATTERN,
   normaliseAccountNumber,
 } from "./lookups";
+import type { MessageKey } from "@/i18n/messages";
 import { KERALA_FEES, type FeeSchedule } from "@/lib/court/fees";
 import {
   CHANNEL_FEE,
@@ -385,7 +387,9 @@ export function complainantComplete(c: Complainant): boolean {
 /* ───────────────────────────── Case details ────────────────────────── */
 
 export function chequeComplete(c: ChequeDetails): boolean {
-  return !!(c.dateOnCheque && c.amount && c.chequeNumber) && !chequeDateIssue(c);
+  return (
+    !!(c.dateOnCheque && c.amount && c.chequeNumber) && !chequeDateIssue(c) && !chequeAmountIssue(c)
+  );
 }
 
 /**
@@ -403,7 +407,7 @@ export function chequeDateIssue(c: ChequeDetails): string | undefined {
   return futureDateIssue(c.dateOnCheque);
 }
 
-/** A cheque amount the backend would accept — a positive number (`exclusiveMinimum: 0`). */
+/** A part-payment amount the backend would accept — a positive number (`exclusiveMinimum: 0`). */
 function chequeAmountFilled(amount: string): boolean {
   const value = Number(amount.replace(/[^\d.]/g, ""));
   return Number.isFinite(value) && value > 0;
@@ -428,7 +432,7 @@ export function chequeFullyComplete(c: ChequeDetails, index: number): boolean {
   return (
     !!c.dateOnCheque &&
     !chequeDateIssue(c) &&
-    chequeAmountFilled(c.amount) &&
+    chequeAmount(c.amount) !== null &&
     CHEQUE_NUMBER_PATTERN.test(c.chequeNumber.trim()) &&
     bankOk &&
     !!(c.presentDate && c.returnDate && c.returnReason) &&
@@ -489,6 +493,15 @@ export function chequeNumberIssue(c: ChequeDetails): string | undefined {
   if (!CHEQUE_NUMBER_PATTERN.test(number))
     return "Enter the six-digit cheque number (digits only).";
   return undefined;
+}
+
+/**
+ * What is wrong with the cheque amount, if anything: one that `chequeAmount` cannot read is
+ * left out of the save. An empty field is "incomplete", so it reports nothing.
+ */
+export function chequeAmountIssue(c: ChequeDetails): MessageKey | undefined {
+  if (!c.amount.trim() || chequeAmount(c.amount) !== null) return undefined;
+  return "chequeSection_enterTheAmountInNumbers";
 }
 
 /**

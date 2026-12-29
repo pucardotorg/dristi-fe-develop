@@ -2508,6 +2508,7 @@
   "chequeSection_bankBranch": "बैंक शाखा",
   "chequeSection_bankName": "बैंक का नाम",
   "chequeSection_enterTheAccountNumberAs9To18Digits": "खाता संख्या 9 से 18 अंकों में दर्ज करें।",
+  "chequeSection_enterTheAmountInNumbers": "राशि अंकों में दर्ज करें, जैसे 50000।",
   "chequeSection_theAccountNumberPrintedOnThe": "चेक पर छपी खाता संख्या, अर्थात आहर्ता (अभियुक्त) का खाता।",
   "chequeSection_branchName": "शाखा का नाम",
   "chequeSection_checkThatS138StillApplies": "जाँचें कि S-138 अब भी लागू होती है",

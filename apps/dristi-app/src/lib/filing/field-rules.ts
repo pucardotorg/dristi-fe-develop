@@ -24,6 +24,18 @@ export function digitsOnly(value: string, max: number): string {
   return value.replace(/\D/g, "").slice(0, max);
 }
 
+/**
+ * The rupees of a typed or pasted amount, keeping its grouping commas. Paise go with
+ * their decimal point: dropping only the point would read `500.50` as 50050.
+ */
+export function amountDigits(value: string): string {
+  const rupees = value.replace(/(\d)\.\d*/g, "$1");
+  return rupees
+    .split(",")
+    .map((group) => digitsOnly(group, Infinity))
+    .join(",");
+}
+
 /** A person's name: letters, spaces and `.`, `'` and `-`. */
 const NAME = /^[\p{L}\p{M}\s.'-]*$/u;
 /** A city, town or district: letters, spaces and `.`, `,`, `'`, `-` and brackets. */

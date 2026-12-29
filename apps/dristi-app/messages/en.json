@@ -2507,6 +2507,7 @@
   "chequeSection_bankBranch": "Bank branch",
   "chequeSection_bankName": "Bank name",
   "chequeSection_enterTheAccountNumberAs9To18Digits": "Enter the account number as 9 to 18 digits.",
+  "chequeSection_enterTheAmountInNumbers": "Enter the amount in numbers, like 50000.",
   "chequeSection_theAccountNumberPrintedOnThe": "The account number printed on the cheque, i.e. the drawer's (accused's) account.",
   "chequeSection_branchName": "Branch name",
   "chequeSection_checkThatS138StillApplies": "Check that S-138 still applies",

@@ -14,6 +14,7 @@ import { CreditCardIcon } from "lucide-react";
 import { blankCheque } from "@/lib/filing/blank";
 import {
   ACCOUNT_NUMBER_MAX_DIGITS,
+  amountDigits,
   CHEQUE_NUMBER_DIGITS,
   digitsOnly,
 } from "@/lib/filing/field-rules";
@@ -21,6 +22,7 @@ import { accountNumberInvalid, type IfscResult } from "@/lib/filing/lookups";
 import { S138_SAFE_REASONS } from "@/lib/filing/options";
 import { useDropDowns } from "@/lib/filing/use-drop-downs";
 import {
+  chequeAmountIssue,
   chequeComplete,
   chequeDateIssue,
   chequeNumberIssue,
@@ -160,6 +162,7 @@ export function ChequeSection() {
   const showInheritNote = index > 0 && cheque.sameAsPrev === "yes";
   const previous = index > 0 ? cheques[index - 1] : null;
   const inheritedBank = previous?.bankName || "previous cheque";
+  const amountIssue = chequeAmountIssue(cheque);
   const presentedLate = chequePresentedLate(cheque);
   const reasonNeedsCheck = !!cheque.returnReason && !S138_SAFE_REASONS.has(cheque.returnReason);
 
@@ -218,11 +221,12 @@ export function ChequeSection() {
                 name="amount"
                 required
                 tip={t("chequeSection_asWrittenOnTheCheque")}
+                error={amountIssue && t(amountIssue)}
               >
                 <PrefixInput
                   prefix="₹"
                   value={cheque.amount}
-                  onChange={(v) => editField("amount", v)}
+                  onChange={(v) => editField("amount", amountDigits(v))}
                   placeholder={t("chequeSection_enterAmount")}
                   inputMode="numeric"
                 />

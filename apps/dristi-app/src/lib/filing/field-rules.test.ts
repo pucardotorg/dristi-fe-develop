@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   ACCOUNT_NUMBER_MAX_DIGITS,
+  amountDigits,
   digitsOnly,
   emailIssue,
   nameIssue,
@@ -22,6 +23,22 @@ describe("digitsOnly", () => {
   it("caps a pasted account number at 18 digits", () => {
     const typed = "1234 5678-9012 3456 7890";
     assert.equal(digitsOnly(typed, ACCOUNT_NUMBER_MAX_DIGITS), "123456789012345678");
+  });
+});
+
+describe("amountDigits", () => {
+  it("keeps digits and grouping commas only", () => {
+    assert.equal(amountDigits("1,50,000"), "1,50,000");
+    assert.equal(amountDigits("₹50,000/-"), "50,000");
+    assert.equal(amountDigits("Rs. 50000"), "50000");
+    assert.equal(amountDigits("Rs.50000"), "50000");
+    assert.equal(amountDigits("50k"), "50");
+    assert.equal(amountDigits("fifty thousand"), "");
+  });
+
+  it("never turns paise into rupees", () => {
+    assert.equal(amountDigits("50,000.50"), "50,000");
+    assert.equal(amountDigits("50000."), "50000");
   });
 });
 

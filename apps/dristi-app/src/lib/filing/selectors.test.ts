@@ -15,6 +15,8 @@ import {
   accusedHasContact,
   accusedRuleIssue,
   advocateMobileIssue,
+  chequeAmountIssue,
+  chequeComplete,
   chequeFullyComplete,
   chequeNumberIssue,
   complainantComplete,
@@ -185,6 +187,24 @@ describe("witnesses step", () => {
     assert.equal(sectionComplete(d, "witnesses"), false);
     d.witnesses = [fullWitness(), blankWitness()];
     assert.equal(sectionComplete(d, "witnesses"), true, "a blank row beside it is ignored");
+  });
+});
+
+describe("chequeAmountIssue", () => {
+  const issue = (amount: string) => chequeAmountIssue({ ...blankCheque(), amount });
+
+  it("passes an empty field (incomplete, not a format error) and a number", () => {
+    for (const amount of ["", "50000", "50,000"]) assert.equal(issue(amount), undefined);
+  });
+
+  it("flags an amount that is not a number above 0", () => {
+    for (const amount of ["fifty thousand", "50k", "0"]) assert.ok(issue(amount), amount);
+  });
+
+  it("keeps the cheque incomplete", () => {
+    const cheque = { ...blankCheque(), dateOnCheque: "2026-01-05", chequeNumber: "456789" };
+    assert.equal(chequeComplete({ ...cheque, amount: "50,000" }), true);
+    assert.equal(chequeComplete({ ...cheque, amount: "50k" }), false);
   });
 });
 

@@ -17,6 +17,9 @@
  *   ("JMFC Court 1, Gujarat") where Kerala's demo left the district out.
  * - **Filing number.** Kerala's `KL-000049-2025` — Gujarat's e-filing number keeps the
  *   platform's shape with its own tenant; Punjab & Haryana's is `NACT/49/2025`.
+ * - **Section 25 PSS Act cases.** In Punjab & Haryana their numbers read `COMA` where a
+ *   cheque case's read `NACT` (case-numbers PRD §3); told apart by `pss-case-numbers.ts`,
+ *   or by the type a screen passes with the number.
  * - **Registration (CMP).** Gujarat allots `eCC`, `eCR EN` or `eCRMA J` by the case's
  *   classification at scrutiny; Punjab & Haryana allot the `NACT` case number.
  * - **Cognizance (ST).** Gujarat's case number is always `eCC`; Punjab & Haryana's case
@@ -42,7 +45,9 @@ import {
 } from "./places";
 import { MALAYALI_NAME_PATTERN, voiceName } from "./names";
 import { courtProfile, type CourtId, type CourtProfile } from "./profiles";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { GUJARAT_CASE_TYPE_BY_CMP } from "./gujarat-case-types";
+import { isPssCaseNumber } from "./pss-case-numbers";
 
 /** Words that stand before a name without being one. */
 const TITLES = new Set([
@@ -220,24 +225,40 @@ const PLACE_RULES: Rule[] = [
   ],
 ];
 
+/** Punjab & Haryana's prefix for a stored number: COMA for a PSS case, NACT for a cheque one. */
+function nactCode(stored: string): "NACT" | "COMA" {
+  return isPssCaseNumber(stored) ? "COMA" : "NACT";
+}
+
 const NUMBER_RULES: Rule[] = [
   [
     /\bKL-(\d{6})-(\d{4})\b/g,
     (p, seq, year) =>
       p.numbering.kind === "nact"
-        ? `NACT/${Number(seq)}/${year}`
+        ? `${nactCode(`KL-${seq}-${year}`)}/${Number(seq)}/${year}`
         : `${p.cnrPrefix.slice(0, 2)}-${seq}-${year}`,
   ],
   [
     /\bCMP[ /](\d+)\/(\d{4})\b/g,
     (p, seq, year) =>
       p.numbering.kind === "nact"
-        ? `NACT/${seq}/${year}`
+        ? `${nactCode(`CMP/${seq}/${year}`)}/${seq}/${year}`
         : `${gujaratRegistrationType(Number(seq))}/${seq}/${year}`,
   ],
   [
     /\bST[ /](\d+)\/(\d{4})\b/g,
-    (p, seq, year) => (p.numbering.kind === "nact" ? `NACT/${seq}/${year}` : `eCC/${seq}/${year}`),
+    (p, seq, year) =>
+      p.numbering.kind === "nact"
+        ? `${nactCode(`ST/${seq}/${year}`)}/${seq}/${year}`
+        : `eCC/${seq}/${year}`,
+  ],
+  // The process samples are written with Gujarat's prefixes; Punjab and Haryana has its own.
+  [
+    /\b(eCC|eCR EN|eCRMA J)\/(\d+)\/(\d{4})\b/g,
+    (p, code, seq, year) =>
+      p.numbering.kind === "nact"
+        ? `${nactCode(`${code}/${seq}/${year}`)}/${seq}/${year}`
+        : `${code}/${seq}/${year}`,
   ],
   // A criminal complaint (CC) is an eCC in Gujarat's registry (owner, 2026-10-12):
   // "CC 847/2026" reads "eCC/847/2026". Elsewhere it stays as filed.
@@ -265,11 +286,13 @@ const NUMBER_RULES: Rule[] = [
     (p) => (p.id === "punjab-haryana" ? "HR-PKL" : `${STATE_CODE[p.id] ?? "HR"}-AHM`),
   ],
   // The scrutiny queue's filing numbers are Ahmedabad's (`F/AHM/2026/00319`) — right for
-  // Gujarat as they stand, and the platform's NACT filing number for Punjab and Haryana.
+  // Gujarat as they stand, and the platform's own filing number for Punjab and Haryana.
   [
     /\bF\/AHM\/(\d{4})\/(\d+)\b/g,
     (p, year, seq) =>
-      p.numbering.kind === "nact" ? `NACT/${Number(seq)}/${year}` : `F/AHM/${year}/${seq}`,
+      p.numbering.kind === "nact"
+        ? `${nactCode(`F/AHM/${year}/${seq}`)}/${Number(seq)}/${year}`
+        : `F/AHM/${year}/${seq}`,
   ],
 ];
 
@@ -318,11 +341,17 @@ function apply(text: string, rules: Rule[], profile: CourtProfile): string {
   return out;
 }
 
-/** A case number, CNR or filing number, as the selected state allots it. */
-export function localizeCaseNumber(value: string, court: CourtId): string {
+/**
+ * A case number, CNR or filing number, as the selected state allots it. `caseType` is the
+ * case's type where the screen has it, and settles the prefix; without it the sample PSS
+ * numbers are known by `pss-case-numbers.ts`.
+ */
+export function localizeCaseNumber(value: string, court: CourtId, caseType?: CaseTypeCode): string {
   const profile = courtProfile(court);
   if (profile.numbering.kind === "kerala") return value;
-  return apply(value, NUMBER_RULES, profile);
+  const shown = apply(value, NUMBER_RULES, profile);
+  if (profile.numbering.kind !== "nact" || !caseType) return shown;
+  return shown.replace(/^(?:NACT|COMA)\//, caseType === "pss25" ? "COMA/" : "NACT/");
 }
 
 /**
@@ -404,7 +433,7 @@ export function caseSearchKey(query: string): string {
     query
       .trim()
       .toLowerCase()
-      .replace(/\b(?:e\s*cr\s*(?:en|ma(?:\s*j)?)|e\s*cc|nact)\s*\//g, "")
+      .replace(/\b(?:e\s*cr\s*(?:en|ma(?:\s*j)?)|e\s*cc|nact|coma)\s*\//g, "")
       // A state code, with or without its district (GJ-…, GJAH01…, HRPK03…, PB/…), is
       // dropped: what follows it is what the stored Kerala number contains too.
       // A whole CNR keeps only its sequence and year: the court code differs too.

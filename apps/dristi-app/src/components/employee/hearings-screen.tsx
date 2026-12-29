@@ -913,7 +913,11 @@ function HearingsItemList({
             </Badge>
             <p className="text-caption text-muted-foreground">
               <CaseTypeLine record={hearing} typeClassName="text-caption">
-                <Identifier value={hearing.caseNumber} label={t("hearingsScreen_caseNumber")} />
+                <Identifier
+                  value={hearing.caseNumber}
+                  caseType={hearing.caseType}
+                  label={t("hearingsScreen_caseNumber")}
+                />
               </CaseTypeLine>
               {typeShown ? null : " · "}
               {courtHearingPurposeLabel(hearing.purpose)}

@@ -76,12 +76,13 @@ export function CellView({ value }: { value: CellValue }) {
     case "text":
       return <span className={value.strong ? "font-semibold" : undefined}>{value.text}</span>;
     case "id":
-      return <Identifier value={value.text} label={value.label} />;
+      return <Identifier value={value.text} label={value.label} caseType={value.caseType} />;
     case "case":
       return (
         <span className="flex min-w-0 flex-col gap-0.5">
           <Identifier
             value={value.number}
+            caseType={value.caseType}
             label={t("docketTable_caseNumber")}
             className="w-fit text-muted-foreground"
           />

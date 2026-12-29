@@ -115,7 +115,7 @@ test("a number typed the way a state shows it finds the Kerala record underneath
 
 test("scrutiny's Ahmedabad filing numbers stay in Gujarat and become NACT elsewhere", () => {
   assert.equal(localizeCaseNumber("F/AHM/2026/00319", "gujarat"), "F/AHM/2026/00319");
-  assert.equal(localizeCaseNumber("F/AHM/2026/00319", "punjab-haryana"), "NACT/319/2026");
+  assert.equal(localizeCaseNumber("F/AHM/2026/00338", "punjab-haryana"), "NACT/338/2026");
   assert.equal(localizeCaseNumber("F/AHM/2026/00319", "kerala"), "F/AHM/2026/00319");
 });
 

@@ -37,7 +37,8 @@ export type NumberingScheme =
    * number once cognizance is taken. Each stage runs its own sequence.
    */
   | { kind: "gujarat" }
-  /** Punjab & Haryana: NACT filing and case numbers; the case number holds after cognizance. */
+  /** Punjab & Haryana: NACT filing and case numbers, COMA for a PSS case; the case number
+   * holds after cognizance. */
   | { kind: "nact" };
 
 /**
@@ -53,7 +54,20 @@ export type AiMode = "on" | "unavailable" | "off";
  * has its own number series (`case-numbers.md`). `code` is what the number carries, where
  * the state has one.
  */
-export type RegistrationType = { code: string | null; name: string };
+export type RegistrationType = {
+  code: string | null;
+  name: string;
+  /** The one case type registered as this; absent where every case type can be. */
+  caseType?: CaseTypeCode;
+};
+
+/** The types a case may be registered as: the state's, for the case's own type (`SCR-13`). */
+export function registrationTypesFor(
+  profile: CourtProfile,
+  caseType: CaseTypeCode,
+): RegistrationType[] {
+  return profile.registrationTypes.filter((type) => !type.caseType || type.caseType === caseType);
+}
 
 /**
  * What kinds of order a state's courts draft, and the second text a regular order
@@ -229,7 +243,11 @@ export const COURT_PROFILES: Record<CourtId, CourtProfile> = {
     singleCourt: "24×7 ON Court",
     caseFileSinglePdf: false,
     cognizanceSplit: "delay",
-    registrationTypes: [{ code: "NACT", name: "NACT" }],
+    // One for each case type: NACT and COMA are never a choice (`SCR-13`).
+    registrationTypes: [
+      { code: "NACT", name: "NACT", caseType: "s138" },
+      { code: "COMA", name: "COMA", caseType: "pss25" },
+    ],
     orderTypes: {
       alternative: "Zimni",
       companion: { label: "Summary", signing: "none", onAlternative: true },

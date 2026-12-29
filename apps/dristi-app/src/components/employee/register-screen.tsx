@@ -11,7 +11,7 @@ import {
   tableBodyClass,
   tableRowClass,
 } from "@/components/chrome/table-plate";
-import { useCourt } from "@/components/court/court-provider";
+import { useCaseNumber, useCourt } from "@/components/court/court-provider";
 import { DocketTable, useCourtDocket } from "@/components/employee/docket-table";
 import { ListFooter } from "@/components/employee/list-footer";
 import { QueueAnnouncer } from "@/components/employee/queue-announcer";
@@ -106,6 +106,7 @@ function Register({ register }: { register: RegisterMeta }) {
 
   /* The register holds only the case's number, so its type is looked up by that. */
   const { profile } = useCourt();
+  const caseNumber = useCaseNumber();
   const typed = register.id === "calendar" && showsCaseType(profile.caseTypes);
   const filingNumbers = React.useMemo(
     () => (typed ? docket.cases.map((c) => c.filingNumber) : []),
@@ -163,7 +164,7 @@ function Register({ register }: { register: RegisterMeta }) {
   }
 
   function download() {
-    const csv = localizeForDownload(registerCsv(result));
+    const csv = localizeForDownload(registerCsv(result, caseNumber));
     const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

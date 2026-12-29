@@ -4,6 +4,7 @@ import * as React from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 
 import { useCaseNumber } from "@/components/court/court-provider";
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { cn } from "@/lib/utils";
 import { notify } from "@/components/feedback";
 import { useTranslations } from "next-intl";
@@ -88,6 +89,7 @@ export function Identifier({
   label = "identifier",
   className,
   copyable = true,
+  caseType,
 }: {
   /** The identifier itself — what is shown and what is copied. */
   value: string;
@@ -96,6 +98,8 @@ export function Identifier({
   className?: string;
   /** Off where the identifier is decorative or already inside a control. */
   copyable?: boolean;
+  /** A case number's case type, where the record has it: some states' prefix depends on it. */
+  caseType?: CaseTypeCode;
 }) {
   const t = useTranslations();
   const [copied, setCopied] = React.useState(false);
@@ -103,7 +107,7 @@ export function Identifier({
   /* Case numbers, CNRs and filing numbers are stored in Kerala's terms and shown in the
      selected state's (`CourtSwitch`). This is where most of them pass, so this is
      where they are re-numbered; what is copied is what is shown. */
-  const value = useCaseNumber()(stored);
+  const value = useCaseNumber()(stored, caseType);
 
   React.useEffect(
     () => () => {

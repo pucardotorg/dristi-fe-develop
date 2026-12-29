@@ -174,7 +174,11 @@ export function OrderEditorHeader({
               <span className="text-muted-foreground">{fact.label}</span>
               {fact.record ? (
                 <CaseTypeLine record={fact.record} typeClassName="text-body-compact">
-                  <Identifier value={fact.value} label={fact.label.toLowerCase()} />
+                  <Identifier
+                    value={fact.value}
+                    caseType={fact.record.caseType}
+                    label={fact.label.toLowerCase()}
+                  />
                 </CaseTypeLine>
               ) : fact.identifier ? (
                 <Identifier value={fact.value} label={fact.label.toLowerCase()} />

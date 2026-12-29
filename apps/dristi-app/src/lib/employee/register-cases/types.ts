@@ -75,23 +75,77 @@ export const TIMELINE_STEP_LABELS: Record<string, string> = {
 
 export type RegistrationCourtroom = { id: string; name: string };
 
+/** A complainant or an accused as the synopsis names them (efiling `SYN-1/2`). */
+export type RegistrationParty = {
+  /** `INDIVIDUAL` or `INSTITUTION`. */
+  type: string;
+  /** A person's own name, or an institution's. */
+  name: string | null;
+};
+
+/** An accused; an institution lists the persons responsible for it (`SYN-2a`). */
+export type RegistrationAccused = RegistrationParty & {
+  personsResponsible: Array<{ name: string | null; designation: string | null }>;
+};
+
+/** A demand notice as the synopsis states it (`SYN-14…21`): tied to no cheque. */
+export type RegistrationNotice = {
+  dispatchedOn: string | null;
+  mode: string | null;
+  /** The mode of service as the filer saw it. */
+  modeLabel: string | null;
+  trackingNumber: string | null;
+  delivered: boolean | null;
+  /** Only when delivered. */
+  deliveredOn: string | null;
+  /** Whether the accused replied; only when delivered. */
+  replied: boolean | null;
+  /** Only when not delivered. */
+  returnedOn: string | null;
+  nonDeliveryReason: string | null;
+  nonDeliveryReasonLabel: string | null;
+};
+
 /** App-layer shape for the registration summary (parties + cheques + cause + prayer). */
 export type RegistrationSummary = {
   parties: Record<string, unknown>;
+  /** Every complainant and accused, in filing order; absent from an older backend. */
+  partyList?: { complainants: RegistrationParty[]; accused: RegistrationAccused[] };
   cheques: Array<{
     amount: string | null;
     number: string | null;
-    drawnOn: { bank: string | null; branch: string | null };
-    dishonour: { presentedOn: string | null; returnReason: string | null };
+    /** Date on the cheque (`SYN-4`). */
+    chequeDate?: string | null;
+    drawnOn: { bank: string | null; branch: string | null; accountNumber?: string | null };
+    dishonour: {
+      presentedOn: string | null;
+      returnReason: string | null;
+      /** The return reason as the filer saw it. */
+      returnReasonLabel?: string | null;
+      /** Date on the return memo (`SYN-11`). */
+      returnedOn?: string | null;
+    };
+    /** @deprecated the notices are `demandNotices`, tied to no cheque. Empty from a newer backend. */
     demandNotice: {
       mode: string | null;
       trackingNumber: string | null;
       replied: unknown;
     };
   }>;
+  /** The demand notices, each once; absent from an older backend. */
+  demandNotices?: RegistrationNotice[];
   causeOfAction: {
-    jurisdiction: { bankBranch: string | null; policeStation: string | null };
+    /** When the cause of action arose (`SYN-22`). */
+    aroseOn?: string | null;
+    jurisdiction: {
+      bankBranch: string | null;
+      policeStation: string | null;
+      /** Whose branch grounds jurisdiction: `COMPLAINANT` or `ACCUSED`. */
+      branchOf?: string | null;
+    };
     otherComplaintsPending: unknown;
+    /** The court and case number of each other complaint pending (`SYN-25`). */
+    otherComplaints?: Array<{ court: string | null; caseNumber: string | null }>;
   };
   prayer: { finalRelief: string | null; interimRelief: string | null };
 };

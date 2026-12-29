@@ -62,6 +62,7 @@ import { useRegistrationCaseFile } from "@/lib/employee/register-cases/use-regis
 import type {
   RegistrationCourtroom,
   RegistrationDetail,
+  RegistrationNotice,
   RegistrationScrutiny,
   RegistrationTimelineStep,
 } from "@/lib/employee/register-cases/types";
@@ -563,73 +564,193 @@ function Panel({
 function SynopsisPanel({ detail }: { detail: RegistrationDetail }) {
   const t = useTranslations();
   const { summary } = detail;
-  const parties = splitParties(detail.parties);
-  /* The synopsis states one cheque — the first; the timeline carries every cheque's
-     dates. Most §138 complaints have a single cheque. */
-  const cheque = summary.cheques[0];
-  const advocate = detail.advocates[0]?.name ?? null;
-  const jurisdiction =
-    summary.causeOfAction.jurisdiction.bankBranch ??
-    summary.causeOfAction.jurisdiction.policeStation;
-  const otherPending = Boolean(summary.causeOfAction.otherComplaintsPending);
-  const replied = Boolean(cheque?.demandNotice.replied);
+  const split = splitParties(detail.parties);
   const none = <Absent>{t("registerCaseScreen_none")}</Absent>;
+  /* Every party, cheque and notice the filing has. A backend that sends one line of
+     parties, and the notices inside each cheque, is read as it was. */
+  const complainants = summary.partyList?.complainants ?? [
+    { type: "", name: split.complainant || null },
+  ];
+  const accused = summary.partyList?.accused ?? [
+    { type: "", name: split.accused || null, personsResponsible: [] },
+  ];
+  const cheques = summary.cheques;
+  const notices: RegistrationNotice[] =
+    summary.demandNotices ??
+    cheques.map((c) => ({
+      dispatchedOn: null,
+      mode: c.demandNotice.mode,
+      modeLabel: c.demandNotice.mode,
+      trackingNumber: c.demandNotice.trackingNumber,
+      delivered: null,
+      deliveredOn: null,
+      replied: typeof c.demandNotice.replied === "boolean" ? c.demandNotice.replied : null,
+      returnedOn: null,
+      nonDeliveryReason: null,
+      nonDeliveryReasonLabel: null,
+    }));
+  const advocates = detail.advocates.map((a) => a.name).filter(Boolean);
+  const { jurisdiction } = summary.causeOfAction;
+  const where = [jurisdiction.bankBranch, jurisdiction.policeStation].filter(Boolean).join(" · ");
+  const whose =
+    jurisdiction.branchOf === "COMPLAINANT"
+      ? SYNOPSIS_FIELDS.complainantsBranch
+      : jurisdiction.branchOf === "ACCUSED"
+        ? SYNOPSIS_FIELDS.accusedsBranch
+        : undefined;
+  const otherComplaints = summary.causeOfAction.otherComplaints ?? [];
+  const otherPending = Boolean(summary.causeOfAction.otherComplaintsPending);
+  /* A record's number goes on its rows only when there is more than one of it. */
+  const chequeOf = (i: number) =>
+    cheques.length > 1 ? t("correctionSection_chequeN", { n: String(i + 1) }) : undefined;
+  const noticeOf = (i: number) =>
+    notices.length > 1 ? t("correctionSection_demandNoticeN", { n: String(i + 1) }) : undefined;
+  const yesNo = (value: boolean | null) =>
+    value === null ? none : value ? t("batchParties_yes") : t("batchParties_no");
 
   return (
     <Panel id="synopsis-heading" label={SUMMARY_TERMS.synopsis} className="xl:col-span-3">
       <Card variant="raised" className={cn(SHEET, "@container")}>
         <div className="grid gap-px bg-hairline @xl:grid-cols-2 @4xl:grid-cols-3">
           <SynopsisSection label={SUMMARY_TERMS.parties}>
-            <Fact term={SYNOPSIS_FIELDS.complainant}>{parties.complainant || none}</Fact>
-            <Fact term={SYNOPSIS_FIELDS.accused}>{parties.accused || none}</Fact>
+            {complainants.map((party, i) => (
+              <Fact
+                key={`c-${i}`}
+                term={SYNOPSIS_FIELDS.complainant}
+                note={party.type === "INSTITUTION" ? SYNOPSIS_FIELDS.institution : undefined}
+              >
+                {party.name || none}
+              </Fact>
+            ))}
+            {accused.map((party, i) => (
+              <Fact
+                key={`a-${i}`}
+                term={SYNOPSIS_FIELDS.accused}
+                note={party.type === "INSTITUTION" ? SYNOPSIS_FIELDS.institution : undefined}
+              >
+                {party.name || none}
+              </Fact>
+            ))}
+            {accused.flatMap((party, i) =>
+              party.personsResponsible.map((person, k) => (
+                <Fact
+                  key={`p-${i}-${k}`}
+                  term={SYNOPSIS_FIELDS.personResponsible}
+                  note={[party.name, person.designation].filter(Boolean).join(" · ") || undefined}
+                >
+                  {person.name || none}
+                </Fact>
+              )),
+            )}
             <Fact term={SYNOPSIS_FIELDS.advocate}>
-              {advocate ?? <Absent>{t("registerCaseScreen_noneOnRecord")}</Absent>}
+              {advocates.length ? (
+                advocates.join(", ")
+              ) : (
+                <Absent>{t("registerCaseScreen_noneOnRecord")}</Absent>
+              )}
             </Fact>
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.cheque}>
-            <Fact term={SYNOPSIS_FIELDS.amount} format="figure">
-              {cheque?.amount ?? none}
-            </Fact>
-            <Fact term={SYNOPSIS_FIELDS.chequeNumber}>
-              {cheque?.number ? (
-                <Identifier value={cheque.number} label={t("registerCaseScreen_chequeNumber")} />
-              ) : (
-                none
-              )}
-            </Fact>
-            <Fact term={SYNOPSIS_FIELDS.drawnOn} note={cheque?.drawnOn.branch ?? undefined}>
-              {cheque?.drawnOn.bank ?? none}
-            </Fact>
+            {cheques.length === 0 ? <Fact term={SYNOPSIS_FIELDS.amount}>{none}</Fact> : null}
+            {cheques.map((cheque, i) => (
+              <React.Fragment key={i}>
+                <Fact term={SYNOPSIS_FIELDS.amount} of={chequeOf(i)} format="figure">
+                  {cheque.amount ?? none}
+                </Fact>
+                <Fact term={SYNOPSIS_FIELDS.chequeNumber} of={chequeOf(i)}>
+                  {cheque.number ? (
+                    <Identifier
+                      value={cheque.number}
+                      label={t("registerCaseScreen_chequeNumber")}
+                    />
+                  ) : (
+                    none
+                  )}
+                </Fact>
+                <Fact
+                  term={SYNOPSIS_FIELDS.drawnOn}
+                  of={chequeOf(i)}
+                  note={cheque.drawnOn.branch ?? undefined}
+                >
+                  {cheque.drawnOn.bank ?? none}
+                </Fact>
+                <Fact term={SYNOPSIS_FIELDS.accountNumber} of={chequeOf(i)}>
+                  {cheque.drawnOn.accountNumber ? (
+                    <Identifier
+                      value={cheque.drawnOn.accountNumber}
+                      label={SYNOPSIS_FIELDS.accountNumber}
+                    />
+                  ) : (
+                    none
+                  )}
+                </Fact>
+              </React.Fragment>
+            ))}
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.dishonour}>
-            <Fact term={SYNOPSIS_FIELDS.returnReason}>
-              {cheque?.dishonour.returnReason ?? none}
-            </Fact>
+            {cheques.length === 0 ? <Fact term={SYNOPSIS_FIELDS.returnReason}>{none}</Fact> : null}
+            {cheques.map((cheque, i) => (
+              <Fact key={i} term={SYNOPSIS_FIELDS.returnReason} of={chequeOf(i)}>
+                {cheque.dishonour.returnReasonLabel ?? cheque.dishonour.returnReason ?? none}
+              </Fact>
+            ))}
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.notice}>
-            <Fact term={SYNOPSIS_FIELDS.mode}>{cheque?.demandNotice.mode ?? none}</Fact>
-            <Fact term={SYNOPSIS_FIELDS.tracking}>
-              {cheque?.demandNotice.trackingNumber ? (
-                <Identifier
-                  value={cheque.demandNotice.trackingNumber}
-                  label={t("registerCaseScreen_trackingNumber")}
-                />
-              ) : (
-                none
-              )}
-            </Fact>
-            <Fact term={SYNOPSIS_FIELDS.replied}>
-              {replied ? t("registerCaseScreen_received") : none}
-            </Fact>
+            {notices.length === 0 ? <Fact term={SYNOPSIS_FIELDS.mode}>{none}</Fact> : null}
+            {notices.map((notice, i) => (
+              <React.Fragment key={i}>
+                <Fact term={SYNOPSIS_FIELDS.mode} of={noticeOf(i)}>
+                  {notice.modeLabel ?? notice.mode ?? none}
+                </Fact>
+                <Fact term={SYNOPSIS_FIELDS.tracking} of={noticeOf(i)}>
+                  {notice.trackingNumber ? (
+                    <Identifier
+                      value={notice.trackingNumber}
+                      label={t("registerCaseScreen_trackingNumber")}
+                    />
+                  ) : (
+                    none
+                  )}
+                </Fact>
+                {notice.delivered !== null ? (
+                  <Fact term={SYNOPSIS_FIELDS.delivered} of={noticeOf(i)}>
+                    {yesNo(notice.delivered)}
+                  </Fact>
+                ) : null}
+                {notice.delivered === false ? (
+                  <Fact term={SYNOPSIS_FIELDS.nonDeliveryReason} of={noticeOf(i)}>
+                    {notice.nonDeliveryReasonLabel ?? notice.nonDeliveryReason ?? none}
+                  </Fact>
+                ) : (
+                  <Fact term={SYNOPSIS_FIELDS.replied} of={noticeOf(i)}>
+                    {notice.replied ? t("registerCaseScreen_received") : none}
+                  </Fact>
+                )}
+              </React.Fragment>
+            ))}
           </SynopsisSection>
 
           <SynopsisSection label={SUMMARY_TERMS.causeOfAction}>
-            <Fact term={SYNOPSIS_FIELDS.jurisdiction}>{jurisdiction ?? none}</Fact>
+            <Fact term={SYNOPSIS_FIELDS.jurisdiction} note={whose}>
+              {where || none}
+            </Fact>
             <Fact term={SYNOPSIS_FIELDS.otherPending} tone={otherPending ? "warning" : undefined}>
-              {otherPending ? t("registerCaseScreen_onePending") : none}
+              {otherPending ? (
+                otherComplaints.length ? (
+                  <span className="whitespace-pre-line">
+                    {otherComplaints
+                      .map((c) => [c.court, c.caseNumber].filter(Boolean).join(" · "))
+                      .join("\n")}
+                  </span>
+                ) : (
+                  t("registerCaseScreen_onePending")
+                )
+              ) : (
+                none
+              )}
             </Fact>
           </SynopsisSection>
 
@@ -703,6 +824,7 @@ type FactFormat = keyof typeof FORMAT;
  */
 function Fact({
   term,
+  of,
   format = "text",
   tone,
   note,
@@ -710,6 +832,8 @@ function Fact({
   children,
 }: {
   term: string;
+  /** The record the row belongs to ("Cheque 2"), when the file has more than one. */
+  of?: string;
   format?: FactFormat;
   tone?: "warning";
   note?: string;
@@ -722,7 +846,9 @@ function Fact({
        Every particular the same height is what lets the compartments' rows line up
        across the sheet instead of reading jagged. Labels 14px muted, no 12px. */
     <DescriptionRow className={cn("flex min-w-0 flex-col gap-1 border-0 py-0", className)}>
-      <DescriptionTerm className="text-body-compact">{term}</DescriptionTerm>
+      <DescriptionTerm className="text-body-compact">
+        {of ? `${term} · ${of}` : term}
+      </DescriptionTerm>
       <DescriptionDetails className="min-w-0 text-body-compact">
         <span
           className={cn("font-medium", FORMAT[format], tone === "warning" && "text-warning-ink")}

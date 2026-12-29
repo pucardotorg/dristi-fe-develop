@@ -66,3 +66,80 @@ describe("HttpRegistrationRepository.getCaseFile", () => {
     assert.equal(fields[1]?.value, "1 Hill Road, Kollam\n2 Lake Road, Kochi");
   });
 });
+
+describe("HttpRegistrationRepository.getCaseDetail — the synopsis", () => {
+  it("reads every party, every cheque, the notices on their own and the labels", async () => {
+    const repo = new HttpRegistrationRepository(
+      clientReturning({
+        summary: {
+          parties: {
+            complainants: [{ type: "INDIVIDUAL", name: "Asha" }],
+            accused: [
+              {
+                type: "INSTITUTION",
+                name: "Acme Pvt Ltd",
+                persons_responsible: [{ name: "Ravi", designation: "Director" }],
+              },
+            ],
+          },
+          cheques: [
+            {
+              amount: 50000,
+              number: "123456",
+              cheque_date: "2026-01-01",
+              drawn_on: { bank: "SBI", branch: "Kochi", account_number: "123456789" },
+              dishonour: {
+                presented_on: "2026-01-05",
+                returned_on: "2026-01-07",
+                return_reason: "FUNDS_INSUFFICIENT",
+                return_reason_label: "Funds insufficient",
+              },
+            },
+          ],
+          demand_notices: [
+            {
+              dispatched_on: "2026-01-10",
+              mode: "REGISTERED_POST",
+              mode_label: "Registered post",
+              tracking_number: "RP1",
+              delivered: false,
+              delivered_on: null,
+              replied: null,
+              returned_on: "2026-01-15",
+              non_delivery_reason: "UNCLAIMED",
+              non_delivery_reason_label: "Unclaimed",
+            },
+          ],
+          cause_of_action: {
+            arose_on: "2026-01-31",
+            jurisdiction: { branch_of: "ACCUSED", bank_branch: "Kochi", police_station: "Fort" },
+            other_complaints_pending: true,
+            other_complaints: [{ court: "JMFC I", case_number: "CC 1/2026" }],
+          },
+          prayer: {},
+        },
+      }),
+    );
+    const summary = (await repo.getCaseDetail("case-1"))?.summary;
+    assert.deepEqual(summary?.partyList?.accused[0]?.personsResponsible, [
+      { name: "Ravi", designation: "Director" },
+    ]);
+    assert.equal(summary?.cheques[0]?.drawnOn.accountNumber, "123456789");
+    assert.equal(summary?.cheques[0]?.dishonour.returnReasonLabel, "Funds insufficient");
+    assert.equal(summary?.demandNotices?.[0]?.modeLabel, "Registered post");
+    assert.equal(summary?.demandNotices?.[0]?.nonDeliveryReasonLabel, "Unclaimed");
+    assert.equal(summary?.causeOfAction.jurisdiction.branchOf, "ACCUSED");
+    assert.deepEqual(summary?.causeOfAction.otherComplaints, [
+      { court: "JMFC I", caseNumber: "CC 1/2026" },
+    ]);
+  });
+
+  it("reads an older backend's one line of parties as it was", async () => {
+    const repo = new HttpRegistrationRepository(
+      clientReturning({ summary: { parties: "A v. B", cheques: [] } }),
+    );
+    const summary = (await repo.getCaseDetail("case-1"))?.summary;
+    assert.equal(summary?.partyList, undefined);
+    assert.equal(summary?.demandNotices, undefined);
+  });
+});

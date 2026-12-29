@@ -23,6 +23,9 @@ import {
   type RegistrationCaseFile,
   type RegistrationCourtroom,
   type RegistrationDetail,
+  type RegistrationAccused,
+  type RegistrationNotice,
+  type RegistrationParty,
   type RegistrationPerson,
   type RegistrationRound,
   type RegistrationScrutiny,
@@ -153,6 +156,57 @@ function toTimelineStep(body: TimelineBody): RegistrationTimelineStep {
 
 type SummaryBody = Record<string, unknown>;
 
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+const maybeText = (value: unknown): string | null => (typeof value === "string" ? value : null);
+const maybeBool = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null);
+
+function toParty(value: unknown): RegistrationParty {
+  const party = record(value);
+  return { type: text(party.type), name: maybeText(party.name) };
+}
+
+/** Every complainant and accused, or `undefined` from a backend that sends one line. */
+function toPartyList(value: unknown): RegistrationSummary["partyList"] {
+  const parties = record(value);
+  if (!Array.isArray(parties.complainants) || !Array.isArray(parties.accused)) return undefined;
+  return {
+    complainants: parties.complainants.map(toParty),
+    accused: parties.accused.map((accused): RegistrationAccused => {
+      const persons = record(accused).persons_responsible;
+      return {
+        ...toParty(accused),
+        personsResponsible: Array.isArray(persons)
+          ? persons.map((person) => ({
+              name: maybeText(record(person).name),
+              designation: maybeText(record(person).designation),
+            }))
+          : [],
+      };
+    }),
+  };
+}
+
+function toNotice(value: unknown): RegistrationNotice {
+  const notice = record(value);
+  return {
+    dispatchedOn: maybeText(notice.dispatched_on),
+    mode: maybeText(notice.mode),
+    modeLabel: maybeText(notice.mode_label),
+    trackingNumber: maybeText(notice.tracking_number),
+    delivered: maybeBool(notice.delivered),
+    deliveredOn: maybeText(notice.delivered_on),
+    replied: maybeBool(notice.replied),
+    returnedOn: maybeText(notice.returned_on),
+    nonDeliveryReason: maybeText(notice.non_delivery_reason),
+    nonDeliveryReasonLabel: maybeText(notice.non_delivery_reason_label),
+  };
+}
+
 function toSummary(body: SummaryBody): RegistrationSummary {
   const cheques = Array.isArray(body.cheques) ? body.cheques : [];
   const cause =
@@ -168,11 +222,16 @@ function toSummary(body: SummaryBody): RegistrationSummary {
       ? (body.prayer as Record<string, unknown>)
       : {};
 
+  const partyList = toPartyList(body.parties);
   return {
     parties:
       typeof body.parties === "object" && body.parties !== null
         ? (body.parties as Record<string, unknown>)
         : {},
+    ...(partyList ? { partyList } : {}),
+    ...(Array.isArray(body.demand_notices)
+      ? { demandNotices: body.demand_notices.map(toNotice) }
+      : {}),
     cheques: cheques.map((c: unknown) => {
       const cheque = typeof c === "object" && c !== null ? (c as Record<string, unknown>) : {};
       const drawnOn =
@@ -190,14 +249,18 @@ function toSummary(body: SummaryBody): RegistrationSummary {
       return {
         amount: typeof cheque.amount === "number" ? formatRupees(cheque.amount) : null,
         number: typeof cheque.number === "string" ? cheque.number : null,
+        chequeDate: maybeText(cheque.cheque_date),
         drawnOn: {
           bank: typeof drawnOn.bank === "string" ? drawnOn.bank : null,
           branch: typeof drawnOn.branch === "string" ? drawnOn.branch : null,
+          accountNumber: maybeText(drawnOn.account_number),
         },
         dishonour: {
           presentedOn: typeof dishonour.presented_on === "string" ? dishonour.presented_on : null,
           returnReason:
             typeof dishonour.return_reason === "string" ? dishonour.return_reason : null,
+          returnReasonLabel: maybeText(dishonour.return_reason_label),
+          returnedOn: maybeText(dishonour.returned_on),
         },
         demandNotice: {
           mode: typeof notice.mode === "string" ? notice.mode : null,
@@ -208,11 +271,21 @@ function toSummary(body: SummaryBody): RegistrationSummary {
       };
     }),
     causeOfAction: {
+      aroseOn: maybeText(cause.arose_on),
       jurisdiction: {
         bankBranch: typeof causeJur.bank_branch === "string" ? causeJur.bank_branch : null,
         policeStation: typeof causeJur.police_station === "string" ? causeJur.police_station : null,
+        branchOf: maybeText(causeJur.branch_of),
       },
       otherComplaintsPending: cause.other_complaints_pending ?? null,
+      ...(Array.isArray(cause.other_complaints)
+        ? {
+            otherComplaints: cause.other_complaints.map((complaint) => ({
+              court: maybeText(record(complaint).court),
+              caseNumber: maybeText(record(complaint).case_number),
+            })),
+          }
+        : {}),
     },
     prayer: {
       /* The backend keeps the prayer as rich text; the summary shows it as prose. */

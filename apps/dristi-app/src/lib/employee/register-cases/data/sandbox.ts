@@ -78,6 +78,24 @@ function toRegistrationSummary(summary: CaseSummary): RegistrationSummary {
   const { synopsis, cheque } = summary;
   return {
     parties: { complainant: summary.complainant.name, accused: summary.accused.name },
+    partyList: {
+      complainants: [{ type: "INDIVIDUAL", name: summary.complainant.name }],
+      accused: [{ type: "INDIVIDUAL", name: summary.accused.name, personsResponsible: [] }],
+    },
+    demandNotices: [
+      {
+        dispatchedOn: null,
+        mode: synopsis.notice.mode,
+        modeLabel: synopsis.notice.mode,
+        trackingNumber: synopsis.notice.tracking,
+        delivered: null,
+        deliveredOn: null,
+        replied: typeof synopsis.notice.replied === "boolean" ? synopsis.notice.replied : null,
+        returnedOn: null,
+        nonDeliveryReason: null,
+        nonDeliveryReasonLabel: null,
+      },
+    ],
     cheques: [
       {
         amount: cheque.amount,
@@ -86,6 +104,7 @@ function toRegistrationSummary(summary: CaseSummary): RegistrationSummary {
         dishonour: {
           presentedOn: synopsis.dishonour.presentedOn,
           returnReason: cheque.returnReason,
+          returnReasonLabel: cheque.returnReason,
         },
         demandNotice: {
           mode: synopsis.notice.mode,

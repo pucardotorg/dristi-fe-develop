@@ -296,15 +296,29 @@ export function CourtDocument({
                 <DocCell label={t("previewCourtDocument_fullName")}>{c.name}</DocCell>
                 <DocCell label={t("previewCourtDocument_mobileNumber")}>{c.mobile}</DocCell>
               </tr>
+              {/* The present address, then whether the permanent one is the same, then the
+                  permanent address only when it is not: the order the form asks them in. */}
               <tr>
                 <DocCell label={t("previewCourtDocument_emailAddress")}>{c.email}</DocCell>
-                <DocCell label={t("previewCourtDocument_permanentAddress")}>
-                  {c.permanentAddress}
-                </DocCell>
-                <DocCell label={t("previewCourtDocument_presentAddress")}>
+                <DocCell
+                  label={t("previewCourtDocument_presentAddress")}
+                  span={c.permanentSame ? undefined : 2}
+                >
                   {c.presentAddress}
                 </DocCell>
+                {c.permanentSame ? (
+                  <DocCell label={t("complainantSection_isThePermanentAddressTheSame")}>
+                    {c.permanentSame}
+                  </DocCell>
+                ) : null}
               </tr>
+              {c.permanentAddress ? (
+                <tr>
+                  <DocCell label={t("previewCourtDocument_permanentAddress")} span={3}>
+                    {c.permanentAddress}
+                  </DocCell>
+                </tr>
+              ) : null}
               <tr>
                 <DocCell
                   label={t("previewCourtDocument_poAForComplainantValue", {

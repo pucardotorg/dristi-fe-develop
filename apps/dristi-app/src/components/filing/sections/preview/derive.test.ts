@@ -1,9 +1,9 @@
-import { test } from "node:test";
+import { describe, it, test } from "node:test";
 import assert from "node:assert/strict";
 
 import { blankComplainant, blankNotice, createBlankDraft } from "@/lib/filing/blank";
 
-import { complainantSummaries, noticeSummaries } from "./derive";
+import { complainantSummaries, complainantSummary, noticeSummaries } from "./derive";
 
 /**
  * Preview must list every complainant and every demand notice, not just the first — a
@@ -52,4 +52,53 @@ test("noticeSummaries returns one entry per demand notice, labelled in order", (
     summaries.map((n) => n.label),
     ["Demand notice 1", "Demand notice 2"],
   );
+});
+
+describe("complainantSummary — the addresses", () => {
+  const home = {
+    line1: "1 Hill Road",
+    city: "Kollam",
+    district: "Kollam",
+    state: "Kerala",
+    pin: "691001",
+  };
+  const native = {
+    line1: "2 Lake Road",
+    city: "Kochi",
+    district: "Ernakulam",
+    state: "Kerala",
+    pin: "682001",
+  };
+
+  it("shows no permanent address when it is the same as the present one", () => {
+    const c = { ...blankComplainant(), name: "Asha", res: home, permSame: "yes" as const };
+    const summary = complainantSummary(c);
+    assert.equal(summary.permanentSame, "Yes");
+    assert.equal(summary.permanentAddress, "");
+  });
+
+  it("shows the permanent address only when the filer said it differs", () => {
+    const c = {
+      ...blankComplainant(),
+      name: "Asha",
+      res: home,
+      permSame: "no" as const,
+      perm: native,
+    };
+    const summary = complainantSummary(c);
+    assert.equal(summary.permanentSame, "No");
+    assert.match(summary.permanentAddress, /2 Lake Road/);
+  });
+
+  it("asks an institution nothing about a permanent address", () => {
+    const c = {
+      ...blankComplainant(),
+      type: "institution" as const,
+      entName: "Acme",
+      entAddr: home,
+    };
+    const summary = complainantSummary(c);
+    assert.equal(summary.permanentSame, "");
+    assert.equal(summary.permanentAddress, "");
+  });
 });

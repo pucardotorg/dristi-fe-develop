@@ -80,10 +80,11 @@ export function htmlToParagraphs(html: string): string[] {
 
 export function complainantSummary(c: Complainant | undefined) {
   const institution = c?.type === "institution";
-  // Present address is where the person lives now; permanent repeats it unless they said
-  // the two differ. An institution has the one registered address.
+  // Present address is where the person lives now. The permanent address is shown only when
+  // the filer said it differs, after their answer, as the form asks it and the officer sees
+  // it. An institution has the one registered address, and is not asked.
   const present = institution ? c?.entAddr : c?.res;
-  const permanent = institution ? c?.entAddr : c?.permSame === "no" ? c?.perm : c?.res;
+  const differs = !institution && c?.permSame === "no";
   return {
     name: orNot(institution ? c?.entName : c?.name),
     type: institution ? "Institution" : "Individual",
@@ -92,7 +93,10 @@ export function complainantSummary(c: Complainant | undefined) {
     mobile: orNot(institution ? c?.entPhone : c?.mobile),
     email: orNot(institution ? c?.entEmail : c?.email),
     presentAddress: orNot(addressToString(present)),
-    permanentAddress: orNot(addressToString(permanent)),
+    /** "Yes" / "No" to "is the permanent address the same?"; empty for an institution. */
+    permanentSame: institution ? "" : differs ? "No" : "Yes",
+    /** Only when it differs from the present address; empty otherwise. */
+    permanentAddress: differs ? orNot(addressToString(c?.perm)) : "",
     poa: c?.poa === "yes" ? "Appointed" : "Not appointed",
     age: (c?.age ?? "").trim(),
   };

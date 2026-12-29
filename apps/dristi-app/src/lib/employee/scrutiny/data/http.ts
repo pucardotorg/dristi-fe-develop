@@ -16,6 +16,7 @@ import { api, isApiError, type ApiClient } from "@/lib/api";
 import { PAPER_REASON_CODES } from "@/lib/filing/data/cases-api";
 import { PAPER_FALLBACK_REASONS } from "@/lib/filing/options";
 import { isContactListRef } from "@/lib/employee/contact-fields";
+import { printedValue } from "@/lib/employee/filed-value";
 import { htmlToText } from "@/lib/rich-text/plain";
 
 import type {
@@ -263,8 +264,11 @@ function objectText(o: Record<string, unknown>): string {
  * becomes a plain string instead of the `[object Object]` a bare `String()` would show.
  */
 const HTML_TAG = /<[^>]+>/;
-function scalarValue(value: unknown): { text: string; long: boolean } {
+function scalarValue(value: unknown, ref = ""): { text: string; long: boolean } {
   if (value === null || value === undefined) return { text: "", long: false };
+  // A date or an amount reads as the complaint prints it.
+  const printed = printedValue(ref, value);
+  if (printed !== null) return { text: printed, long: false };
   if (typeof value === "string") {
     return HTML_TAG.test(value)
       ? { text: htmlToText(value), long: true }
@@ -289,7 +293,7 @@ function normalizeValue(value: unknown, ref = ""): { text: string; long: boolean
     if (value.includes(null) && value.some((item) => typeof item === "string")) {
       return { text: value.map((item) => scalarValue(item).text || DASH).join("\n"), long: true };
     }
-    const items = value.map(scalarValue);
+    const items = value.map((item) => scalarValue(item, ref));
     // One line per address; a plain list ("advocate for") reads inline.
     const stacked = value.some(isRecord);
     return {
@@ -300,7 +304,7 @@ function normalizeValue(value: unknown, ref = ""): { text: string; long: boolean
       long: stacked || items.some((item) => item.long),
     };
   }
-  return scalarValue(value);
+  return scalarValue(value, ref);
 }
 
 function toField(body: FieldBody): Field {

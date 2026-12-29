@@ -492,3 +492,30 @@ test("http: shows every mobile number and email of an accused on its own line", 
   assert.equal(result?.fieldById["ACC-6[0]"]?.value, "+919900000001\n+919900000002");
   assert.equal(result?.fieldById["ACC-7[0]"]?.value, "a@one.in");
 });
+
+test("http: shows a filed date and amount as the complaint prints them", async () => {
+  const { client } = fakeClient({
+    case: { id: "c3", parties: "A v. B" },
+    round: { number: 1 },
+    sections: [
+      {
+        id: "CHQ",
+        title: "Cheque",
+        groups: [
+          {
+            title: "Cheque 1",
+            fields: [
+              { ref: "CHQ-1[0]", label: "Date on cheque", value: "2025-01-15" },
+              { ref: "CHQ-2[0]", label: "Amount", value: 450000 },
+            ],
+          },
+        ],
+      },
+    ],
+    bundle: [],
+    flags: { draft: [], raised_last_round: [] },
+  });
+  const result = await new HttpScrutinyRepository(client).getCaseDetail("c3");
+  assert.equal(result?.fieldById["CHQ-1[0]"]?.value, "15 January 2025");
+  assert.match(result?.fieldById["CHQ-2[0]"]?.value ?? "", /^₹4,50,000/);
+});

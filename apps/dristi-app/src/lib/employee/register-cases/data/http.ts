@@ -15,6 +15,7 @@
 import { api, isApiError, type ApiClient } from "@/lib/api";
 import type { RegisterCase } from "@/lib/employee/register-cases";
 import { isContactListRef } from "@/lib/employee/contact-fields";
+import { printedValue } from "@/lib/employee/filed-value";
 import { formatRupees } from "@/lib/employee/register-rows";
 import { htmlToText } from "@/lib/rich-text/plain";
 
@@ -385,6 +386,9 @@ function toDetail(body: DetailBody): RegistrationDetail {
  * contacts, or of addresses, reads one entry per line, as the complaint prints it.
  */
 function fieldText(value: unknown, ref = ""): string {
+  // A date or an amount reads as the complaint prints it.
+  const printed = printedValue(ref, value);
+  if (printed !== null) return printed;
   if (Array.isArray(value)) {
     const stacked =
       isContactListRef(ref) || value.some((item) => typeof item === "object" && item !== null);

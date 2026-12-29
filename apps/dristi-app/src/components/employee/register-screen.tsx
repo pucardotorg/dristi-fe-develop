@@ -11,6 +11,7 @@ import {
   tableBodyClass,
   tableRowClass,
 } from "@/components/chrome/table-plate";
+import { useCourt } from "@/components/court/court-provider";
 import { DocketTable, useCourtDocket } from "@/components/employee/docket-table";
 import { ListFooter } from "@/components/employee/list-footer";
 import { QueueAnnouncer } from "@/components/employee/queue-announcer";
@@ -45,6 +46,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { caseTypeLabel, showsCaseType } from "@/lib/cases/case-type";
 import { localizeForDownload } from "@/lib/court/browser";
 import { PAGE_SIZE, type HearingsPageSize } from "@/lib/employee/hearings";
 import {
@@ -56,6 +58,7 @@ import {
   type RegisterResult,
 } from "@/lib/employee/register-rows";
 import { registerById, type RegisterMeta } from "@/lib/employee/registers";
+import { useCaseTypes } from "@/lib/employee/use-court-data";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
@@ -101,7 +104,27 @@ function Register({ register }: { register: RegisterMeta }) {
   const [year, setYear] = React.useState<number | undefined>(undefined);
   const searchRef = React.useRef<HTMLInputElement>(null);
 
-  const result = registerView(docket, register.id, { view, query, period, longPendingOnly, year })!;
+  /* The register holds only the case's number, so its type is looked up by that. */
+  const { profile } = useCourt();
+  const typed = register.id === "calendar" && showsCaseType(profile.caseTypes);
+  const filingNumbers = React.useMemo(
+    () => (typed ? docket.cases.map((c) => c.filingNumber) : []),
+    [typed, docket],
+  );
+  const caseTypes = useCaseTypes(filingNumbers);
+  const caseTypeLabelOf = (filingNumber: string) => {
+    const caseType = caseTypes.data[filingNumber];
+    return caseType ? caseTypeLabel({ caseType }, profile.caseTypes) : null;
+  };
+
+  const result = registerView(docket, register.id, {
+    view,
+    query,
+    period,
+    longPendingOnly,
+    year,
+    caseTypeLabel: typed ? caseTypeLabelOf : undefined,
+  })!;
   const isFiltered = query.trim() !== "" || period !== "all";
 
   /* A statement is read whole at inspection, so the period summaries never split. */

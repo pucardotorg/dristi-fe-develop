@@ -12,6 +12,7 @@ import { CASES } from "@/lib/cases/fixtures";
 
 import { addDays, reschedulableHearings, type ReschedulableHearing } from "../bulk-reschedule";
 import { COURT_CASES, type CourtCase } from "../cases";
+import { courtDocket, docketCaseType } from "../court-docket";
 import { causeListAsListed } from "../cause-list-days";
 import { COGNIZANCE_QUEUE, cognizanceCaseById, type CognizanceCase } from "../cognizance";
 import { hearingById, isoDay, type CourtHearing } from "../hearings";
@@ -58,12 +59,14 @@ export class SandboxEmployeeRepository implements EmployeeRepository {
 
   async listCaseTypes(caseNumbers: readonly string[]): Promise<CaseTypes> {
     /* The court's own lists last: where a demo number appears twice, theirs is the case. */
-    const known = new Map(
-      [...CASES, ...COGNIZANCE_QUEUE, ...COURT_CASES].map((record) => [
-        record.caseNumber,
-        caseTypeOf(record),
-      ]),
-    );
+    const known = new Map<string, CaseTypeCode>([
+      ...courtDocket(this.today()).cases.map(
+        (record) => [record.filingNumber, docketCaseType(record.filingNumber)] as const,
+      ),
+      ...[...CASES, ...COGNIZANCE_QUEUE, ...COURT_CASES].map(
+        (record) => [record.caseNumber, caseTypeOf(record)] as const,
+      ),
+    ]);
     const types: Record<string, CaseTypeCode> = {};
     for (const caseNumber of caseNumbers) {
       const type = known.get(caseNumber);

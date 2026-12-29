@@ -187,6 +187,11 @@ export type RegisterOptions = {
   longPendingOnly?: boolean;
   /** Pending only: the year whose cases are listed. */
   year?: number;
+  /**
+   * Calendar only: a case's type in the court's words, or `null` while it is not known.
+   * Absent where the court names no type, and the column keeps the note's own words.
+   */
+  caseTypeLabel?: (filingNumber: string) => string | null;
 };
 
 export type RegisterResult = {
@@ -211,7 +216,11 @@ export type RegisterResult = {
 const desc = <T>(list: T[], key: (row: T) => number | null) =>
   list.slice().sort((a, b) => (key(b) ?? 0) - (key(a) ?? 0));
 
-function calendarDefinition(docket: CourtDocket, longPendingOnly: boolean): Definition {
+function calendarDefinition(
+  docket: CourtDocket,
+  longPendingOnly: boolean,
+  caseTypeLabel: RegisterOptions["caseTypeLabel"],
+): Definition {
   const rows = desc(docket.cases, (c) => c.filed).filter(
     (c) => !longPendingOnly || c.longPendingAt !== null,
   );
@@ -227,7 +236,11 @@ function calendarDefinition(docket: CourtDocket, longPendingOnly: boolean): Defi
       column<DocketCase>("Registered", (c) => date(c.registeredAt)),
       column<DocketCase>("Stage", (c) => text(stageLabel(c))),
       column<DocketCase>("Status", caseStatus),
-      column<DocketCase>("Case type", () => text("Complaint, NI Act §138")),
+      column<DocketCase>("Case type", (c) => {
+        if (!caseTypeLabel) return text("Complaint, NI Act §138");
+        const label = caseTypeLabel(c.filingNumber);
+        return label ? text(label) : EMPTY;
+      }),
       column<DocketCase>("CMP no.", (c) => id(c.cmpNumber)),
       column<DocketCase>("ST no.", (c) => id(c.stNumber)),
       column<DocketCase>("LPR no.", (c) => id(c.lpNumber)),
@@ -633,7 +646,7 @@ export function registerView(
     };
   }
 
-  const definition = definitionFor(docket, id, view, options.longPendingOnly ?? false);
+  const definition = definitionFor(docket, id, view, options);
   const rows = applyFilters(definition, docket, query, period);
   const searchable = id !== "statements" && id !== "fees";
 
@@ -665,11 +678,11 @@ function definitionFor(
   docket: CourtDocket,
   id: RegisterId,
   view: string | null,
-  longPendingOnly: boolean,
+  options: RegisterOptions,
 ): Definition {
   switch (id) {
     case "calendar":
-      return calendarDefinition(docket, longPendingOnly);
+      return calendarDefinition(docket, options.longPendingOnly ?? false, options.caseTypeLabel);
     case "hearing-book":
       return hearingBookDefinition(docket);
     case "statements":

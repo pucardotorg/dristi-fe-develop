@@ -3,6 +3,9 @@ import { describe, it } from "node:test";
 
 import { caseTypeOf } from "@/lib/cases/case-type";
 
+import { registerView, cellText } from "./register-rows";
+import { courtDocket } from "./court-docket";
+import { causeListAsListed } from "./cause-list-days";
 import { reschedulableHearings } from "./bulk-reschedule";
 import {
   COURT_CASES,
@@ -53,5 +56,23 @@ describe("the case type on the court's lists", () => {
     for (const seat of ["magistrate", "bench-clerk"] as const) {
       assert.deepEqual(shown("gujarat", seat).slice(1, 4), ["caseName", "caseType", "caseNumber"]);
     }
+  });
+
+  it("names the calendar register's cases, and the same case alike on another day's list", async () => {
+    const docket = courtDocket(TODAY);
+    const types = await sandbox.listCaseTypes(docket.cases.map((c) => c.filingNumber));
+    const typeColumn = (caseTypeLabel?: (filingNumber: string) => string | null) => {
+      const result = registerView(docket, "calendar", { caseTypeLabel })!;
+      const column = result.columns.find((c) => c.header === "Case type")!;
+      return result.rows.map((row) => cellText(column.cell(row)));
+    };
+    assert.deepEqual(new Set(typeColumn((n) => types[n])), new Set(["pss25", "s138"]));
+    assert.deepEqual(new Set(typeColumn(() => null)), new Set([""]));
+    assert.deepEqual(new Set(typeColumn()), new Set(["Complaint, NI Act §138"]));
+
+    const byNumber = new Map(docket.cases.map((c) => [c.caseNumber, types[c.filingNumber]]));
+    const listed = causeListAsListed("2026-10-23", TODAY);
+    assert.ok(listed.length > 0);
+    for (const row of listed) assert.equal(row.caseType, byNumber.get(row.caseNumber));
   });
 });

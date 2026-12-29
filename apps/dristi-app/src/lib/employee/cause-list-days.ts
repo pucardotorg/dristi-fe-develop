@@ -15,7 +15,14 @@
  * nothing. Nothing on any of them can be called: a sitting happens on its own day.
  */
 
-import { courtDocket, isPending, msToDay, type DocketCase, type StageKey } from "./court-docket";
+import {
+  courtDocket,
+  docketCaseType,
+  isPending,
+  msToDay,
+  type DocketCase,
+  type StageKey,
+} from "./court-docket";
 import {
   boardForDay,
   hearingsForDay,
@@ -64,6 +71,7 @@ function docketListing(
   return {
     id: `d-${entry.id}`,
     caseNumber: entry.caseNumber,
+    caseType: docketCaseType(entry.filingNumber),
     stage: STAGE_FROM_PURPOSE[purpose] ?? STAGE_FROM_DOCKET[entry.stage ?? "judgement"],
     parties: { complainant: entry.complainant, accused: entry.accused },
     counsel,

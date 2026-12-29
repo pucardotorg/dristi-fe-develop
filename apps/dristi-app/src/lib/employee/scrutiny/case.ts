@@ -5,6 +5,7 @@ import { mockFiling, SCRUTINY_SIGNING } from "@/lib/employee/scrutiny/mock-filin
 import { findFiling } from "@/lib/employee/scrutiny/queue";
 import { returnRoundFor } from "@/lib/employee/scrutiny/returns";
 import { CHECKS } from "@/lib/employee/scrutiny/sections";
+import { caseTypeIn, caseTypeShort, type CaseTypeCode } from "@/lib/cases/case-type";
 import type { SigningRules } from "@/lib/filing/config";
 import type {
   BundleDoc,
@@ -35,13 +36,20 @@ function indexBy<T extends { id: string }>(items: T[]): Record<string, T> {
   return Object.fromEntries(items.map((item) => [item.id, item]));
 }
 
+/** The filing as a court that hears `offered` files it. */
+export function filingIn(filing: Filing, offered: readonly CaseTypeCode[]): Filing {
+  if (!filing.caseType) return filing;
+  const caseType = caseTypeIn(filing, offered);
+  return { ...filing, caseType, type: caseTypeShort(caseType) };
+}
+
 /**
  * Assemble one filing's workbench.
  *
- * A §138 filing is read off its e-filing draft (`from-draft.ts`), so the officer sees
- * every question the form asked, exactly as the advocate answered it. A Section 25 (PSA)
- * matter has no e-filing form yet, so it is still derived from its queue row
- * (`derive.ts`). Either way the caller gets one `ScrutinyCase` and the workbench renders
+ * A filing is read off its e-filing draft (`from-draft.ts`), so the officer sees
+ * every question the form asked, exactly as the advocate answered it; a PSS Act filing
+ * carries its mandate beside the draft (`mandate.ts`). A filing with no draft is derived
+ * from its queue row (`derive.ts`). Either way the caller gets one `ScrutinyCase` and the workbench renders
  * identically — no screen special-cases where the case came from.
  *
  * `signing` is the selected court's rules: they decide whether the affidavit is read with
@@ -51,12 +59,13 @@ export function buildScrutinyCase(
   filing: Filing,
   signing: SigningRules = SCRUTINY_SIGNING,
 ): ScrutinyCase {
-  const mock = mockFiling(filing.no);
+  const mock = mockFiling(filing.no, filing.caseType);
   if (mock) {
     const read = caseFromDraft(mock.draft, {
       signing,
       pages: mock.pages,
       poorScans: mock.poorScans,
+      mandate: mock.mandate,
     });
     const allFields = flatten(read.sections);
     const fieldById = indexBy(allFields);
@@ -103,8 +112,9 @@ export function buildScrutinyCase(
 /** The case behind a route param, or `undefined` when the id names no real filing. */
 export function scrutinyCaseFor(
   filingNo: string,
-  signing?: SigningRules,
+  signing: SigningRules | undefined,
+  offered: readonly CaseTypeCode[],
 ): ScrutinyCase | undefined {
   const filing = findFiling(filingNo);
-  return filing ? buildScrutinyCase(filing, signing) : undefined;
+  return filing ? buildScrutinyCase(filingIn(filing, offered), signing) : undefined;
 }

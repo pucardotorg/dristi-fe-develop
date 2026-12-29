@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FolderSearchIcon } from "lucide-react";
 
+import { useCourt } from "@/components/court/court-provider";
 import { CourtCaseItemList, CourtCasesTable } from "@/components/employee/court-cases-table";
 import { CourtDataState } from "@/components/employee/court-data-state";
 import { CourtFilters, CourtSortSelect } from "@/components/employee/court-filters";
@@ -19,6 +20,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { caseTypeIn, caseTypeShort, showsCaseType } from "@/lib/cases/case-type";
 import {
   COURT_PRIORITIES,
   courtPriorityById,
@@ -42,11 +44,10 @@ import {
   sortRows,
   type CourtSortSpec,
 } from "@/lib/employee/court-sort";
+import { demoCaseHref } from "@/lib/employee/demo-case";
 import { useCourtCases } from "@/lib/employee/use-court-data";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
-
-const DEMO_CASE_HREF = "/employee/cases/c-1001";
 
 type CourtCasesSort = "hearing" | "newest" | "oldest" | "name";
 
@@ -111,10 +112,12 @@ export function CourtCasesScreen() {
   const [pageSize, setPageSize] = React.useState<HearingsPageSize>(PAGE_SIZE);
   const [page, setPage] = React.useState(1);
   /* A case opens its case view (owner, 2026-10-23). The register's rows are demo data
-     with no case record behind them, so each opens the one demo case — the same bargain
+     with no case record behind them, so each opens the demo case of its type — the same bargain
      the cause list's View case makes (`HEARING_DEMO_CASE`). */
   const router = useRouter();
-  const openCase = () => router.push(DEMO_CASE_HREF);
+  const { caseTypes } = useCourt().profile;
+  const typeShown = showsCaseType(caseTypes);
+  const openCase = (record: CourtCase) => router.push(demoCaseHref(caseTypeIn(record, caseTypes)));
   const searchRef = React.useRef<HTMLInputElement>(null);
 
   const [sort, setSort] = React.useState<CourtCasesSort>("hearing");
@@ -179,6 +182,20 @@ export function CourtCasesScreen() {
           }}
           searchRef={searchRef}
           fields={[
+            ...(typeShown
+              ? [
+                  {
+                    id: "court-cases-type",
+                    label: t("courtCasesScreen_caseType"),
+                    value: filters.caseType ?? "all",
+                    all: "all",
+                    allLabel: t("courtCasesScreen_allCaseTypes"),
+                    options: caseTypes.map((code) => ({ value: code, label: caseTypeShort(code) })),
+                    onApply: (value: string) =>
+                      change({ caseType: caseTypes.find((code) => code === value) ?? null }),
+                  },
+                ]
+              : []),
             {
               id: "court-cases-priority",
               label: t("courtCasesScreen_priority"),

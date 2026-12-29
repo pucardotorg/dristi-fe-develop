@@ -28,6 +28,8 @@
  * Dates are UTC epoch milliseconds at midnight: whole days, with no timezone to drift.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
+
 export const DAY_MS = 86_400_000;
 
 export type StageKey =
@@ -725,6 +727,12 @@ export function courtDocket(today: string): CourtDocket {
 }
 
 /* ----------------------------------------------------------------- measures */
+
+/** A demo case's type, by its filing number: about one in five is under the PSS Act. */
+export function docketCaseType(filingNumber: string): CaseTypeCode {
+  const serial = Number(filingNumber.split("-")[1]);
+  return serial % 10 === 5 || serial % 10 === 8 ? "pss25" : "s138";
+}
 
 export function isPending(c: DocketCase): boolean {
   return c.disposal === null && c.longPendingAt === null;

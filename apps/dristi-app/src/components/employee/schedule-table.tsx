@@ -7,6 +7,8 @@ import {
   tableBodyClass,
   tableRowClass,
 } from "@/components/chrome/table-plate";
+import { CaseTypeText } from "@/components/cases/case-type-text";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { CounselCell } from "@/components/employee/counsel-cell";
 import {
   Table,
@@ -27,7 +29,7 @@ import { useTranslations } from "next-intl";
  * The scheduling queue as a table: the cause, its number, where the case has reached, and
  * who appears.
  *
- * Four columns rather than the cause list's seven, and every absence is deliberate. There
+ * Four columns (five where the court names the case type) rather than the cause list's seven, and every absence is deliberate. There
  * is no serial — a serial is a position on a day's list and these matters have no day yet.
  * There is no status chip: a case in this queue is in exactly one state, waiting, so a
  * column repeating that on every row would carry no information. Stage is plain text
@@ -57,6 +59,7 @@ export function ScheduleTable({
   onOpen: (matter: SchedulingCase) => void;
 }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -64,6 +67,11 @@ export function ScheduleTable({
           <TableHead className={cn(TABLE_HEAD, "min-w-64 whitespace-normal")}>
             {t("scheduleTable_caseName")}
           </TableHead>
+          {typeShown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {t("scheduleTable_caseType")}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("scheduleTable_caseNumber")}
           </TableHead>
@@ -81,7 +89,7 @@ export function ScheduleTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={4} className="h-2 p-0" />
+          <td colSpan={typeShown ? 5 : 4} className="h-2 p-0" />
         </tr>
         {rows.map((matter) => (
           <TableRow key={matter.id} {...rowActivation(tableRowClass())}>
@@ -99,6 +107,11 @@ export function ScheduleTable({
                 {causeTitle(matter)}
               </button>
             </TableCell>
+            {typeShown ? (
+              <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                <CaseTypeText record={matter} />
+              </TableCell>
+            ) : null}
             <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
               <Identifier value={matter.caseNumber} label={t("scheduleTable_caseNumberLabel")} />
             </TableCell>

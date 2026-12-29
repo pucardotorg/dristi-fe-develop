@@ -71,7 +71,14 @@ export function useCaseOrderDoor(record: CaseRecord, round: number): OrderDoor {
     initial: EMPTY_ORDER_DRAFT,
     fixedIds: [],
     heading: matter,
-    facts: [{ label: t("applicationOrderScreen_case"), value: shown.caseNumber, identifier: true }],
+    facts: [
+      {
+        label: t("applicationOrderScreen_case"),
+        value: shown.caseNumber,
+        identifier: true,
+        record,
+      },
+    ],
     courtLine: courtText(
       t("applicationOrderScreen_beforeTheCourt", { court: CURRENT_STAFF.court }),
     ),
@@ -86,6 +93,7 @@ export function useCaseOrderDoor(record: CaseRecord, round: number): OrderDoor {
     context,
     today,
     document: { caseNumber: shown.caseNumber, matter },
+    caseType: record.caseType,
     caseRecord: record,
     startOnData: true,
   };

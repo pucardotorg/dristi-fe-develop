@@ -12,6 +12,7 @@ import {
 
 import { ARRIVAL } from "@/components/chrome/motion";
 import { COGNIZANCE_PATH } from "@/components/employee/cognizance-table";
+import { useCaseType, useCaseTypeLabel } from "@/components/cases/use-case-type-label";
 import { CourtDataState } from "@/components/employee/court-data-state";
 import { DocumentScroller } from "@/components/employee/document-scroller";
 import { LabelTip } from "@/components/filing/form-field";
@@ -43,6 +44,7 @@ import {
   cnrFor,
   COGNIZANCE_ACTS,
   cognizanceDocumentsFor,
+  findingForTerm,
   findingsFor,
   actsFor,
   tabFor,
@@ -239,13 +241,17 @@ function CaseBody({ matter }: { matter: CognizanceCase }) {
      (`use-court-today.ts`). */
   const today = useCourtToday();
   const chain = React.useMemo(() => chainFor(matter, today), [matter, today]);
-  const chunks = React.useMemo(() => summaryChunksFor(matter, chain), [matter, chain]);
-  const findings = React.useMemo(() => findingsFor(matter), [matter]);
+  const caseType = useCaseType(matter);
+  const chunks = React.useMemo(
+    () => summaryChunksFor(matter, chain, caseType),
+    [matter, chain, caseType],
+  );
+  const findings = React.useMemo(() => findingsFor(matter, caseType), [matter, caseType]);
   /* A cheque and a memo per cheque, then the notice (cheat sheet §5). */
   const { court: documentsCourt } = useCourt();
   const documents = React.useMemo(
-    () => cognizanceDocumentsFor(matter, documentsCourt),
-    [matter, documentsCourt],
+    () => cognizanceDocumentsFor(matter, documentsCourt, caseType),
+    [matter, documentsCourt, caseType],
   );
 
   /* The recommended act first, then the rest the deployment offers: two under the delay
@@ -482,6 +488,7 @@ function CaseSummaryPanel({
   viewCase?: boolean;
 }) {
   const t = useTranslations();
+  const caseType = useCaseTypeLabel(matter);
   /* All three are registry identifiers, so all three take the identifier treatment. */
   const cells = [
     {
@@ -523,7 +530,20 @@ function CaseSummaryPanel({
         ) : null}
       </div>
       <Card variant="raised" className={cn(SHEET, "@container")}>
-        <dl className="grid gap-px bg-hairline @md:grid-cols-3">
+        <dl
+          className={cn(
+            "grid gap-px bg-hairline",
+            caseType ? "@md:grid-cols-2 @3xl:grid-cols-4" : "@md:grid-cols-3",
+          )}
+        >
+          {caseType ? (
+            <div className="flex min-w-0 flex-col gap-1 bg-card p-6">
+              <dt className="text-caption text-muted-foreground">
+                {t("cognizanceCaseScreen_caseType")}
+              </dt>
+              <dd className="text-body-compact font-medium">{caseType}</dd>
+            </div>
+          ) : null}
           {cells.map((cell) => (
             <div key={cell.label} className="flex min-w-0 flex-col gap-1 bg-card p-6">
               <dt className="text-caption text-muted-foreground">{cell.label}</dt>
@@ -592,7 +612,7 @@ function CaseFactsPanel({
             <p className={cn(EYEBROW, "px-2 @md:col-span-2")}>{chunk.caption}</p>
           ) : null}
           {chunk.fields.map((field) => {
-            const finding = findings.find((entry) => entry.term === field.term);
+            const finding = findingForTerm(findings, field.term, field.id);
             return (
               <FieldRow
                 key={field.id}
@@ -648,16 +668,26 @@ function FieldRow({
         onClick={open}
       >
         <DescriptionTerm className="text-body-compact">
-          {field.term}
-          {/* The PRD's tooltip, where it gives one (cheat sheet §4). Its own click must not
-              also open the field's document. */}
           {field.tooltip ? (
-            <span className="ml-1" onClick={(event) => event.stopPropagation()}>
-              <TooltipProvider>
-                <LabelTip>{field.tooltip}</LabelTip>
-              </TooltipProvider>
-            </span>
-          ) : null}
+            <>
+              {field.term.slice(0, field.term.lastIndexOf(" ") + 1)}
+              {/* The PRD's tooltip, where it gives one (cheat sheet §4), kept on the line of
+                  the term's last word. Its own click must not also open the field's document. */}
+              <span className="whitespace-nowrap">
+                {field.term.slice(field.term.lastIndexOf(" ") + 1)}
+                <span
+                  className="ml-1 whitespace-normal"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <TooltipProvider>
+                    <LabelTip>{field.tooltip}</LabelTip>
+                  </TooltipProvider>
+                </span>
+              </span>
+            </>
+          ) : (
+            field.term
+          )}
         </DescriptionTerm>
         <DescriptionDetails className="min-w-0 text-body-compact text-pretty">
           <span className="font-medium">{field.value}</span>
@@ -698,9 +728,11 @@ function FindingAlert({ finding }: { finding: CognizanceFinding }) {
     <Alert variant={look.variant}>
       <look.Icon aria-hidden />
       <AlertTitle className="text-body-compact text-pretty">{finding.statement}</AlertTitle>
-      <AlertDescription className="text-body-compact text-pretty">
-        {finding.consequence}
-      </AlertDescription>
+      {finding.consequence ? (
+        <AlertDescription className="text-body-compact text-pretty">
+          {finding.consequence}
+        </AlertDescription>
+      ) : null}
     </Alert>
   );
 }

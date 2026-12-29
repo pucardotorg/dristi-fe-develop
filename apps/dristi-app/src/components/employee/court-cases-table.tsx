@@ -7,6 +7,9 @@ import {
   tableBodyClass,
   tableRowClass,
 } from "@/components/chrome/table-plate";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { CaseTypeText } from "@/components/cases/case-type-text";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -33,7 +36,7 @@ import { useTranslations } from "next-intl";
  * This court's register as a table: the file, the cause, where it has reached, when it is
  * next up, and any priority it carries.
  *
- * Five columns, and the Priority column is the reason the other four are this short. It
+ * Five columns, six where the court names the case type, and the Priority column is the reason the others are this short. It
  * is empty on most rows by design — only the four flagged categories print there, because
  * the two stage-derived ones (pending cognizance, process awaited) are already in the
  * Stage column and a chip repeating it would say the same thing twice on the same row.
@@ -63,6 +66,7 @@ export function CourtCasesTable({
   onOpen: (record: CourtCase) => void;
 }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -73,6 +77,11 @@ export function CourtCasesTable({
           <TableHead className={cn(TABLE_HEAD, "min-w-64 whitespace-normal")}>
             {t("courtCasesTable_caseName")}
           </TableHead>
+          {typeShown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {t("courtCasesTable_caseType")}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("courtCasesTable_caseNumber")}
           </TableHead>
@@ -93,7 +102,7 @@ export function CourtCasesTable({
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={5} className="h-2 p-0" />
+          <td colSpan={typeShown ? 6 : 5} className="h-2 p-0" />
         </tr>
         {rows.map((record) => {
           const next = nextHearingDay(record, today);
@@ -111,6 +120,11 @@ export function CourtCasesTable({
                   {courtCaseTitle(record)}
                 </button>
               </TableCell>
+              {typeShown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  <CaseTypeText record={record} />
+                </TableCell>
+              ) : null}
               <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
                 <Identifier
                   value={record.caseNumber}
@@ -190,7 +204,12 @@ export function CourtCaseItemList({
               </span>
             </div>
             <span className="text-body-compact text-muted-foreground">
-              <Identifier value={record.caseNumber} label={t("courtCasesTable_caseNumberLabel")} />
+              <CaseTypeLine record={record} typeClassName="text-body-compact">
+                <Identifier
+                  value={record.caseNumber}
+                  label={t("courtCasesTable_caseNumberLabel")}
+                />
+              </CaseTypeLine>
             </span>
             <span className="text-body-compact text-muted-foreground tabular-nums">
               {next

@@ -51,6 +51,8 @@ import { counselFor, PAGE_SIZE, type HearingsPageSize } from "@/lib/employee/hea
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { useTranslations } from "next-intl";
 
 /**
@@ -406,6 +408,7 @@ export function CognizanceEmpty({
 export function CognizanceItemList({ rows, tab }: { rows: CognizanceCase[]; tab: CognizanceTab }) {
   const t = useTranslations();
   const showDelay = tab === "with-delay";
+  const typeShown = useShowsCaseType();
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((matter) => (
@@ -417,10 +420,12 @@ export function CognizanceItemList({ rows, tab }: { rows: CognizanceCase[]; tab:
         >
           <CognizanceCaseLink matter={matter} className="flex min-h-10 min-w-0 items-center" />
           <p className="text-caption text-muted-foreground">
-            <Identifier value={matter.caseNumber} label={t("cognizanceScreen_caseNumber")} />
+            <CaseTypeLine record={matter} typeClassName="text-caption">
+              <Identifier value={matter.caseNumber} label={t("cognizanceScreen_caseNumber")} />
+            </CaseTypeLine>
             {showDelay ? (
               <>
-                {" · "}
+                {typeShown ? null : " · "}
                 <DelayCell matter={matter} standalone />
               </>
             ) : null}

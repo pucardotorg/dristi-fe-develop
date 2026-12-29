@@ -415,6 +415,73 @@ describe("summaryChunksFor", () => {
   });
 });
 
+describe("a PSS Act complaint", () => {
+  const fields = (matter: CognizanceCase) =>
+    summaryChunksFor(matter, chainFor(matter, TODAY), "pss25").flatMap((chunk) => chunk.fields);
+
+  it("states the mandate and the failed debit in the PRD's order, and no cheque", () => {
+    assert.deepEqual(
+      fields(find("c-1825")).map((field) => field.term),
+      [
+        "Date of complaint filing",
+        "Date of mandate",
+        "Date the debit was presented",
+        "Date of dishonour",
+        "Date the bank informed the complainant",
+        "Reason for return",
+        "Date of dispatch of demand notice",
+        "Date of delivery of demand notice",
+        "Bank branch (complainant)",
+      ],
+    );
+    assert.deepEqual(
+      cognizanceDocumentsFor(find("c-1825"), "gujarat", "pss25").map((doc) => doc.title),
+      ["Debit mandate", "Return memo", "Demand notice"],
+    );
+    assert.deepEqual(findingsFor(find("c-1825"), "pss25"), []);
+  });
+
+  it("checks the return reason and counts the notice from the bank informing", () => {
+    const findings = findingsFor(find("c-2041"), "pss25");
+    assert.deepEqual(
+      findings.map((entry) => entry.id),
+      ["notice-window", "return-reason-1", "limitation"],
+    );
+    assert.match(findings[0].consequence, /40 days after the bank informed/);
+  });
+
+  it("marks only the failed debit a check is about, and lets one timely debit answer", () => {
+    const matter: CognizanceCase = {
+      ...find("c-2041"),
+      mandate: {
+        datedBeforeDays: 45,
+        filed: false,
+        debits: [
+          {
+            returnReason: "Balance insufficient",
+            informedAfterDays: 2,
+            dishonouredAfterFirstDays: 0,
+          },
+          { returnReason: "Account closed", informedAfterDays: 2, dishonouredAfterFirstDays: 20 },
+        ],
+      },
+    };
+    const findings = findingsFor(matter, "pss25");
+    assert.ok(!findings.some((entry) => entry.id === "notice-window"));
+    const reasons = fields(matter).filter((field) => field.term === "Reason for return");
+    assert.equal(findingForTerm(findings, reasons[0].term, reasons[0].id), undefined);
+    assert.equal(findingForTerm(findings, reasons[1].term, reasons[1].id)?.id, "return-reason-2");
+    assert.deepEqual(
+      cognizanceDocumentsFor(matter, "gujarat", "pss25").map((doc) => doc.title),
+      ["Return memo 1", "Return memo 2", "Demand notice"],
+    );
+  });
+
+  it("stays on the tab its registration type puts it on", () => {
+    assert.equal(tabFor(find("c-2041"), "gujarat"), "criminal-inquiry");
+  });
+});
+
 describe("cnrFor", () => {
   it("derives a stable CNR from the filing number", () => {
     assert.equal(cnrFor(find("c-2041")), "KLKM010016292025");

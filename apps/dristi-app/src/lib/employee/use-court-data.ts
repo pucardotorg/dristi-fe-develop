@@ -7,7 +7,7 @@ import { isNotIntegratedError } from "@/lib/data/source";
 import type { ReschedulableHearing } from "./bulk-reschedule";
 import type { CourtCase } from "./cases";
 import type { CognizanceCase } from "./cognizance";
-import { getEmployeeRepository, type CauseLists } from "./data";
+import { getEmployeeRepository, type CaseTypes, type CauseLists } from "./data";
 import type { CourtHearing } from "./hearings";
 import type { SchedulingCase } from "./schedule";
 
@@ -96,6 +96,15 @@ const readCourtCases = () => getEmployeeRepository().listCourtCases();
 /** Every case on this court's file. */
 export function useCourtCases(): CourtData<CourtCase[]> {
   return useCourtData(readCourtCases, "", NO_CASES);
+}
+
+const NO_TYPES: CaseTypes = {};
+const readCaseTypes = (numbers: string) =>
+  getEmployeeRepository().listCaseTypes(numbers ? numbers.split("\n") : []);
+
+/** The type of each case, by case number, for a list that holds only the number. */
+export function useCaseTypes(caseNumbers: readonly string[]): CourtData<CaseTypes> {
+  return useCourtData(readCaseTypes, [...new Set(caseNumbers)].sort().join("\n"), NO_TYPES);
 }
 
 const NO_COMPLAINTS: CognizanceCase[] = [];

@@ -3,6 +3,8 @@
 import * as React from "react";
 import { useTranslations } from "next-intl";
 
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { ChromeDialogContent } from "@/components/chrome/app-chrome";
 import { RESOLVE_IN_PLACE } from "@/components/chrome/motion";
 import { StatusLine } from "@/components/feedback";
@@ -217,6 +219,7 @@ function ViewBody({
   onDownloaded: (process: CourtProcess) => void;
 }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   const group = stage.ids
     .map((id) => rows.find((process) => process.id === id))
     .filter((process): process is CourtProcess => Boolean(process));
@@ -257,7 +260,19 @@ function ViewBody({
       <DialogHeader>
         <DialogTitle className="text-title-s font-semibold">{t(processTitle(process))}</DialogTitle>
         <DialogDescription className="text-body-compact">
-          {process.caseName} · <span className="font-mono">{process.caseNumber}</span>
+          {process.caseName}
+          {/* The type and the number stand on a line of their own, as on an application
+              (owner, 2026-12-29). */}
+          {typeShown ? (
+            <CaseTypeLine record={process} className="mt-1" typeClassName="text-body-compact">
+              <span className="font-mono">{process.caseNumber}</span>
+            </CaseTypeLine>
+          ) : (
+            <>
+              {" · "}
+              <span className="font-mono">{process.caseNumber}</span>
+            </>
+          )}
         </DialogDescription>
       </DialogHeader>
       <DialogBody className="grid content-start gap-6 md:grid-cols-[minmax(0,1fr)_20rem] md:content-stretch">

@@ -1,5 +1,8 @@
 "use client";
 
+import { CaseTypeLine } from "@/components/cases/case-type-line";
+import { CaseTypeText } from "@/components/cases/case-type-text";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { ClockIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -111,12 +114,16 @@ function ProcessRowsTable({
 }: TableProps) {
   const t = useTranslations();
   const facts = useUnitFacts();
+  const typeShown = useShowsCaseType();
   const pickable = units.filter((unit) => unit.every(canSelect));
   const pickedCount = pickable.filter((unit) => unit.every((p) => selected.has(p.id))).length;
   const all = pickable.length > 0 && pickedCount === pickable.length;
   const some = pickedCount > 0 && !all;
   const columnCount =
-    5 + (selectable ? 1 : 0) + (columns === "steps" ? 1 : columns === "plain" ? 0 : 1);
+    5 +
+    (typeShown ? 1 : 0) +
+    (selectable ? 1 : 0) +
+    (columns === "steps" ? 1 : columns === "plain" ? 0 : 1);
 
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
@@ -147,6 +154,11 @@ function ProcessRowsTable({
           <TableHead className={cn(TABLE_HEAD, "min-w-36 whitespace-normal")}>
             {t("processTable_caseName")}
           </TableHead>
+          {typeShown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {t("processTable_caseType")}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("processTable_caseNumber")}
           </TableHead>
@@ -231,6 +243,11 @@ function ProcessRowsTable({
                   {first.caseName}
                 </button>
               </TableCell>
+              {typeShown ? (
+                <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                  <CaseTypeText record={first} />
+                </TableCell>
+              ) : null}
               <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
                 <Identifier value={first.caseNumber} label={t("processTable_caseNumberLabel")} />
               </TableCell>
@@ -355,6 +372,7 @@ function ProcessItems({
 }: TableProps) {
   const t = useTranslations();
   const facts = useUnitFacts();
+  const typeShown = useShowsCaseType();
   return (
     <ul className="flex flex-col gap-3">
       {units.map((unit) => {
@@ -414,9 +432,25 @@ function ProcessItems({
                   <StepsText process={first} />
                 </div>
               ) : null}
+              {typeShown ? (
+                <CaseTypeLine
+                  record={first}
+                  className="text-body-compact text-muted-foreground"
+                  typeClassName="text-body-compact"
+                >
+                  <Identifier value={first.caseNumber} label={t("processTable_caseNumberLabel")} />
+                </CaseTypeLine>
+              ) : null}
               <div className="flex flex-wrap items-baseline gap-x-2 text-body-compact text-muted-foreground">
-                <Identifier value={first.caseNumber} label={t("processTable_caseNumberLabel")} />
-                <span aria-hidden>·</span>
+                {typeShown ? null : (
+                  <>
+                    <Identifier
+                      value={first.caseNumber}
+                      label={t("processTable_caseNumberLabel")}
+                    />
+                    <span aria-hidden>·</span>
+                  </>
+                )}
                 <span>
                   {t("processTable_hearing")}{" "}
                   <HearingInline unit={unit} today={today} showExpiry={showExpiry} />

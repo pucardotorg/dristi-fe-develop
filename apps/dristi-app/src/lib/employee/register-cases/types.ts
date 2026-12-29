@@ -7,6 +7,7 @@
  * fixture in `../register-cases.ts`.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import type { CourtCounsel } from "@/lib/employee/hearings";
 
 /** One complaint in the registration queue (maps `RegistrationRowSerializer`). */
@@ -63,6 +64,10 @@ export const TIMELINE_STEP_LABELS: Record<string, string> = {
   CHEQUE_DATED: "Cheque dated",
   PRESENTED: "Cheque presented",
   RETURNED: "Cheque returned",
+  MANDATE_DATED: "Mandate dated",
+  DEBIT_PRESENTED: "Debit presented",
+  DEBIT_DISHONOURED: "Debit dishonoured",
+  BANK_INFORMED: "Bank informed the complainant",
   NOTICE_SENT: "Demand notice sent",
   NOTICE_SERVED: "Demand notice served",
   CAUSE_OF_ACTION: "Cause of action arose",
@@ -73,6 +78,12 @@ export const TIMELINE_STEP_LABELS: Record<string, string> = {
 
 export type RegistrationCourtroom = { id: string; name: string };
 
+export type RegistrationDemandNotice = {
+  mode: string | null;
+  trackingNumber: string | null;
+  replied: unknown;
+};
+
 /** App-layer shape for the registration summary (parties + cheques + cause + prayer). */
 export type RegistrationSummary = {
   parties: Record<string, unknown>;
@@ -81,11 +92,21 @@ export type RegistrationSummary = {
     number: string | null;
     drawnOn: { bank: string | null; branch: string | null };
     dishonour: { presentedOn: string | null; returnReason: string | null };
-    demandNotice: {
-      mode: string | null;
-      trackingNumber: string | null;
-      replied: unknown;
-    };
+    demandNotice: RegistrationDemandNotice;
+  }>;
+  /** The mandate a PSS Act complaint is on. Absent on a Section 138 complaint. */
+  mandate?: {
+    type: string | null;
+    umrn: string | null;
+    agreementNumber: string | null;
+    bank: { bank: string | null; branch: string | null };
+    accountNumber: string | null;
+  };
+  /** A PSS Act complaint's failed debits, in place of cheques. */
+  failedDebits?: Array<{
+    amount: string | null;
+    returnReason: string | null;
+    demandNotice: RegistrationDemandNotice;
   }>;
   causeOfAction: {
     jurisdiction: { bankBranch: string | null; policeStation: string | null };
@@ -97,6 +118,8 @@ export type RegistrationSummary = {
 /** Full case detail for the registration screen (maps `RegistrationDetailSerializer`). */
 export type RegistrationDetail = {
   caseId: string;
+  /** Section 138 or Section 25 PSS Act. Absent means Section 138. */
+  caseType?: CaseTypeCode;
   filingNumber: string;
   /** "Complainant v. Accused" string from the backend. */
   parties: string;

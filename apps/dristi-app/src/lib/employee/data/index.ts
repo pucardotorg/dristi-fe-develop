@@ -10,7 +10,7 @@ import { HttpEmployeeRepository } from "./http";
 import type { EmployeeRepository } from "./repository";
 import { SandboxEmployeeRepository } from "./sandbox";
 
-export type { CauseLists, EmployeeRepository } from "./repository";
+export type { CaseTypes, CauseLists, EmployeeRepository } from "./repository";
 
 export const getEmployeeRepository = repositoryFor<EmployeeRepository>("employee", {
   sandbox: () => new SandboxEmployeeRepository(),

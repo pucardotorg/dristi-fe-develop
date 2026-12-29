@@ -9,6 +9,8 @@ import {
   tableBodyClass,
   tableRowClass,
 } from "@/components/chrome/table-plate";
+import { CaseTypeText } from "@/components/cases/case-type-text";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { CounselCell } from "@/components/employee/counsel-cell";
 import { rowActivation, rowOpener, rowOpenerClass } from "@/lib/employee/row-activation";
 import {
@@ -67,7 +69,7 @@ export function RegisterCaseLink({
  * The register queue as a table: the cause, its number, who appears, and how long
  * the complaint has been waiting.
  *
- * Four columns, and every absence is deliberate. There is no serial — a serial is a
+ * Four columns, five where the court names the case type, and every absence is deliberate. There is no serial — a serial is a
  * position on a day's list and these complaints have no day yet. There is no status
  * chip: a row in this queue is in exactly one state, waiting, so a column repeating
  * that on every row would carry no information.
@@ -93,6 +95,7 @@ export const REGISTER_CASES_PATH = "/employee/register-cases";
 
 export function RegisterCasesTable({ rows }: { rows: RegisterCase[] }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -100,6 +103,11 @@ export function RegisterCasesTable({ rows }: { rows: RegisterCase[] }) {
           <TableHead className={cn(TABLE_HEAD, "min-w-64 whitespace-normal")}>
             {t("registerCasesTable_caseName")}
           </TableHead>
+          {typeShown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {t("registerCasesTable_caseType")}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("registerCasesTable_filingNumber")}
           </TableHead>
@@ -117,7 +125,7 @@ export function RegisterCasesTable({ rows }: { rows: RegisterCase[] }) {
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={4} className="h-2 p-0" />
+          <td colSpan={typeShown ? 5 : 4} className="h-2 p-0" />
         </tr>
         {/* The row's hover is kept, and `accent` is the transient-hover role — a fill
             that says the thing under the pointer is live. Something is: the cause title
@@ -132,6 +140,11 @@ export function RegisterCasesTable({ rows }: { rows: RegisterCase[] }) {
                   fight the cell's `whitespace-normal` wrapping. */}
               <RegisterCaseLink matter={matter} className="flex min-h-10 w-full items-center" />
             </TableCell>
+            {typeShown ? (
+              <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
+                <CaseTypeText record={matter} />
+              </TableCell>
+            ) : null}
             <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>
               <Identifier
                 value={matter.filingNumber}

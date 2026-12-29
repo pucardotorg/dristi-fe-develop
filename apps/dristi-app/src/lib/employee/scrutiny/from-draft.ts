@@ -33,6 +33,7 @@ import type {
   IntakeSlot,
   YesNo,
 } from "@/lib/filing/types";
+import { mandateDocumentName, type ScrutinyMandate } from "@/lib/employee/scrutiny/mandate";
 import type { CaseDocumentKind } from "@/lib/employee/case-review";
 import type {
   BundleDoc,
@@ -83,6 +84,8 @@ export interface DraftReadOptions {
   pages?: Record<string, Pick<BundleDoc, "kind" | "src">>;
   /** Bundle ids whose upload is poor enough to worry about, beyond what the draft says. */
   poorScans?: string[];
+  /** A PSS Act complaint's mandate and failed debits, read in place of its cheques. */
+  mandate?: ScrutinyMandate;
 }
 
 export interface DraftCase {
@@ -596,6 +599,80 @@ function chequeGroups(draft: FilingDraft): FieldGroupDef[] {
   });
 }
 
+/** The mandate, then one group per failed debit, where a cheque complaint has its cheques. */
+function mandateGroups(draft: FilingDraft, mandate: ScrutinyMandate): FieldGroupDef[] {
+  const paper = readFrom(chequeSourceSlot(draft, 0, "cheque-front"), "", "").doc;
+  const doc = paper ? { doc: paper } : {};
+  return [
+    group("mandate", "cheque", "Mandate details", [
+      { id: "md-type", label: "Type of mandate", value: shown(mandate.type), ...doc },
+      {
+        id: "md-umrn",
+        label: "UMRN",
+        value: shown(mandate.umrn),
+        ident: true,
+        breaks: true,
+        ...doc,
+        ...(mandate.umrnRead ? { docread: mandate.umrnRead, skipped: true } : {}),
+      },
+      { id: "md-date", label: "Date of mandate", value: date(mandate.datedOn), ...doc },
+      {
+        id: "md-loan",
+        label: "Loan / agreement number",
+        value: shown(mandate.agreementNumber),
+        ident: true,
+        ...doc,
+      },
+      { id: "md-ifsc", label: "IFSC code", value: shown(mandate.ifsc), ident: true, ...doc },
+      { id: "md-bank", label: "Bank name", value: shown(mandate.bankName), ...doc },
+      { id: "md-branch", label: "Bank branch", value: shown(mandate.bankBranch), ...doc },
+      {
+        id: "md-acct",
+        label: "Bank account number",
+        value: shown(mandate.accountNumber),
+        ident: true,
+        ...doc,
+      },
+      {
+        id: "md-filed",
+        label: "Is the mandate filed?",
+        value: yesNo(mandate.filed ? "yes" : "no"),
+        ...doc,
+      },
+    ]),
+    ...mandate.debits.map((debit, i) => {
+      const p = `fd${i + 1}`;
+      const memo = readFrom(chequeSourceSlot(draft, i, "return-memo"), "", "").doc;
+      const from = memo ? { doc: memo } : {};
+      return group(`debit${i + 1}`, "memo", `Failed debit ${i + 1}`, [
+        { id: `${p}-amt`, label: "Amount of the transfer", value: money(debit.amount), ...from },
+        {
+          id: `${p}-pres`,
+          label: "Date the debit was presented",
+          value: date(debit.presentedOn),
+          ...from,
+        },
+        { id: `${p}-ret`, label: "Date of dishonour", value: date(debit.dishonouredOn), ...from },
+        {
+          id: `${p}-told`,
+          label: "Date the bank informed the complainant",
+          value: date(debit.bankInformedOn),
+          ...from,
+        },
+        { id: `${p}-why`, label: "Reason for return", value: shown(debit.reason), ...from },
+        {
+          id: `${p}-txn`,
+          label: "Transaction number",
+          value: shown(debit.transactionNumber),
+          ident: !!debit.transactionNumber,
+          breaks: true,
+          ...from,
+        },
+      ]);
+    }),
+  ];
+}
+
 function noticeGroups(draft: FilingDraft): FieldGroupDef[] {
   const many = draft.notices.length > 1;
   return draft.notices.map((nt, i) => {
@@ -877,28 +954,34 @@ function buildBundle(draft: FilingDraft, options: DraftReadOptions): BundleBuild
   const slots = intakeByKey(draft);
   const documentGroups: FieldGroupDef[] = draft.documents.map((g) => {
     const fields: Field[] = g.docs.map((d) => {
+      const name = options.mandate ? mandateDocumentName(d.name) : d.name;
       const key = d.intakeKey ?? d.id;
       const slot = d.intakeKey ? slots.get(d.intakeKey) : undefined;
       const rowId = `d-${key}`;
       if (!d.file) {
         return {
           id: rowId,
-          label: d.name,
+          label: name,
           value: d.required ? "Not uploaded" : "Not uploaded · optional",
         };
       }
       const bad = d.quality === "bad" || slot?.poor || poor.has(key);
       push({
         id: key,
-        name: d.name,
+        name,
         kind: "facsimile",
-        sheet: slot ? SHEET_FOR[slot.docType] : "letter",
+        sheet:
+          options.mandate && slot?.docType === "cheque-front"
+            ? "form"
+            : slot
+              ? SHEET_FOR[slot.docType]
+              : "letter",
         poorScan: bad || undefined,
       });
       docRow[key] = rowId;
       return {
         id: rowId,
-        label: d.name,
+        label: name,
         value: `${d.file.name} · ${d.file.ext}`,
         docrow: key,
         ...(bad ? { scannote: "Poor scan — check for blur or missing pages" } : {}),
@@ -1067,7 +1150,7 @@ export function caseFromDraft(draft: FilingDraft, options: DraftReadOptions): Dr
       num: "2",
       title: "Case details",
       groups: [
-        ...chequeGroups(draft),
+        ...(options.mandate ? mandateGroups(draft, options.mandate) : chequeGroups(draft)),
         ...noticeGroups(draft),
         jurisdictionGroup(draft),
         prayerGroup(draft),

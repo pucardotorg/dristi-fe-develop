@@ -22,6 +22,7 @@
  * data does not render; no mode flag decides it, so the two cannot drift apart.
  */
 
+import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { COGNIZANCE_ACTS, hasDelay, type CognizanceAct, type CognizanceCase } from "./cognizance";
 import { applicationsForListing, type ListingApplication } from "./listing-applications";
 import {
@@ -148,14 +149,17 @@ export function subjectTrail(subject: OrderSubject): OrderCrumb[] {
  * is the act that renumbers it. What it has instead is the act being passed, the filing
  * it came in as, and the tab it stands on — the facts that decide what this order may be.
  */
-export function subjectFacts(
-  subject: OrderSubject,
-): { label: string; value: string; identifier?: boolean }[] {
+export function subjectFacts(subject: OrderSubject): {
+  label: string;
+  value: string;
+  identifier?: boolean;
+  record?: { caseType?: CaseTypeCode };
+}[] {
   if (subject.kind === "hearing") {
     const { hearing } = subject;
     return [
       { label: "Item", value: String(hearing.item) },
-      { label: "Case", value: hearing.caseNumber, identifier: true },
+      { label: "Case", value: hearing.caseNumber, identifier: true, record: hearing },
       { label: "Purpose", value: courtHearingPurposeLabel(hearing.purpose) },
     ];
   }
@@ -165,7 +169,7 @@ export function subjectFacts(
        opens on the item number for the same reason. It is a fact of the order rather
        than a second title: the heading names the cause, as the sibling screen's does. */
     { label: "Act", value: COGNIZANCE_ACTS[act].label },
-    { label: "Case", value: matter.caseNumber, identifier: true },
+    { label: "Case", value: matter.caseNumber, identifier: true, record: matter },
     { label: "Filing", value: matter.filingNumber, identifier: true },
     {
       label: "Filed",

@@ -144,6 +144,7 @@ export function useCognizanceOrderDoor(matter: CognizanceCase, act: CognizanceAc
       caseNumber: matter.caseNumber,
       matter: subjectCauseTitle(subject),
     },
+    caseType: matter.caseType,
     caseRecord,
     /* Its filing, so the Case history tab is there here too (owner, 2026-10-23). */
     history: <CaseHistoryList rows={cognizanceHistory(matter, today)} />,

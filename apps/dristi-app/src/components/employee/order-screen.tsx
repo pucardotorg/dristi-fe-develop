@@ -91,7 +91,12 @@ export function useHearingOrderDoor(hearing: CourtHearing): OrderDoor {
     heading: causeTitle(hearing),
     facts: [
       { label: t("orderScreen_item"), value: String(hearing.item) },
-      { label: t("orderScreen_case"), value: hearing.caseNumber, identifier: true },
+      {
+        label: t("orderScreen_case"),
+        value: hearing.caseNumber,
+        identifier: true,
+        record: hearing,
+      },
       { label: t("orderScreen_stage"), value: courtCaseStageLabel(hearing.stage) },
       { label: t("orderScreen_purpose"), value: courtHearingPurposeLabel(hearing.purpose) },
     ],
@@ -136,6 +141,7 @@ export function useHearingOrderDoor(hearing: CourtHearing): OrderDoor {
     context,
     today,
     document: { caseNumber: hearing.caseNumber, matter: causeTitle(hearing) },
+    caseType: hearing.caseType,
     hearing: { hearing, appearances, applications, purpose: hearing.purpose },
   };
 }

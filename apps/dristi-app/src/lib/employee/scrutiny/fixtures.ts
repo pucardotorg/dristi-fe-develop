@@ -1,4 +1,5 @@
 import type { Filing } from "@/lib/employee/scrutiny/types";
+import { CASE_TYPE, PSS_CASE_TYPE } from "@/lib/filing/options";
 
 /**
  * The scrutiny queue.
@@ -12,14 +13,14 @@ import type { Filing } from "@/lib/employee/scrutiny/types";
  * real API replaces; the selectors in `queue.ts` and the screens above them are written
  * against the types, not against these rows.
  *
- * S.138 complaints only (owner, 2026-10-12): the PSA S25 rows were removed, because
- * there is no e-filing form behind them yet, so nothing filed to scrutinise.
+ * One PSS Act complaint, for the courts that hear them (`filingIn` in `case.ts`); in a
+ * court that hears Section 138 alone it reads as a cheque complaint, as it always has.
  */
 export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00341",
     parties: "Prateek Agrawal v. Deepak Choudhary",
-    type: "S.138 NI Act",
+    type: CASE_TYPE.short,
     stage: "Under scrutiny",
     ball: "registry",
     reason: "1 item open",
@@ -31,7 +32,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00338",
     parties: "Meena Shah v. Kiran Patel",
-    type: "S.138 NI Act",
+    type: CASE_TYPE.short,
     stage: "Awaiting re-scrutiny",
     ball: "registry",
     reason: "All items answered",
@@ -42,7 +43,8 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00319",
     parties: "Nirmala Ben v. Girish Thakkar",
-    type: "S.138 NI Act",
+    type: PSS_CASE_TYPE.short,
+    caseType: PSS_CASE_TYPE.code,
     stage: "Awaiting scrutiny",
     ball: "registry",
     reason: "Filer skipped an AI warning",
@@ -53,7 +55,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00344",
     parties: "Alkesh Rana v. Vishal Enterprises",
-    type: "S.138 NI Act",
+    type: CASE_TYPE.short,
     stage: "Awaiting scrutiny",
     ball: "registry",
     reason: "Random check",
@@ -64,7 +66,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00335",
     parties: "Hetal Modi v. Jayesh Solanki",
-    type: "S.138 NI Act",
+    type: CASE_TYPE.short,
     stage: "Under scrutiny",
     ball: "registry",
     reason: "Not AI-reviewed",
@@ -75,7 +77,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00311",
     parties: "Dinesh Raval v. Falgun Traders",
-    type: "S.138 NI Act",
+    type: CASE_TYPE.short,
     stage: "Sent back",
     ball: "advocate",
     reason: "3 items open",
@@ -86,7 +88,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00298",
     parties: "Shree Ganesh Finance Pvt. Ltd. v. Umesh Parmar",
-    type: "S.138 NI Act",
+    type: CASE_TYPE.short,
     stage: "Sent back",
     ball: "advocate",
     reason: "2 items open",
@@ -97,7 +99,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00276",
     parties: "Ashok Vyas v. Nilesh Chauhan",
-    type: "S.138 NI Act",
+    type: CASE_TYPE.short,
     stage: "Registered",
     ball: "closed",
     reason: "CC/2026/00812",
@@ -108,7 +110,7 @@ export const QUEUE: Filing[] = [
   {
     no: "F/AHM/2026/00265",
     parties: "Ila Pandya v. Mahendra Shah",
-    type: "S.138 NI Act",
+    type: CASE_TYPE.short,
     stage: "Withdrawn",
     ball: "closed",
     reason: "—",

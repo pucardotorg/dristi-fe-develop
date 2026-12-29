@@ -164,6 +164,13 @@ describe("the order's subject", () => {
     );
   });
 
+  it("carries the complaint on its case number, so the type can stand before it", () => {
+    const pss = COGNIZANCE_QUEUE.find((matter) => matter.caseType === "pss25")!;
+    const facts = subjectFacts({ kind: "cognizance", matter: pss, act: "cognizance" });
+    assert.equal(facts.find((fact) => fact.label === "Case")?.record?.caseType, "pss25");
+    assert.equal(facts.find((fact) => fact.label === "Filing")?.record, undefined);
+  });
+
   it("leads back the way the bench came, not through the hearings list", () => {
     const trail = subjectTrail(subject);
     assert.equal(trail[0].label, "Take cognizance");

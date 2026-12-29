@@ -15,7 +15,8 @@
  *
  * A DSC attempt (`signingMethod` `dsc`) stays on the page instead: the sandbox stands in
  * for the signing utility too (`signWithDscAgent` waits a moment and returns a made-up
- * signature) and for the backend's check of it (`completeSigning`).
+ * signature) and for the backend's check of it (`completeSigning`). What goes wrong with it
+ * is chosen in the signing window (`setSandboxDscScenario`), so each case can be seen.
  *
  * Transactions survive a page reload, as the round trip through the provider page needs.
  */
@@ -24,12 +25,15 @@ import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from "idb";
 
 import { ApiError } from "@/lib/api";
 
+import { DscAgentError, type DscAgentFailure } from "../dsc-agent";
+import type { SandboxDscScenario } from "../dsc-cases";
 import { SANDBOX_PROVIDER_PATH } from "../esign-flow";
 import {
   AADHAAR_SIGNING_METHOD,
   CALLBACK_COMPLETION,
   CLIENT_SIGNATURE_COMPLETION,
   DSC_SIGNING_METHOD,
+  type DscLink,
   type EsignTransaction,
   type SandboxSigningOutcome,
   type SigningMethod,
@@ -123,8 +127,32 @@ const SANDBOX_METHODS: SigningMethod[] = [
 /** Where a real DSC utility listens (spec 0038 §6.1); the sandbox never calls it. */
 const SANDBOX_AGENT_URL = "http://localhost:1620/sign";
 
-/** How long the stand-in utility takes, as a person typing their PIN would. */
+/** How long the stand-in utility takes to sign, and how long when it is told to be slow. */
 const SANDBOX_AGENT_MS = 1200;
+const SANDBOX_SLOW_AGENT_MS = 10_000;
+
+/** What the stand-in utility answers when it can't sign, as the real one would. */
+const AGENT_FAILURES: Partial<Record<SandboxDscScenario, DscAgentFailure>> = {
+  app: { kind: "unreachable" },
+  browser: { kind: "unreachable" },
+  setup: { kind: "bad-address" },
+  token: { kind: "failed", message: "No DSC token detected" },
+};
+
+/**
+ * What the stand-in backend refuses a signature with: the code, and whether the attempt is
+ * over. The backend has one code for every certificate it won't take (E03032); the
+ * SANDBOX_ ones stand for those it is asked to add (`lib/filing/dsc-signing.ts`).
+ */
+const COMPLETION_FAILURES: Partial<Record<SandboxDscScenario, { status: number; code: string }>> = {
+  cert: { status: 403, code: "E03032" },
+  wrong: { status: 403, code: "SANDBOX_DSC_NOT_YOURS" },
+  expired: { status: 403, code: "SANDBOX_DSC_EXPIRED" },
+  refused: { status: 403, code: "SANDBOX_DSC_NOT_LICENSED" },
+  verify: { status: 400, code: "E03031" },
+  // The backend finds this when the signature is recorded on the case; one place here.
+  changed: { status: 400, code: "E07038" },
+};
 
 function wait(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -141,6 +169,17 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 export class IndexedDbEsignRepository implements EsignRepository {
+  /** Kept in memory: a reload signs normally again. */
+  private dscScenario: SandboxDscScenario = "works";
+
+  async setSandboxDscScenario(scenario: SandboxDscScenario): Promise<void> {
+    this.dscScenario = scenario;
+  }
+
+  async getDscLink(): Promise<DscLink> {
+    return { linked: this.dscScenario !== "link" };
+  }
+
   async listSigningMethods(): Promise<SigningMethod[]> {
     return SANDBOX_METHODS.map((m) => ({ ...m }));
   }
@@ -156,6 +195,12 @@ export class IndexedDbEsignRepository implements EsignRepository {
     const dsc = input.signingMethod === DSC_SIGNING_METHOD;
     if (input.signingMethod && !SANDBOX_METHODS.some((m) => m.method === input.signingMethod)) {
       throw refused(400, "This signing method is not enabled.", "E03028");
+    }
+    if (dsc && this.dscScenario === "off") {
+      throw refused(400, "This signing method is not enabled.", "E03028");
+    }
+    if (dsc && this.dscScenario === "open") {
+      throw refused(403, "You are not permitted to sign this document.", "E03005");
     }
     const database = await db();
     const open = (await database.getAll("transactions")).some(
@@ -238,7 +283,13 @@ export class IndexedDbEsignRepository implements EsignRepository {
   }
 
   async signWithDscAgent(request: SigningRequest, signal?: AbortSignal): Promise<string> {
-    await wait(SANDBOX_AGENT_MS, signal);
+    const failure = AGENT_FAILURES[this.dscScenario];
+    if (failure) {
+      await wait(SANDBOX_AGENT_MS, signal);
+      throw new DscAgentError(failure);
+    }
+    if (this.dscScenario === "slow") await wait(TTL_MS, signal);
+    await wait(this.dscScenario === "long" ? SANDBOX_SLOW_AGENT_MS : SANDBOX_AGENT_MS, signal);
     return btoa(`sandbox-pkcs7:${request.transactionId}`);
   }
 
@@ -255,6 +306,20 @@ export class IndexedDbEsignRepository implements EsignRepository {
     if (t.status === "SUCCESS") return publicView(t);
     if (t.status !== "PENDING") {
       throw refused(409, "This signing transaction can no longer be completed.", "E03016");
+    }
+    if (this.dscScenario === "save") {
+      throw new ApiError({ kind: "network", message: "The server could not be reached." });
+    }
+    const failure = COMPLETION_FAILURES[this.dscScenario];
+    if (failure) {
+      const message = "The sandbox refused this signature.";
+      await database.put("transactions", {
+        ...t,
+        status: "FAILURE",
+        failureCode: failure.code,
+        failureMessage: message,
+      });
+      throw refused(failure.status, message, failure.code);
     }
     const signed: StoredTransaction = {
       ...t,

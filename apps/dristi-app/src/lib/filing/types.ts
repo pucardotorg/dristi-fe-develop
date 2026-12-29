@@ -552,7 +552,7 @@ export type SignatureRecord = {
   with: SignInstrument;
 };
 
-/** One Aadhaar e-sign attempt, as the backend named it when it opened. */
+/** One e-sign attempt, as the backend named it when it opened. */
 export type EsignAttempt = {
   transactionId: string;
   startedAt: string;
@@ -600,6 +600,12 @@ export type SignState = {
    * attempt is open on the backend. Absent on drafts from before it existed.
    */
   esignAttempt?: EsignAttempt | null;
+  /**
+   * The DSC attempt this browser last opened, until it is signed or the backend ends it.
+   * Kept apart from the Aadhaar one: nothing leaves the page for a DSC, so there is no
+   * return to explain. It says when the person can sign again while it is still open.
+   */
+  dscAttempt?: EsignAttempt | null;
   /**
    * Signatory id → phone confirmation, for the upload path only. Every complainant row
    * has to be confirmed before an uploaded copy can be submitted.

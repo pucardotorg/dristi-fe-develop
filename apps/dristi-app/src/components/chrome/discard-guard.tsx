@@ -72,6 +72,9 @@ export function useDiscardGuard(dirty: boolean, onDiscard: () => void) {
   React.useEffect(() => {
     onDiscardRef.current = onDiscard;
   });
+  /* What was being asked about is over (a signature that finished while the question was
+     up): the question goes with it, so the next close is a plain one. */
+  if (asking && !dirty) setAsking(false);
   const holding = dirty || asking;
 
   const close = React.useCallback(() => {
@@ -138,9 +141,15 @@ const COPY = {
  */
 export function DiscardQuestion({
   guard,
+  question: words,
   locale = "en",
 }: {
   guard: DiscardGuard;
+  /**
+   * The question in other words, where closing does not discard an entry (a signature under
+   * way). Already translated. The buttons keep their places: stay first, then close.
+   */
+  question?: { title: string; body: string; keep: string; discard: string };
   /** The person's language on the advocate and litigant side; court screens are English. */
   locale?: Locale;
 }) {
@@ -218,18 +227,18 @@ export function DiscardQuestion({
                   tabIndex={-1}
                   className="text-title-s font-semibold text-balance outline-none"
                 >
-                  {pick(COPY.title, locale)}
+                  {words?.title ?? pick(COPY.title, locale)}
                 </h2>
                 <p id={bodyId} className="text-body-compact text-pretty text-muted-foreground">
-                  {pick(COPY.body, locale)}
+                  {words?.body ?? pick(COPY.body, locale)}
                 </p>
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                 <Button type="button" variant="outline" onClick={guard.keep}>
-                  {pick(COPY.keep, locale)}
+                  {words?.keep ?? pick(COPY.keep, locale)}
                 </Button>
                 <Button type="button" variant="destructive-solid" onClick={guard.discard}>
-                  {pick(COPY.discard, locale)}
+                  {words?.discard ?? pick(COPY.discard, locale)}
                 </Button>
               </div>
             </div>

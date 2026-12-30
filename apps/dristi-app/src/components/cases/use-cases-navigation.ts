@@ -17,19 +17,11 @@ export function useCasesNavigation(query: CasesQuery) {
   const router = useRouter();
   const pathname = usePathname();
   const [search, setSearch] = React.useState(query.search);
-  const pushed = React.useRef(query.search);
   const [navigator] = React.useState(() => createCasesQueryNavigator(query));
 
-  React.useEffect(() => navigator.sync(query), [navigator, query]);
+  React.useEffect(() => navigator.sync(query, setSearch), [navigator, query]);
   /* A search still waiting must not pull the person back here after they leave. */
   React.useEffect(() => () => navigator.cancel(), [navigator]);
-
-  React.useEffect(() => {
-    if (query.search !== pushed.current) {
-      pushed.current = query.search;
-      setSearch(query.search);
-    }
-  }, [query.search]);
 
   /* A court that hears one case type has no type to filter by, so a type in a link from
      another court is dropped rather than emptying the list. */
@@ -54,10 +46,7 @@ export function useCasesNavigation(query: CasesQuery) {
   const go = React.useCallback(
     (patch: Partial<CasesQuery>) => {
       /* The box follows a cleared search at once; the URL may never have held it. */
-      if (patch.search !== undefined) {
-        setSearch(patch.search);
-        pushed.current = patch.search;
-      }
+      if (patch.search !== undefined) setSearch(patch.search);
       navigator.go(typed ? patch : { ...patch, type: [] }, goTo);
     },
     [goTo, navigator, typed],
@@ -65,7 +54,6 @@ export function useCasesNavigation(query: CasesQuery) {
 
   function onSearchChange(value: string) {
     setSearch(value);
-    pushed.current = value;
     navigator.searchSoon(value, goTo);
   }
 

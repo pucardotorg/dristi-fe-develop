@@ -6,8 +6,8 @@ export const SEARCH_WAIT_MS = 250;
 type Navigate = (href: string) => void;
 
 export type CasesQueryNavigator = {
-  /** The page has loaded with this query. */
-  sync: (query: CasesQuery) => void;
+  /** The page has loaded with this query. Calls `showSearch` if the search box must change. */
+  sync: (query: CasesQuery, showSearch: (search: string) => void) => void;
   /** Change the filters now, taking any search still waiting along. */
   go: (patch: Partial<CasesQuery>, navigate: Navigate) => void;
   /** Change the search once the typing stops. */
@@ -40,8 +40,12 @@ export function createCasesQueryNavigator(initial: CasesQuery): CasesQueryNaviga
   }
 
   return {
-    sync(query) {
-      target = waiting === undefined ? query : { ...query, search: target.search };
+    sync(query, showSearch) {
+      /* Text typed since is newer than the page. The URL also drops outer spaces, so
+         "raj " loads as "raj": keep the space the next word needs. */
+      const keepTyped = waiting !== undefined || query.search === target.search.trim();
+      target = keepTyped ? { ...query, search: target.search } : query;
+      if (!keepTyped) showSearch(query.search);
     },
     go,
     searchSoon(search, navigate) {

@@ -31,7 +31,7 @@ import {
   type OrderField,
   type OrderTemplateId,
 } from "./order-templates";
-import { numberingDefaults, type NumberingContext } from "./order-numbering";
+import { numberingDefaults, onlySeries, type NumberingContext } from "./order-numbering";
 import {
   defaultProcessRecipients,
   defaultDestinations,
@@ -165,6 +165,10 @@ export function fieldAnswered(
     return block.recipients
       ? recipientGaps(block.recipients, addressee(block, context)).length === 0
       : false;
+  }
+  /* An item added while several series were on offer: with one left, nothing is asked. */
+  if (field.key === "sequence" && context.numbering && !block.values.sequence) {
+    return onlySeries(block.type, context.numbering) !== undefined;
   }
   return fieldWording(block, field, context) !== "";
 }

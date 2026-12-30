@@ -248,7 +248,6 @@ export function CasesScreen({
   }, [joinRequested]);
 
   function clearAll() {
-    onSearchChange("");
     go(clearedFilters());
   }
 

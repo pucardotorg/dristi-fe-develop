@@ -121,11 +121,10 @@ export function WitnessListExtras({
 }
 
 /**
- * A "Power of attorney" section for a party whose PoA application is out —
- * the party had no holder, so the server rendered no section; this one
- * appears the moment the application is sent and shows the named holder
- * waiting on the order, in the pane's own section grammar. Renders null
- * until then, so it costs the layout nothing.
+ * The named PoA holder's row under "People with" for a party whose PoA
+ * application is out — the party had no holder, so the server rendered no
+ * row; this one appears the moment the application is sent and shows the
+ * holder waiting on the order. Renders null until then.
  */
 export function LivePoaPendingSection({ partyId }: { partyId: string }) {
   const t = useTranslations();
@@ -135,26 +134,21 @@ export function LivePoaPendingSection({ partyId }: { partyId: string }) {
     .map((entry) => entry.holder);
   if (holders.length === 0) return null;
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <h4 className="text-caption font-semibold text-muted-foreground">
-        {t("partiesLive_powerOfAttorney")}
-      </h4>
-      <div className="grid min-w-0 items-start gap-2">
-        {holders.map((holder) => (
-          <div
-            key={holder}
-            className="flex min-h-12 min-w-0 flex-col justify-center gap-1 rounded-md bg-surface-sunken px-3 py-2"
-          >
-            <span className="block truncate text-body-compact font-medium text-muted-foreground">
-              {holder}
-            </span>
-            <span className="block truncate text-caption text-muted-foreground">
-              {t("partiesLive_applicationSentAwaitingOrder")}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
+    <>
+      {holders.map((holder) => (
+        <li
+          key={holder}
+          className="flex min-h-12 min-w-0 flex-col justify-center gap-1 rounded-md border border-hairline px-3 py-2"
+        >
+          <span className="block truncate text-body-compact font-medium text-muted-foreground">
+            {holder}
+          </span>
+          <span className="block truncate text-caption font-medium text-muted-foreground">
+            {t("caseParticipants_poaHolderRole")} · {t("partiesLive_applicationSentAwaitingOrder")}
+          </span>
+        </li>
+      ))}
+    </>
   );
 }
 
@@ -180,7 +174,9 @@ export function LiveAdvocateWells({
   return (
     <>
       {names.map((name) => (
-        <RepresentationWell key={name} advocate={name} partyName={partyName} caseRef={caseRef} />
+        <li key={name} className="min-w-0">
+          <RepresentationWell advocate={name} partyName={partyName} caseRef={caseRef} />
+        </li>
       ))}
     </>
   );

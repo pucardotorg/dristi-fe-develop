@@ -47,6 +47,15 @@ import {
 import type { CaseRecord } from "@/lib/cases/types";
 import { ParticipantGroup } from "@/components/cases/participant-group";
 import { isViewer } from "@/lib/cases/viewer";
+import {
+  addressLabels,
+  addressLines,
+  CONTACT_RULES,
+  litigantContactRole,
+  type AddressLabel,
+  type ContactRole,
+  type PersonContact,
+} from "@/lib/cases/party-contacts";
 import { cn } from "@/lib/utils";
 import { PartyDetailSlot } from "@/components/cases/party-detail-slot";
 import { displayName } from "@/lib/cases/names";
@@ -552,7 +561,12 @@ function DetailHeader({
   return (
     <div className="flex min-w-0 items-start justify-between gap-3">
       <div className="min-w-0">
-        <h3 id={DETAIL_HEADING_ID} className="text-body font-semibold text-foreground">
+        {/* Title S, the role the SidePanel gives its own title: the name heads
+            the pane, a step above the section headings under it. */}
+        <h3
+          id={DETAIL_HEADING_ID}
+          className="text-title-s font-semibold text-balance text-foreground"
+        >
           {name}
         </h3>
         <p className="mt-1 text-body-compact text-muted-foreground">{subline}</p>
@@ -563,31 +577,33 @@ function DetailHeader({
 }
 
 /**
- * An eyebrow-labelled run of wells in the detail pane.
+ * One of the pane's two parts: "About <name>" (the person's own details) and
+ * "People with <name>" (everyone who stands with them).
  *
- * A `div` with an `h4`, not a labelled `section`. As landmarks these were
- * noise — one pane emitted four regions, several of them a single row tall,
- * on top of the two master navs — while the heading outline stopped at the
- * detail `h3`, so none of them was reachable the way a reader actually moves
- * through a pane. Headings give the navigation; the landmark gave the count.
+ * The two used to be six eyebrow-labelled runs of identical grey wells, so a
+ * reader could not tell the person's age from their advocate, or the
+ * complainant's phone from the PoA holder's (owner, Dec 30). Now each part has
+ * its own grammar: facts are a label-and-value list, people are outlined rows.
  *
- * `wide` hands the section the whole row of the detail grid — see
- * `LitigantDetail` for when that happens.
+ * A `div` with an `h4`, not a labelled `section`: as landmarks these were
+ * noise on top of the two master navs, and headings are how a reader moves
+ * through a pane.
  */
 function DetailSection({
   id,
   title,
-  wide = false,
   children,
 }: {
   id: string;
   title: string;
-  wide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2", wide && "@lg:col-span-2")}>
-      <h4 id={id} className="text-caption font-semibold text-muted-foreground">
+    <div className="flex min-w-0 flex-col gap-3">
+      <h4
+        id={id}
+        className="rounded-md bg-surface-sunken px-3 py-2 text-body font-semibold text-foreground"
+      >
         {title}
       </h4>
       {children}
@@ -595,56 +611,31 @@ function DetailSection({
   );
 }
 
-/** The wells under one eyebrow — two up only when the section has the row. */
-function FactList({ wide = false, children }: { wide?: boolean; children: ReactNode }) {
-  return (
-    <div className={cn("grid min-w-0 items-start gap-2", wide && "@lg:grid-cols-2")}>
-      {children}
-    </div>
-  );
-}
-
 /**
- * The well a fact sits in — `surface-sunken`, `rounded-md` because an inset is
- * not a control, and borderless because depth is fill.
- *
- * Two lines stacked in the master row's own grammar, at its `min-h-12`: a well
- * is the row it came from, half a pane wide. `justify-between` pushed the
- * supporting half to the far edge, where at full width it read as belonging to
- * the pane rather than to the name it qualifies, and at half width the two met
- * in the middle.
+ * A person's row under "People with": outlined rather than filled, so it reads
+ * as someone you can act on, apart from the plain fact list above it. The same
+ * shape `RepresentationWell` and `PoaHolderWell` draw, so rows with and
+ * without actions line up.
  */
-const WELL_CLASS =
-  "flex min-h-12 min-w-0 flex-col justify-center gap-1 rounded-md bg-surface-sunken px-3 py-2";
-
-/**
- * What a well that holds a link adds: the hairline the DS asks of an
- * interactive well, which doubles as the only mark separating the wells a
- * reader can open from the wells they cannot.
- *
- * Hover is `accent-strong`, one past the named hover fill. `accent` is
- * neutral-3 and the well is already the tuned 2½ step, so an `accent` hover
- * moves half a ramp step and disappears; `accent-strong` is the same
- * perceptual distance off a well that `accent` is off the card's white.
- */
-const WELL_LINK_CLASS =
-  "border border-hairline transition-colors hover:bg-accent-strong focus-visible:ring-3 focus-visible:ring-focus-ring focus-visible:outline-1 focus-visible:outline-ring";
+const PERSON_ROW_CLASS =
+  "flex min-h-12 min-w-0 flex-col justify-center gap-1 rounded-md border border-hairline px-3 py-2";
 
 function FactWell({
   primary,
   primarySuffix,
   secondary,
-  href,
+  className,
 }: {
   primary: string;
   /** A muted qualifier after the name — "(you)" on the viewer's own row,
       the same mark the access lists use. */
   primarySuffix?: string;
+  /** What the person is to this party: "Advocate", "Person in charge · Director". */
   secondary?: ReactNode;
-  href?: string;
+  className?: string;
 }) {
-  const lines = (
-    <>
+  return (
+    <div className={cn(PERSON_ROW_CLASS, className)}>
       <span className="block text-body-compact font-medium text-foreground">
         {displayName(primary)}
         {primarySuffix ? (
@@ -654,34 +645,35 @@ function FactWell({
       {secondary ? (
         <span className="block text-caption font-medium text-muted-foreground">{secondary}</span>
       ) : null}
-    </>
-  );
-
-  return href ? (
-    <Link
-      href={href}
-      /* Same selection navigation as a master row — see `MasterRow`. */
-      scroll={false}
-      className={cn(WELL_CLASS, WELL_LINK_CLASS)}
-    >
-      {lines}
-    </Link>
-  ) : (
-    <div className={WELL_CLASS}>{lines}</div>
+    </div>
   );
 }
 
 /**
+ * Someone with details of their own (a PoA holder, an authorised
+ * representative): their row on top and their details inside the same
+ * outline, so a phone number can only be read as theirs.
+ */
+function PersonWithDetails({ row, children }: { row: ReactNode; children: ReactNode }) {
+  return (
+    <li className="min-w-0 rounded-md border border-hairline">
+      {row}
+      <div className="border-t border-hairline px-3">{children}</div>
+    </li>
+  );
+}
+
+/** A row that sits inside `PersonWithDetails`, which draws the outline. */
+const INNER_ROW_CLASS = "rounded-none border-0";
+
+/**
  * A litigant, and what the record attaches to them.
  *
- * Sections render only where there is something to say: a plain individual
- * complainant gets one, a partnership firm with officers and a PoA-holder gets
- * four. Padding every pane out to the same shape with "None" rows would make
- * the exceptions harder to spot, which is the opposite of the point.
- *
- * Collected into a list rather than written as four conditional blocks,
- * because the layout needs the count before it can place any of them: an odd
- * number of sections gives the last one the whole row.
+ * Two parts. "About" holds only the litigant's own details (PTY-33–PTY-38),
+ * so they scan as one list. "People with" holds everyone who stands with
+ * them, each named with what they are: advocates, the PoA holder and an
+ * authorised representative (with their own details inside their row), and
+ * a company's persons in charge.
  */
 function LitigantDetail({
   record,
@@ -701,114 +693,121 @@ function LitigantDetail({
   const t = useTranslations();
   /* The court has no seat among the advocates, so nobody is "(you)" to it. */
   const isYou = (advocate: string) => viewerSide !== null && isViewer(advocate);
-  const sections: { id: string; title: string; facts: ReactNode }[] = [];
+  const role = litigantContactRole(litigant);
+  const name = displayName(litigant.name);
+  const advocateLine = t("caseParticipants_advocateRole");
 
-  /* "Representation", not the mockup's "Assigned advocates": the section has
-     to head a party-in-person and a no-advocate pane too, and a heading naming
-     advocates over neither is a contradiction. */
-  /* Advocates this session added arrive through the live layer, in the same
-     well the record's advocates get — the add flow's list update. Own-side
-     only by construction: the add dialog offers only the viewer's parties. */
-  const liveWells = (
-    <LiveAdvocateWells partyId={litigant.id} partyName={litigant.name} caseRef={caseRef} />
-  );
+  /* Each advocate's row carries the removal entry point (3a/3b), a client
+     island in an otherwise server pane — but only on the viewer's own side:
+     an advocate cannot seek the removal of opposing counsel (owner, Sept 1).
+     The other side's advocates stay plain rows. So do two rows on the
+     viewer's own side: the viewer themself — you do not remove yourself, the
+     row just says "(you)" — and every row when the viewer holds office access
+     only (owner, Sept 3). */
+  const advocateRows = litigant.partyInPerson
+    ? null
+    : litigant.advocates.map((advocate) => (
+        <li key={advocate} className="min-w-0">
+          {litigant.side === viewerSide && viewerCanAct && !isYou(advocate) ? (
+            <RepresentationWell advocate={advocate} partyName={litigant.name} caseRef={caseRef} />
+          ) : (
+            <FactWell
+              primary={advocate}
+              primarySuffix={isYou(advocate) ? "(you)" : undefined}
+              secondary={advocateLine}
+            />
+          )}
+        </li>
+      ));
 
-  sections.push({
-    id: "participant-representation",
-    title: "Representation",
-    facts: litigant.partyInPerson ? (
-      <FactWell primary="Party in person" />
-    ) : (
-      <>
-        {litigant.advocates.length > 0 ? (
-          /* Each advocate's well carries the removal entry point (3a/3b), a
-             client island in an otherwise server pane — but only on the
-             viewer's own side: an advocate cannot seek the removal of
-             opposing counsel (owner, Sept 1). The other side's advocates
-             stay plain fact wells. So do two rows on the viewer's own side:
-             the viewer themself — you do not remove yourself, the row just
-             says "(you)" — and every row when the viewer holds office
-             access only (owner, Sept 3). */
-          litigant.advocates.map((advocate) =>
-            litigant.side === viewerSide && viewerCanAct && !isYou(advocate) ? (
-              <RepresentationWell
-                key={advocate}
-                advocate={advocate}
-                partyName={litigant.name}
-                caseRef={caseRef}
-              />
-            ) : (
-              <FactWell
-                key={advocate}
-                primary={advocate}
-                primarySuffix={isYou(advocate) ? "(you)" : undefined}
-              />
-            ),
+  /* PTY-39: the holder's own details, inside the row their actions ride. */
+  const holder = litigant.powerOfAttorneyHolder;
+  const poaRow =
+    holder && litigant.powerOfAttorneyContact ? (
+      <PersonWithDetails
+        row={
+          /* Remove and Replace (scenarios 6/7) ride the holder's own row —
+             own side only, like the advocates' rows, and vakalatnama holders
+             only, like every removal action. The takeover pool is everyone
+             attached to the case (PM, Sept 2) minus the granting party. */
+          litigant.side === viewerSide && viewerCanAct ? (
+            <PoaHolderWell
+              holder={holder}
+              partyName={litigant.name}
+              caseRef={caseRef}
+              existingPeople={casePeopleOptions(file, litigant.side).filter(
+                (person) => person.key !== `party:${litigant.id}`,
+              )}
+              className={INNER_ROW_CLASS}
+            />
+          ) : (
+            <FactWell
+              primary={holder}
+              secondary={t("caseParticipants_poaHolderRole")}
+              className={INNER_ROW_CLASS}
+            />
           )
-        ) : (
-          <SectionNote>{t("caseParticipants_noAdvocateOnRecord")}</SectionNote>
-        )}
-        {liveWells}
-      </>
-    ),
-  });
-
-  if (litigant.powerOfAttorneyHolder) {
-    sections.push({
-      id: "participant-poa",
-      title: "Power of attorney",
-      /* Remove and Replace (scenarios 6/7) ride the holder's own well —
-         own side only, like the Representation wells, and vakalatnama
-         holders only, like every removal action. The takeover pool is
-         everyone attached to the case (PM, Sept 2) minus the granting
-         party themselves. */
-      facts:
-        litigant.side === viewerSide && viewerCanAct ? (
-          <PoaHolderWell
-            holder={litigant.powerOfAttorneyHolder}
-            partyName={litigant.name}
-            caseRef={caseRef}
-            existingPeople={casePeopleOptions(file, litigant.side).filter(
-              (person) => person.key !== `party:${litigant.id}`,
-            )}
+        }
+      >
+        <DescriptionList>
+          <ContactFactRows role="poa-holder" contact={litigant.powerOfAttorneyContact} compact />
+          <AddressRows
+            role="poa-holder"
+            addresses={litigant.powerOfAttorneyContact.addresses}
+            compact
           />
-        ) : (
-          <FactWell primary={litigant.powerOfAttorneyHolder} />
-        ),
-    });
-  }
+        </DescriptionList>
+      </PersonWithDetails>
+    ) : null;
+
+  /* PTY-35: a complainant institution files through a representative who is
+     not a party, so this pane is the only place their details appear. */
+  const representative = litigant.entityRepresentative;
+  const representativeRow = representative?.contact ? (
+    <PersonWithDetails
+      row={
+        <FactWell
+          primary={representative.name}
+          secondary={[t("caseParticipants_authorisedRepresentative"), representative.designation]
+            .filter(Boolean)
+            .join(" · ")}
+          className={INNER_ROW_CLASS}
+        />
+      }
+    >
+      <DescriptionList>
+        <ContactFactRows
+          role="authorised-representative"
+          contact={representative.contact}
+          compact
+        />
+        <AddressRows
+          role="authorised-representative"
+          addresses={representative.contact.addresses}
+          compact
+        />
+      </DescriptionList>
+    </PersonWithDetails>
+  ) : null;
 
   /* §141: the officers whose liability derives from this company. The subline
      names only the one who speaks for it, so this is the only place the rest
      of them appear on this pane. */
-  if (litigant.personsInCharge.length > 0) {
-    sections.push({
-      id: "participant-officers",
-      title: "Persons in charge",
-      facts: litigant.personsInCharge.map((officer) => (
-        <FactWell
-          key={officer.id}
-          primary={officer.name}
-          secondary={officer.designation ?? officer.role}
-        />
-      )),
-    });
-  }
+  const officerRows = litigant.personsInCharge.map((officer) => (
+    <li key={officer.id} className="min-w-0">
+      <FactWell
+        primary={officer.name}
+        secondary={[t("caseParticipants_personInChargeRole"), officer.designation ?? officer.role]
+          .filter(Boolean)
+          .join(" · ")}
+      />
+    </li>
+  ));
 
-  /* What replaced the mockup's "Case timeline associations" — see the honesty
-     notes at the head of this file. These are links, so a reader on a party
-     can jump straight to the person giving evidence about them; it is the one
-     cross-reference that connects the two groups of the master list. */
   /* 11a — the complainant's side may always give the court another address to
      try for an accused. A system action, so it lives inline on the opposing
      party's pane, exactly where every other action here would be forbidden. */
-  if (viewerSide !== null && litigant.side !== viewerSide) {
-    sections.push({
-      id: "participant-addresses",
-      title: "Addresses",
-      facts: <AlternateAddresses subjectName={litigant.name} />,
-    });
-  }
+  const canAddAddress = viewerSide !== null && litigant.side !== viewerSide;
 
   return (
     <div className="@container flex min-w-0 flex-col gap-6">
@@ -836,23 +835,44 @@ function LitigantDetail({
         }
       />
 
-      <div className="grid min-w-0 items-start gap-6 @lg:grid-cols-2">
-        {sections.map((section, index) => {
-          const wide = sections.length % 2 === 1 && index === sections.length - 1;
-          return (
-            <DetailSection key={section.id} id={section.id} title={section.title} wide={wide}>
-              <FactList wide={wide}>{section.facts}</FactList>
-            </DetailSection>
-          );
-        })}
-        {/* A PoA application this session sent for a party with no holder:
-            the section the server could not render appears live, the named
-            holder waiting on the order. Own side only, like the add flow
-            that feeds it. Null until then, so the grid is untouched. */}
-        {litigant.side === viewerSide && !litigant.powerOfAttorneyHolder ? (
-          <LivePoaPendingSection partyId={litigant.id} />
+      <DetailSection id="participant-record" title={t("caseParticipants_aboutPerson", { name })}>
+        <DescriptionList>
+          <ContactFactRows
+            role={role}
+            contact={litigant.contact}
+            designation={role === "person-in-charge" ? litigant.designation : undefined}
+          />
+          <AddressRows role={role} addresses={litigant.contact.addresses} />
+        </DescriptionList>
+        {canAddAddress ? <AlternateAddresses subjectName={litigant.name} /> : null}
+      </DetailSection>
+
+      <DetailSection
+        id="participant-people"
+        title={t("caseParticipants_peopleWithPerson", { name })}
+      >
+        {litigant.partyInPerson ? (
+          <SectionNote>{t("caseParticipants_partyInPersonNote")}</SectionNote>
+        ) : litigant.advocates.length === 0 ? (
+          <SectionNote>{t("caseParticipants_noAdvocateOnRecord")}</SectionNote>
         ) : null}
-      </div>
+        <ul className="flex min-w-0 flex-col gap-2">
+          {advocateRows}
+          {/* Advocates this session added arrive through the live layer, in
+              the same row the record's advocates get. Own side only by
+              construction: the add dialog offers only the viewer's parties. */}
+          <LiveAdvocateWells partyId={litigant.id} partyName={litigant.name} caseRef={caseRef} />
+          {poaRow}
+          {/* A PoA application this session sent for a party with no holder:
+              the named holder appears waiting on the order. Own side only,
+              like the add flow that feeds it. */}
+          {litigant.side === viewerSide && !litigant.powerOfAttorneyHolder ? (
+            <LivePoaPendingSection partyId={litigant.id} />
+          ) : null}
+          {representativeRow}
+          {officerRows}
+        </ul>
+      </DetailSection>
     </div>
   );
 }
@@ -885,7 +905,7 @@ function litigantSubline(litigant: Litigant): string {
   return litigant.standing;
 }
 
-/** A witness, in the same grammar as a litigant. */
+/** A witness, in the same grammar as a litigant: one "About" list. */
 function WitnessDetail({
   record,
   witness,
@@ -917,31 +937,30 @@ function WitnessDetail({
         }
       />
 
-      <DetailSection id="participant-witness-record" title={t("caseParticipants_onTheRecord")}>
+      <DetailSection
+        id="participant-witness-record"
+        title={t("caseParticipants_aboutPerson", { name: displayName(witness.name) })}
+      >
         {/* The side is what the record holds about a witness: who added them
             and the linked party were dropped, since both follow from the side
-            (PTY-15, PTY-16). Kept in the grid so it takes a third of the pane,
-            not all of it. */}
-        <DescriptionList className="grid min-w-0 items-start gap-2 @sm:grid-cols-2 @lg:grid-cols-3">
-          <WitnessFact
+            (PTY-15, PTY-16). */}
+        <DescriptionList>
+          <FactRow
             term={t("caseParticipants_side")}
             value={witness.side === "neither" ? "Neither party" : PARTY_ROLE_LABEL[witness.side]}
           />
           {/* Given by order, so a listed witness may not have one yet (PTY-40). */}
-          <WitnessFact
+          <FactRow
             term={t("caseParticipants_witnessNumberTerm")}
             value={<WitnessNumberText id={witness.id} />}
           />
+          <ContactFactRows role="witness" contact={witness.contact} />
+          <AddressRows role="witness" addresses={witness.contact.addresses} />
         </DescriptionList>
+        {/* 11b — the side that called the witness keeps the court's addresses
+            for them current; the demo viewer is complainant-side counsel. */}
+        {witness.side === viewerSide ? <AlternateAddresses subjectName={witness.name} /> : null}
       </DetailSection>
-
-      {/* 11b — the side that called the witness keeps the court's addresses
-          for them current; the demo viewer is complainant-side counsel. */}
-      {witness.side === viewerSide ? (
-        <DetailSection id="participant-witness-addresses" title={t("caseParticipants_addresses")}>
-          <AlternateAddresses subjectName={witness.name} />
-        </DetailSection>
-      ) : null}
     </div>
   );
 }
@@ -962,10 +981,13 @@ function OfficeMemberDetail({ person }: { person: SupportPerson }) {
         subline={t("caseParticipants_officeMemberSubline", { role, advocates })}
         badge={null}
       />
-      <DetailSection id="participant-office-record" title={t("caseParticipants_onTheRecord")}>
-        <DescriptionList className="grid min-w-0 items-start gap-2 @sm:grid-cols-2">
-          <WitnessFact term={t("caseParticipants_role")} value={role} />
-          <WitnessFact
+      <DetailSection
+        id="participant-office-record"
+        title={t("caseParticipants_aboutPerson", { name: displayName(person.name) })}
+      >
+        <DescriptionList>
+          <FactRow term={t("caseParticipants_role")} value={role} />
+          <FactRow
             term={t(
               person.role === "Junior"
                 ? "caseParticipants_barRegistrationId"
@@ -973,11 +995,11 @@ function OfficeMemberDetail({ person }: { person: SupportPerson }) {
             )}
             value={person.registrationId}
           />
-          <WitnessFact term={t("caseParticipants_officeOf")} value={advocates} />
+          <FactRow term={t("caseParticipants_officeOf")} value={advocates} />
           {/* Not in PTY-42's list, but it follows from whose office they are
               in, and saves knowing each advocate's side (owner, Dec 17).
               Details only: the list's pills already mean a party's side. */}
-          <WitnessFact
+          <FactRow
             term={t("caseParticipants_side")}
             value={person.sides.map((side) => PARTY_ROLE_LABEL[side]).join(", ")}
           />
@@ -987,23 +1009,168 @@ function OfficeMemberDetail({ person }: { person: SupportPerson }) {
   );
 }
 
+/** A value the record does not hold, muted so the held ones stand out. */
+function Missing({ children }: { children: ReactNode }) {
+  return <span className="text-muted-foreground">{children}</span>;
+}
+
 /**
- * One field of the witness's record, in the same well a litigant's facts sit
- * in — label over value, because one eyebrow cannot name three different
- * things. A real `dl` rather than a hand-rolled grid: the Laws name Description
- * list for exactly this, and a term stays a `dt` whatever it is wearing.
+ * One fact: label on the left, value on the right, a hairline between rows —
+ * the join flow's case-details list (`FACT_ROW` there), stacked label over
+ * value where the pane is too narrow for two columns. `compact` is the
+ * tighter row used inside a person's outline under "People with".
  */
-function WitnessFact({ term, value }: { term: string; value?: ReactNode }) {
+function FactRow({
+  term,
+  value,
+  compact = false,
+}: {
+  term: string;
+  value?: ReactNode;
+  compact?: boolean;
+}) {
   const t = useTranslations();
   return (
-    <DescriptionRow className={cn(WELL_CLASS, "grid-cols-1 border-b-0")}>
-      {/* Body, not caption: typography names Body Medium as the role for field
-          labels, and caption is 12px — chrome weight for a label the reader is
-          here to read. The same term treatment the service pane uses. */}
+    <DescriptionRow
+      className={cn("border-hairline @max-sm:grid-cols-1 @max-sm:gap-1", compact && "py-2")}
+    >
       <DescriptionTerm>{term}</DescriptionTerm>
-      <DescriptionDetails className="min-w-0 font-medium">
-        {value ?? <span className="text-muted-foreground">{t("caseParticipants_none")}</span>}
+      <DescriptionDetails className="min-w-0 wrap-break-word">
+        {value ?? <Missing>{t("caseParticipants_none")}</Missing>}
       </DescriptionDetails>
     </DescriptionRow>
+  );
+}
+
+/**
+ * A person's details (PTY-33–PTY-40), as rows of a description list the
+ * caller owns, so a witness's side and number can sit in the same list.
+ * Which rows appear is the role's (`CONTACT_RULES`); a row the role shows
+ * but the record lacks says "Not given", and an accused's phone and email the
+ * filer declared unknown say "Not known".
+ */
+function ContactFactRows({
+  role,
+  contact,
+  designation,
+  compact = false,
+}: {
+  role: ContactRole;
+  contact: PersonContact;
+  designation?: string;
+  compact?: boolean;
+}) {
+  const t = useTranslations();
+  const rule = CONTACT_RULES[role];
+  const notGiven = <Missing>{t("caseParticipants_notGiven")}</Missing>;
+  const missing = contact.notKnown ? <Missing>{t("caseParticipants_notKnown")}</Missing> : notGiven;
+  const gender = contact.gender
+    ? t(
+        contact.gender === "male"
+          ? "caseParticipants_genderMale"
+          : contact.gender === "female"
+            ? "caseParticipants_genderFemale"
+            : "caseParticipants_genderOther",
+      )
+    : undefined;
+  return (
+    <>
+      {role === "person-in-charge" ? (
+        <FactRow
+          term={t("caseParticipants_designation")}
+          value={designation ?? notGiven}
+          compact={compact}
+        />
+      ) : null}
+      {rule.age ? (
+        <FactRow
+          term={t("caseParticipants_age")}
+          value={contact.age === undefined ? notGiven : String(contact.age)}
+          compact={compact}
+        />
+      ) : null}
+      {rule.gender ? (
+        <FactRow term={t("caseParticipants_gender")} value={gender ?? notGiven} compact={compact} />
+      ) : null}
+      {rule.cinPan ? (
+        <FactRow
+          term={t("caseParticipants_cinPan")}
+          value={contact.cinPan ?? notGiven}
+          compact={compact}
+        />
+      ) : null}
+      <FactRow
+        term={t("caseParticipants_phone")}
+        value={contact.phone ?? missing}
+        compact={compact}
+      />
+      <FactRow
+        term={t("caseParticipants_email")}
+        value={contact.email ?? missing}
+        compact={compact}
+      />
+    </>
+  );
+}
+
+function addressTerm(t: ReturnType<typeof useTranslations>, label: AddressLabel): string {
+  switch (label.kind) {
+    case "permanent-and-current":
+      return t("caseParticipants_permanentAndCurrentAddress");
+    case "permanent":
+      return t("caseParticipants_permanentAddress");
+    case "current":
+      return t("caseParticipants_currentAddress");
+    case "address":
+      return t("caseParticipants_address");
+    case "numbered":
+      return t("caseParticipants_addressNumbered", { number: label.number });
+  }
+}
+
+/**
+ * Every address on record (PTY-28) as rows of the caller's list, named the
+ * way e-filing asked for it, each with its police station where the role
+ * shows one (PTY-36–PTY-38).
+ */
+function AddressRows({
+  role,
+  addresses,
+  compact = false,
+}: {
+  role: ContactRole;
+  addresses: PersonContact["addresses"];
+  compact?: boolean;
+}) {
+  const t = useTranslations();
+  const labels = addressLabels(role, addresses);
+  const showPolice = CONTACT_RULES[role].policeStation;
+  return (
+    <>
+      {addresses.map((row, index) => {
+        const label = labels[index];
+        const [first, second] = addressLines(row.address);
+        return (
+          <FactRow
+            key={`${row.kind ?? "address"}-${index}`}
+            term={label ? addressTerm(t, label) : t("caseParticipants_address")}
+            compact={compact}
+            value={
+              <>
+                <span className="block">{first}</span>
+                <span className="block text-muted-foreground">{second}</span>
+                {showPolice ? (
+                  <span className="block text-muted-foreground">
+                    {t("caseParticipants_policeStationLine", {
+                      name: row.policeStation ?? t("caseParticipants_notGiven"),
+                    })}
+                  </span>
+                ) : null}
+              </>
+            }
+          />
+        );
+      })}
+    </>
   );
 }

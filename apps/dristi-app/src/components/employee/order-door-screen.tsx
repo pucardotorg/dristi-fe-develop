@@ -50,6 +50,12 @@ export type OrderDoor = {
   /** Blocks the workflow loaded that cannot be removed or changed into another kind. */
   fixedIds: readonly string[];
   heading: string;
+  /**
+   * What Pending orders keeps: the case's own title and number as filed, never the
+   * court's voicing of them. The list looks the case up by this number and voices it
+   * itself.
+   */
+  listedAs: { heading: string; caseNumber: string };
   facts: ComposerFact[];
   /** The paper's heading lines, for Preview. */
   courtLine: string;
@@ -148,8 +154,7 @@ function OrderDoorBody({ door }: { door: OrderDoor }) {
     <OrderEditorComposer
       queue={{
         key: door.draftKey,
-        heading: door.heading,
-        caseNumber: door.document.caseNumber,
+        ...door.listedAs,
         origin:
           door.origin ??
           (hearing ? `Hearing · ${courtHearingPurposeLabel(hearing.purpose)}` : "Order"),

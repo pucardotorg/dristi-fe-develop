@@ -72,6 +72,7 @@ export function useCaseOrderDoor(record: CaseRecord, round: number): OrderDoor {
     initial: EMPTY_ORDER_DRAFT,
     fixedIds: [],
     heading: matter,
+    listedAs: { heading: partiesLabel(record), caseNumber: record.caseNumber },
     facts: [
       {
         label: t("applicationOrderScreen_case"),

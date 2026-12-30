@@ -1,5 +1,18 @@
 import { peekExtras } from "./peek";
-import type { CaseRecord } from "./types";
+import type { CaseRecord, DisposedOutcome } from "./types";
+
+/**
+ * The stage a closed case is in (case-lifecycle.md §3.2): Post-Judgement once a
+ * judgement is passed, Post-Disposal when it ended without one. View Case shows
+ * it under Stage with the outcome beside it (view-case.md DET-04), so the stage
+ * never disappears behind the result. Compounded counts as Post-Disposal: the
+ * PRD's disposal types call it Settled.
+ */
+export type ClosingStage = "post-judgement" | "post-disposal";
+
+export function closingStage(outcome: DisposedOutcome): ClosingStage {
+  return outcome === "convicted" || outcome === "acquitted" ? "post-judgement" : "post-disposal";
+}
 
 /**
  * Header-only facts the PRD adds (DET-02, DET-05). Both are working guesses
@@ -29,18 +42,47 @@ const SECONDARY_STAGES: Partial<Record<string, SecondaryStage[]>> = {
   "c-1004": ["warrant", "proclamation-attachment"],
 };
 
+/**
+ * Documents can be submitted once the case is registered, and disposal does
+ * not change that (document-submission.md DSB-29). Here registration is the
+ * end of the scrutiny stage (types.ts), so a case still in Scrutiny cannot
+ * take documents.
+ */
+export function canSubmitDocuments(record: CaseRecord): boolean {
+  return record.stage !== "scrutiny";
+}
+
 /** Empty for a disposed case: a closed matter has no process still running. */
 export function secondaryStages(record: CaseRecord): SecondaryStage[] {
   if (record.disposal) return [];
   return SECONDARY_STAGES[record.id] ?? [];
 }
 
+/**
+ * The point in the lifecycle at which a number is generated (view-case.md
+ * DET-02), in Kerala's order (case-numbers.md CNO-08 to CNO-11): the filing
+ * number when the case is filed as a draft, the CMP number at registration,
+ * the ST number at cognizance, the LP number on the long pending register.
+ */
+export type CaseNumberPoint = "filing" | "registration" | "cognizance" | "long-pending";
+
+const KERALA_NUMBER_POINTS: [RegExp, CaseNumberPoint][] = [
+  [/^KL-/, "filing"],
+  [/^CMP[\s/]/, "registration"],
+  [/^ST[\s/]/, "cognizance"],
+  [/^LP[\s/]/, "long-pending"],
+];
+
+/** Read from the number's Kerala format; undefined for any other format. */
+export function caseNumberPoint(number: string): CaseNumberPoint | undefined {
+  return KERALA_NUMBER_POINTS.find(([format]) => format.test(number))?.[1];
+}
+
 export type PastCaseNumber = {
   number: string;
-  /**
-   * The day it was generated, ISO. Provenance only: the number's own format
-   * already tells an advocate which stage produced it (owner, Sept 18).
-   */
+  /** Where in the lifecycle it was generated, when its format says so. */
+  generatedAt?: CaseNumberPoint;
+  /** The day it was generated, ISO. */
   generatedOn?: string;
 };
 
@@ -54,6 +96,7 @@ export function caseNumberHistory(record: CaseRecord): PastCaseNumber[] {
   if (extras.altCaseNumber) {
     history.push({
       number: extras.altCaseNumber,
+      generatedAt: caseNumberPoint(extras.altCaseNumber),
       generatedOn: extras.altCaseNumberOn,
     });
   }
@@ -61,6 +104,7 @@ export function caseNumberHistory(record: CaseRecord): PastCaseNumber[] {
   if (filingNumber && filingNumber !== record.caseNumber) {
     history.push({
       number: filingNumber,
+      generatedAt: caseNumberPoint(filingNumber),
       generatedOn: record.filedOn,
     });
   }

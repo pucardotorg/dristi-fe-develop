@@ -188,6 +188,7 @@ export function BondTaskRow({
     return (
       <PendingTaskRow
         title={pick(bondCopy.taskRaiseBond, locale)}
+        kind="file"
         respond={{ onClick: openBondTask }}
         onArchive={onArchive}
       >
@@ -200,6 +201,8 @@ export function BondTaskRow({
   return (
     <PendingTaskRow
       title={pick(bondCopy.bondTypeSurety, locale)}
+      /* Waiting on a signature, or filed and with the court. */
+      kind={bondPhase === "signing" ? "sign" : "file"}
       respond={{ onClick: openStatus }}
       onArchive={onArchive}
     >

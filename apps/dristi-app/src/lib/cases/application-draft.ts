@@ -753,7 +753,7 @@ export function validateApplication(
       address(errors, "deliveryAddress", draft.deliveryAddress);
       break;
 
-    case "absent-application":
+    case "exemption-application":
       break;
 
     case "reopen-evidence":

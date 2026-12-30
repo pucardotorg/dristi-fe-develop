@@ -12,6 +12,11 @@ import * as React from "react";
 import { CreditCardIcon } from "lucide-react";
 
 import { blankCheque } from "@/lib/filing/blank";
+import {
+  ACCOUNT_NUMBER_MAX_DIGITS,
+  CHEQUE_NUMBER_DIGITS,
+  digitsOnly,
+} from "@/lib/filing/field-rules";
 import { accountNumberInvalid, type IfscResult } from "@/lib/filing/lookups";
 import { S138_SAFE_REASONS } from "@/lib/filing/options";
 import { useDropDowns } from "@/lib/filing/use-drop-downs";
@@ -22,10 +27,10 @@ import {
   chequePresentIssue,
   chequePresentedLate,
   chequeReturnIssue,
-  chequeSourceSlot,
 } from "@/lib/filing/selectors";
 import { neighbours } from "@/lib/filing/steps";
 import { useFiling } from "@/lib/filing/store";
+import { useSaveOnChoice } from "@/lib/filing/use-autosave";
 import { useChequeEvidence } from "@/lib/filing/use-cheque-evidence";
 import { useContinue } from "@/lib/filing/use-continue";
 import { useRemoveCaseRecord } from "@/lib/filing/use-remove-case-record";
@@ -49,6 +54,7 @@ import { OptionSelect, PrefixInput, TextField } from "@/components/filing/inputs
 import { InfoWell, SectionNotice } from "@/components/filing/notices";
 import { SectionTabs } from "@/components/filing/section-tabs";
 import { YesNoSegmented } from "@/components/filing/segmented";
+import { useSectionDocuments } from "@/components/filing/documents/use-section-documents";
 import {
   SourcePanel,
   ViewSourceButton,
@@ -81,36 +87,26 @@ export function ChequeSection() {
    * there; below that it is a sheet over the form, opened by "View source document".
    */
   const [sourceOpen, setSourceOpen] = useSourceOpenState();
-  /** Which of this cheque's two documents the rail shows. */
-  const [sourceDoc, setSourceDoc] = React.useState<"front" | "memo">("front");
-
   const index = Math.min(active, cheques.length - 1);
   const cheque = cheques[index];
 
   /* A scrutiny defect on "Cheque 2 › Bank branch" selects that tab before it takes focus. */
   useCorrectionInstanceRequest("cheque", setActive);
 
-  const frontSlot = chequeSourceSlot(draft, index, "cheque-front");
-  const memoSlot = chequeSourceSlot(draft, index, "return-memo");
-  /* Nothing uploaded for this cheque means there is no source document to show at all. */
-  const sourceDocs = [
-    {
-      key: "front" as const,
-      slot: frontSlot,
-      fallbackLabel: t("chequeSection_chequeFrontSide"),
-    },
-    {
-      key: "memo" as const,
-      slot: memoSlot,
-      fallbackLabel: t("chequeSection_chequeReturnMemo"),
-    },
-  ].filter((d) => d.slot?.file);
-  const sourceSlot = sourceDoc === "front" ? frontSlot : memoSlot;
+  // This cheque's own documents, beside its form: the same slots the Documents step shows.
+  const documents = useSectionDocuments("cheque", index);
 
   const editField = (key: ChequeField, value: string) =>
     update((d) => {
       d.cheques[index][key] = value;
     });
+
+  // Dropdowns, yes/no, dates and the IFSC fill save as they land (`useSaveOnChoice`).
+  const saveChoice = useSaveOnChoice(save, draft);
+  const chooseField = (key: ChequeField, value: string) => {
+    editField(key, value);
+    saveChoice();
+  };
 
   /** Retyping the code invalidates whatever the last lookup filled from it. */
   const editIfsc = (value: string) =>
@@ -120,7 +116,7 @@ export function ChequeSection() {
     });
 
   /** The registry answered — written by cheque id, since tabs can change mid-lookup. */
-  const fillFromIfsc = (id: string) => (hit: IfscResult) =>
+  const fillFromIfsc = (id: string) => (hit: IfscResult) => {
     update((d) => {
       const c = d.cheques.find((x) => x.id === id);
       if (!c) return;
@@ -129,6 +125,9 @@ export function ChequeSection() {
       c.bankBranch = hit.branch;
       c.ifscFetched = true;
     });
+    // The lookup answers after the IFSC field was left and saved: save what it filled.
+    saveChoice();
+  };
 
   const addCheque = () => {
     update((d) => {
@@ -210,7 +209,7 @@ export function ChequeSection() {
                 <DateField
                   maxDate={todayIso()}
                   value={cheque.dateOnCheque}
-                  onChange={(v) => editField("dateOnCheque", v)}
+                  onChange={(v) => chooseField("dateOnCheque", v)}
                   ariaLabel={t("chequeSection_dateOnCheque")}
                 />
               </FormField>
@@ -241,7 +240,7 @@ export function ChequeSection() {
               >
                 <TextField
                   value={cheque.chequeNumber}
-                  onChange={(v) => editField("chequeNumber", v)}
+                  onChange={(v) => editField("chequeNumber", digitsOnly(v, CHEQUE_NUMBER_DIGITS))}
                   placeholder="6-digit number"
                   inputMode="numeric"
                 />
@@ -318,7 +317,9 @@ export function ChequeSection() {
                   >
                     <TextField
                       value={cheque.accountNumber}
-                      onChange={(v) => editField("accountNumber", v)}
+                      onChange={(v) =>
+                        editField("accountNumber", digitsOnly(v, ACCOUNT_NUMBER_MAX_DIGITS))
+                      }
                       placeholder={t("chequeSection_9To18Digits")}
                       inputMode="numeric"
                       autoComplete="off"
@@ -359,7 +360,7 @@ export function ChequeSection() {
                 <DateField
                   maxDate={todayIso()}
                   value={cheque.presentDate}
-                  onChange={(v) => editField("presentDate", v)}
+                  onChange={(v) => chooseField("presentDate", v)}
                   ariaLabel={t("chequeSection_dateOfPresentationOrDeposit")}
                 />
               </FormField>
@@ -373,7 +374,7 @@ export function ChequeSection() {
                 <DateField
                   maxDate={todayIso()}
                   value={cheque.returnDate}
-                  onChange={(v) => editField("returnDate", v)}
+                  onChange={(v) => chooseField("returnDate", v)}
                   ariaLabel={t("chequeSection_dateOfReturn")}
                 />
               </FormField>
@@ -392,7 +393,7 @@ export function ChequeSection() {
               >
                 <OptionSelect
                   value={cheque.returnReason}
-                  onValueChange={(v) => editField("returnReason", v)}
+                  onValueChange={(v) => chooseField("returnReason", v)}
                   options={dropDowns.returnReason}
                   placeholder={t("chequeSection_selectReason")}
                   ariaLabel={t("chequeSection_returnReason")}
@@ -436,31 +437,9 @@ export function ChequeSection() {
         onConfirm={confirmRemove}
       />
 
-      <SourcePanel
-        open={sourceOpen}
-        onOpenChange={setSourceOpen}
-        title={
-          sourceSlot?.label ??
-          (sourceDoc === "front"
-            ? t("chequeSection_chequeFrontSide")
-            : t("chequeSection_chequeReturnMemo"))
-        }
-        chips={sourceDocs.map((d) => ({
-          id: d.key,
-          label: d.slot?.file?.name ?? d.slot?.label ?? d.fallbackLabel,
-          active: d.key === sourceDoc,
-          onClick: () => setSourceDoc(d.key),
-        }))}
-        file={sourceSlot?.file ?? null}
-        backendDoc={
-          sourceSlot?.caseDocumentId && draft.caseId
-            ? { caseId: draft.caseId, caseDocumentId: sourceSlot.caseDocumentId }
-            : undefined
-        }
-        uploadHref={hrefFor("upload")}
-        imageAlt={sourceDoc === "front" ? "Uploaded cheque" : "Uploaded cheque return memo"}
-        note={t("chequeSection_shownFromYourUploadedDocument")}
-      />
+      {documents.slots.input}
+      {documents.slots.live}
+      <SourcePanel {...documents} open={sourceOpen} onOpenChange={setSourceOpen} />
     </>
   );
 }

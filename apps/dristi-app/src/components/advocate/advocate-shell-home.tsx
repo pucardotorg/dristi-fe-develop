@@ -1,6 +1,9 @@
 "use client";
 
 import * as React from "react";
+
+import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
+import { useJoinResume } from "@/lib/join/use-join-resume";
 import { useRouter } from "next/navigation";
 import { ArrowRightIcon, FilePlus2Icon, ScaleIcon } from "lucide-react";
 
@@ -34,7 +37,9 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
   const router = useRouter();
   const { displayName, switchProfile } = useProfile();
   const name = displayName.replace(/^Adv\.\s*/, "");
-  const [joinOpen, setJoinOpen] = React.useState(false);
+  /* Back from the litigant side reopens the pop-up where it left off (row 164). */
+  const { resume, endResume } = useJoinResume("manual");
+  const [joinOpen, setJoinOpen] = React.useState(Boolean(resume));
   const [joined, setJoined] = React.useState<AdvocateJoinResult[]>([]);
   // Hidden from the release build (`lib/flags/flags.ts`): only the welcome and the File a
   // case card are left.
@@ -165,9 +170,14 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
 
       {showJoin ? (
         <AdvocateJoinCaseDialog
+          key={resume ? "resume" : "fresh"}
           open={joinOpen}
-          onOpenChange={setJoinOpen}
+          onOpenChange={(open) => {
+            setJoinOpen(open);
+            if (!open) endResume();
+          }}
           mode="manual"
+          resume={resume}
           locale={locale}
           onJoined={(result) =>
             setJoined((current) => [
@@ -175,7 +185,8 @@ export function AdvocateShellHome({ locale }: { locale: Locale }) {
               ...current.filter((entry) => entry.joinCase.cnr !== result.joinCase.cnr),
             ])
           }
-          onJoinAsLitigant={(kind) => {
+          onJoinAsLitigant={(kind, code) => {
+            startJoinHandoff({ kind, mode: "manual", code, from: currentPage() });
             setJoinOpen(false);
             switchProfile();
             router.push(`/home?join=handoff&as=${kind}`);

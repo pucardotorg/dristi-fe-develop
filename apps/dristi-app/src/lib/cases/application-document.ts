@@ -258,7 +258,7 @@ export function applicationEntries(draft: ApplicationDraft, record: CaseRecord):
       add("Address for delivery", addressLine(draft.deliveryAddress));
       break;
 
-    case "absent-application":
+    case "exemption-application":
       break;
 
     case "reopen-evidence":

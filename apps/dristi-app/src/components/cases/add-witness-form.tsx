@@ -46,7 +46,10 @@ import {
 import { usePartiesLive } from "@/components/cases/parties-live";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { blankWitness } from "@/lib/filing/blank";
-import { witnessComplete } from "@/lib/filing/selectors";
+import { nameIssue } from "@/lib/filing/field-rules";
+import { witnessComplete, witnessRuleIssue } from "@/lib/filing/selectors";
+import { useFieldRuleError } from "@/lib/filing/use-field-rule-error";
+import { goToFirstError } from "@/components/filing/missing-fields";
 import type { AddressBlock, Witness } from "@/lib/filing/types";
 import { useTranslations } from "next-intl";
 
@@ -94,6 +97,7 @@ export function AddWitnessDialog({
   caseRef: CaseRef;
 }) {
   const t = useTranslations();
+  const ruleError = useFieldRuleError();
   const [step, setStep] = useState<1 | 2>(1);
   const [witnesses, setWitnesses] = useState<DialogWitness[]>(() => [newWitness()]);
   const [activeId, setActiveId] = useState(() => witnesses[0].id);
@@ -176,6 +180,15 @@ export function AddWitnessDialog({
   }
 
   function continueToReview() {
+    // A value the field rules refuse is red under its field already: go to it, rather than
+    // a notice that would say the witness has no name.
+    const refused = witnesses.find(witnessRuleIssue);
+    if (refused) {
+      setActiveId(refused.id);
+      setError(undefined);
+      goToFirstError(formScrollRef.current ?? undefined);
+      return;
+    }
     const missing = witnesses.findIndex((item) => !witnessReady(item));
     if (missing >= 0) {
       setActiveId(witnesses[missing].id);
@@ -268,7 +281,10 @@ export function AddWitnessDialog({
                     helpPlacement="above"
                   >
                     <div className="flex flex-col gap-4">
-                      <FormField label={t("addWitnessForm_fullName")}>
+                      <FormField
+                        label={t("addWitnessForm_fullName")}
+                        error={ruleError(nameIssue(w.fullName))}
+                      >
                         <TextField
                           value={w.fullName}
                           onChange={(v) => setField("fullName", v)}

@@ -17,6 +17,8 @@
 import type { FeeSchedule } from "@/lib/court/fees";
 import { CASES } from "@/lib/cases/fixtures";
 import type { CaseRecord } from "@/lib/cases/types";
+import type { Case as TaskCase, Task } from "@/lib/tasks/types";
+import { fixHref } from "@/lib/tasks/routes";
 import type { ReturnedFiling } from "./data/repository";
 
 import { daysBetween, money, toDisplayDate } from "./format";
@@ -426,8 +428,30 @@ export function pendingPaymentRows(
     if (draft.scrutinyReturn) return [];
     if (!signingComplete(draft, profile)) return [];
     const parties = draftTitle(draft);
-    const amount = feeBill(draft, schedule).total;
     const since = (draft.sign.requestedAt ?? draft.updatedAt).slice(0, 10);
+    // Paid, but the case has not reached the court yet: nothing is owed, so it carries no
+    // amount (and cannot join a bulk payment) and its act is to check, not to pay.
+    const unfiled = draft.sign.paidNotFiled;
+    if (unfiled) {
+      return [
+        {
+          id: draft.id,
+          parties,
+          court: "",
+          info: {
+            lead: money(unfiled.amount),
+            sub: "Paid · not filed yet",
+            tone: "default",
+          },
+          action: { label: "Check filing", href: stepHref(draft.id, "sign") },
+          urgencyAt: since,
+          recencyAt: draft.updatedAt.slice(0, 10),
+          caseType: caseTypeLabel(draft),
+          haystack: parties.toLowerCase(),
+        },
+      ];
+    }
+    const amount = feeBill(draft, schedule).total;
     const row: QueueRow = {
       id: draft.id,
       parties,
@@ -711,6 +735,50 @@ export function returnedFilingRows(filings: ReturnedFiling[]): QueueRow[] {
       haystack: `${parties} ${filing.filingNumber}`.toLowerCase(),
     };
   });
+}
+
+/**
+ * Filings scrutiny sent back, from the task list (the advocate Home's Recent card reads
+ * these). The Filings page reads the backend's returned filings instead
+ * (`returnedFilingRows`). Kept beside it by the weekly-51 merge: engineering to decide
+ * whether Home moves to the backend list.
+ */
+export function returnedRows(tasks: Task[], cases: TaskCase[]): QueueRow[] {
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  return tasks
+    .filter(
+      (task) =>
+        task.kind === "returned" &&
+        task.returned !== undefined &&
+        // Only filings made in DRISTI have a draft to correct. A returned application
+        // with no draft would open on a dead end, so it stays on the task list alone.
+        !!task.draftId &&
+        (task.status === "open" || task.status === "draft" || task.status === "ready"),
+    )
+    .map((task) => {
+      const c = byId.get(task.caseId);
+      const count = task.returned?.defects.length ?? 0;
+      const due = task.dueAt ? task.dueAt.slice(0, 10) : "";
+      const parties = c?.parties ?? task.title;
+      return {
+        id: task.id,
+        ref: c?.stNumber || c?.cnr || task.id.toUpperCase(),
+        parties,
+        court: c?.court ?? "",
+        // The column is headed Defects, so the cell is the number alone, as a chip.
+        info: {
+          lead: String(count),
+          sub: due ? `Fix by ${toDisplayDate(due)}` : undefined,
+          tone: "danger" as InfoTone,
+        },
+        count,
+        action: { label: "Fix defects", href: fixHref(task.id) },
+        urgencyAt: due || NO_URGENCY,
+        recencyAt: task.returned?.at.slice(0, 10) ?? task.createdAt.slice(0, 10),
+        caseType: CASE_TYPE.label,
+        haystack: `${parties} ${c?.stNumber ?? ""} ${c?.cnr ?? ""} ${c?.court ?? ""}`.toLowerCase(),
+      };
+    });
 }
 
 /**

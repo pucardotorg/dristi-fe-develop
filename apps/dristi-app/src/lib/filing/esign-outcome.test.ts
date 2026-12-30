@@ -5,6 +5,7 @@ import {
   forgetsAttemptOnClose,
   outcomeOfFinish,
   outcomeOnArrival,
+  paperReasonAfter,
   parseEsignOutcome,
   ownAttemptInCooldown,
   reopensAt,
@@ -37,6 +38,14 @@ test("an attempt still open on arrival is one the person left unfinished", () =>
   assert.equal(outcomeOnArrival("FAILURE"), "failed");
   assert.equal(outcomeOnArrival("EXPIRED"), "expired");
   assert.equal(outcomeOnArrival("SUCCESS"), "finish");
+});
+
+test("starts paper on the reason the outcome points to, and on none when it says nothing", () => {
+  assert.equal(paperReasonAfter("expired"), "otp-not-received");
+  assert.equal(paperReasonAfter("pending"), "server-not-responding");
+  assert.equal(paperReasonAfter("not-recorded"), "server-not-responding");
+  assert.equal(paperReasonAfter("failed"), null);
+  assert.equal(paperReasonAfter("unfinished"), null);
 });
 
 test("retries a failed or expired attempt; one left by Back starts a new one", () => {

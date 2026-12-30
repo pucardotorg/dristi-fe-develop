@@ -12,7 +12,10 @@
  * law), so a section number in a label is wrong for half the caseload.
  */
 import pack from "./orders-dummy.json";
-import { counselFor, type CaseRecord } from "./types";
+import { counselFor, formatCaseDate, type CaseRecord } from "./types";
+import type { CourtId } from "@/lib/court/profiles";
+import type { PendingOrderStage } from "@/lib/employee/pending-orders";
+import type { CaseReader } from "./case-reader";
 
 export type OrderClassId = "judicial" | "process" | "scheduling" | "workflow" | "other";
 
@@ -23,7 +26,9 @@ export type OrderClassId = "judicial" | "process" | "scheduling" | "workflow" | 
  * the button — summons and other process issue over court staff signatures
  * "by order of the Court" and are still orders.
  */
-export type OrderKind = "order" | "notification";
+/** §8.2. A diary entry is listed only where a state keeps it as a document
+ *  of its own: today Gujarat's Roznama of a normal order. */
+export type OrderKind = "order" | "notification" | "diary-entry";
 
 export type OrderStatus = "draft-in-progress" | "pending-signature" | "published";
 
@@ -370,7 +375,14 @@ export type OrderKindFilter = OrderKind;
 export const ORDER_KIND_FILTERS: { id: OrderKindFilter; label: string }[] = [
   { id: "order", label: "orders_orders" },
   { id: "notification", label: "orders_notifications" },
+  { id: "diary-entry", label: "caseOrders_roznamas" },
 ];
+
+/** The kinds a court's register offers: diary entries only where the state
+ *  keeps them as documents of their own (ORD-01; order-generation DEN-06). */
+export function orderKindFilters(court: CourtId): typeof ORDER_KIND_FILTERS {
+  return ORDER_KIND_FILTERS.filter((item) => item.id !== "diary-entry" || court === "gujarat");
+}
 
 /** The kind the register opens on, and what "Clear filters" returns to. */
 export const ORDER_KIND_DEFAULT: OrderKindFilter = "order";
@@ -440,10 +452,95 @@ export type OrderRecord = {
    * Authored per record; absent until the order is actually passed.
    */
   botd?: string;
+  /** Where the order was started. An order started from a hearing has the
+   *  type Roznama (Gujarat) or Zimni (Punjab & Haryana) preselected
+   *  (order-generation `OTY-03`); absent means Normal. */
+  startedFrom?: "hearing";
+  /** The order's key in the court's Pending orders (a hearing id), where the
+   *  court is working it there. Opens that order itself (ORD-05, ORD-06). */
+  pendingOrderKey?: string;
   participantIds: string[];
   partiesDisplay: string;
   issuedDocument?: OrderDocument;
 };
+
+const STATUS_RANK: Record<OrderStatus, number> = {
+  "draft-in-progress": 0,
+  "pending-signature": 1,
+  published: 2,
+};
+
+/**
+ * The orders a reader sees on Orders & Notifications (ORD-04): a party sees
+ * published orders; court staff also see orders in draft and pending
+ * signature. The court's unfinished work leads, then published orders,
+ * newest first.
+ */
+export function ordersForReader(orders: OrderRecord[], reader: CaseReader): OrderRecord[] {
+  return orders
+    .filter((order) => reader === "court" || order.status === "published")
+    .sort((a, b) => {
+      const byStatus = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+      if (byStatus !== 0) return byStatus;
+      const byDate = b.issuedOn.localeCompare(a.issuedOn);
+      return byDate !== 0 ? byDate : b.id.localeCompare(a.id);
+    });
+}
+
+/**
+ * Where opening an unfinished order takes court staff: a draft into drafting
+ * (ORD-05), one pending signature to signing (ORD-06). Both are worked in
+ * the court's Pending orders, on the stage's own tab. Null for a published
+ * order, which opens in place.
+ */
+export function unfinishedOrderStage(
+  order: Pick<OrderRecord, "status">,
+): Extract<PendingOrderStage, "drafting" | "awaiting-signature"> | null {
+  if (order.status === "draft-in-progress") return "drafting";
+  if (order.status === "pending-signature") return "awaiting-signature";
+  return null;
+}
+
+const ROZNAMAS_PDF = "/case-file/20-roznamas.pdf";
+
+/**
+ * Gujarat's Roznamas of normal orders, each a document of its own (ORD-01,
+ * order-generation DEN-06, RZN-06), listed as diary entries. A Roznama-type
+ * order has none: its Roznama is its order text (DEN-03). Named as the case
+ * file names them. Every other state: none.
+ *
+ * Demo: each published normal order's Roznama is taken as signed on the day
+ * the order was issued, and opens the case file's compiled Roznamas.
+ */
+export function diaryEntries(orders: OrderRecord[], court: CourtId): OrderRecord[] {
+  if (court !== "gujarat") return [];
+  return orders
+    .filter(
+      (order) =>
+        order.kind === "order" && order.status === "published" && order.startedFrom !== "hearing",
+    )
+    .map((order) => ({
+      ...order,
+      id: `${order.id}-roznama`,
+      kind: "diary-entry",
+      title: `Roznama - ${formatCaseDate(order.issuedOn)}`,
+      issuedDocument: { label: "Roznama", href: ROZNAMAS_PDF },
+    }));
+}
+
+/**
+ * The order's type, in states that have more than one (ORD-11): Normal or
+ * Roznama in Gujarat, Normal or Zimni in Punjab & Haryana. Kerala has Normal
+ * only and shows none (order-generation `OTY-01`). A message key.
+ */
+export function orderStateType(
+  order: Pick<OrderRecord, "startedFrom">,
+  court: CourtId,
+): "caseOrders_typeNormal" | "caseOrders_typeRoznama" | "caseOrders_typeZimni" | null {
+  if (court === "kerala") return null;
+  if (order.startedFrom !== "hearing") return "caseOrders_typeNormal";
+  return court === "gujarat" ? "caseOrders_typeRoznama" : "caseOrders_typeZimni";
+}
 
 export type OrdersFile = {
   court: string;
@@ -519,6 +616,8 @@ function featuredPeople(): OrderPerson[] {
 type DummyOrderRow = (typeof pack.orders)[number] & {
   title?: string;
   botd?: string;
+  startedFrom?: string;
+  pendingOrderKey?: string;
 };
 
 function featuredFile(): OrdersFile {
@@ -537,6 +636,8 @@ function featuredFile(): OrdersFile {
         status: statusFromPack(row.status),
         issuedOn: row.issuedOn,
         botd: row.botd?.trim() || undefined,
+        startedFrom: row.startedFrom === "hearing" ? "hearing" : undefined,
+        pendingOrderKey: row.pendingOrderKey?.trim() || undefined,
         participantIds: row.participantIds,
         partiesDisplay: row.partiesDisplay,
         issuedDocument: documentFromPack(row.issuedDocument),
@@ -614,6 +715,14 @@ function cognizanceOn(record: CaseRecord): string {
 }
 
 /**
+ * Cases whose hearing order the court is drafting in its Pending orders demo
+ * (`lib/employee/sample-sitting.ts`), by case id: the hearing's key there.
+ * Their register shows that draft, which opens in the order editor (ORD-05).
+ * Titled as Pending orders titles it.
+ */
+const COURT_DRAFTS: Readonly<Record<string, string>> = { "c-1009": "h-250" };
+
+/**
  * Shape of a register for a case with no curated pack. No `botd` — the
  * business of the day is authored text, not something to synthesise.
  * Class and kind both come off the catalogue, so reclassifying a type
@@ -663,6 +772,23 @@ function defaultOrders(record: CaseRecord, people: OrderPerson[]): OrderRecord[]
       kind: orderTypeKind("schedule-of-hearing-date"),
       status: "published",
       issuedOn: record.nextHearing.on,
+      participantIds: partyIds,
+      partiesDisplay: "",
+    });
+  }
+
+  const draftKey = COURT_DRAFTS[record.id];
+  if (draftKey) {
+    orders.push({
+      id: `${key}-OR5`,
+      type: "schedule-of-hearing-date",
+      title: "Order",
+      classId: orderTypeClass("schedule-of-hearing-date"),
+      kind: orderTypeKind("schedule-of-hearing-date"),
+      status: "draft-in-progress",
+      issuedOn: record.nextHearing?.on ?? record.filedOn,
+      startedFrom: "hearing",
+      pendingOrderKey: draftKey,
       participantIds: partyIds,
       partiesDisplay: "",
     });
@@ -795,4 +921,21 @@ export function orderPageWindow(page: number, pageCount: number): (number | "gap
   return visible.flatMap((entry, index) =>
     index > 0 && entry - visible[index - 1] > 1 ? ["gap" as const, entry] : [entry],
   );
+}
+
+/**
+ * One published order of the case, for a link that names it (`orderHref`). A
+ * party sees published orders only (ORD-04), so a draft's id finds nothing, as
+ * does an id the file cannot be read for.
+ */
+export function findPublishedOrder(record: CaseRecord, orderId: string): OrderRecord | null {
+  try {
+    return (
+      ordersFile(record).orders.find(
+        (order) => order.id === orderId && order.status === "published",
+      ) ?? null
+    );
+  } catch {
+    return null;
+  }
 }

@@ -53,6 +53,11 @@ export const FLAGS = {
     source: "alpha-release",
     description: "Calendar: its rail row (no screen yet).",
   },
+  FF_HEARINGS: {
+    source: "alpha-release",
+    description:
+      "Hearings: its rail row (in Calendar's place) and the /hearings page, which shows sandbox data.",
+  },
   FF_RAISE_APPLICATION: {
     source: "alpha-release",
     description: "Raise application: its rail row and /raise-application.",
@@ -100,6 +105,11 @@ export const FLAGS = {
     source: "on",
     description:
       "Signing the complaint on paper and uploading the signed copy: 'Upload a signed copy instead' on the Sign step, the paper choice in the signing window, and every act of a filing already on paper (Upload signed copy, Replace signed copy, E-sign instead), which stays unusable while the flag is off.",
+  },
+  FF_FORGOT_PASSWORD: {
+    source: "alpha-release",
+    description:
+      "The Forgot password? link on the sign-in page. It has no reset screens yet (auth/password-reset/ is on the backend), so off it is hidden rather than doing nothing.",
   },
   FF_FILING_COPY_LINK: {
     source: "alpha-release",
@@ -189,7 +199,8 @@ export const FLAGS = {
   },
   FF_COURT_SETTINGS: {
     source: "alpha-release",
-    description: "The ⚙ court settings button in the rail footer (Working as, court, rail layout).",
+    description:
+      "Court Settings: its row at the rail's foot and /employee/settings (Working as, court, rail layout).",
   },
 } as const satisfies Record<string, FlagDefinition>;
 

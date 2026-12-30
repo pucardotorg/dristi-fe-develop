@@ -308,6 +308,19 @@ describe("pendingSignatureRows and pendingPaymentRows — where a draft goes onc
     assert.equal(row.action?.label, "Pay court fee");
     assert.equal(row.action?.href, `${stepHref(draft.id, "sign")}?pay=1`);
 
+    draft.sign.paidNotFiled = {
+      ref: "PAY-1",
+      amount: 450,
+      at: "2026-08-21T09:00:00.000Z",
+      checkedAt: null,
+    };
+    const [unfiled] = pendingPaymentRows([draft], null);
+    assert.ok(unfiled, "a paid case not yet with the court stays on the tab");
+    assert.equal(unfiled.amount, undefined, "nothing is owed, so it cannot join a bulk payment");
+    assert.equal(unfiled.info.sub, "Paid · not filed yet");
+    assert.equal(unfiled.action?.label, "Check filing");
+
+    draft.sign.paidNotFiled = null;
     draft.sign.paid = true;
     assert.equal(pendingPaymentRows([draft], null).length, 0);
   });

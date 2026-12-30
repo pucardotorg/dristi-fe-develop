@@ -31,6 +31,8 @@ export const JOIN_DEMO_CASE_ID = "c-847";
 const JOIN_DEMO_CASE: CaseRecord = {
   id: JOIN_DEMO_CASE_ID,
   caseNumber: "CC 847/2026",
+  // The code printed on this case's demo summons (`SUMMONS_FACTS.accessCode`).
+  accessCode: "472905",
   parties: { complainant: "South Indian Bank Ltd.", accused: "Rajan Krishnan Nair and 1 other" },
   // Seen only after joining, so the viewer is on record for the accused.
   counsel: { complainant: ["Adv. Meera Pillai"], accused: ["Adv. Anjali Nair"] },
@@ -48,6 +50,7 @@ export const PARTY_CASES: CaseRecord[] = [
   {
     id: "lt-2201",
     caseNumber: "CMP/2201/2026",
+    accessCode: "614082",
     parties: { complainant: "Anjali Nair", accused: "Kiran Motors" },
     counsel: { accused: ["Adv. George Kurian"] },
     court: "JMFC-II",
@@ -63,6 +66,7 @@ export const PARTY_CASES: CaseRecord[] = [
   {
     id: "lt-2202",
     caseNumber: "ST/2202/2026",
+    accessCode: "419003",
     parties: { complainant: "Harbour Fisheries", accused: "Anjali Nair" },
     counsel: {
       complainant: ["Adv. Meera Krishnan"],
@@ -82,6 +86,7 @@ export const PARTY_CASES: CaseRecord[] = [
   {
     id: "lt-2203",
     caseNumber: "CMP/2203/2026",
+    accessCode: "372698",
     parties: { complainant: "Leela Nair", accused: "Sree Durga Traders" },
     counsel: {
       complainant: ["Adv. Ramesh Menon"],

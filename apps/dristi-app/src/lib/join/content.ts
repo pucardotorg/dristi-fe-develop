@@ -148,6 +148,19 @@ export const summonsModal = {
     "join_yourNameAppearsInThisCase",
     "ഈ കേസിൽ നിങ്ങളുടെ പേര് ഉണ്ട്. വിവരങ്ങൾ പരിശോധിച്ച്, പരാതി വായിക്കാനും ഓൺലൈനായി മറുപടി നൽകാനും കേസിൽ ചേരുക.",
   ),
+  /* The first screen after sign-in from a summons (the access code) states the case
+     plainly (field feedback row 92); the statement runs across the title and the line
+     under it, the {slots} set heavier. Malayalam drafted, needs review. */
+  firstHeading: t(
+    "join_aChequeBounceCaseUnderSection138",
+    "നെഗോഷ്യബിൾ ഇൻസ്ട്രുമെന്റ്സ് ആക്ടിലെ 138-ാം വകുപ്പ് പ്രകാരം നിങ്ങൾക്കെതിരെ ഒരു ചെക്ക് മടക്ക കേസ് ഫയൽ ചെയ്തിട്ടുണ്ട്",
+  ),
+  firstBody: t(
+    "join_complainantFiledItAndItIsPending",
+    "{complainant} നൽകിയ പരാതിയിൽ {court} മുമ്പാകെ കേസ് നിലവിലുണ്ട്.",
+  ),
+  firstCode: t("join_enterTheCodePrintedOnYourSummons", "സമൻസിൽ അച്ചടിച്ചിട്ടുള്ള {code} നൽകുക."),
+  codeWord: t("join_sixDigitAccessCode", "ആറക്ക ആക്‌സസ് കോഡ്"),
   cta: t("join_joinThisCase", "ഈ കേസിൽ ചേരുക"),
   dismiss: t("join_notNow", "ഇപ്പോൾ വേണ്ട"),
 } as const;
@@ -155,12 +168,6 @@ export const summonsModal = {
 /* -------------------------------------------------------------------- join dialog */
 
 export const joinDialog = {
-  /* Closing partway through asks first (owner, 2026-10-13). Malayalam drafted. */
-  /* The product's one discard question (`DiscardQuestion`), in this window's chrome. */
-  leaveTitle: t("join_doYouWantToDiscardYour", "ഇതുവരെ നൽകിയത് ഉപേക്ഷിക്കണോ?"),
-  leaveBody: t("join_whatYouveEnteredHereWillNot", "ഇതുവരെ നൽകിയ വിവരങ്ങൾ സൂക്ഷിക്കില്ല."),
-  leaveStay: t("join_keepEditing", "തിരുത്തൽ തുടരുക"),
-  leaveGo: t("join_discard", "ഉപേക്ഷിക്കുക"),
   title: t("join_joinYourCase", "നിങ്ങളുടെ കേസിൽ ചേരുക"),
 
   /* lookup — manual entry only */
@@ -264,14 +271,15 @@ export const joinDialog = {
     "{name}-ന് വേണ്ടി മറ്റൊരു പവർ ഓഫ് അറ്റോർണി ഉടമ ഇതിനകം ഈ കേസ് കൈകാര്യം ചെയ്യുന്നു. ഒരു സമയം ഒരു പവർ ഓഫ് അറ്റോർണി ഉടമയ്ക്ക് മാത്രമേ പ്രവർത്തിക്കാനാകൂ — ഇത് മാറ്റണമെങ്കിൽ 0000 000000 എന്ന നമ്പറിൽ കോടതിയെ വിളിക്കുക.",
   ),
   appearLegend: t("join_howWillYouAppearInCourt", "കോടതിയിൽ എങ്ങനെ ഹാജരാകും?"),
-  /* "Find a lawyer", pointing to free legal aid at the District Legal Services
-     Authority (owner, 2026-10-14). Malayalam drafted — needs review. */
-  appearHire: t("join_findALawyer", "അഭിഭാഷകനെ കണ്ടെത്തുക"),
+  /* "Find a lawyer", pointing to free legal aid at the District Legal
+     Committee (owner, 2026-10-14; renamed, row 138). Worded as the person's own choice,
+     "I want to find a lawyer" (field feedback row 163). Malayalam drafted — needs review. */
+  appearHire: t("join_findALawyer", "എനിക്ക് ഒരു അഭിഭാഷകനെ കണ്ടെത്തണം"),
   appearHireHint: t("join_youCanJoinNowAndAdd", "ഇപ്പോൾ ചേരുകയും പിന്നീട് അഭിഭാഷകനെ ചേർക്കുകയും ചെയ്യാം."),
   findAdvocate: t("join_aboutFreeLegalAid", "സൗജന്യ നിയമസഹായത്തെക്കുറിച്ച്"),
   findAdvocateHelp: t(
     "join_theDistrictLegalServicesAuthorityGives",
-    "ജില്ലാ നിയമ സേവന അതോറിറ്റി സൗജന്യ നിയമസഹായം നൽകുകയും നിങ്ങൾക്ക് ഒരു അഭിഭാഷകനെ നിയോഗിക്കുകയും ചെയ്യും.",
+    "ജില്ലാ നിയമ സമിതി സൗജന്യ നിയമസഹായം നൽകുകയും നിങ്ങൾക്ക് ഒരു അഭിഭാഷകനെ നിയോഗിക്കുകയും ചെയ്യും.",
   ),
   openBarCouncil: t("join_openTheLegalAidPortal", "നിയമസഹായ പോർട്ടൽ തുറക്കുക"),
   findAdvocateHref: "https://nalsa.gov.in/",

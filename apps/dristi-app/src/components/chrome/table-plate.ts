@@ -128,6 +128,14 @@ export const TABLE_HEAD_ROW =
   "border-transparent hover:bg-transparent [&>th:first-child]:rounded-l-lg [&>th:last-child]:rounded-r-lg";
 
 /**
+ * An 8px gap between the header strip and the first row, on `TableBody`. Without it a lit
+ * (hovered or open) first row's fill runs straight into the header's sunken fill and the
+ * two read as one block (owner, 2026-12-01). Opt-in: Settings' tables use it; the other
+ * lists keep their measured heights until the owner asks for it there.
+ */
+export const TABLE_BODY_GAP = "before:block before:h-2 before:content-['']";
+
+/**
  * The rest state: the fill the row sits on, the properties that animate off it, and the
  * three fills the DS `TableRow` paints on the `<tr>` itself.
  *

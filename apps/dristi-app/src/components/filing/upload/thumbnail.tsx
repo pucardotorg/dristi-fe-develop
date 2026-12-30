@@ -88,25 +88,41 @@ export function SlotThumbnail({
   onPreview: () => void;
 }) {
   const t = useTranslations();
-  const docId = file && isCaseDocumentRefId(file.id) ? parseCaseDocumentRefId(file.id) : null;
-  const source = caseId && docId ? { caseId, caseDocumentId: docId } : null;
-  const preview = useFilePreview(file, source);
   return (
     <ThumbnailButton
       label={t("thumbnail_previewValue", { value: file?.name ?? label })}
       onPreview={onPreview}
     >
-      {preview.status === "loading" ? (
-        <Skeleton className="size-full rounded-md" />
-      ) : preview.status === "ready" && preview.imageUrl ? (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={preview.imageUrl} alt="" className="size-full object-cover" />
-      ) : (
-        <span className="flex size-full items-center justify-center text-caption font-semibold text-muted-foreground">
-          {file?.ext ?? t("thumbnail_file")}
-        </span>
-      )}
+      <SlotPicture file={file} caseId={caseId} />
     </ThumbnailButton>
+  );
+}
+
+/**
+ * The file's first page and nothing else: for a caller whose whole row is already the
+ * control that opens it (a slot row), where a second button inside would be nested.
+ */
+export function SlotPicture({
+  file,
+  caseId,
+}: {
+  file: StoredFileRef | undefined;
+  /** The draft's case id, so a backend case-document ref streams from the backend. */
+  caseId?: string | null;
+}) {
+  const t = useTranslations();
+  const docId = file && isCaseDocumentRefId(file.id) ? parseCaseDocumentRefId(file.id) : null;
+  const source = caseId && docId ? { caseId, caseDocumentId: docId } : null;
+  const preview = useFilePreview(file, source);
+  return preview.status === "loading" ? (
+    <Skeleton className="size-full rounded-md" />
+  ) : preview.status === "ready" && preview.imageUrl ? (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img src={preview.imageUrl} alt="" className="size-full object-cover" />
+  ) : (
+    <span className="flex size-full items-center justify-center text-caption font-semibold text-muted-foreground">
+      {file?.ext ?? t("thumbnail_file")}
+    </span>
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { notify } from "@/components/feedback";
 
 import { ChoicePillGroup } from "@/components/cases/filing-form-shared";
@@ -12,11 +12,15 @@ import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  EVIDENCE_SIDES,
-  markEvidence,
-  nextEvidenceNumber,
-  type EvidenceSide,
-} from "@/lib/cases/evidence-marks";
+  exhibitSeries,
+  exhibitsOnCase,
+  nextExhibitNumbers,
+  stateWitnessNumbers,
+} from "@/lib/cases/case-file-format";
+import { useSessionValue } from "@/lib/cases/demo-session";
+import { evidenceMarksKey, markEvidence, parseEvidenceMarks } from "@/lib/cases/evidence-marks";
+import { numberedWitnesses, participantsFile } from "@/lib/cases/parties";
+import type { CaseRecord } from "@/lib/cases/types";
 import { seatHolds } from "@/lib/employee/seat-roles";
 import { useTranslations } from "next-intl";
 
@@ -32,53 +36,96 @@ export function useCanMarkEvidence(): boolean {
   return onCourtPage && seatHolds(seat, court, "evidence-marker");
 }
 
+/** A document being marked. */
+export type MarkTarget = { id: string; title: string; provisionalId?: string | null };
+
 /**
- * Mark one document as evidence: choose the side, see the number it takes,
- * mark it (DSB-13, DSB-14). In the filing dialogs' grammar: the act and the
- * document in the header, one choice, a sunken footer with the two ways out.
+ * Mark one document, or several together (CFL-24), as evidence: choose the series the
+ * state offers (evidence-marking.md EVM-09, EVM-10, §6), see the numbers they take,
+ * mark them (EVM-03, EVM-04). One store of marks for the case, so the Documents tab and
+ * the case file show the same number (DOC-18, CFL-31). In the filing dialogs' grammar:
+ * the act and the documents in the header, one choice, a sunken footer with the two
+ * ways out.
  */
 export function MarkEvidenceDialog({
-  caseId,
-  document,
-  taken,
+  record,
+  documents,
   onOpenChange,
+  onMarked,
 }: {
-  caseId: string;
-  /** The document being marked; null closes the dialog. */
-  document: { id: string; title: string; provisionalId?: string | null } | null;
-  /** Every evidence number already given in the case. */
-  taken: (string | null | undefined)[];
+  record: CaseRecord;
+  /** The documents being marked, in the order they take numbers; null closes the dialog. */
+  documents: MarkTarget[] | null;
   onOpenChange: (open: boolean) => void;
+  /** After marking, not after a cancel. */
+  onMarked?: () => void;
 }) {
   const t = useTranslations();
-  const [side, setSide] = useState<EvidenceSide | "">("");
+  const { court } = useCourt();
+  const marksRaw = useSessionValue(evidenceMarksKey(record.id));
+  const series = useMemo(() => {
+    let witnesses: string[] = [];
+    try {
+      witnesses = stateWitnessNumbers(court, numberedWitnesses(participantsFile(record)));
+    } catch {
+      /* A case with no parties on file offers no witness-based series. */
+    }
+    return exhibitSeries(court, witnesses);
+  }, [court, record]);
+  /* With one series there is nothing to choose: it is chosen. */
+  const only = series.length === 1 ? series[0].id : "";
+  const [seriesId, setSeriesId] = useState(only);
   const [error, setError] = useState<string | undefined>(undefined);
   /* What was open stays drawn while the dialog animates out. */
-  const [shown, setShown] = useState(document);
-  if (document && document !== shown) {
-    setShown(document);
-    setSide("");
+  const [shown, setShown] = useState(documents);
+  if (documents && documents !== shown) {
+    setShown(documents);
+    setSeriesId(only);
     setError(undefined);
   }
+  const several = (shown?.length ?? 0) > 1;
+  const chosen = series.find((item) => item.id === seriesId);
+  const numbers =
+    chosen && shown
+      ? nextExhibitNumbers(
+          exhibitsOnCase(court, Object.values(parseEvidenceMarks(marksRaw))),
+          chosen,
+          shown.length,
+        )
+      : [];
 
-  const options = EVIDENCE_SIDES.map((item) => ({ id: item.id, label: item.label }));
-  /* A side chosen is an entry: Cancel or Escape asks first; a click outside does nothing. */
-  const guard = useDiscardGuard(side !== "", () => onOpenChange(false));
+  const options = series.map((item) => ({
+    id: item.id,
+    label: item.witness ? t(item.key, { witness: item.witness }) : `${t(item.key)} (${item.id})`,
+  }));
+  /* A series chosen is an entry: Cancel or Escape asks first; a click outside does nothing. */
+  const guard = useDiscardGuard(seriesId !== only, () => onOpenChange(false));
 
   function mark() {
     if (!shown) return;
-    if (!side) {
-      setError(t("markEvidenceDialog_chooseTheSideThisDocumentIs"));
+    if (!chosen) {
+      setError(
+        several
+          ? t("markEvidenceDialog_chooseTheSeriesTheseDocumentsAre")
+          : t("markEvidenceDialog_chooseTheSeriesThisDocumentIs"),
+      );
       return;
     }
-    const number = nextEvidenceNumber(taken, side);
-    markEvidence(caseId, shown.id, number);
-    notify.success(t("markEvidenceDialog_markedAsNumber", { number }));
+    shown.forEach((document, index) => markEvidence(record.id, document.id, numbers[index]));
+    notify.success(
+      several
+        ? t("markEvidenceDialog_markedAsRange", {
+            first: numbers[0],
+            last: numbers[numbers.length - 1],
+          })
+        : t("markEvidenceDialog_markedAsNumber", { number: numbers[0] }),
+    );
+    onMarked?.();
     onOpenChange(false);
   }
 
   return (
-    <Dialog open={document !== null} onOpenChange={onOpenChange}>
+    <Dialog open={documents !== null} onOpenChange={onOpenChange}>
       <FlowDialogContent
         className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md"
         {...guard.contentProps}
@@ -89,29 +136,50 @@ export function MarkEvidenceDialog({
             {t("markEvidenceDialog_markAsEvidence")}
           </DialogTitle>
           <DialogDescription className="text-body-compact text-pretty">
-            {shown?.title}
-            {shown?.provisionalId ? ` · ${shown.provisionalId}` : ""}
+            {several
+              ? t("markEvidenceDialog_countDocuments", { count: String(shown?.length ?? 0) })
+              : `${shown?.[0]?.title ?? ""}${shown?.[0]?.provisionalId ? ` · ${shown[0].provisionalId}` : ""}`}
           </DialogDescription>
         </DialogHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-6">
+          {/* Several at once: the documents, in the order they take numbers, with the
+              number each one takes once a side is chosen. */}
+          {several && shown ? (
+            <ul className="flex flex-col gap-1 rounded-lg bg-surface-sunken p-3 text-body-compact">
+              {shown.map((document, index) => (
+                <li key={document.id} className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">{document.title}</span>
+                  {numbers[index] ? (
+                    <span className="shrink-0 font-mono font-medium">{numbers[index]}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <ChoicePillGroup
-            legend={t("markEvidenceDialog_markedFor")}
+            legend={t("markEvidenceDialog_exhibitSeries")}
             options={options}
-            value={side}
+            value={seriesId}
             error={error}
             orientation="column"
             onChange={(value) => {
-              setSide(value);
+              setSeriesId(value);
               setError(undefined);
             }}
           />
-          {/* The number the choice gives, once there is a choice (DSB-14). */}
-          {side ? (
+          {/* The number the choice gives, once there is a choice (EVM-03). */}
+          {numbers.length > 0 ? (
             <p className="text-body-compact text-foreground">
-              {t.rich("markEvidenceDialog_itBecomesNextEvidenceNumber", {
-                nextEvidenceNumber: nextEvidenceNumber(taken, side),
-                span: (chunks) => <span className="font-mono font-medium">{chunks}</span>,
-              })}
+              {several
+                ? t.rich("markEvidenceDialog_theyBecomeNumbers", {
+                    first: numbers[0],
+                    last: numbers[numbers.length - 1],
+                    span: (chunks) => <span className="font-mono font-medium">{chunks}</span>,
+                  })
+                : t.rich("markEvidenceDialog_itBecomesNextEvidenceNumber", {
+                    nextEvidenceNumber: numbers[0],
+                    span: (chunks) => <span className="font-mono font-medium">{chunks}</span>,
+                  })}
             </p>
           ) : null}
         </div>

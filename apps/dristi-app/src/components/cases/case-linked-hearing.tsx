@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { CaseHearingsDialog } from "@/components/cases/case-hearings-dialog";
+import { useLinkOpener } from "@/components/cases/use-link-opener";
 import type { CaseRecord } from "@/lib/cases/types";
 
 /**
@@ -16,7 +16,7 @@ export function CaseLinkedHearing({ record }: { record: CaseRecord }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const hearingId = searchParams.get("hearing");
-  const noTrigger = useRef<HTMLAnchorElement | null>(null);
+  const opener = useLinkOpener(hearingId);
 
   if (hearingId === null) return null;
 
@@ -26,7 +26,7 @@ export function CaseLinkedHearing({ record }: { record: CaseRecord }) {
       record={record}
       open
       initialHearingId={hearingId}
-      triggerRef={noTrigger}
+      triggerRef={opener}
       onOpenChange={(open) => {
         if (open) return;
         const next = new URLSearchParams(searchParams);

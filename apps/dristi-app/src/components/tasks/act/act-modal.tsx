@@ -25,6 +25,7 @@ import { FileBody } from "@/components/tasks/act/file-page";
 import { PayBody } from "@/components/tasks/act/pay-page";
 import {
   isApplicationTask,
+  isObjectionTask,
   TaskApplicationFlow,
   TaskDocumentsDialog,
   TaskPaymentDialog,
@@ -137,7 +138,7 @@ export function TaskActModal({
     mode === "file" &&
     (task.kind === "file" || (task.kind === "draft" && isApplicationTask(task)))
   ) {
-    if (isApplicationTask(task)) {
+    if (isApplicationTask(task) || isObjectionTask(task)) {
       return open ? <TaskApplicationFlow ctx={ctx} onClose={() => onOpenChange(false)} /> : null;
     }
     return <TaskDocumentsDialog key={task.id} ctx={ctx} open={open} onOpenChange={onOpenChange} />;

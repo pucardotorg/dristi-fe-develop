@@ -15,10 +15,14 @@
  *
  * It opens on the catalogue's own order items that carry no variables, worded as the
  * catalogue words them, and a set of longer orders modelled on §138 order sheets (see
- * `order-shortcut-samples.ts`). Shortcuts added, changed or removed are kept in this browser
- * (`localStorage`) — per person and per device, not shared with the court, and lost with
- * the browser's site data. A shared, court-wide list is the backend's to hold.
+ * `order-shortcut-samples.ts`). They are the person's order-text templates
+ * (`lib/templates`), read through its store, so Settings › Templates and the order
+ * screen's Templates window share one list.
  */
+
+import { readTemplates, subscribeToTemplates } from "@/lib/templates/store";
+import { templatesIn } from "@/lib/templates/templates";
+import type { Template } from "@/lib/templates/types";
 
 import { FORMATTED_SAMPLE_SHORTCUTS } from "./order-shortcut-samples";
 import { ORDER_TEMPLATES } from "./order-templates";
@@ -31,10 +35,6 @@ export type OrderShortcut = {
   /** The words as formatted. Absent on a shortcut saved before shortcuts had formatting. */
   html?: string;
 };
-
-const KEY = "dristi.order-shortcuts";
-/** Sample ids this browser has already been given, so a removed sample stays removed. */
-const SEEN_KEY = "dristi.order-shortcuts.samples-seen";
 
 /** The catalogue's variable-free order items. */
 const CATALOGUE_SHORTCUTS: readonly OrderShortcut[] = ORDER_TEMPLATES.filter(
@@ -90,105 +90,32 @@ export function isFormatted(html: string): boolean {
   return /<[a-z]/i.test(bare);
 }
 
-let shortcuts: readonly OrderShortcut[] = SAMPLE_SHORTCUTS;
-let restored = false;
-const listeners = new Set<() => void>();
-
-function isShortcutList(value: unknown): value is OrderShortcut[] {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (entry) =>
-        entry &&
-        typeof entry.id === "string" &&
-        typeof entry.name === "string" &&
-        typeof entry.text === "string" &&
-        (entry.html === undefined || typeof entry.html === "string"),
-    )
-  );
-}
-
-function restore(): void {
-  if (restored || typeof window === "undefined") return;
-  restored = true;
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(KEY) ?? "null");
-    if (isShortcutList(stored)) {
-      /* Samples added since this browser saved its list join the end of it, once — a
-         browser that saved before the longer orders existed would otherwise never see
-         them. A sample it was given and removed is not given back. */
-      const seenStored = JSON.parse(window.localStorage.getItem(SEEN_KEY) ?? "null");
-      const seen = new Set<string>(
-        Array.isArray(seenStored) ? seenStored : CATALOGUE_SHORTCUTS.map((entry) => entry.id),
-      );
-      const held = new Set(stored.map((entry) => entry.id));
-      shortcuts = [
-        ...stored,
-        ...SAMPLE_SHORTCUTS.filter((entry) => !seen.has(entry.id) && !held.has(entry.id)),
-      ];
-    }
-    window.localStorage.setItem(
-      SEEN_KEY,
-      JSON.stringify(SAMPLE_SHORTCUTS.map((entry) => entry.id)),
-    );
-  } catch {
-    // Private mode, cleared storage or a damaged value. The samples stand.
-  }
-}
-
-function write(next: readonly OrderShortcut[]): void {
-  shortcuts = next;
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
-    } catch {
-      // Blocked storage loses persistence, not the change — listeners still fire.
-    }
-  }
-  for (const listener of listeners) listener();
-}
+const NONE: readonly OrderShortcut[] = Object.freeze([]);
+let cachedFrom: readonly Template[] | null = null;
+let cached: readonly OrderShortcut[] = NONE;
 
 export function subscribeToOrderShortcuts(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  return subscribeToTemplates(listener);
 }
 
+/** The person's order-text templates, as shortcuts; the same array until one changes. */
 export function readOrderShortcuts(): readonly OrderShortcut[] {
-  restore();
-  return shortcuts;
+  const { templates } = readTemplates();
+  if (templates !== cachedFrom) {
+    cachedFrom = templates;
+    cached = templatesIn(templates, "order").map(({ id, name, text, html }) => ({
+      id,
+      name,
+      text,
+      html,
+    }));
+  }
+  return cached;
 }
 
-/** What the server rendered, and what hydration must agree with. */
+/** What the server rendered, and what hydration must agree with: nothing until loaded. */
 export function serverOrderShortcuts(): readonly OrderShortcut[] {
-  return SAMPLE_SHORTCUTS;
-}
-
-export function addOrderShortcut(name: string, body: { text: string; html: string }): void {
-  const id = `shortcut-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-  write([
-    ...readOrderShortcuts(),
-    { id, name: name.trim(), text: body.text.trim(), html: body.html.trim() },
-  ]);
-}
-
-export function updateOrderShortcut(
-  id: string,
-  change: { name: string; text: string; html: string },
-): void {
-  write(
-    readOrderShortcuts().map((entry) =>
-      entry.id === id
-        ? {
-            ...entry,
-            name: change.name.trim(),
-            text: change.text.trim(),
-            html: change.html.trim(),
-          }
-        : entry,
-    ),
-  );
+  return NONE;
 }
 
 /** The markup a shortcut opens with in the editor — its own, or its plain text escaped. */
@@ -220,10 +147,6 @@ export function appendShortcut(
   return blank
     ? { html, text: entry.text }
     : { html: `${body.html}${html}`, text: `${body.text}\n${entry.text}` };
-}
-
-export function removeOrderShortcut(id: string): void {
-  write(readOrderShortcuts().filter((entry) => entry.id !== id));
 }
 
 /** A name already taken by another shortcut, ignoring case — two would shadow each other. */

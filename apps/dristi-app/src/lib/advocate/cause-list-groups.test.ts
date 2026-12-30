@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { causeStatusKey, groupCauseList, searchCauseList } from "./cause-list-groups";
+import {
+  causeStatusKey,
+  groupCauseList,
+  scopeCauseList,
+  searchCauseList,
+} from "./cause-list-groups";
 import type { CauseListRow } from "./home";
 
 const row = (
@@ -140,4 +145,13 @@ test("a matter passed over today groups as passed-over while still upcoming; one
   });
   assert.equal(causeStatusKey(mk("today", true, null)), "passed-over");
   assert.equal(causeStatusKey(mk("carried", true, "2026-09-17T12:00:00.000Z")), "upcoming");
+});
+
+test("my matters keeps only the advocate's matters, after search", () => {
+  assert.deepEqual(
+    scopeCauseList(rows, "mine").map((matter) => matter.id),
+    ["a"],
+  );
+  assert.equal(scopeCauseList(rows, "all").length, 3);
+  assert.equal(scopeCauseList(searchCauseList(rows, "CNR-b"), "mine").length, 0);
 });

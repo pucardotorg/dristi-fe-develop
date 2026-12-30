@@ -4,11 +4,18 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 
 import { ArrangeDocuments } from "@/components/cases/arrange-documents";
-import { ChoicePillGroup } from "@/components/cases/filing-form-shared";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 /**
  * The step before the order, shared by Mark as evidence and Mark witness: what is being
@@ -48,6 +55,8 @@ export function NumberingDialog({
   const [arranged, setArranged] = React.useState(asked);
   const [open, setOpen] = React.useState(true);
   const arrangeId = React.useId();
+  const seriesId = React.useId();
+  const seriesErrorId = React.useId();
   const series = chosen || only;
   const close = () => setOpen(false);
   /* A choice made is an entry: Cancel or Escape asks first; a click outside does nothing. */
@@ -92,17 +101,37 @@ export function NumberingDialog({
                 </div>
               ) : null}
               {only ? null : (
-                <ChoicePillGroup
-                  legend={legend}
-                  options={options}
-                  value={series}
-                  error={error}
-                  orientation="column"
-                  onChange={(value) => {
-                    setChosen(value);
-                    setError(undefined);
-                  }}
-                />
+                /* A dropdown, as in the order's own item: a state can give every numbered
+                   witness a series, so the list has no set length (`EVM-10`). */
+                <Field data-invalid={Boolean(error)}>
+                  <FieldLabel htmlFor={seriesId} className="text-body font-medium">
+                    {legend}
+                  </FieldLabel>
+                  <Select
+                    value={series}
+                    onValueChange={(value) => {
+                      setChosen(value);
+                      setError(undefined);
+                    }}
+                  >
+                    <SelectTrigger
+                      id={seriesId}
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? seriesErrorId : undefined}
+                      className="w-full min-w-0"
+                    >
+                      <SelectValue placeholder={t("orderItemFields_chooseOne")} />
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      {options.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {error ? <FieldError id={seriesErrorId}>{error}</FieldError> : null}
+                </Field>
               )}
               <p className="text-body-compact text-muted-foreground">
                 {t("numberingDialog_givenWhenSigned")}
@@ -117,7 +146,11 @@ export function NumberingDialog({
           <Button
             type="button"
             disabled={Boolean(unavailable)}
-            onClick={() => (series ? onContinue(series, arranged) : setError(missing))}
+            onClick={() => {
+              if (series) return onContinue(series, arranged);
+              setError(missing);
+              document.getElementById(seriesId)?.focus();
+            }}
           >
             {t("numberingDialog_continueToOrder")}
           </Button>

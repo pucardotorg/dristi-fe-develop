@@ -10,7 +10,29 @@
  * repeating it here was the redundancy this model dropped.
  */
 import { pendingOrderHref, pendingOrdersHref } from "@/lib/employee/pending-orders";
-import { applicationsFile, isOnboardedStatus, type FilingStatus } from "./applications";
+import {
+  applicationsFile,
+  isDecidingEffect,
+  isOnboardedStatus,
+  othersTitle,
+  submissionTypeLabel,
+  type FilingStatus,
+  type Submission,
+} from "./applications";
+import { submissionSide } from "./application-access";
+import {
+  applicationDecidedEvent,
+  applicationFiledEvent,
+  applicationOnboardedEvent,
+  caseFiledEvent,
+  cognizanceTakenEvent,
+  documentsSubmittedEvent,
+  isCognizanceOrder,
+  objectionFiledEvent,
+  orderIssuedEvent,
+  type ApplicationDecision,
+  type EventCategory,
+} from "./event-catalogue";
 import {
   hearingOnDate,
   hearingTypeFromCase,
@@ -34,7 +56,7 @@ import {
   type DueStatusView,
 } from "./peek";
 import { applicationHref, caseSectionHref, hearingHref, orderHref } from "./sections";
-import { formatCaseDate, outcomeLabel, type CaseRecord } from "./types";
+import { formatCaseDate, type CaseRecord } from "./types";
 import { displayName } from "./names";
 import { objectionTaskLine, objectionTaskTitle, type ObjectionTask } from "./application-record";
 
@@ -120,14 +142,13 @@ export type OverviewTask = {
   objectTo?: string;
 };
 
-/** The PRD's category set (OVW-09). Process and Parties have no event source
- *  in the prototype yet; the full catalogue is maintained outside it. */
-export type OverviewUpdateCategory =
-  "Filing" | "Orders" | "Submissions" | "Process" | "Hearing" | "Parties";
+/** The event catalogue's category (OVW-09). Process and Parties have no event
+ *  source on this screen yet. */
+export type OverviewUpdateCategory = EventCategory;
 
 export type OverviewUpdate = {
   id: string;
-  /** One line saying what happened (OVW-06). */
+  /** The event's name in the catalogue, braces filled in (OVW-19). */
   title: string;
   category: OverviewUpdateCategory;
   date: string;
@@ -327,7 +348,7 @@ function overviewUpdates(
       id: `${record.id}-filed`,
       kind: "filing",
       on: filedOn,
-      title: "Complaint filed",
+      title: caseFiledEvent(),
       href: caseSectionHref(record.id, "case-file"),
     },
   ];
@@ -350,7 +371,8 @@ function overviewUpdates(
       id: `${record.id}-disposal`,
       kind: "order",
       on: dayStamp(record.disposal.on),
-      title: outcomeLabel(record.disposal.outcome),
+      /* The judgment is an order: the catalogue names it as one. */
+      title: orderIssuedEvent("Judgment"),
       href: caseSectionHref(record.id, "orders-and-notifications"),
     });
   }
@@ -361,7 +383,7 @@ function overviewUpdates(
       id: application.id,
       kind: "application",
       on: dayStamp(application.filedOn),
-      title: application.title,
+      title: applicationFiledEvent(application.title),
       href: registeredApplicationHref(record, application.title),
     });
   }
@@ -454,7 +476,9 @@ function collectRegisterUpdates(
       id: order.id,
       kind: "order",
       on: dayStamp(order.issuedOn),
-      title: order.title,
+      title: isCognizanceOrder(order.title)
+        ? cognizanceTakenEvent()
+        : orderIssuedEvent(order.title),
       /* Opens over Overview, so closing it leaves the reader there (Nov 30). */
       href: orderHref(record.id, order.id, "overview"),
     });
@@ -467,17 +491,98 @@ function collectRegisterUpdates(
      the filed document than that dialog is, not closer, so the reasoning
      applies harder here. It is also not a business entry, so it could not
      travel under the one term this disclosure uses. */
-  for (const submission of applicationsFile(record).submissions) {
+  const file = applicationsFile(record);
+  const people = new Map(file.people.map((person) => [person.id, person]));
+  for (const submission of file.submissions) {
     if (!submissionOccurred(submission.status)) continue;
-    if (!inComplaintWindow(submission.addedOn, filedOn, today)) continue;
-    raw.push({
-      id: submission.id,
-      kind: submission.kind === "document" ? "document" : "application",
-      on: dayStamp(submission.addedOn),
-      title: submission.title,
-      href: applicationHref(record.id, submission.id),
+    for (const event of submissionEvents(submission, file.submissions, people)) {
+      if (!inComplaintWindow(event.on, filedOn, today)) continue;
+      raw.push({
+        id: event.id,
+        kind: submission.kind === "document" ? "document" : "application",
+        on: dayStamp(event.on),
+        title: event.title,
+        href: applicationHref(record.id, submission.id),
+      });
+    }
+  }
+}
+
+type SubmissionEvent = { id: string; on: string; title: string };
+
+/** The catalogue's {type}: the type's name, or a Generic filing's own title,
+ *  the way the Applications register names it. */
+function eventTypeName(submission: Submission): string {
+  return othersTitle(submission) ?? submissionTypeLabel(submission.type);
+}
+
+const DECISION_FOR_STATUS: Partial<Record<FilingStatus, ApplicationDecision>> = {
+  accepted: "Accepted",
+  rejected: "Rejected",
+  dismissed: "Dismissed",
+};
+
+/**
+ * Every catalogue event one filing has raised so far, each on its own date:
+ * an application is filed, then onboarded, then decided, and each of those is
+ * an update of its own (the catalogue is append-only). An objection and a
+ * document submission raise one event each.
+ */
+function submissionEvents(
+  submission: Submission,
+  all: Submission[],
+  people: Parameters<typeof submissionSide>[1],
+): SubmissionEvent[] {
+  const filedOn = submission.submittedOn ?? submission.addedOn;
+  if (submission.kind === "document") {
+    return [
+      {
+        id: submission.id,
+        on: filedOn,
+        title: documentsSubmittedEvent(submissionSide(submission, people)),
+      },
+    ];
+  }
+  if (submission.type === "objection") {
+    const target = all.find((item) => item.id === submission.objectionToId);
+    return [
+      {
+        id: submission.id,
+        on: filedOn,
+        title: objectionFiledEvent(
+          target ? eventTypeName(target) : submissionTypeLabel(submission.type),
+          target?.applicationNumber,
+        ),
+      },
+    ];
+  }
+
+  const type = eventTypeName(submission);
+  const events: SubmissionEvent[] = [
+    { id: `${submission.id}-filed`, on: filedOn, title: applicationFiledEvent(type) },
+  ];
+  if (submission.onboardedOn) {
+    events.push({
+      id: `${submission.id}-onboarded`,
+      on: submission.onboardedOn,
+      title: applicationOnboardedEvent(type),
     });
   }
+  const decision = DECISION_FOR_STATUS[submission.status];
+  if (decision) {
+    /* Dated by the deciding order when the record holds its date. */
+    const decidedOn =
+      submission.orders?.find((step) => isDecidingEffect(step.effect))?.date ??
+      submission.decisionOn ??
+      submission.onboardedOn ??
+      filedOn;
+    events.push({
+      id: `${submission.id}-decided`,
+      on: decidedOn,
+      title: applicationDecidedEvent(type, submission.applicationNumber, decision),
+    });
+  }
+  return events;
 }
 
 /**
@@ -520,7 +625,7 @@ function updateCategory(kind: UpdateKind): OverviewUpdateCategory {
       return "Orders";
     case "application":
     case "document":
-      return "Submissions";
+      return "Applications and documents";
     case "filing":
       return "Filing";
   }

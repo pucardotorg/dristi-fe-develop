@@ -84,3 +84,36 @@ describe("File objection tasks on Overview (ALC-12, APP-05)", () => {
     assert.deepEqual(days, [...days].sort());
   });
 });
+
+describe("Case updates on Overview use the event catalogue (OVW-09, OVW-19)", () => {
+  const CATEGORIES = new Set([
+    "Filing",
+    "Orders",
+    "Applications and documents",
+    "Process",
+    "Parties",
+    "Hearing",
+  ]);
+  /* Hearings held have no catalogue row yet and keep their own name. */
+  const NAMED = [
+    /^Case Filed$/,
+    /^Cognizance Taken$/,
+    /^Order Issued - .+/,
+    /^Application - .+ (filed|onboarded|Accepted|Rejected|Dismissed)$/,
+    /^Objection against application - .+ filed$/,
+    /^Documents Submitted by (Complainant|Accused|Court)$/,
+  ];
+
+  it("names every update by a catalogue row and files it under a catalogue category", () => {
+    for (const record of CASES) {
+      for (const update of caseOverviewModel(record, NOW).updates) {
+        assert.ok(CATEGORIES.has(update.category), `${record.id}: ${update.category}`);
+        if (update.category === "Hearing") continue;
+        assert.ok(
+          NAMED.some((pattern) => pattern.test(update.title)),
+          `${record.id}: "${update.title}"`,
+        );
+      }
+    }
+  });
+});

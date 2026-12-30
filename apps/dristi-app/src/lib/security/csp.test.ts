@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   connectOriginsFromEnv,
   contentSecurityPolicy,
+  DSC_AGENT_ORIGINS,
   FASTERFIXES_DEFAULT_ORIGIN,
   imageOriginsFromEnv,
   LOOKUP_ORIGINS,
@@ -24,7 +25,7 @@ const DEV_SOCKETS = ["ws://localhost:*", "ws://127.0.0.1:*"];
 const DATA_ORIGIN = "https://data.example.org";
 const IMAGE_ORIGIN = "https://media.example.org";
 const ALLOWED_BY_DIRECTIVE: Record<string, readonly string[]> = {
-  "connect-src": [DATA_ORIGIN, ...DEV_SOCKETS],
+  "connect-src": [DATA_ORIGIN, ...DSC_AGENT_ORIGINS, ...DEV_SOCKETS],
   "img-src": [IMAGE_ORIGIN],
 };
 
@@ -85,6 +86,15 @@ describe("contentSecurityPolicy — nothing loads from another origin", () => {
     for (const socket of DEV_SOCKETS) {
       assert.ok(!prod.get("connect-src")?.includes(socket));
       assert.ok(dev.get("connect-src")?.includes(socket));
+    }
+  });
+
+  it("lets the browser reach the DSC signing utility on this computer, in production too", () => {
+    for (const dev of [false, true]) {
+      const policy = parse(contentSecurityPolicy({ dev, connectOrigins: [] }));
+      for (const origin of DSC_AGENT_ORIGINS) {
+        assert.ok(policy.get("connect-src")?.includes(origin), `connect-src allows ${origin}`);
+      }
     }
   });
 

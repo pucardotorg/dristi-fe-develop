@@ -101,7 +101,7 @@ import {
   type AccessCase,
   type AccessPerson,
 } from "@/lib/access/content";
-import { ACTIVE_STAGES, stageLabel, type CounselSide } from "@/lib/cases/types";
+import { ACTIVE_STAGES, prdStage, stageLabel, type CounselSide } from "@/lib/cases/types";
 import { stepHref } from "@/lib/filing/steps";
 import { pick, type Copy, type Locale } from "@/lib/onboarding/content";
 import { cn } from "@/lib/utils";
@@ -319,7 +319,11 @@ export function PersonAccessDialog({
       return false;
     }
     if (stages.length) {
-      const own: StageValue | undefined = entry.draft ? "draft" : entry.stage;
+      const own: StageValue | undefined = entry.draft
+        ? "draft"
+        : entry.stage === "disposed"
+          ? "disposed"
+          : entry.stage && prdStage(entry.stage);
       if (!own || !stages.includes(own)) return false;
     }
     if (side && entry.side !== side) return false;

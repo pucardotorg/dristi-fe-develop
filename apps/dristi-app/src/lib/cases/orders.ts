@@ -12,7 +12,7 @@
  * law), so a section number in a label is wrong for half the caseload.
  */
 import pack from "./orders-dummy.json";
-import { counselFor, formatCaseDate, type CaseRecord } from "./types";
+import { counselFor, formatCaseDate, isBeforeRegistration, type CaseRecord } from "./types";
 import type { CourtId } from "@/lib/court/profiles";
 import type { PendingOrderStage } from "@/lib/employee/pending-orders";
 import type { CaseReader } from "./case-reader";
@@ -736,7 +736,7 @@ function defaultOrders(record: CaseRecord, people: OrderPerson[]): OrderRecord[]
   const orders: OrderRecord[] = [];
   const key = filingKey(record);
 
-  if (record.stage !== "scrutiny") {
+  if (!isBeforeRegistration(record.stage)) {
     // Cognizance and the process that follows it both wait on scrutiny.
     const takenOnFile = cognizanceOn(record);
     orders.push({

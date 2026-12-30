@@ -8,7 +8,7 @@ import { useCourtRole } from "@/components/employee/use-court-role";
 import { useNumberingHolds } from "@/components/employee/use-order-numbering";
 import { useOrderSigning } from "@/components/employee/use-order-signing";
 import { usePendingOrders } from "@/components/employee/use-pending-orders";
-import type { CaseRecord } from "@/lib/cases/types";
+import { isBeforeRegistration, type CaseRecord } from "@/lib/cases/types";
 import type { NumberingHold } from "@/lib/employee/order-numbering";
 import { pendingOrderHref, pendingOrderStage } from "@/lib/employee/pending-orders";
 import { seatHolds } from "@/lib/employee/seat-roles";
@@ -23,7 +23,7 @@ export function useCanMarkEvidence(record: CaseRecord): boolean {
   const { court } = useCourt();
   return (
     onCourtPage &&
-    record.stage !== "scrutiny" &&
+    !isBeforeRegistration(record.stage) &&
     (seatHolds(seat, court, "order-drafter") || seatHolds(seat, court, "order-signer"))
   );
 }

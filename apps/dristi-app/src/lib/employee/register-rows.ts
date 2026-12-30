@@ -223,6 +223,7 @@ export type RegisterResult = {
 
 /** The registers that list cases, and the column their case type stands after. */
 const CASE_TYPE_AFTER: Partial<Record<RegisterId, string>> = {
+  calendar: "Status",
   "hearing-book": "Filing no.",
   "cmp-apps": "Filing no.",
   disposed: "Case name",
@@ -234,7 +235,7 @@ const CASE_TYPE_AFTER: Partial<Record<RegisterId, string>> = {
 
 /** Whether the register names each case's type, in a court that names one. */
 export function registerNamesCaseType(id: string): boolean {
-  return id === "calendar" || id in CASE_TYPE_AFTER;
+  return id in CASE_TYPE_AFTER;
 }
 
 /** The columns with the case type among them; as they came where the court names none. */
@@ -256,11 +257,7 @@ function withCaseType(
 const desc = <T>(list: T[], key: (row: T) => number | null) =>
   list.slice().sort((a, b) => (key(b) ?? 0) - (key(a) ?? 0));
 
-function calendarDefinition(
-  docket: CourtDocket,
-  longPendingOnly: boolean,
-  caseTypeLabel: RegisterOptions["caseTypeLabel"],
-): Definition {
+function calendarDefinition(docket: CourtDocket, longPendingOnly: boolean): Definition {
   const rows = desc(docket.cases, (c) => c.filed).filter(
     (c) => !longPendingOnly || c.longPendingAt !== null,
   );
@@ -276,11 +273,6 @@ function calendarDefinition(
       column<DocketCase>("Registered", (c) => date(c.registeredAt)),
       column<DocketCase>("Stage", (c) => text(stageLabel(c))),
       column<DocketCase>("Status", caseStatus),
-      column<DocketCase>("Case type", (c) => {
-        if (!caseTypeLabel) return text("Complaint, NI Act §138");
-        const label = caseTypeLabel(c.filingNumber);
-        return label ? text(label) : EMPTY;
-      }),
       column<DocketCase>("CMP no.", (c) => caseId(c, c.cmpNumber)),
       column<DocketCase>("ST no.", (c) => caseId(c, c.stNumber)),
       column<DocketCase>("LPR no.", (c) => id(c.lpNumber)),
@@ -337,7 +329,9 @@ function applicationsDefinition(docket: CourtDocket): Definition {
         caseId(a.case, a.case.filingNumber, "filing number"),
       ),
       column<ApplicationRow>("Case CMP no.", (a) => caseId(a.case, a.case.cmpNumber)),
-      column<ApplicationRow>("Application no.", (a) => id(a.number, "application number")),
+      column<ApplicationRow>("Application no.", (a) =>
+        caseId(a.case, a.number, "application number"),
+      ),
       column<ApplicationRow>("Type", (a) => text(a.type), { wrap: true }),
       column<ApplicationRow>("Status", status),
       column<ApplicationRow>("Filed by", (a) => text(a.filedBy)),
@@ -741,7 +735,7 @@ function definitionFor(
 ): Definition {
   switch (id) {
     case "calendar":
-      return calendarDefinition(docket, options.longPendingOnly ?? false, options.caseTypeLabel);
+      return calendarDefinition(docket, options.longPendingOnly ?? false);
     case "hearing-book":
       return hearingBookDefinition(docket);
     case "statements":

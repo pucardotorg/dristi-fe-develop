@@ -63,12 +63,12 @@ describe("the case type on the court's lists", () => {
     const types = await sandbox.listCaseTypes(docket.cases.map((c) => c.filingNumber));
     const typeColumn = (caseTypeLabel?: (filingNumber: string) => string | null) => {
       const result = registerView(docket, "calendar", { caseTypeLabel })!;
-      const column = result.columns.find((c) => c.header === "Case type")!;
-      return result.rows.map((row) => cellText(column.cell(row)));
+      const column = result.columns.find((c) => c.header === "Case type");
+      return column ? result.rows.map((row) => cellText(column.cell(row))) : null;
     };
     assert.deepEqual(new Set(typeColumn((n) => types[n])), new Set(["pss25", "s138"]));
     assert.deepEqual(new Set(typeColumn(() => null)), new Set([""]));
-    assert.deepEqual(new Set(typeColumn()), new Set(["Complaint, NI Act §138"]));
+    assert.equal(typeColumn(), null);
 
     const byNumber = new Map(docket.cases.map((c) => [c.caseNumber, types[c.filingNumber]]));
     const listed = causeListAsListed("2026-10-23", TODAY);
@@ -97,6 +97,20 @@ describe("the case type on the court's lists", () => {
         id,
       );
       assert.ok(!registerView(docket, id)!.columns.some((c) => c.header === "Case type"), id);
+    }
+  });
+
+  it("carries the case's type with its application numbers, which Punjab & Haryana's prefix needs", () => {
+    const { columns, rows } = registerView(courtDocket(TODAY), "cmp-apps")!;
+    const valueIn = (header: string, row: unknown) =>
+      columns.find((column) => column.header === header)?.cell(row);
+    assert.ok(rows.length > 0);
+    for (const row of rows) {
+      const filing = valueIn("Filing no.", row);
+      const application = valueIn("Application no.", row);
+      assert.ok(filing?.kind === "id" && application?.kind === "id");
+      assert.ok(application.caseType);
+      assert.equal(application.caseType, filing.caseType);
     }
   });
 });

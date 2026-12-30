@@ -30,6 +30,10 @@ in orientation docs until PUCAR confirms them.
   backend case. A draft does not follow the filer to another device, and clearing the
   browser's data loses it while its backend case remains. Options and the questions for
   the backend team are tracked in issue #52.
+- Joining a case, wrong access codes: the join windows now say when a code does not match, but
+  the PRD does not say how many wrong tries are allowed or what happens after. The design
+  allows any number. Also undecided: what an advocate sees after closing a payment the bank
+  has not confirmed. The case is recorded as joined but unpaid, as Pay later does.
 - Case access code on the case page: the lead designer asked that a case's parties and the
   advocates on its vakalatnama see the code, hidden until shown and copyable, and that
   office staff and the court do not (2026-12-07). Not yet known: whether the backend gives

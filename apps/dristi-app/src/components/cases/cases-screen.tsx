@@ -6,12 +6,10 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import * as React from "react";
 
-import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
-import { useJoinResume } from "@/lib/join/use-join-resume";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BookmarkIcon,
-  FileSearchIcon,
+  SearchXIcon,
   FolderOpenIcon,
   SearchIcon,
   Share2Icon,
@@ -22,12 +20,12 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { PageOutcome } from "@/components/feedback";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Toggle } from "@/components/ui/toggle";
@@ -47,7 +45,7 @@ import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { useCourt } from "@/components/court/court-provider";
 import { ShareDialog } from "@/components/access/share-dialog";
 import { type AccessCase } from "@/lib/access/content";
-import { AdvocateJoinCaseDialog } from "@/components/advocate/join-case-dialog";
+import { useJoinCase } from "@/components/join/join-case-provider";
 import { advJoinPage } from "@/lib/advocate/content";
 import { pick } from "@/lib/onboarding/content";
 import { useLocale } from "@/components/shell/locale";
@@ -110,14 +108,13 @@ export function CasesScreen({
     () => new Set(initialBookmarks),
   );
   const { locale } = useLocale();
-  const { profileRole, switchProfile } = useProfile();
+  const { profileRole } = useProfile();
 
   // Bulk share: select cases in the list, then Share access adds staff to all at once.
   const [selectedCases, setSelectedCases] = React.useState<Set<string>>(() => new Set());
   const [shareOpen, setShareOpen] = React.useState(false);
   /* Back from the litigant side reopens the pop-up where it left off (row 164). */
-  const { resume: joinResume, endResume: endJoinResume } = useJoinResume("manual");
-  const [joinOpen, setJoinOpen] = React.useState(Boolean(joinResume));
+  const { openJoinCase } = useJoinCase();
   const toggleSelected = React.useCallback((id: string) => {
     setSelectedCases((prev) => {
       const next = new Set(prev);
@@ -178,7 +175,6 @@ export function CasesScreen({
     source: cases,
     caseTypes,
   });
-  const narrowed = isNarrowed(effective);
   const matched = selection.total;
   /* The long-pending flag repeats the filter when that is the only status shown. */
   const onlyLongPending = effective.status.length === 1 && effective.status[0] === "long-pending";
@@ -229,25 +225,21 @@ export function CasesScreen({
       router.push("/home?join=manual");
       return;
     }
-    setJoinOpen(true);
+    openJoinCase();
   }
 
-  /* The rail's Join a case lands here with `?join=1`: open the same journey the
-     header button does, then drop the flag so the rail can open it again. */
+  /* A link here with `?join=1` opens the same journey the header button does, then drops
+     the flag so it can open again. */
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const joinRequested = searchParams.get("join") === "1";
-  const [joinSeen, setJoinSeen] = React.useState(false);
-  if (joinRequested !== joinSeen) {
-    setJoinSeen(joinRequested);
-    if (joinRequested && profileRole !== "litigant") setJoinOpen(true);
-  }
   React.useEffect(() => {
     if (!joinRequested) return;
     if (profileRole === "litigant") {
       router.push("/home?join=manual");
       return;
     }
+    openJoinCase();
     const rest = new URLSearchParams(searchParams.toString());
     rest.delete("join");
     const qs = rest.toString();
@@ -308,29 +300,49 @@ export function CasesScreen({
       </Empty>
     );
   } else if (matched === 0) {
+    /* The design system's neutral outcome (owner, Dec 24): a mark, what found nothing,
+       and one way on. Matches waiting in the other tab come before clearing anything. */
+    const otherView = effective.view === "disposed" ? "active" : "disposed";
+    const elsewhere = effective.search ? viewCounts[otherView] : 0;
+    const searchOnly = Boolean(effective.search) && !isNarrowed({ ...effective, search: "" });
     body = (
-      <Empty className="border-0 p-0">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <FileSearchIcon aria-hidden />
-          </EmptyMedia>
-          <EmptyTitle className="text-title-s font-semibold">
-            {t("casesCasesScreen_noCasesMatch")}
-          </EmptyTitle>
-          <EmptyDescription className="text-body">
-            {search
-              ? t("casesCasesScreen_nothingHereMatchesThisSearchTry")
-              : t("casesCasesScreen_nothingHereMatchesTheseFiltersChange")}
-          </EmptyDescription>
-        </EmptyHeader>
-        {narrowed ? (
-          <EmptyContent>
-            <Button variant="outline" onClick={clearAll}>
-              {t("casesCasesScreen_clearAllFilters")}
+      <PageOutcome
+        tone="neutral"
+        icon={SearchXIcon}
+        still
+        as="p"
+        className="[&_p:first-of-type]:text-title-s [&_p:first-of-type]:font-semibold [&_p:first-of-type]:wrap-anywhere"
+        title={
+          effective.search
+            ? t("casesCasesScreen_noCasesMatchSearch", { search: effective.search })
+            : t("casesCasesScreen_noCasesMatchFilters")
+        }
+        body={
+          elsewhere > 0
+            ? t(
+                otherView === "disposed"
+                  ? "casesCasesScreen_matchesInDisposed"
+                  : "casesCasesScreen_matchesInActive",
+                { count: elsewhere },
+              )
+            : searchOnly
+              ? t("casesCasesScreen_checkTheSpelling")
+              : t("casesCasesScreen_changeFilters")
+        }
+        action={
+          elsewhere > 0 ? (
+            <Button variant="outline" onClick={() => switchView(otherView)}>
+              {otherView === "disposed"
+                ? t("casesCasesScreen_seeDisposed")
+                : t("casesCasesScreen_seeActive")}
             </Button>
-          </EmptyContent>
-        ) : null}
-      </Empty>
+          ) : (
+            <Button variant="outline" onClick={clearAll}>
+              {t("casesFilters_clearFilters")}
+            </Button>
+          )
+        }
+      />
     );
   } else {
     body = (
@@ -411,7 +423,7 @@ export function CasesScreen({
           its edge stand off the page (owner, Sept 18). */}
         <CasePeekPushRegion
           pushNow={tableShown}
-          className="flex min-w-0 flex-1 flex-col gap-6 bg-muted p-6 md:gap-8 md:p-8 dark:bg-background"
+          className="flex min-w-0 flex-1 flex-col gap-4 bg-muted p-6 md:p-8 dark:bg-background"
         >
           {/* One plane above the panel: the title, then on the right the Bookmarked
             lens and the page's one bg-primary action (Laws: ration teal). Bookmarked is
@@ -469,32 +481,6 @@ export function CasesScreen({
         onOpenChange={setShareOpen}
         cases={shareCases}
         locale={locale}
-      />
-      {/* The join journey — lookup → code → details → role → vakalatnama → pay → done —
-          runs here, over the list it will add to. Discovering mid-journey that you
-          are a party rather than a representative hands off to the same profile
-          switch the rail's foot offers. */}
-      <AdvocateJoinCaseDialog
-        key={joinResume ? "resume" : "fresh"}
-        open={joinOpen}
-        onOpenChange={(open) => {
-          setJoinOpen(open);
-          if (!open) endJoinResume();
-        }}
-        mode="manual"
-        resume={joinResume}
-        locale={locale}
-        onJoined={() => {
-          /* The dialog's done-stage reports the outcome (joined, or waiting on an
-             approver). A joined case surfaces in this list once the backend lands. */
-        }}
-        onJoinAsLitigant={(kind, code) => {
-          startJoinHandoff({ kind, mode: "manual", code, from: currentPage() });
-          setJoinOpen(false);
-          if (profileRole === "advocate") switchProfile();
-          // Carry on with the case already found and verified (JOIN-20).
-          router.push(`/home?join=handoff&as=${kind}`);
-        }}
       />
     </CasesSelectionProvider>
   );

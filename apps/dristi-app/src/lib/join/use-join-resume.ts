@@ -29,8 +29,9 @@ export function useJoinResume(mode: "summons" | "manual"): {
       : null;
   });
   React.useEffect(() => {
-    if (pendingJoinReturn()) clearJoinReturn();
-  }, []);
+    // Only its own: the app-wide window and a summons page each wait for their own return.
+    if (pendingJoinReturn()?.mode === mode) clearJoinReturn();
+  }, [mode]);
   const endResume = React.useCallback(() => setResume(null), []);
   return { resume, returned, endResume };
 }

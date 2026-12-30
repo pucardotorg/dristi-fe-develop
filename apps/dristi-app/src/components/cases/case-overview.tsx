@@ -29,6 +29,7 @@ import {
   type ClosingStage,
 } from "@/lib/cases/header";
 import { BondTaskRow, useBondTaskVisible } from "@/components/cases/case-bail-flow";
+import { useCaseTaskAct } from "@/components/cases/use-case-task-act";
 import { useRemovalConsentTask } from "@/components/cases/removal-consent-task";
 import { GroupedCaseHistory } from "@/components/employee/grouped-case-history";
 import { Badge } from "@/components/ui/badge";
@@ -48,7 +49,9 @@ import {
 } from "@/lib/cases/overview";
 import { useFilingsRegister } from "@/components/cases/case-applications";
 import { RaiseApplicationForm } from "@/components/cases/raise-application-form";
+import type { CaseTask } from "@/lib/cases/peek";
 import { caseSectionHref } from "@/lib/cases/sections";
+import { useSettledCaseTasks } from "@/lib/cases/settled-tasks";
 import { counselFor, formatCaseDate, outcomeLabel, type CaseRecord } from "@/lib/cases/types";
 import { CAUSE_LIST } from "@/lib/employee/hearings";
 import { useTranslations } from "next-intl";
@@ -75,6 +78,8 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
   const court = useCaseReader() === "court";
   const model = caseOverviewModel(record, now);
   const [archived, setArchived] = useState<string[]>([]);
+  const settled = useSettledCaseTasks();
+  const { run: actOn, layer: actLayer } = useCaseTaskAct(record, now);
   /* File objection, over this page, as the Applications tab opens it: the page
      under it never changes. */
   const [objectTo, setObjectTo] = useState<string | null>(null);
@@ -116,7 +121,7 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
     court
       ? courtOverviewTasks(record, now)
       : withObjectionTasks(model.tasks, register?.objectionTasks ?? [], record, now)
-  ).filter((task) => !archived.includes(task.id));
+  ).filter((task) => !archived.includes(task.id) && !settled.has(task.id));
 
   return (
     <TooltipProvider>
@@ -147,11 +152,13 @@ export function CaseOverview({ record, now }: { record: CaseRecord; now: number 
                 consentTask={consentTask}
                 onArchive={archive}
                 onObject={setObjectTo}
+                onAct={actOn}
               />
             </CardContent>
           </RestingCard>
         </div>
       </div>
+      {actLayer}
       {objectTo ? (
         <RaiseApplicationForm
           key={`object-${objectTo}`}
@@ -471,13 +478,17 @@ function CaseUpdatesBlock({
   );
 }
 
-/** Where Respond goes: a File objection opens its form over the page; the rest link. */
+/** Where Respond goes: a File objection, and a case's own fee or document, open over
+ *  the page; the rest link. */
 function respondFor(
   task: OverviewTask,
   onObject: (applicationId: string) => void,
+  onAct: (task: CaseTask) => void,
 ): { href: string } | { onClick: () => void } {
   const objectTo = task.objectTo;
   if (objectTo) return { onClick: () => onObject(objectTo) };
+  const own = task.source;
+  if (own) return { onClick: () => onAct(own) };
   return { href: task.respondHref ?? task.action?.href ?? task.href };
 }
 
@@ -488,6 +499,7 @@ function PendingTasksBlock({
   consentTask,
   onArchive,
   onObject,
+  onAct,
 }: {
   tasks: OverviewTask[];
   caption: string | null;
@@ -496,6 +508,8 @@ function PendingTasksBlock({
   onArchive: (id: string, title: string) => void;
   /** Open the objection form against an application, over the page. */
   onObject: (applicationId: string) => void;
+  /** Pay or file a case's own task, over the page. */
+  onAct: (task: CaseTask) => void;
 }) {
   const t = useTranslations();
   const count = tasks.length + (bondTask ? 1 : 0) + (consentTask ? 1 : 0);
@@ -522,7 +536,7 @@ function PendingTasksBlock({
                 <PendingTaskRow
                   title={translateText(t, task.title)}
                   kind={task.kind}
-                  respond={respondFor(task, onObject)}
+                  respond={respondFor(task, onObject, onAct)}
                   onArchive={() => onArchive(task.id, translateText(t, task.title))}
                 >
                   {task.due ? <DueStatusLine {...task.due} /> : null}

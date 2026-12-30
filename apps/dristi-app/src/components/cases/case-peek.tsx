@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, FolderOpenIcon } from "lucide-react";
 
 import { REGISTER_CARDS_QUERY } from "@/components/cases/register-layout";
 import { SIDE_PANEL_INSET, SidePanel, SidePanelRegion } from "@/components/ui/side-panel";
@@ -39,25 +39,30 @@ import {
   type CaseTask,
 } from "@/lib/cases/peek";
 import { hearingRecords } from "@/lib/cases/hearing-record";
+import { useSettledCaseTasks } from "@/lib/cases/settled-tasks";
+import { isViewer, viewerSides } from "@/lib/cases/viewer";
 import { caseDetailHref, caseSectionHref } from "@/lib/cases/sections";
 import {
   formatCaseDate,
-  formatCounselList,
   outcomeLabel,
   partiesLabel,
   stageLabel,
   counselFor,
   type CaseRecord,
+  type CounselSide,
 } from "@/lib/cases/types";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { BotdText } from "@/components/cases/botd-text";
 
 import { AccessCodeLabel, AccessCodeValue, useVisibleAccessCode } from "./access-code-value";
+import { CaseAdvocates } from "./case-advocates";
 import { CaseFlags } from "./case-identity";
 import { CASE_PEEK_ID, useCasePeek } from "./use-case-peek";
+import { useCaseTaskAct } from "./use-case-task-act";
 import { useCaseTypeLabel } from "./use-case-type-label";
 import { Identifier } from "@/components/chrome/identifier";
+import { useProfile } from "@/components/shell/profile";
 import { useCourtText } from "@/components/court/court-provider";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
@@ -205,25 +210,14 @@ function CasePeekPanel({
       title={partiesLabel(record)}
       subtitle={
         <>
-          {/* Each `Identifier` holds a 14px box for its copy glyph, which read
-              as a gap before the next dot. The second number rests pulled
-              back over that box and steps aside while the first is hovered,
-              focused or showing its tick: the header's `CaseNumberLine`
-              move. The court has its own line, so nothing that can wrap
-              ever carries the offset. */}
-          <p className="flex flex-wrap items-baseline text-body-compact text-muted-foreground">
+          {/* The main number only (design critique, Dec 24): two numbers side by side read
+              as the same fact twice. The other number stays in the case page's number
+              history. */}
+          <p className="text-body-compact text-muted-foreground">
             <Identifier value={record.caseNumber} label={t("casePeek_caseNumber")} />
-            {extras.altCaseNumber ? (
-              <>
-                <span aria-hidden className="whitespace-pre">
-                  {" · "}
-                </span>
-                <Identifier value={extras.altCaseNumber} label={t("casePeek_otherCaseNumber")} />
-              </>
-            ) : null}
           </p>
           {/* A step of air and a step of weight, so the court reads as its
-              own fact and not as a third number (owner, Sept 18). */}
+              own fact and not as a second number (owner, Sept 18). */}
           <p className="mt-1.5 text-body-compact font-medium text-foreground">
             {courtText(record.court)}
           </p>
@@ -233,11 +227,11 @@ function CasePeekPanel({
         <>
           <div className={cn(SIDE_PANEL_INSET, "flex flex-col gap-4 pb-4")}>
             {hideLongPendingFlag ? null : <CaseFlags record={record} />}
-            <Button variant="secondary" className="w-fit" asChild>
+            <Button className="w-fit" asChild>
               <Link
                 href={caseDetailHref(record.id, hideLongPendingFlag ? "long-pending" : undefined)}
               >
-                <ExternalLinkIcon data-icon="inline-start" aria-hidden />
+                <FolderOpenIcon data-icon="inline-start" aria-hidden />
                 {t("casePeek_openCaseFile")}
               </Link>
             </Button>
@@ -284,14 +278,14 @@ function CasePeekOverview({
   extras: ReturnType<typeof peekExtras>;
 }) {
   const t = useTranslations();
-  const tasks = extras.tasks ?? [];
+  const settled = useSettledCaseTasks();
+  const tasks = (extras.tasks ?? []).filter((task) => !settled.has(task.id));
   // The latest sitting that has a business of the day recorded.
   const latest = useMemo(
     () => hearingRecords(record).find((h) => h.summary && h.on <= dayStamp(now)),
     [record, now],
   );
-  const complainantCounsel = counselFor(record, "complainant");
-  const accusedCounsel = counselFor(record, "accused");
+  const { run: actOn, layer: actLayer } = useCaseTaskAct(record, now);
   const accessCode = useVisibleAccessCode(record);
   const caseType = useCaseTypeLabel(record);
 
@@ -310,20 +304,26 @@ function CasePeekOverview({
             {isSameDay(record.nextHearing.on, now)
               ? t("casePeek_today")
               : formatCaseDate(record.nextHearing.on)}
-            {record.nextHearing.purpose ? <> — {record.nextHearing.purpose}</> : null}
+            {/* What it is listed for sits under the date, in the quiet ink the sides'
+                second lines use (design critique, Dec 24). */}
+            {record.nextHearing.purpose ? (
+              <span className="mt-0.5 block font-normal text-muted-foreground">
+                {record.nextHearing.purpose}
+              </span>
+            ) : null}
           </PeekRow>
         ) : null}
         <PartyRow
           term={t("casePeek_complainant")}
           name={record.parties.complainant}
-          counsel={complainantCounsel}
-          appearing={extras.appearingFor === "complainant"}
+          record={record}
+          side="complainant"
         />
         <PartyRow
           term={t("casePeek_accused")}
           name={record.parties.accused}
-          counsel={accusedCounsel}
-          appearing={extras.appearingFor === "accused"}
+          record={record}
+          side="accused"
         />
         {/* Under the sides, as the case page puts it beside the advocates (lead
             designer, Dec 7): the same people see it, the same way. */}
@@ -343,28 +343,15 @@ function CasePeekOverview({
             {formatChequeAmount(extras.chequeAmount)}
           </PeekRow>
         ) : null}
-        <PeekRow term={t("casePeek_filed")}>{formatCaseDate(record.filedOn)}</PeekRow>
+        <PeekRow term={t("casePeek_caseFiledOn")}>{formatCaseDate(record.filedOn)}</PeekRow>
       </DescriptionList>
 
       {/* Pending work comes before the last hearing: what still has to be done
           before the next posting outranks the record of the one that passed. */}
       {tasks.length > 0 ? (
-        <section className="flex flex-col gap-4">
-          <SectionHeading count={tasks.length}>
-            {t("casePeek_pendingBeforeTheHearing")}
-          </SectionHeading>
-          {/* One divided list, as the Hearings side panel and the case's Take
-              action card draw tasks (owner, Dec 17), not a stack of grey boxes. */}
-          <ItemGroup className="-mt-1">
-            {tasks.map((task, index) => (
-              <Fragment key={task.id}>
-                {index > 0 ? <ItemSeparator className="my-0 bg-hairline" /> : null}
-                <TaskRow caseId={record.id} task={task} now={now} />
-              </Fragment>
-            ))}
-          </ItemGroup>
-        </section>
+        <PendingTasks key={record.id} caseId={record.id} tasks={tasks} now={now} onAct={actOn} />
       ) : null}
+      {actLayer}
 
       {latest ? (
         <LastHearingCard
@@ -385,6 +372,58 @@ function CasePeekOverview({
   );
 }
 
+/** Tasks shown before "Show more": past these the last hearing fell out of sight. */
+const TASKS_SHOWN = 3;
+
+function PendingTasks({
+  caseId,
+  tasks,
+  now,
+  onAct,
+}: {
+  caseId: string;
+  tasks: CaseTask[];
+  now: number;
+  onAct: (task: CaseTask) => void;
+}) {
+  const t = useTranslations();
+  const [expanded, setExpanded] = useState(false);
+  const more = tasks.length - TASKS_SHOWN;
+  return (
+    <section className="flex flex-col gap-4">
+      <SectionHeading count={tasks.length}>{t("casePeek_pendingBeforeTheHearing")}</SectionHeading>
+      {/* One divided list, as the Hearings side panel and the case's Take
+          action card draw tasks (owner, Dec 17), not a stack of grey boxes. */}
+      <ItemGroup className="-mt-1">
+        {(expanded ? tasks : tasks.slice(0, TASKS_SHOWN)).map((task, index) => (
+          <Fragment key={task.id}>
+            {index > 0 ? <ItemSeparator className="my-0 bg-hairline" /> : null}
+            <TaskRow caseId={caseId} task={task} now={now} onAct={onAct} />
+          </Fragment>
+        ))}
+      </ItemGroup>
+      {/* Home's "Show N more", so it is one control across the product. */}
+      {more > 0 ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-mt-2 -ml-3 self-start"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? t("casePeek_showFewer") : t("casePeek_showMore", { count: more })}
+          <ChevronDownIcon
+            data-icon="inline-end"
+            aria-hidden
+            className={cn("motion-safe:transition-transform", expanded && "rotate-180")}
+          />
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
 /**
  * Compact rows (owner, Sept 11) — the peek is a staff inspector, not citizen copy, and
  * at 16px the term and value sat one step under the 20px title with the same weight, so
@@ -401,41 +440,47 @@ function PeekRow({ term, children }: { term: ReactNode; children: ReactNode }) {
   );
 }
 
-/** A side of the cause title: who they are, whether you appear, who is on record. */
+/** A side of the cause title: who they are, whether they are your client, and their
+ *  advocates in smaller, quieter type, named as advocates so they never read as parties
+ *  (design critique, Dec 24). */
 function PartyRow({
   term,
   name,
-  counsel,
-  appearing,
+  record,
+  side,
 }: {
   term: string;
   name: string;
-  counsel: string[];
-  /** The signed-in advocate appears for this side. */
-  appearing: boolean;
+  record: CaseRecord;
+  side: CounselSide;
 }) {
   const t = useTranslations();
+  /* A litigant reading their own case has no client, and is none of the advocates. */
+  const asAdvocate = useProfile().profileRole !== "litigant";
+  const yourClient = asAdvocate && viewerSides(record).includes(side);
   return (
     <DescriptionRow className="border-hairline py-2.5">
       <DescriptionTerm>{term}</DescriptionTerm>
-      <DescriptionDetails className="flex flex-col gap-0.5">
-        <span className="font-medium">
+      <DescriptionDetails className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
           {name}
-          {appearing ? (
-            <>
-              {t.rich("casePeek_youAppear", {
-                span: (chunks) => <span aria-hidden>{chunks}</span>,
-              })}
-            </>
+          {yourClient ? (
+            <Badge variant="ghost" className="bg-brand-muted text-brand-muted-foreground">
+              {t("casePeek_yourClient")}
+            </Badge>
           ) : null}
         </span>
-        {counsel.length > 0 ? (
-          <span className="text-caption text-muted-foreground">
-            {t("casePeek_counselFormatCounselList", {
-              formatCounselList: formatCounselList(counsel),
-            })}
-          </span>
-        ) : null}
+        <CaseAdvocates
+          record={record}
+          side={side}
+          more="text"
+          lead={t(
+            counselFor(record, side).length === 1
+              ? "casePeek_advocateLead"
+              : "casePeek_advocatesLead",
+          )}
+          you={yourClient ? isViewer : undefined}
+        />
       </DescriptionDetails>
     </DescriptionRow>
   );
@@ -514,7 +559,17 @@ function LastHearingCard({
  */
 const PEEK_TASK_ROW = "-mx-3 w-auto items-start gap-3 px-3 py-2.5";
 
-function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: number }) {
+function TaskRow({
+  caseId,
+  task,
+  now,
+  onAct,
+}: {
+  caseId: string;
+  task: CaseTask;
+  now: number;
+  onAct: (task: CaseTask) => void;
+}) {
   const t = useTranslations();
   const due = formatDueStatus(task.dueOn, now);
   /* Who holds it beats when it is due — the due status is already on the
@@ -572,8 +627,14 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
         <ItemContent className="min-w-0 gap-1">
           {head}
           {dueLabel}
-          <Button variant="outline" size="sm" className="mt-2 w-full" asChild>
-            <Link href={caseSectionHref(caseId, task.action.section)}>{task.action.label}</Link>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-2 w-full"
+            onClick={() => onAct(task)}
+          >
+            {task.action.label}
           </Button>
         </ItemContent>
       </Item>

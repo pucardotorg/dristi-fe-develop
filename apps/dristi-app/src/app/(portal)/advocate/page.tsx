@@ -8,6 +8,7 @@ import { DashboardHomeV2 } from "@/components/advocate/home-v2/dashboard-home-v2
 import { useLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { NEW_ADVOCATE_SHELL_KEY, setNewAdvocateShell } from "@/lib/advocate/new-account";
 import { AdvocateJoinCaseDialog } from "@/components/advocate/join-case-dialog";
+import { useJoinCase } from "@/components/join/join-case-provider";
 import { useFlag } from "@/components/flags/flags-provider";
 import { useLocale } from "@/components/shell/locale";
 import { useProfile } from "@/components/shell/profile";
@@ -58,8 +59,9 @@ function AdvocatePage() {
   /* Back from the litigant side reopens the pop-up where it left off; Leave lands
      here with it closed, and neither auto-opens it again (row 164). */
   const { resume, returned, endResume } = useJoinResume("summons");
+  const { returned: returnedFromJoin } = useJoinCase();
   const [dialogOpen, setDialogOpen] = React.useState(Boolean(resume));
-  const [autoOpened, setAutoOpened] = React.useState(returned);
+  const [autoOpened, setAutoOpened] = React.useState(returned || returnedFromJoin);
 
   // Arm the modal once, a beat after landing, so the home paints first.
   React.useEffect(() => {

@@ -45,6 +45,8 @@ export type CaseTask = {
   note?: string;
   /** What fails on the next posting if this is not done. */
   consequence?: string;
+  /** What a `pay` task owes, for the payment window. */
+  fee?: { head: string; amountPaise: number };
   /** The verb the task names, and the section that owns it. Its presence is
    *  what makes an Overview row a plain row with an outline button instead
    *  of a whole-row link. Absent when product has not named the verb. */
@@ -99,8 +101,6 @@ export type CasePeekExtras = {
   chequeAmount?: number;
   /** How the accused is described on the cause title beyond the short name. */
   accusedRepresentation?: string;
-  /** The side the signed-in advocate appears for, marked on that party row. */
-  appearingFor?: CounselSide;
   orderOfTheDay?: string;
   /** Purpose bullets for the next posting, when the list field is one line. */
   postingPurposes?: string[];
@@ -330,7 +330,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
     altCaseNumberOn: "2026-07-03",
     chequeAmount: 450000,
     accusedRepresentation: "represented by proprietor Anand Krishnan",
-    appearingFor: "complainant",
     orderOfTheDay:
       "PW-1 was examined in chief and partly cross-examined. Further cross-examination was deferred at the request of counsel for the accused. The complainant was directed to keep PW-2 present and produce the original bank return memo on the next posting date.",
     postingPurposes: [
@@ -408,6 +407,7 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
         assignedTo: "Sunil Varghese",
         markedOn: "2026-08-14",
         consequence: "If this is not completed, the witness summons cannot be processed.",
+        fee: { head: "Process fee", amountPaise: 4000 },
         action: { label: "Make payment", section: "applications" },
       },
       {
@@ -431,6 +431,25 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
         consequence:
           "If it is not produced, the copy marked as Exhibit P2 may remain provisional, subject to the court's direction.",
         action: { label: "Upload production memo", section: "documents" },
+      },
+      /* Two more than the panel shows at once, so "Show 2 more" has a case to be seen on. */
+      {
+        id: "t-1001-4",
+        title: "File the memo with the current address of PW-2",
+        kind: "file",
+        dueOn: "2026-08-19",
+        assignedTo: "Adv. Ramesh Menon",
+        markedOn: "2026-08-14",
+        action: { label: "Upload memo", section: "documents" },
+      },
+      {
+        id: "t-1001-5",
+        title: "File the memo listing the exhibits for PW-2",
+        kind: "file",
+        dueOn: "2026-08-19",
+        assignedTo: "Adv. Ramesh Menon",
+        markedOn: "2026-08-14",
+        action: { label: "Upload memo", section: "documents" },
       },
     ],
   },
@@ -461,13 +480,11 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
     altCaseNumber: "ST 1204/2026",
     altCaseNumberOn: "2026-05-04",
     chequeAmount: 275000,
-    appearingFor: "complainant",
     orderOfTheDay:
       "Recall application heard in part. Complainant to produce the bank's dishonour memo.",
   },
   "c-1005": {
     chequeAmount: 90000,
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-1005-1",
@@ -486,7 +503,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
      seeded bond task. */
   "tw-c-412": {
     chequeAmount: 240000,
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-tw412-1",
@@ -502,7 +518,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
   },
   "tw-c-88": {
     chequeAmount: 130000,
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-tw88-1",
@@ -518,7 +533,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
   // Today's cause-list matters that still owe work before the hearing — the
   // home timeline flags these, and the peek states the task with its action.
   "tw-c-hd3": {
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-twhd3-1",
@@ -527,12 +541,12 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
         dueOn: "2026-09-14",
         consequence:
           "If it is not paid, the summons cannot issue and the matter may be adjourned, subject to the court's direction.",
+        fee: { head: "Process fee", amountPaise: 800 },
         action: { label: "Pay process fee", section: "applications" },
       },
     ],
   },
   "tw-c-hd5": {
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-twhd5-1",
@@ -546,7 +560,6 @@ const PEEK_EXTRAS: Partial<Record<string, CasePeekExtras>> = {
     ],
   },
   "tw-c-hd8": {
-    appearingFor: "complainant",
     tasks: [
       {
         id: "t-twhd8-1",

@@ -589,7 +589,6 @@ export const advDialog = {
   ),
 
   /* lookup */
-  lookupBody: t("advocate_enterTheCaseNumberOrFiling", "കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക."),
   findAndJoin: t("advocate_findCaseAndJoin", "കേസ് കണ്ടെത്തി ചേരുക"),
   lookupSandboxTip: t("advocate_sandboxWhoYouAreOnThis", "സാൻഡ്‌ബോക്സ്: ഈ കേസിൽ നിങ്ങൾ ആര്"),
   lookupSandboxLabel: t("advocate_forTheCaseYouLookUp", "നിങ്ങൾ തിരയുന്ന കേസിന്"),
@@ -813,13 +812,14 @@ export const advDialog = {
   payFeeName: t("advocate_vakalatnamaFee", "വക്കാലത്ത് ഫീസ്"),
   payCase: t("advocate_case", "കേസ്"),
   payAmount: t("advocate_amount", "തുക"),
-  payOutcomeLabel: t("advocate_sandboxGatewayResult", "സാൻഡ്‌ബോക്സ് ഗേറ്റ്‌വേ ഫലം"),
-  paySandboxTip: t("advocate_sandboxChooseTheGatewayResult", "സാൻഡ്‌ബോക്സ്: ഗേറ്റ്‌വേ ഫലം തിരഞ്ഞെടുക്കുക"),
-  payOutcomeSuccess: t("advocate_success", "വിജയം"),
-  payOutcomeFailed: t("advocate_failed", "പരാജയപ്പെട്ടു"),
+  /* Never promises nothing was taken: the payer may have left mid-payment (as in filing). */
   payFailed: t(
     "advocate_thePaymentDidNotGoThrough",
-    "പേയ്‌മെന്റ് നടന്നില്ല. ഒന്നും അടച്ചിട്ടില്ല; വീണ്ടും ശ്രമിക്കുക.",
+    "പേയ്‌മെന്റ് നടന്നില്ല. തുക ഈടാക്കിയിട്ടുണ്ടെങ്കിൽ തിരികെ ലഭിക്കും. വീണ്ടും ശ്രമിക്കാം.",
+  ),
+  payOffline: t(
+    "advocate_couldntConnectNoMoney",
+    "കണക്റ്റ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക. തുകയൊന്നും ഈടാക്കിയിട്ടില്ല.",
   ),
   payNow: t("advocate_payAmount", "{amount} അടയ്ക്കുക"),
   payLater: t("advocate_payLater", "പിന്നീട് അടയ്ക്കാം"),
@@ -828,6 +828,18 @@ export const advDialog = {
   payProcessingBody: t(
     "advocate_pleaseDontCloseOrRefreshThis",
     "പേയ്‌മെന്റ് സ്ഥിരീകരിക്കുന്നതുവരെ ഈ വിൻഡോ അടയ്ക്കുകയോ റിഫ്രഷ് ചെയ്യുകയോ ചെയ്യരുത്.",
+  ),
+  /* The bank has not answered (design critique, Dec 24). Malayalam drafted, needs review. */
+  pendingTitle: t("advocate_paymentPending", "പേയ്‌മെന്റ് സ്ഥിരീകരണം ബാക്കി"),
+  pendingBody: t(
+    "advocate_waitingForTheBankAccess",
+    "ബാങ്കിന്റെ സ്ഥിരീകരണത്തിനായി കാത്തിരിക്കുന്നു. വീണ്ടും അടയ്ക്കരുത്. പേയ്‌മെന്റ് സ്ഥിരീകരിച്ചാൽ കേസിലേക്ക് ആക്‌സസ് ലഭിക്കും.",
+  ),
+  pendingCheck: t("advocate_checkPaymentStatus", "നില പരിശോധിക്കുക"),
+  pendingLastChecked: t("advocate_paymentLastChecked", "അവസാനം പരിശോധിച്ചത്"),
+  pendingOffline: t(
+    "advocate_couldntCheckPayment",
+    "കണക്റ്റ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് പരിശോധിച്ച ശേഷം വീണ്ടും പരിശോധിക്കുക.",
   ),
   paidTitle: t("advocate_paymentSuccessful", "പേയ്‌മെന്റ് വിജയകരം"),
   paidBody: t("advocate_theVakalatnamaFeeIsPaidYou", "വക്കാലത്ത് ഫീസ് അടച്ചു. ഇപ്പോൾ കേസിലേക്ക് ആക്‌സസ് ഉണ്ട്."),
@@ -843,7 +855,7 @@ export const advDialog = {
   joinedTitle: t("advocate_youHaveJoinedThisCase", "നിങ്ങൾ ഈ കേസിൽ ചേർന്നു"),
   joinedBody: t("advocate_youCanNowActForThe", "ഇനി ഈ കേസിൽ കക്ഷിക്ക് (കക്ഷികൾക്ക്) വേണ്ടി പ്രവർത്തിക്കാം."),
   /* The settled band on the joined case (Oct 6). Malayalam drafted — needs review. */
-  joinedBand: t("advocate_joinedRepresentingNames", "ചേർന്നു · {names}-നെ പ്രതിനിധീകരിക്കുന്നു"),
+  joinedBand: t("advocate_representingNames", "{names}-നെ പ്രതിനിധീകരിക്കുന്നു"),
   viewCaseFile: t("advocate_viewCaseFile", "കേസ് ഫയൽ കാണുക"),
   prototypeCaseFile: t("advocate_thisActionWillOpenTheCase", "ഈ പ്രവർത്തനം കേസ് ഫയൽ തുറക്കും."),
 
@@ -853,8 +865,8 @@ export const advDialog = {
   teamTitle: t("advocate_addYourTeam", "നിങ്ങളുടെ ടീമിനെ ചേർക്കുക"),
   teamOptional: t("advocate_optional", "നിർബന്ധമല്ല"),
   teamBody: t(
-    "advocate_givePeopleInYourOfficeOr",
-    "നിങ്ങളുടെ ഓഫീസിലുള്ളവർക്കോ രജിസ്റ്റർ ചെയ്ത ഏതൊരു അഭിഭാഷകനോ ക്ലർക്കിനോ ഈ കേസിലേക്ക് ആക്‌സസ് നൽകുക. അവർക്ക് ഓഫീസ് ആക്‌സസ് ലഭിക്കും: കേസിൽ പ്രവർത്തിക്കാം, പക്ഷേ വക്കാലത്ത്നാമയിൽ ഉണ്ടാകില്ല, ഇ-സൈൻ ചെയ്യാനാകില്ല.",
+    "advocate_addPeopleFromYourOffice",
+    "നിങ്ങളുടെ ഓഫീസിലുള്ളവരെയോ രജിസ്റ്റർ ചെയ്ത ഏതെങ്കിലും അഭിഭാഷകനെയോ ക്ലർക്കിനെയോ ചേർക്കാം. അവർക്ക് ഈ കേസിൽ പ്രവർത്തിക്കാം, പക്ഷേ വക്കാലത്ത്നാമയിൽ ഉണ്ടാകില്ല, ഇ-സൈൻ ചെയ്യാനുമാകില്ല.",
   ),
   teamPlaceholder: t("advocate_mobileNumber", "മൊബൈൽ നമ്പർ"),
   teamAdd: t("advocate_addNumber", "നമ്പർ ചേർക്കുക"),

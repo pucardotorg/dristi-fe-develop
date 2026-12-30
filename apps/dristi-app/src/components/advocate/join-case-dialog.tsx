@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { REGEXP_ONLY_DIGITS } from "input-otp";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -16,7 +15,13 @@ import {
 } from "lucide-react";
 import { useCaseType } from "@/components/cases/use-case-type-label";
 import { CaseTypeInline } from "@/components/cases/case-type-inline";
-import { OutcomeAmount, OutcomeHeader, StatusLine, notify } from "@/components/feedback";
+import {
+  OutcomeAmount,
+  OutcomeHeader,
+  StatusLine,
+  notify,
+  useRefusal,
+} from "@/components/feedback";
 
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
@@ -57,7 +62,6 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@/components/ui/input-group";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -76,6 +80,14 @@ import {
   DescriptionTerm,
 } from "@/components/ui/description-list";
 import { CaseDetails, CaseIdentity, JOIN_PANEL } from "@/components/join/case-details";
+import {
+  AccessCodeField,
+  CODE_LENGTH,
+  CodeAnswerMenu,
+  CodeSubmitButton,
+} from "@/components/join/access-code-field";
+import { CaseTeamList, type TeamMember } from "@/components/join/case-team-list";
+import { JoinStepCount } from "@/components/join/step-count";
 import { DownloadCaseFileButton } from "@/components/join/download-case-file-button";
 import {
   DocumentPreviewDialog,
@@ -90,6 +102,8 @@ import {
   type CaseParty,
   type JoinCase,
 } from "@/lib/join/content";
+import { advocateJoinStep } from "@/lib/join/steps";
+import { useCodeCheck } from "@/lib/join/use-code-check";
 import type { JoinResume } from "@/lib/join/use-join-resume";
 import {
   advDialog,
@@ -100,9 +114,11 @@ import {
   ADVOCATE_JOIN_CASE,
 } from "@/lib/advocate/content";
 import { newPaymentRef } from "@/lib/filing/data";
-import { rupees } from "@/lib/tasks/format";
+import { dateTime, rupees } from "@/lib/tasks/format";
 import { Identifier } from "@/components/chrome/identifier";
 import { JoinedCaseBail } from "@/components/join/joined-case-bail";
+import { GatewayResultMenu } from "@/components/payment/gateway-result-menu";
+import type { GatewayAnswer } from "@/lib/payment/gateway";
 import { GATEWAY_MS, PaymentProcessing, PaymentFacts } from "@/components/payment/payment-steps";
 import {
   directoryOptions,
@@ -111,7 +127,7 @@ import {
   type InvitePerson,
 } from "@/components/access/people-invite-field";
 import { useAccess } from "@/components/access/access-state";
-import { joinOfficeCopy, registerAccessCase, shareCopy } from "@/lib/access/content";
+import { registerAccessCase, shareCopy } from "@/lib/access/content";
 import { joinDemoCaseId } from "@/lib/cases/party-cases";
 import { useCourt } from "@/components/court/court-provider";
 import { cn } from "@/lib/utils";
@@ -161,6 +177,7 @@ type Stage =
   | "vakalatnama"
   | "pay"
   | "processing"
+  | "pending"
   | "paid"
   | "done";
 
@@ -187,8 +204,14 @@ const STAGE_ORDER: readonly Stage[] = [
   "verify",
   "vakalatnama",
   "pay",
+  "pending",
   "done",
 ];
+
+/** A case in a fact row: on a phone the type goes above the number, which otherwise ran
+    past the row's edge. */
+const CASE_VALUE =
+  "block max-sm:[&>span]:flex-col max-sm:[&>span]:gap-0 max-sm:[&>span>[aria-hidden]]:hidden";
 
 /** Every question on the vakalatnama step wears the same label. */
 const VK_QUESTION = "text-body font-semibold leading-snug";
@@ -207,7 +230,13 @@ export type AdvocateJoinResult = {
   joined: boolean;
 };
 
-const CODE_LENGTH = 6;
+/** What the gateway can answer to the fee, and to asking again about a pending one. */
+const PAY_ANSWERS: readonly GatewayAnswer[] = ["success", "pending", "failed", "offline"];
+
+/** One person, however their number is spaced. */
+function personKey(person: { phone?: string; barId?: string; name?: string }) {
+  return person.phone?.replace(/\D/g, "") || person.barId || person.name || "";
+}
 
 function fileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -384,7 +413,12 @@ export function AdvocateJoinCaseDialog({
   const [code, setCode] = React.useState(resume?.code ?? "");
   /* Found by searching, after "Not my case?" — the way back is then the search. */
   const [searched, setSearched] = React.useState(Boolean(resume) && mode === "manual");
-  const [codeTouched, setCodeTouched] = React.useState(false);
+  /* Checked before anything about the case shows; a refusal is told on the field. */
+  const codeRefusal = useRefusal();
+  const codeCheck = useCodeCheck({
+    onMatch: () => setStage("details"),
+    onWrong: codeRefusal.refuse,
+  });
   const [accountRole, setAccountRole] = React.useState<AccountRole>(initialRole);
   const [switchingProfile, setSwitchingProfile] = React.useState(false);
   const switchTimerRef = React.useRef<number | null>(null);
@@ -411,8 +445,12 @@ export function AdvocateJoinCaseDialog({
      vakalatnama for the case looked up. The real check is the system's. */
   const [alreadyAdded, setAlreadyAdded] = React.useState(false);
 
-  const [payOutcome, setPayOutcome] = React.useState<"success" | "failed">("success");
-  const [payFailed, setPayFailed] = React.useState(false);
+  const [payOutcome, setPayOutcome] = React.useState<GatewayAnswer>("success");
+  const [payFailed, setPayFailed] = React.useState<"failed" | "offline" | null>(null);
+  /* The bank has not answered: ask again, never pay again (design critique, Dec 24). */
+  const [payChecking, setPayChecking] = React.useState(false);
+  const [payCheckFailed, setPayCheckFailed] = React.useState(false);
+  const [payCheckedAt, setPayCheckedAt] = React.useState<string | null>(null);
   const payFailedRef = React.useRef<HTMLDivElement>(null);
   const payTimerRef = React.useRef<number | null>(null);
   const [paymentRef, setPaymentRef] = React.useState("");
@@ -423,7 +461,16 @@ export function AdvocateJoinCaseDialog({
   /* Office members on All cases got this case the moment the advocate joined
      (OFC-25, OFC-41); the step lists them rather than asking again. */
   const allCasesOffice = office.filter((person) => person.allCases);
-  const [teamInvited, setTeamInvited] = React.useState<string[]>([]);
+  const [teamAdded, setTeamAdded] = React.useState<InvitePerson[]>([]);
+  const teamGiven: TeamMember[] = teamAdded.map((person) => ({
+    key: personKey(person),
+    name: inviteLabel(person),
+  }));
+  const teamOnAllCases: TeamMember[] = allCasesOffice.map((person) => ({
+    key: personKey(person),
+    name: person.name,
+  }));
+  const withAccess = new Set([...teamGiven, ...teamOnAllCases].map((person) => person.key));
 
   /* File bail application opens the application form at Bail, in place of
      this window (the join is done; this window closes when the form does). */
@@ -501,7 +548,9 @@ export function AdvocateJoinCaseDialog({
     setQueryTouched(false);
     setLookupMiss(false);
     setCode(resume?.code ?? "");
-    setCodeTouched(false);
+    codeRefusal.reset();
+    codeCheck.clear();
+    codeCheck.setAnswer("match");
     setAccountRole(initialRole);
     setSwitchingProfile(false);
     if (switchTimerRef.current !== null) window.clearTimeout(switchTimerRef.current);
@@ -518,13 +567,16 @@ export function AdvocateJoinCaseDialog({
     setVkTouched(false);
     setAlreadyAdded(false);
     setPayOutcome("success");
-    setPayFailed(false);
+    setPayFailed(null);
+    setPayChecking(false);
+    setPayCheckFailed(false);
+    setPayCheckedAt(null);
     if (payTimerRef.current !== null) window.clearTimeout(payTimerRef.current);
     payTimerRef.current = null;
     setPaymentRef("");
     setOutcome("joined");
     setTeam([]);
-    setTeamInvited([]);
+    setTeamAdded([]);
     setDownloadNotice(false);
     if (bailTimerRef.current !== null) window.clearTimeout(bailTimerRef.current);
     bailTimerRef.current = null;
@@ -561,7 +613,7 @@ export function AdvocateJoinCaseDialog({
 
   function handleOpenChange(next: boolean) {
     // The gateway is confirming; the window holds until it answers.
-    if (!next && stage === "processing") return;
+    if (!next && (stage === "processing" || payChecking)) return;
     if (!next) guard.close();
     else onOpenChange(next);
   }
@@ -610,9 +662,12 @@ export function AdvocateJoinCaseDialog({
 
   function submitCode(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setCodeTouched(true);
-    if (code.length !== CODE_LENGTH) return;
-    setStage("details");
+    if (codeCheck.busy) return;
+    if (code.length !== CODE_LENGTH) {
+      codeRefusal.refuse();
+      return;
+    }
+    codeCheck.start();
   }
 
   function continueFromAccount() {
@@ -668,18 +723,10 @@ export function AdvocateJoinCaseDialog({
     setStage("pay");
   }
 
-  function pay() {
-    if (payOutcome === "failed") {
-      setPayFailed(true);
-      return;
-    }
-    setPayFailed(false);
-    // The gateway round trip, then its receipt, as e-filing does (owner, 2026-10-12);
-    // the join is recorded once the payment confirms.
-    setStage("processing");
-    payTimerRef.current = window.setTimeout(() => {
-      payTimerRef.current = null;
-      setPaymentRef(newPaymentRef());
+  /* What the gateway said, to the payment itself or to asking about a pending one. */
+  function settlePayment(answer: GatewayAnswer, ref: string) {
+    setPayChecking(false);
+    if (answer === "success") {
       setOutcome("joined");
       setStage("paid");
       reportJoined(true);
@@ -689,7 +736,54 @@ export function AdvocateJoinCaseDialog({
           fill(advDialog.vkInviteToast, locale, { names: vkAdvocates.map(inviteLabel).join(", ") }),
         );
       }
+      return;
+    }
+    if (answer === "pending") {
+      setPaymentRef(ref);
+      setStage("pending");
+      return;
+    }
+    setPayFailed(answer === "offline" ? "offline" : "failed");
+    setStage("pay");
+  }
+
+  function askGateway(act: () => void) {
+    payTimerRef.current = window.setTimeout(() => {
+      payTimerRef.current = null;
+      act();
     }, GATEWAY_MS);
+  }
+
+  function pay() {
+    setPayFailed(null);
+    setPayCheckedAt(null);
+    setPayCheckFailed(false);
+    // The gateway round trip, then its receipt, as e-filing does (owner, 2026-10-12);
+    // the join is recorded once the payment confirms.
+    setStage("processing");
+    const ref = newPaymentRef();
+    askGateway(() => {
+      setPaymentRef(ref);
+      // Access waits for the bank, so the case is recorded as not joined yet.
+      if (payOutcome === "pending") reportJoined(false);
+      settlePayment(payOutcome, ref);
+    });
+  }
+
+  /* A status check is not a payment: the window stays and only its button waits. */
+  function checkPayment() {
+    if (payChecking) return;
+    setPayChecking(true);
+    setPayCheckFailed(false);
+    askGateway(() => {
+      if (payOutcome === "offline") {
+        setPayChecking(false);
+        setPayCheckFailed(true);
+        return;
+      }
+      if (payOutcome === "pending") setPayCheckedAt(new Date().toISOString());
+      settlePayment(payOutcome, paymentRef);
+    });
   }
 
   function payLater() {
@@ -731,9 +825,11 @@ export function AdvocateJoinCaseDialog({
       team.map((person) => person.phone ?? ""),
       [joinDemoCaseId(joinCase)],
     );
-    // The confirmation shows the batch just sent and replaces any earlier one — a
-    // later send swaps the old notification out rather than growing it.
-    setTeamInvited(team.map(inviteLabel));
+    // They join the list of who has access; the toast is the news of it.
+    setTeamAdded((current) => [
+      ...team.filter((person) => !withAccess.has(personKey(person))),
+      ...current,
+    ]);
     notify.success(
       fill(shareCopy.inviteToast, locale, { names: team.map(inviteLabel).join(", ") }),
     );
@@ -742,9 +838,11 @@ export function AdvocateJoinCaseDialog({
 
   const joinedParties = selectedParties.filter((party) => party.hasJoined);
 
-  const headerCopy: { title: string; body: string } =
+  const headerCopy: { title: string; body?: string } =
     stage === "lookup"
-      ? { title: pick(advDialog.title, locale), body: pick(advDialog.lookupBody, locale) }
+      ? /* No line under the title: the field's own label asks for the number (design
+           critique, Dec 24). */
+        { title: pick(advDialog.title, locale) }
       : stage === "invited"
         ? {
             title: pick(advDialog.invitedTitle, locale),
@@ -797,15 +895,22 @@ export function AdvocateJoinCaseDialog({
                             title: pick(advDialog.payProcessingTitle, locale),
                             body: pick(advDialog.payProcessingBody, locale),
                           }
-                        : stage === "paid"
+                        : stage === "pending"
                           ? {
-                              title: pick(advDialog.paidTitle, locale),
-                              body: pick(advDialog.paidBody, locale),
+                              title: pick(advDialog.pendingTitle, locale),
+                              body: pick(advDialog.pendingBody, locale),
                             }
-                          : {
-                              title: pick(advDialog.vkTitle, locale),
-                              body: pick(advDialog.vkBody, locale),
-                            };
+                          : stage === "paid"
+                            ? {
+                                title: pick(advDialog.paidTitle, locale),
+                                body: pick(advDialog.paidBody, locale),
+                              }
+                            : {
+                                title: pick(advDialog.vkTitle, locale),
+                                body: pick(advDialog.vkBody, locale),
+                              };
+
+  const stepCount = advocateJoinStep(stage, mode === "manual" || searched);
 
   return (
     <>
@@ -814,11 +919,13 @@ export function AdvocateJoinCaseDialog({
           lang={locale}
           rise
           sheet
+          // Tells the dialog that a step without a description means it.
+          {...(headerCopy.body ? {} : { "aria-describedby": undefined })}
           style={panelStyle}
           className={cn(
             "flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl",
             // No way out while the gateway confirms, as e-filing's processing window.
-            stage === "processing" && "[&_[data-slot=dialog-close]]:hidden",
+            (stage === "processing" || payChecking) && "[&_[data-slot=dialog-close]]:hidden",
           )}
           // The litigant combobox portals its list outside this dialog's DOM. Without
           // this guard the modal dialog reads a click on that list as an outside
@@ -857,6 +964,15 @@ export function AdvocateJoinCaseDialog({
             >
               <OutcomeAmount label={pick(advDialog.paidAmount, locale)} value={fee} />
             </OutcomeHeader>
+          ) : stage === "pending" ? (
+            <OutcomeHeader
+              key="pending"
+              titleFrom="dialog"
+              focusTitle
+              tone="info"
+              title={headerCopy.title}
+              body={headerCopy.body}
+            />
           ) : stage === "done" ? (
             <OutcomeHeader
               key={unpaidOutcome ? "unpaid" : "joined"}
@@ -875,13 +991,19 @@ export function AdvocateJoinCaseDialog({
               <DialogTitle
                 ref={titleRef}
                 tabIndex={-1}
+                aria-describedby={stepCount ? "adv-join-step" : undefined}
                 className="pr-10 text-title-s font-semibold outline-none"
               >
                 {headerCopy.title}
               </DialogTitle>
-              <DialogDescription className="text-body-compact text-muted-foreground">
-                {headerCopy.body}
-              </DialogDescription>
+              <div className="flow-root">
+                <JoinStepCount id="adv-join-step" count={stepCount} locale={locale} />
+                {headerCopy.body ? (
+                  <DialogDescription className="text-body-compact text-muted-foreground">
+                    {headerCopy.body}
+                  </DialogDescription>
+                ) : null}
+              </div>
             </DialogHeader>
           )}
 
@@ -1046,34 +1168,18 @@ export function AdvocateJoinCaseDialog({
                       )}
                     </Banner>
                     <div className={JOIN_PANEL}>
-                      <Field data-invalid={codeTouched && code.length !== CODE_LENGTH}>
-                        <FieldLabel>{pick(joinDialog.codeLabel, locale)}</FieldLabel>
-                        <InputOTP
-                          maxLength={CODE_LENGTH}
-                          pattern={REGEXP_ONLY_DIGITS}
-                          inputMode="numeric"
-                          value={code}
-                          onChange={(value) => {
-                            setCode(value);
-                            setCodeTouched(false);
-                          }}
-                        >
-                          <InputOTPGroup className="w-full">
-                            {Array.from({ length: CODE_LENGTH }, (_, index) => (
-                              <InputOTPSlot
-                                key={index}
-                                index={index}
-                                className="h-12 w-auto flex-1 text-body font-semibold"
-                              />
-                            ))}
-                          </InputOTPGroup>
-                        </InputOTP>
-                        <FieldError>
-                          {codeTouched && code.length !== CODE_LENGTH
-                            ? pick(joinDialog.codeError, locale)
-                            : null}
-                        </FieldError>
-                      </Field>
+                      <AccessCodeField
+                        id="adv-code-input"
+                        value={code}
+                        onChange={(value) => {
+                          setCode(value);
+                          codeRefusal.reset();
+                          codeCheck.clear();
+                        }}
+                        attempt={codeRefusal.attempt}
+                        check={codeCheck.check}
+                        locale={locale}
+                      />
                     </div>
                   </form>
                 ) : null}
@@ -1287,7 +1393,11 @@ export function AdvocateJoinCaseDialog({
                           {/* The blank form to fill and sign, for an advocate who has not drawn
                         one up (owner, 2026-10-14). A sandbox file for now. */}
                           <div>
-                            <Button asChild variant="outline" size="sm">
+                            <Button
+                              asChild
+                              variant="link"
+                              className="h-auto p-0 has-data-[icon=inline-start]:pl-0"
+                            >
                               <a
                                 href="/case-file/04-vakalats.pdf"
                                 download="vakalatnama-template.pdf"
@@ -1488,7 +1598,12 @@ export function AdvocateJoinCaseDialog({
                         tabIndex={-1}
                         className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <StatusLine tone="error">{pick(advDialog.payFailed, locale)}</StatusLine>
+                        <StatusLine tone="error">
+                          {pick(
+                            payFailed === "offline" ? advDialog.payOffline : advDialog.payFailed,
+                            locale,
+                          )}
+                        </StatusLine>
                       </div>
                     ) : null}
                     <DescriptionList className="rounded-xl bg-surface-sunken px-4 py-1">
@@ -1501,12 +1616,14 @@ export function AdvocateJoinCaseDialog({
                       <DescriptionRow className="border-hairline">
                         <DescriptionTerm>{pick(advDialog.payCase, locale)}</DescriptionTerm>
                         <DescriptionDetails>
-                          <CaseTypeInline record={joinCase}>
-                            <Identifier
-                              value={joinCase.caseNumber}
-                              label={t("advocateJoinCaseDialog_caseNumber")}
-                            />
-                          </CaseTypeInline>
+                          <span className={CASE_VALUE}>
+                            <CaseTypeInline record={joinCase}>
+                              <Identifier
+                                value={joinCase.caseNumber}
+                                label={t("advocateJoinCaseDialog_caseNumber")}
+                              />
+                            </CaseTypeInline>
+                          </span>
                         </DescriptionDetails>
                       </DescriptionRow>
                       {gujaratFee ? (
@@ -1538,6 +1655,37 @@ export function AdvocateJoinCaseDialog({
                 {/* ------------------------------------------- the gateway round trip */}
                 {stage === "processing" ? <PaymentProcessing /> : null}
 
+                {/* --------------------------------------- the bank has not answered */}
+                {stage === "pending" && joinCase ? (
+                  <div className="flex flex-col gap-4">
+                    {payCheckFailed ? (
+                      <StatusLine tone="error">{pick(advDialog.pendingOffline, locale)}</StatusLine>
+                    ) : null}
+                    <PaymentFacts
+                      rows={[
+                        { label: pick(advDialog.payAmount, locale), value: fee },
+                        {
+                          label: pick(advDialog.paidRef, locale),
+                          value: (
+                            <Identifier
+                              value={paymentRef}
+                              label={t("advocateJoinCaseDialog_paymentReference")}
+                            />
+                          ),
+                        },
+                        ...(payCheckedAt
+                          ? [
+                              {
+                                label: pick(advDialog.pendingLastChecked, locale),
+                                value: dateTime(payCheckedAt),
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  </div>
+                ) : null}
+
                 {/* ------------------------------------------------------ receipt */}
                 {stage === "paid" && joinCase ? (
                   <div className={JOIN_PANEL}>
@@ -1550,12 +1698,14 @@ export function AdvocateJoinCaseDialog({
                         {
                           label: pick(advDialog.payCase, locale),
                           value: (
-                            <CaseTypeInline record={joinCase}>
-                              <Identifier
-                                value={joinCase.caseNumber}
-                                label={t("advocateJoinCaseDialog_caseNumber")}
-                              />
-                            </CaseTypeInline>
+                            <span className={CASE_VALUE}>
+                              <CaseTypeInline record={joinCase}>
+                                <Identifier
+                                  value={joinCase.caseNumber}
+                                  label={t("advocateJoinCaseDialog_caseNumber")}
+                                />
+                              </CaseTypeInline>
+                            </span>
                           ),
                         },
                         {
@@ -1601,15 +1751,6 @@ export function AdvocateJoinCaseDialog({
                         </p>
                       </div>
 
-                      {allCasesOffice.length ? (
-                        <p className="text-body-compact text-pretty text-muted-foreground">
-                          {pick(joinOfficeCopy.alreadyAdded, locale)}{" "}
-                          <span className="font-medium text-foreground">
-                            {allCasesOffice.map((person) => person.name).join(", ")}
-                          </span>
-                        </p>
-                      ) : null}
-
                       {/* The office is suggested; any registered advocate or clerk can be
                     searched by name, number or Bar ID (owner, 2026-10-21, OFC-42). */}
                       <div className="flex items-start gap-2">
@@ -1618,8 +1759,7 @@ export function AdvocateJoinCaseDialog({
                             id="adv-team"
                             label={pick(advDialog.teamTitle, locale)}
                             known={directoryOptions(office.map((person) => person.phone)).filter(
-                              (option) =>
-                                !allCasesOffice.some((person) => person.phone === option.phone),
+                              (option) => !withAccess.has(personKey(option)),
                             )}
                             value={team}
                             onValueChange={setTeam}
@@ -1643,16 +1783,9 @@ export function AdvocateJoinCaseDialog({
                         </p>
                       ) : null}
 
-                      {/* One-line confirmation: a single tick, then the numbers just invited,
-                    inline and comma-separated. Replaced (not grown) on the next send. */}
-                      {teamInvited.length ? (
-                        /* The toast announces the send and plays the mark; this line is the
-                     record of it in the window, so it stands still (as before). */
-                        <StatusLine tone="success" still>
-                          {pick(advDialog.teamInviteSentNote, locale)}{" "}
-                          <span className="tabular-nums">{teamInvited.join(", ")}</span>
-                        </StatusLine>
-                      ) : null}
+                      {/* The people just given access, then the ones on All cases, who
+                    were not added here (design critique, Dec 24; owner, Dec 29). */}
+                      <CaseTeamList added={teamGiven} allCases={teamOnAllCases} locale={locale} />
                     </div>
                   </div>
                 ) : null}
@@ -1662,7 +1795,7 @@ export function AdvocateJoinCaseDialog({
 
           {/* ------------------------------------------------------------ footer */}
           <footer
-            className={`flex shrink-0 flex-col-reverse gap-2 border-t border-hairline px-6 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] sm:flex-row sm:items-center ${unpaidOutcome ? "sm:justify-end" : "sm:justify-between"} ${stage === "processing" ? "hidden" : ""} ${stage === "paid" || stage === "done" ? "bg-surface-sunken" : ""}`}
+            className={`flex shrink-0 flex-col-reverse gap-2 border-t border-hairline px-6 pt-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] sm:flex-row sm:items-center ${unpaidOutcome ? "sm:justify-end" : "sm:justify-between"} ${stage === "processing" ? "hidden" : ""} ${stage === "paid" || stage === "pending" || stage === "done" ? "bg-surface-sunken" : ""}`}
           >
             <>
               {stage === "lookup" ? (
@@ -1854,7 +1987,8 @@ export function AdvocateJoinCaseDialog({
                       variant="outline"
                       onClick={() => {
                         setCode("");
-                        setCodeTouched(false);
+                        codeRefusal.reset();
+                        codeCheck.clear();
                         setStage("lookup");
                       }}
                     >
@@ -1864,17 +1998,24 @@ export function AdvocateJoinCaseDialog({
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => setStage("lookup")}
+                      onClick={() => {
+                        codeCheck.clear();
+                        setStage("lookup");
+                      }}
                       data-icon="inline-start"
                     >
                       <ArrowLeftIcon aria-hidden />
                       {pick(joinDialog.back, locale)}
                     </Button>
                   )}
-                  <Button type="submit" form="adv-code" data-icon="inline-end">
-                    {pick(joinDialog.codeVerify, locale)}
-                    <ArrowRightIcon aria-hidden />
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <CodeAnswerMenu
+                      value={codeCheck.answer}
+                      onChange={codeCheck.setAnswer}
+                      locale={locale}
+                    />
+                    <CodeSubmitButton form="adv-code" busy={codeCheck.busy} locale={locale} />
+                  </div>
                 </>
               ) : null}
 
@@ -1948,46 +2089,43 @@ export function AdvocateJoinCaseDialog({
                     {pick(advDialog.payLater, locale)}
                   </Button>
                   <div className="flex items-center gap-2">
-                    {/* Sandbox, tucked under the flask as on Sign (owner, 2026-10-12): the
-                      gateway's answer is a demo control, not part of the payment. */}
-                    {IS_SANDBOX ? (
-                      <DropdownMenu>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label={pick(advDialog.paySandboxTip, locale)}
-                                className="text-muted-foreground"
-                              >
-                                <FlaskConicalIcon aria-hidden />
-                              </Button>
-                            </DropdownMenuTrigger>
-                          </TooltipTrigger>
-                          <TooltipContent>{pick(advDialog.paySandboxTip, locale)}</TooltipContent>
-                        </Tooltip>
-                        <DropdownMenuContent align="end" className="w-56">
-                          <DropdownMenuLabel>
-                            {pick(advDialog.payOutcomeLabel, locale)}
-                          </DropdownMenuLabel>
-                          <DropdownMenuRadioGroup
-                            value={payOutcome}
-                            onValueChange={(value) => setPayOutcome(value as "success" | "failed")}
-                          >
-                            <DropdownMenuRadioItem value="success">
-                              {pick(advDialog.payOutcomeSuccess, locale)}
-                            </DropdownMenuRadioItem>
-                            <DropdownMenuRadioItem value="failed">
-                              {pick(advDialog.payOutcomeFailed, locale)}
-                            </DropdownMenuRadioItem>
-                          </DropdownMenuRadioGroup>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
+                    <GatewayResultMenu
+                      value={payOutcome}
+                      onChange={setPayOutcome}
+                      answers={PAY_ANSWERS}
+                    />
                     <Button type="submit" form="adv-pay" className="flex-1 sm:flex-none">
                       {fill(advDialog.payNow, locale, { amount: fee })}
+                    </Button>
+                  </div>
+                </>
+              ) : null}
+
+              {stage === "pending" ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={payChecking}
+                    onClick={() => handleOpenChange(false)}
+                  >
+                    {pick(joinDialog.close, locale)}
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <GatewayResultMenu
+                      value={payOutcome}
+                      onChange={setPayOutcome}
+                      answers={PAY_ANSWERS}
+                    />
+                    <Button
+                      type="button"
+                      className="flex-1 sm:flex-none"
+                      aria-busy={payChecking}
+                      disabled={payChecking}
+                      onClick={checkPayment}
+                    >
+                      {payChecking ? <Spinner data-icon="inline-start" aria-hidden /> : null}
+                      {pick(advDialog.pendingCheck, locale)}
                     </Button>
                   </div>
                 </>
@@ -2008,7 +2146,7 @@ export function AdvocateJoinCaseDialog({
               {stage === "done" ? (
                 unpaidOutcome ? (
                   <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-                    {pick(joinDialog.backHome, locale)}
+                    {pick(joinDialog.close, locale)}
                   </Button>
                 ) : side === "accused" ? (
                   // Bail is an accused-side step; it leads only for the accused's advocate.
@@ -2029,7 +2167,7 @@ export function AdvocateJoinCaseDialog({
                 ) : (
                   <>
                     <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-                      {pick(joinDialog.backHome, locale)}
+                      {pick(joinDialog.close, locale)}
                     </Button>
                     <Button type="button" onClick={viewCase} data-icon="inline-end">
                       {pick(joinDialog.viewCase, locale)}

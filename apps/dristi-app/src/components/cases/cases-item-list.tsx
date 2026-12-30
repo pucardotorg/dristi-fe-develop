@@ -67,11 +67,10 @@ export function CasesItemList({
           ? `Disposed ${formatCaseDate(record.disposal.on)}`
           : undefined;
         const picked = selected.has(record.id);
-        // A hearing is often listed for exactly what the sub stage is called
-        // ("Evidence of the complainant", "Plea"). Said twice on one card it
-        // read as a mistake, so the purpose shows only when it adds something.
-        const purpose =
-          next?.purpose && next.purpose !== record.substage ? next.purpose : undefined;
+        // Every hearing says what it is listed for (design critique, Dec 24). It used to
+        // hide where the sub stage said the same, but the card no longer shows the sub
+        // stage, so some cards had a purpose and others looked like they had lost it.
+        const purpose = next?.purpose;
         return (
           <Item
             key={record.id}

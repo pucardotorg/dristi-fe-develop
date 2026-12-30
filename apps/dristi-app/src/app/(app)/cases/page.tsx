@@ -8,7 +8,7 @@ import { buildCasesHref, parseCasesQuery } from "@/lib/cases/query";
 import { isNotIntegratedError } from "@/lib/data/source";
 
 export const metadata: Metadata = {
-  title: "Cases",
+  title: "All cases",
 };
 
 export default async function CasesPage(props: PageProps<"/cases">) {

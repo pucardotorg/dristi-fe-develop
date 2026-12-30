@@ -81,7 +81,7 @@ export default async function RaiseApplicationPage({
   // been, and lit Cases in the rail (owner, Sept 21). The trail follows the
   // door instead: `Raise application › the case`.
   const door = originCrumb(from);
-  const fromOutsideCases = door && areaOf(door.href).label !== "Cases";
+  const fromOutsideCases = door && areaOf(door.href).href !== "/cases";
 
   return (
     <main className="flex flex-1 flex-col">

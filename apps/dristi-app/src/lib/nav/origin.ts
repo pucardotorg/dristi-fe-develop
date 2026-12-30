@@ -34,7 +34,7 @@ const MAX_ORIGIN_LENGTH = 512;
 const AREAS: { prefix: string; label: string; href?: string }[] = [
   { prefix: "/filings", label: "File a case", href: "/filings" },
   { prefix: "/tasks", label: "Take action", href: TASKS_HOME },
-  { prefix: "/cases", label: "Cases", href: "/cases" },
+  { prefix: "/cases", label: "All cases", href: "/cases" },
   { prefix: "/vakalatnama", label: "Vakalatnama", href: "/vakalatnama" },
   {
     prefix: "/raise-application",

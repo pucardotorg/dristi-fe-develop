@@ -16,7 +16,7 @@ import { OthersPopover } from "@/components/join/others-popover";
 import { cn } from "@/lib/utils";
 import { Identifier } from "@/components/chrome/identifier";
 import { CaseTypeLine } from "@/components/cases/case-type-line";
-import { useShowsCaseType } from "@/components/cases/use-case-type-label";
+import { useCaseTypeLabel, useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { OutcomeSummary } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 
@@ -61,10 +61,13 @@ export function CaseIdentity({
   lead: string;
 }) {
   const t = useTranslations();
-  /* Three facts, three rows (owner, Oct 6): run together with dots they read as one
+  /* One fact, one row (owner, Oct 6): run together with dots they read as one
      long line. The same row grid as the full case details, so the step after the
      code shows these facts where this one did. */
+  const caseType = useCaseTypeLabel(joinCase);
   const facts: { label: keyof typeof caseDetails; value: React.ReactNode }[] = [
+    /* Where the court hears more than one type (design critique, Dec 24). */
+    ...(caseType ? [{ label: "caseType" as const, value: caseType }] : []),
     {
       label: "caseNumber",
       value: <Identifier value={joinCase.caseNumber} label={t("caseDetails_caseNumber")} />,

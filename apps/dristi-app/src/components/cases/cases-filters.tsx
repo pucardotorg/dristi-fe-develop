@@ -382,6 +382,9 @@ export function CasesAppliedFilters({
     });
   }
 
+  /* A search on its own is no filter: "Clear all" with nothing beside it said nothing. */
+  if (chips.length === 0) return null;
+
   return (
     <div
       className="flex flex-wrap items-center gap-2"

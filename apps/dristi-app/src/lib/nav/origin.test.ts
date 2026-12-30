@@ -53,7 +53,7 @@ describe("withOrigin", () => {
 describe("areaOf", () => {
   it("names the areas the shell hosts, in the rail's own words", () => {
     assert.equal(areaOf("/filings?tab=returned").label, "File a case");
-    assert.equal(areaOf("/cases/c-1").label, "Cases");
+    assert.equal(areaOf("/cases/c-1").label, "All cases");
     assert.equal(areaOf("/tasks").label, "Take action");
   });
 

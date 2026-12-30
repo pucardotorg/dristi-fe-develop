@@ -29,6 +29,7 @@ import { useOpenHomeTask } from "@/components/advocate/home-v2/use-open-home-tas
 import { useMinWidth } from "@/hooks/use-min-width";
 import { useLocalStorageValue, writeLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { PANEL_CLASS } from "@/components/shell/panel";
+import { useJoinCase } from "@/components/join/join-case-provider";
 import { useProfile } from "@/components/shell/profile";
 import { createVak } from "@/lib/vakalatnama/store";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -419,15 +420,34 @@ function useNewVak() {
   };
 }
 
+/** Join a case opens over Home rather than going to Cases first (design critique, Dec 24).
+    The link still points there, for a new tab. */
+function useJoinHere() {
+  const { openJoinCase } = useJoinCase();
+  return (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    openJoinCase();
+  };
+}
+
+/** What a quick action does here instead of following its link, by address. */
+function useStartActions(): Record<string, (e: React.MouseEvent) => void> {
+  return { "/vakalatnama": useNewVak(), "/cases?join=1": useJoinHere() };
+}
+
 /** The four actions as tiles: the desktop header's 2x2, and the rows of the phone drawer. */
-function ActionTiles() {
+function ActionTiles({ onAct }: { onAct?: () => void }) {
   const t = useTranslations();
-  const newVak = useNewVak();
+  const act = useStartActions();
   return START.map(({ label, href, icon: Icon }) => (
     <li key={label} className="flex min-w-0">
       <Link
         href={href}
-        onClick={href === "/vakalatnama" ? newVak : undefined}
+        onClick={(e) => {
+          act[href]?.(e);
+          onAct?.();
+        }}
         className={cn(
           "group/qa flex h-14 min-w-0 flex-1 items-center gap-1.5 rounded-xl border bg-card px-2 text-body-compact font-semibold outline-none transition-colors hover:border-brand-muted-hover hover:bg-brand-muted/40 focus-visible:ring-3 focus-visible:ring-focus-ring motion-reduce:transition-none",
           PANEL_CLASS,
@@ -453,8 +473,10 @@ function ActionTiles() {
 /** The bottom drawer the phone and iPad buttons open: the four actions as full-width rows. */
 function QuickActionsDrawer({ children }: { children: React.ReactNode }) {
   const t = useTranslations();
+  /* Closed by the action itself: one that opens a window here never leaves the page. */
+  const [open, setOpen] = React.useState(false);
   return (
-    <Drawer>
+    <Drawer open={open} onOpenChange={setOpen}>
       <DrawerTrigger asChild>{children}</DrawerTrigger>
       <DrawerContent
         style={{ paddingBottom: "calc(var(--spacing) * 4 + env(safe-area-inset-bottom))" }}
@@ -466,7 +488,7 @@ function QuickActionsDrawer({ children }: { children: React.ReactNode }) {
           </DrawerDescription>
         </DrawerHeader>
         <ul className="flex flex-col gap-2 px-4">
-          <ActionTiles />
+          <ActionTiles onAct={() => setOpen(false)} />
         </ul>
       </DrawerContent>
     </Drawer>
@@ -512,7 +534,7 @@ function QuickActions({ phone }: { phone?: boolean }) {
  */
 function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
   const tr = useTranslations();
-  const newVak = useNewVak();
+  const act = useStartActions();
   /* Phones and tablets: wide with its words only the first time it shows that day in this tab,
      then round 1.5s later; after that it just pops in as the "+" (owner, 2026-11-19: the full
      label every time was irritating). "idle" until first shown, so nothing animates on load; "in" / "out" drive the
@@ -646,7 +668,7 @@ function FloatingQuickActions({ show, top }: { show: boolean; top: number }) {
                     /* A clear lighter wash on hover, readable on the court colour. */
                     className="rounded-full text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground focus-visible:ring-primary-foreground/50"
                   >
-                    <Link href={href} onClick={href === "/vakalatnama" ? newVak : undefined}>
+                    <Link href={href} onClick={act[href]}>
                       <Icon data-icon="inline-start" aria-hidden="true" className="opacity-80" />
                       {tr(label)}
                     </Link>

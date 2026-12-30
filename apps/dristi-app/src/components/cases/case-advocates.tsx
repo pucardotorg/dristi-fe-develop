@@ -162,6 +162,8 @@ export function CaseAdvocates({
   markSide = false,
   dense = false,
   more = "chip",
+  lead,
+  you,
 }: {
   record: CaseRecord;
   side: CounselSide;
@@ -176,12 +178,19 @@ export function CaseAdvocates({
    *  a 40x40 target. Two chips stacked 4px apart would overlap each other's
    *  hit area, and a 40px trigger sets the row height for the whole table. */
   dense?: boolean;
+  /** The word before the names ("Advocates:"), for a line set small and quiet under the
+   *  party's own name, where a bare name would read as a second party (owner, Dec 24). */
+  lead?: string;
+  /** Picks out the signed-in advocate, who then leads the line, marked "(you)". */
+  you?: (name: string) => boolean;
 }) {
   const t = useTranslations();
   /* Above the early return — hooks run on every render or not at all. */
   const { open, openedByHover, onOpenChange, hoverProps } = useHoverPopover();
-  const names = counselFor(record, side);
-  if (names.length === 0) return null;
+  const onRecord = counselFor(record, side);
+  if (onRecord.length === 0) return null;
+  const mine = you ? onRecord.filter(you) : [];
+  const names = [...mine, ...onRecord.filter((name) => !mine.includes(name))];
 
   const extra = names.length - 1;
   const copy = SIDE_COPY[side];
@@ -190,9 +199,25 @@ export function CaseAdvocates({
      line to the chip's own height, so a side with a +N and a side without one
      occupy the same band and the table keeps one row rhythm. */
   return (
-    <div className="relative z-10 flex min-h-6 min-w-0 items-center gap-1">
-      <span className={cn("truncate text-body-compact text-foreground", className)}>
-        {displayName(names[0])}
+    <div
+      className={cn(
+        "relative z-10 flex min-h-6 min-w-0 items-center gap-1",
+        /* A name is never cut in a side panel: the rest drop to the next line. */
+        lead && "flex-wrap gap-y-0",
+      )}
+    >
+      <span
+        className={cn(
+          lead
+            ? "text-caption text-muted-foreground"
+            : "truncate text-body-compact text-foreground",
+          className,
+        )}
+      >
+        {lead ? `${lead} ` : null}
+        {mine.length > 0
+          ? t("advocate_nameYou", { name: displayName(names[0]) })
+          : displayName(names[0])}
       </span>
       {markSide ? (
         <>
@@ -228,7 +253,7 @@ export function CaseAdvocates({
                   "relative shrink-0 cursor-pointer rounded-sm text-muted-foreground underline decoration-dotted underline-offset-4 outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
                   /* A step down in the dense table, where it trails a name in
                      a narrow column; the case header keeps the line's size. */
-                  dense ? "text-caption font-medium" : "text-body-compact",
+                  dense ? "text-caption font-medium" : lead ? "text-caption" : "text-body-compact",
                   /* The dense table stacks two of these 4px apart, so the
                      expanded target would overlap the line below; there the
                      24px line box is the target, as it was for the chip. */

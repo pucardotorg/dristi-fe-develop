@@ -10,6 +10,7 @@ import { AppSidebar } from "@/components/shell/app-sidebar";
 import { ChromeContext, type ChromeValue, type Crumb } from "@/components/shell/chrome";
 import { AppSearchProvider } from "@/components/shell/app-search";
 import { FeedbackToaster } from "@/components/ui/feedback-toaster";
+import { JoinCaseProvider } from "@/components/join/join-case-provider";
 import { ProfileProvider } from "@/components/shell/profile";
 import { RailThemeProvider } from "@/components/shell/rail-theme";
 import { RequireSignIn } from "@/components/shell/require-sign-in";
@@ -96,37 +97,39 @@ export function AppShell({
              */}
             <RailThemeProvider>
               <AppSearchProvider>
-                <ChromeRailFolds>
-                  <SidebarProvider
-                    open={navOpen}
-                    onOpenChange={setNavOpen}
-                    style={{ "--sidebar-width-icon": RAIL_WIDTH_ICON } as React.CSSProperties}
-                  >
-                    <AppSidebar />
-                    {/* Not `SidebarInset`: that primitive is itself a `<main>`, and the screens
+                <JoinCaseProvider>
+                  <ChromeRailFolds>
+                    <SidebarProvider
+                      open={navOpen}
+                      onOpenChange={setNavOpen}
+                      style={{ "--sidebar-width-icon": RAIL_WIDTH_ICON } as React.CSSProperties}
+                    >
+                      <AppSidebar />
+                      {/* Not `SidebarInset`: that primitive is itself a `<main>`, and the screens
                   below already own that landmark. */}
-                    <div
-                      className="flex min-h-svh min-w-0 flex-1 flex-col bg-background"
-                      /* The column's left inset, for chrome that is fixed to the window and
+                      <div
+                        className="flex min-h-svh min-w-0 flex-1 flex-col bg-background"
+                        /* The column's left inset, for chrome that is fixed to the window and
                        has to centre on the page instead — see `chromePageInset`. This shell
                        has not migrated onto `ChromeShell` yet, so it publishes the same
                        property itself rather than inheriting it. */
-                      style={
-                        {
-                          "--chrome-page-inset": navOpen ? RAIL_WIDTH : RAIL_WIDTH_ICON,
-                        } as React.CSSProperties
-                      }
-                    >
-                      {topBar ?? <TopBar />}
-                      <div className="flex min-h-0 flex-1">{children}</div>
-                      {/* One toaster per area, mounted with the column it centres on rather
+                        style={
+                          {
+                            "--chrome-page-inset": navOpen ? RAIL_WIDTH : RAIL_WIDTH_ICON,
+                          } as React.CSSProperties
+                        }
+                      >
+                        {topBar ?? <TopBar />}
+                        <div className="flex min-h-0 flex-1">{children}</div>
+                        {/* One toaster per area, mounted with the column it centres on rather
                         than by each layout — five layouts mounted one and the whole
                         /filings tree silently had none. */}
-                      <FeedbackToaster />
-                      <SessionEndedDialog />
-                    </div>
-                  </SidebarProvider>
-                </ChromeRailFolds>
+                        <FeedbackToaster />
+                        <SessionEndedDialog />
+                      </div>
+                    </SidebarProvider>
+                  </ChromeRailFolds>
+                </JoinCaseProvider>
               </AppSearchProvider>
             </RailThemeProvider>
           </ChromeContext.Provider>

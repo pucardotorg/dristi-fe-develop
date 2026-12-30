@@ -32,9 +32,9 @@ export function OthersPopover({
       </PopoverTrigger>
       <PopoverContent align="start" collisionPadding={16} className="w-64">
         <p className="text-caption font-semibold text-muted-foreground">{heading}</p>
-        <ul className="mt-2 flex flex-col gap-1 text-body-compact">
-          {names.map((name) => (
-            <li key={name}>{name}</li>
+        <ul className="mt-2 flex max-h-64 flex-col gap-1 overflow-y-auto text-body-compact">
+          {names.map((name, index) => (
+            <li key={`${name}-${index}`}>{name}</li>
           ))}
         </ul>
       </PopoverContent>

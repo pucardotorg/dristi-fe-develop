@@ -100,7 +100,7 @@ export function applicationTypeOf(task: Task): ApplicationTypeId {
 
 /** The Submit documents type a document task's words name, if they name one;
  *  otherwise the filer picks it. */
-function documentTypeOf(task: Task): SubmissionDocumentTypeId | undefined {
+export function documentTypeOf(task: Pick<Task, "title">): SubmissionDocumentTypeId | undefined {
   const words = task.title.toLowerCase();
   if (/\baffidavit\b/.test(words)) return "affidavits";
   if (/\bmemo\b/.test(words)) return "memos";
@@ -108,7 +108,7 @@ function documentTypeOf(task: Task): SubmissionDocumentTypeId | undefined {
 }
 
 /** "File the proof affidavit of the complainant" → "Proof affidavit of the complainant". */
-function documentTitleOf(task: Task): string {
+export function documentTitleOf(task: Pick<Task, "title">): string {
   const rest = task.title.replace(/^(file|produce|submit|upload)\s+(the\s+)?/i, "");
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
@@ -150,14 +150,14 @@ const OUTCOMES: { value: PaymentResult; label: string }[] = [
   { value: "failed", label: "taskFlows_failed" },
 ];
 
-function daysOverdue(dueAt: string): number {
+function daysOverdue(dueAt: string, now: number): number {
   const day = 24 * 60 * 60 * 1000;
   const start = (iso: string | number) => {
     const d = new Date(iso);
     d.setHours(0, 0, 0, 0);
     return d.getTime();
   };
-  return Math.round((start(Date.now()) - start(dueAt)) / day);
+  return Math.round((start(now) - start(dueAt)) / day);
 }
 
 /**
@@ -170,10 +170,16 @@ export function TaskPaymentDialog({
   ctx,
   open,
   onOpenChange,
+  now,
+  settle,
 }: {
   ctx: ActContext;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The day the deadline is read against, where the page has its own. */
+  now?: number;
+  /** Records the payment for a task the tasks store does not hold (a case's own task). */
+  settle?: (outcome: PaymentResult) => Promise<Task | null>;
 }) {
   const tr = useTranslations();
   const { task, kase, online, finish } = ctx;
@@ -183,13 +189,16 @@ export function TaskPaymentDialog({
   const [failed, setFailed] = React.useState(false);
   const [receipt, setReceipt] = React.useState("");
   const amount = task.amountPaise !== undefined ? rupees(task.amountPaise) : null;
-  const overdue = task.dueAt ? daysOverdue(task.dueAt) : 0;
+  const [today] = React.useState(() => now ?? Date.now());
+  const overdue = task.dueAt ? daysOverdue(task.dueAt, today) : 0;
 
   async function pay() {
     setFailed(false);
     setStage("processing");
     await new Promise((resolve) => window.setTimeout(resolve, GATEWAY_MS));
-    const t = await act(task.id, (x, c) => recordPayment(x, c, outcome));
+    const t = settle
+      ? await settle(outcome)
+      : await act(task.id, (x, c) => recordPayment(x, c, outcome));
     if (!t || outcome === "failed") {
       setFailed(true);
       setStage("pay");

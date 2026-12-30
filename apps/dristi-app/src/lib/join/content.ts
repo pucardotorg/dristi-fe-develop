@@ -193,7 +193,7 @@ export const joinDialog = {
     "join_enterTheCaseNumberOrFiling",
     "സമൻസിലോ കോടതി രേഖകളിലോ ഉള്ള കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക.",
   ),
-  lookupLabel: t("join_caseNumberOrFilingNumber", "കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ"),
+  lookupLabel: t("join_enterYourCaseNumberOrFiling", "നിങ്ങളുടെ കേസ് നമ്പർ അല്ലെങ്കിൽ ഫയലിംഗ് നമ്പർ നൽകുക"),
   lookupPlaceholder: t("join_forExampleCc8472026", "ഉദാഹരണം: CC 847/2026"),
   lookupError: t("join_enterTheNumberAsItAppears", "രേഖകളിൽ കാണുന്നതുപോലെ നമ്പർ നൽകുക."),
   lookupMiss: t(
@@ -233,6 +233,22 @@ export const joinDialog = {
   ),
   codeError: t("join_enterTheSixDigitAccessCodeSentence", "ആറക്ക ആക്‌സസ് കോഡ് നൽകുക."),
   codeVerify: t("join_verifyAccessCode", "ആക്‌സസ് കോഡ് പരിശോധിക്കുക"),
+  /* Hidden as it is typed, and what the check can answer (design critique, Dec 24).
+     Malayalam drafted, needs review. */
+  codeChecking: t("join_checkingAccessCode", "കോഡ് പരിശോധിക്കുന്നു…"),
+  codeShow: t("join_showTheAccessCode", "ആക്‌സസ് കോഡ് കാണിക്കുക"),
+  codeWrong: t("join_codeDoesntMatch", "ഈ കോഡ് ഈ കേസിന്റേതല്ല. പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക."),
+  codeSlow: t("join_codeTakingLonger", "ഇതിന് പതിവിലും കൂടുതൽ സമയമെടുക്കുന്നു. ഈ വിൻഡോ തുറന്നുതന്നെ വയ്ക്കുക."),
+  codeOffline: t(
+    "join_codeCouldntConnect",
+    "കണക്റ്റ് ചെയ്യാനായില്ല. ഇന്റർനെറ്റ് പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക. നൽകിയ കോഡ് ഇവിടെത്തന്നെയുണ്ട്.",
+  ),
+  codeSandboxTip: t("join_codeSandboxTip", "സാൻഡ്‌ബോക്സ്: കോഡ് പരിശോധനയുടെ ഫലം തിരഞ്ഞെടുക്കുക"),
+  codeSandboxLabel: t("join_codeSandboxLabel", "സാൻഡ്‌ബോക്സ് കോഡ് പരിശോധന"),
+  codeSandboxMatch: t("join_codeSandboxMatch", "കോഡ് ശരിയാണ്"),
+  codeSandboxWrong: t("join_codeSandboxWrong", "തെറ്റായ കോഡ്"),
+  codeSandboxSlow: t("join_codeSandboxSlow", "കൂടുതൽ സമയമെടുക്കുന്നു"),
+  codeSandboxOffline: t("join_codeSandboxOffline", "ഇന്റർനെറ്റ് ഇല്ല"),
 
   /* details */
   detailsBody: t("join_checkThatThisIsYourCase", "തുടരുന്നതിന് മുൻപ് ഇത് നിങ്ങളുടെ കേസാണെന്ന് ഉറപ്പാക്കുക."),
@@ -395,7 +411,12 @@ export const joinDialog = {
   ),
   backHome: t("join_backToHome", "ഹോമിലേക്ക് മടങ്ങുക"),
 
+  /* Who can already work on the joined case (design critique, Dec 24). Malayalam drafted. */
+  teamAdded: t("join_teamJustAdded", "നിങ്ങൾ ഇപ്പോൾ ആക്‌സസ് നൽകിയവർ"),
+  teamAllCases: t("join_teamThroughAllCases", "എല്ലാ കേസുകളിലൂടെയും ആക്‌സസ് ഉള്ളവർ"),
+
   /* shared chrome */
+  stepOf: t("join_stepOfTotal", "ഘട്ടം {step} / {total}"),
   back: t("common_back", "പുറകോട്ട്"),
   close: t("common_close", "അടയ്ക്കുക"),
   continue: t("join_continue", "തുടരുക"),
@@ -493,6 +514,7 @@ export const caseDetails = {
   /* Malayalam drafted (Oct 6) — needs review. */
   courtroom: t("join_courtroom", "കോടതി മുറി"),
   hearing: t("join_nextHearing", "അടുത്ത ഹിയറിംഗ്"),
+  caseType: t("join_caseType", "കേസ് തരം"),
   caseNumber: t("join_caseNumber", "കേസ് നമ്പർ"),
   cnr: t("join_cnrNumber", "CNR നമ്പർ"),
   /* The number the case was registered under, not the e-filing number (owner, 12 Oct). */

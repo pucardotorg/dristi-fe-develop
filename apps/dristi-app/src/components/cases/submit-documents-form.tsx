@@ -225,7 +225,8 @@ export function SubmitDocumentsDialog({
    * sign later.
    */
   court?: { name: string; role: string; court: string };
-  onSubmitted: () => void;
+  /** Told where the document stopped: with the court, or still waiting to be signed. */
+  onSubmitted: (status: SavedDocumentSubmission["status"]) => void;
 }) {
   const t = useTranslations();
   const partyFiler = useDocumentFiler(court ? undefined : caseId);
@@ -338,7 +339,7 @@ export function SubmitDocumentsDialog({
     /* Not news yet (sent to someone, or waiting on you): neutral with the act's icon. */
     if (message) notify.neutral(message, { icon });
     closeNow();
-    onSubmitted();
+    onSubmitted(status);
   }
 
   function saveDraft() {

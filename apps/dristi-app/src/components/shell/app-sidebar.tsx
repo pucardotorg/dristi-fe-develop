@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  AppWindowIcon,
   CalendarClockIcon,
   CalendarDaysIcon,
   CheckIcon,
@@ -38,6 +39,7 @@ import { useFlag, useFlags } from "@/components/flags/flags-provider";
 import type { FlagName } from "@/lib/flags/flags";
 import { shownBy } from "@/lib/flags/resolve";
 import { useChrome } from "@/components/shell/chrome";
+import { useJoinCase } from "@/components/join/join-case-provider";
 import { useProfile, type ProfileRole } from "@/components/shell/profile";
 import { useCitizenSignOut } from "@/components/shell/use-citizen-sign-out";
 import { VIEWER_CLERK_NAME } from "@/lib/cases/viewer";
@@ -114,7 +116,15 @@ const ROW = [
 ].join(" ");
 
 /** `flag`: the row shows only while that feature is on (`lib/flags/flags.ts`). */
-type NavItem = { id: string; label: string; icon: LucideIcon; href?: string; flag?: FlagName };
+type NavItem = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  href?: string;
+  flag?: FlagName;
+  /** Opens a window over the page instead of going somewhere; the row says so. */
+  opensWindow?: boolean;
+};
 
 /**
  * The product's navigation, in three groups: where you go, what you start, and who you
@@ -175,14 +185,16 @@ const START: NavItem[] = [
     href: "/vakalatnama",
     flag: "FF_VAKALATNAMA",
   },
-  // Join a case's journey (lookup → access code → role → vakalatnama) runs in a
-  // dialog on the Cases page; the rail opens that same dialog there.
+  // Join a case's journey (lookup → access code → role → vakalatnama) runs in a window
+  // over whatever screen is showing (design critique, Dec 24). The address is the
+  // litigant's way in, whose window lives on their home.
   {
     id: "join-case",
     label: "appSidebar_joinACase",
     icon: UserPlusIcon,
     href: "/cases?join=1",
     flag: "FF_JOIN_CASE",
+    opensWindow: true,
   },
 ];
 
@@ -293,6 +305,15 @@ function SearchShortcut() {
   return <span className={`${LABEL} ${MUTED} ml-auto text-caption tabular-nums`}>{shortcut}</span>;
 }
 
+/**
+ * "Opens over this page", the way ↗ says "opens a new tab" (design critique, Dec 24): the
+ * other rows leave the page, this one does not. Quiet and smaller than the row's own icon;
+ * it leaves with the label when the rail folds, where the tooltip names the row.
+ */
+function WindowMark() {
+  return <AppWindowIcon aria-hidden className={`${LABEL} ${MUTED} ml-auto size-4!`} />;
+}
+
 function NavRow({ item, onAction }: { item: NavItem; onAction?: () => void }) {
   const tr = useTranslations();
   const pathname = usePathname();
@@ -312,6 +333,7 @@ function NavRow({ item, onAction }: { item: NavItem; onAction?: () => void }) {
         <SidebarMenuButton
           tooltip={translateText(tr, label)}
           className={ROW}
+          aria-haspopup={item.opensWindow ? "dialog" : undefined}
           onClick={() => {
             closeSheet();
             onAction();
@@ -320,6 +342,7 @@ function NavRow({ item, onAction }: { item: NavItem; onAction?: () => void }) {
           <Icon aria-hidden />
           <span className={LABEL}>{translateText(tr, label)}</span>
           {id === "search" ? <SearchShortcut /> : null}
+          {item.opensWindow ? <WindowMark /> : null}
         </SidebarMenuButton>
       </SidebarMenuItem>
     );
@@ -779,6 +802,11 @@ export function AppSidebar() {
   const { theme } = useRailTheme();
   const { profileRole } = useProfile();
   const { open: openSearch } = useAppSearch();
+  const { openJoinCase } = useJoinCase();
+  const actions: Record<string, () => void> = {
+    search: openSearch,
+    ...(profileRole === "litigant" ? {} : { "join-case": openJoinCase }),
+  };
   const { state, isMobile, setOpen } = useSidebar();
 
   // Folded, the whole strip is the way back: a click anywhere on it — the empty plate or
@@ -860,7 +888,7 @@ export function AppSidebar() {
               items={group.items}
               label={group.label}
               separated={index > 0}
-              actions={group.id === "main" ? { search: openSearch } : undefined}
+              actions={actions}
             />
           ))}
         </SidebarContent>

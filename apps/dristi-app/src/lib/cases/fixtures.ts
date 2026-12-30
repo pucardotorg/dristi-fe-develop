@@ -6,7 +6,7 @@
  * labels that must wrap, both registered number formats, and enough rows to
  * page at 10 per page.
  */
-import type { ActiveStage, CaseCounsel, CaseRecord } from "./types";
+import { stageLabel, type ActiveStage, type CaseCounsel, type CaseRecord } from "./types";
 
 /**
  * The day this fixture set describes. Relative filters ("in the last 30 days")
@@ -1034,7 +1034,7 @@ function tw(seed: TwSeed, index: number): CaseRecord {
       : "Listed for the next posting",
     stage: seed.stage,
     substage: seed.substage,
-    nextHearing: { on: "2026-09-02", purpose: seed.substage ?? "Hearing" },
+    nextHearing: { on: "2026-09-02", purpose: seed.substage ?? stageLabel(seed.stage) },
     previousHearingOn: "2026-08-11",
     longPending: false,
     bookmarked: false,

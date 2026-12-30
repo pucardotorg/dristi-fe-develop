@@ -110,6 +110,8 @@ export type OverviewTask = {
    *  a link — the button is the affordance, because an anchor inside an
    *  anchor is neither valid markup nor reachable by keyboard. */
   action?: { label: string; href: string };
+  /** The case's own task behind the row, for the window its verb opens over the page. */
+  source?: CaseTask;
   /** The deadline as a day (YYYY-MM-DD), so rows from different sources keep
    *  one due-date order. */
   dueOn?: string;
@@ -228,6 +230,7 @@ function overviewTasks(record: CaseRecord, extras: CasePeekExtras, now: number):
       due: dueStatusView(task.dueOn, record.nextHearing?.on, now),
       dueOn: task.dueOn,
       href: caseSectionHref(record.id, "applications"),
+      source: task.action ? task : undefined,
       action: task.action
         ? {
             label: task.action.label,

@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 import type { CaseNumbering } from "@/lib/cases/numbering";
 
 import { caseOfOrderKey, caseOrderHref, caseOrderKey, numberingCaseOf } from "./case-order";
-import { createItemBlock, setItemValue, type ComposerContext } from "./order-composer";
+import {
+  createItemBlock,
+  missingMandatory,
+  setItemValue,
+  type ComposerContext,
+} from "./order-composer";
 import { casePeopleFor } from "./case-people";
 import {
   documentIds,
@@ -16,6 +21,7 @@ import {
   numberingHolds,
   numberingReason,
   numberingSteps,
+  onlySeries,
   partyOptions,
   type NumberingContext,
 } from "./order-numbering";
@@ -138,6 +144,34 @@ describe("order items that give numbers", () => {
       ),
       ["unmark"],
     );
+  });
+
+  it("asks for a series only where there is more than one", () => {
+    const gujarat: NumberingContext = {
+      ...context,
+      court: "gujarat",
+      numbering: { exhibits: {}, witnesses: {}, given: [], orders: {} },
+    };
+    assert.equal(onlySeries("mark-evidence", gujarat), "E");
+    assert.equal(onlySeries("mark-witness", gujarat), "W");
+    assert.equal(onlySeries("mark-evidence", context), undefined);
+
+    const punjab: NumberingContext = { ...gujarat, court: "punjab-haryana" };
+    assert.equal(onlySeries("mark-evidence", punjab), "E");
+    assert.equal(
+      onlySeries("mark-evidence", {
+        ...punjab,
+        numbering: { exhibits: {}, witnesses: { sunil: "CW1" }, given: ["CW1"], orders: {} },
+      }),
+      undefined,
+    );
+
+    /* Added while several were on offer, and never answered. */
+    const block = createItemBlock("mark-evidence", composer, { values: { documents: "memo" } });
+    const gaps = (numbering: NumberingContext) =>
+      missingMandatory(block, { ...composer, numbering }).map((gap) => gap.key);
+    assert.deepEqual(gaps(context), ["sequence"]);
+    assert.deepEqual(gaps(gujarat), []);
   });
 
   it("says why an item can't be added", () => {

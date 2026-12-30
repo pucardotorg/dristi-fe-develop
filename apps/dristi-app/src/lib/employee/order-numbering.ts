@@ -260,19 +260,27 @@ export function numberChanges(
       );
 }
 
+/**
+ * The series a marking item takes when only one is on offer, so it is never asked: every
+ * case in Gujarat, and Punjab & Haryana's exhibits before a witness has a number.
+ */
+export function onlySeries(type: OrderTemplateId, context: NumberingContext): string | undefined {
+  const series =
+    type === "mark-evidence"
+      ? exhibitSeriesFor(context).map((entry) => entry.id)
+      : type === "mark-witness"
+        ? witnessSeriesFor(context)
+        : [];
+  return series.length === 1 ? series[0] : undefined;
+}
+
 /** Answers with only one possibility, given when the item is added. */
 export function numberingDefaults(
   type: OrderTemplateId,
   context: NumberingContext,
 ): Record<string, string> {
-  if (type === "mark-evidence") {
-    const series = exhibitSeriesFor(context);
-    return series.length === 1 ? { sequence: series[0].id } : {};
-  }
-  if (type === "mark-witness") {
-    const series = witnessSeriesFor(context);
-    return series.length === 1 ? { sequence: series[0] } : {};
-  }
+  const sequence = onlySeries(type, context);
+  if (sequence) return { sequence };
   if (type === "change-exhibit" || type === "change-witness") {
     const changes = numberChanges(context, type);
     return changes.length === 1 ? { change: changes[0] } : {};

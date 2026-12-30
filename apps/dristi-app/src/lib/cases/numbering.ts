@@ -108,6 +108,11 @@ export function nextWitnessNumber(given: readonly string[], sequence: string): s
   return `${sequence}${highest + 1}`;
 }
 
+/** A series is not asked when only one is on offer, so an order may leave it unsaid. */
+function onlyOne(sequences: readonly string[]): string {
+  return sequences.length === 1 ? sequences[0] : "";
+}
+
 /**
  * The case's numbers once an order is triggered: its steps in the order they stand in it
  * (`ITM-08`). An order counts once, so applying it again changes nothing. A step the case
@@ -146,7 +151,9 @@ export function applyNumbering(
     switch (step.kind) {
       case "mark-evidence": {
         const ids = [...new Set(step.documentIds)].filter((id) => !exhibits[id]);
-        const numbers = giveExhibits(ids, step.sequence);
+        /* As the drafter saw it: a witness numbered earlier in this order adds none (EVM-23). */
+        const offered = exhibitSequencesNow(court, numbering);
+        const numbers = giveExhibits(ids, step.sequence || onlyOne(offered.map(({ id }) => id)));
         if (numbers) {
           results[step.itemId] = ids.map((subjectId, index) => ({
             subjectId,
@@ -173,7 +180,8 @@ export function applyNumbering(
       }
       case "mark-witness": {
         if (witnesses[step.partyId]) break;
-        const number = giveWitness(step.partyId, step.sequence);
+        const sequence = step.sequence || onlyOne(witnessSequences(court));
+        const number = giveWitness(step.partyId, sequence);
         if (number) results[step.itemId] = [{ subjectId: step.partyId, number }];
         break;
       }

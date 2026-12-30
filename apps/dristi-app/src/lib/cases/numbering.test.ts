@@ -26,6 +26,23 @@ describe("numbers given by order (evidence-marking.md)", () => {
     ]);
   });
 
+  it("uses the only series on offer when the order leaves it unsaid", () => {
+    const gujarat = applyNumbering("gujarat", openingNumbering({ cheque: "E1" }, {}), "o1", [
+      mark("i1", ["a"], ""),
+      { kind: "mark-witness", itemId: "i2", partyId: "w1", sequence: "" },
+    ]);
+    assert.equal(gujarat.exhibits.a, "E2");
+    assert.equal(gujarat.witnesses.w1, "W1");
+    const punjab = applyNumbering("punjab-haryana", openingNumbering({}, {}), "o1", [
+      { kind: "mark-witness", itemId: "i1", partyId: "w1", sequence: "CW" },
+      mark("i2", ["a"], ""),
+    ]);
+    assert.equal(punjab.exhibits.a, "E1");
+    /* With several there is no telling which. */
+    const kept = applyNumbering("kerala", kerala(), "o1", [mark("i1", ["a"], "")]);
+    assert.equal(kept.exhibits.a, undefined);
+  });
+
   it("applies an order once", () => {
     const steps = [mark("i1", ["a"], "Ext.P")];
     const once = applyNumbering("kerala", kerala(), "o1", steps);

@@ -21,6 +21,7 @@
  * bargain as the stores it seeds.
  */
 
+import type { HearingBusiness } from "./hearing-business";
 import type { HearingSession } from "./hearing-session";
 import type { OrderDraft } from "./order-draft";
 import type { OrderSigningStatus } from "./order-signing";
@@ -36,6 +37,8 @@ type SampleOrder = {
   text: string[];
   marks: OrderDraft["marks"];
   posting?: { nextDate: string; nextPurpose: OrderDraft["nextPurpose"] };
+  /** Whether any business was done: on every order whose data is complete. */
+  business?: HearingBusiness;
   /**
    * Typed as a regular order where the state offers another type (`order-type.ts`), so a
    * Gujarat demo has a regular order's Roznama to sign. Kerala ignores it.
@@ -101,6 +104,7 @@ const ORDERS: SampleOrder[] = [
     ],
     marks: { complainant: "present", "complainant-counsel": "present" },
     posting: { nextDate: "2026-11-04", nextPurpose: "appearance" },
+    business: { done: true },
   },
   {
     id: "h-244",
@@ -122,6 +126,7 @@ const ORDERS: SampleOrder[] = [
       accused: "absent",
     },
     posting: { nextDate: "2026-11-06", nextPurpose: "appearance" },
+    business: { done: true },
   },
   {
     id: "h-251",
@@ -138,6 +143,7 @@ const ORDERS: SampleOrder[] = [
       "accused-counsel": "present",
     },
     posting: { nextDate: "2026-11-10", nextPurpose: "for-reports" },
+    business: { done: false, chosen: ["external-steps"] },
   },
   {
     id: "h-241",
@@ -176,6 +182,7 @@ const ORDERS: SampleOrder[] = [
       "accused-counsel": "present",
     },
     posting: { nextDate: "2026-10-22", nextPurpose: "delay-condonation" },
+    business: { done: true },
   },
   {
     id: "h-247",
@@ -270,12 +277,12 @@ function seedFrom(orders: readonly SampleOrder[]): SittingSeed {
         `editor:${order.id}`,
         {
           marks: order.marks,
-          applications: {},
           next: "list",
           nextPurpose: order.posting?.nextPurpose ?? "",
           nextDate: order.posting?.nextDate ?? null,
           blocks: [],
           links: [],
+          ...(order.business ? { business: order.business } : {}),
           body: {
             html: order.text.map((line) => `<p>${escapeHtml(line)}</p>`).join(""),
             text: order.text.join("\n"),

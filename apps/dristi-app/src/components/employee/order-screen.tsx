@@ -30,7 +30,6 @@ import {
   withHearingSession,
   type CourtHearing,
 } from "@/lib/employee/hearings";
-import { applicationsForListing } from "@/lib/employee/listing-applications";
 import { composerContextFor } from "@/lib/employee/order-context";
 import { initialOrderDraft } from "@/lib/employee/order-demo";
 import { appearancesFor, nextOngoingListing } from "@/lib/employee/order-draft";
@@ -62,7 +61,7 @@ function HearingOrder({ hearing }: { hearing: CourtHearing }) {
 }
 
 /**
- * A hearing's door: the listing's facts, its roll, the applications on it and the way on
+ * A hearing's door: the listing's facts, its roll and the way on
  * to the next case. A finished listing opens on the order the sitting produced
  * (`order-demo.ts`); every other one opens empty.
  */
@@ -82,7 +81,6 @@ export function useHearingOrderDoor(hearing: CourtHearing): OrderDoor {
     [hearing, caseType],
   );
   const appearances = React.useMemo(() => appearancesFor(hearing), [hearing]);
-  const applications = React.useMemo(() => applicationsForListing(hearing.id), [hearing.id]);
   /* Next case (`HRG-10`) opens the next Ongoing hearing and is not a hearing control:
      it ends nothing and starts nothing — those are on the cause list (`HRG-00`). It
      reads the live session, so a hearing started from the cause list in another tab
@@ -150,7 +148,7 @@ export function useHearingOrderDoor(hearing: CourtHearing): OrderDoor {
     today,
     document: { caseNumber: hearing.caseNumber, matter: causeTitle(hearing) },
     caseType: hearing.caseType,
-    hearing: { hearing, appearances, applications, purpose: hearing.purpose },
+    hearing: { hearing, appearances, purpose: hearing.purpose },
   };
 }
 

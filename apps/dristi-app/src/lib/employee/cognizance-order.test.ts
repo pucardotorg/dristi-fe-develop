@@ -21,7 +21,6 @@ import { blockGaps, setItemValue, type ItemBlock } from "./order-composer";
 import { composerContextFor } from "./order-context";
 import {
   subjectAppearances,
-  subjectApplications,
   subjectCauseTitle,
   subjectCaseNumber,
   subjectFacts,
@@ -133,9 +132,8 @@ describe("the order's subject", () => {
     );
   });
 
-  it("has nobody appearing and nothing pending, because it was never called", () => {
+  it("has nobody appearing, because it was never called", () => {
     assert.deepEqual(subjectAppearances(subject), []);
-    assert.deepEqual(subjectApplications(subject), []);
   });
 
   it("requires a next date on a positive act and forbids one on a dismissal", () => {

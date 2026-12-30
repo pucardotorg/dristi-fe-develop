@@ -3,8 +3,7 @@
 import * as React from "react";
 
 import { useCourtText } from "@/components/court/court-provider";
-import { ListingApplicationDialog } from "@/components/employee/listing-application-dialog";
-import type { ComposerApplication, ComposerFact } from "@/components/employee/order-sections";
+import type { ComposerFact } from "@/components/employee/order-sections";
 import { OrderDataFlags } from "@/components/employee/order-data-flags";
 import { GroupedCaseHistory } from "@/components/employee/grouped-case-history";
 import { OrderEditorComposer } from "@/components/employee/order-editor";
@@ -16,16 +15,9 @@ import { useOrderNumbering } from "@/components/employee/use-order-numbering";
 import { useOrderDraft } from "@/components/employee/use-order-draft";
 import {
   courtHearingPurposeLabel,
-  formatListingDate,
-  partySideLabel,
   type CourtHearing,
   type CourtHearingPurposeId,
 } from "@/lib/employee/hearings";
-import {
-  listingApplicationLabel,
-  type ListingApplication,
-  type ListingApplicationDecision,
-} from "@/lib/employee/listing-applications";
 import type { ComposerContext } from "@/lib/employee/order-composer";
 import { orderDraftKey, orderInitialDraft } from "@/lib/employee/order-door";
 import { withCausePosting, type Appearance, type OrderDraft } from "@/lib/employee/order-draft";
@@ -79,7 +71,7 @@ export type OrderDoor = {
   startOnData?: boolean;
   /** Where the order comes from, as the steno's queue says it ("Cognizance"). */
   origin?: string;
-  /** Only on a hearing: the roll, the applications on the listing, what it was for. */
+  /** Only on a hearing: the roll and what it was for. */
   hearing?: OrderDoorHearing;
   /** An order on an application: its Application item in the order data. */
   applicationItem?: ApplicationOutcomeSubject;
@@ -90,14 +82,8 @@ export type OrderDoor = {
 export type OrderDoorHearing = {
   hearing: CourtHearing;
   appearances: Appearance[];
-  applications: ListingApplication[];
   purpose: CourtHearingPurposeId;
 };
-
-/** "By the accused, 28 Aug 2026" — who put an application in, and when. */
-export function applicationFiled(application: ListingApplication): string {
-  return `By the ${partySideLabel(application.filedFor)}, ${formatListingDate(application.filedOn)}`;
-}
 
 /** The order screen behind every door. */
 export function OrderDoorScreen({ door }: { door: OrderDoor }) {
@@ -119,34 +105,6 @@ function OrderDoorBody({ door }: { door: OrderDoor }) {
   const [stored, setDraft] = useOrderDraft(orderDraftKey(door.draftKey), initial);
   const draft = useCausePosting(door, stored);
   const context = useOrderNumbering(door, draft);
-  const [openApplication, setOpenApplication] = React.useState<ListingApplication | null>(null);
-
-  const listing = hearing?.applications ?? [];
-  const applications: ComposerApplication[] = listing.map((application) => ({
-    id: application.id,
-    number: application.number,
-    type: listingApplicationLabel(application),
-    filed: applicationFiled(application),
-    decision: draft.applications[application.id],
-  }));
-  const openById = (id: string) =>
-    setOpenApplication(listing.find((entry) => entry.id === id) ?? null);
-  const applicationDialog = hearing
-    ? (decide: (id: string, decision: ListingApplicationDecision | null) => void) => (
-        <ListingApplicationDialog
-          hearing={hearing.hearing}
-          application={openApplication}
-          onOpenChange={setOpenApplication}
-          onAllow={(application) => decide(application.id, "allowed")}
-          onDismiss={(application) => decide(application.id, "dismissed")}
-          onReturnFocus={() =>
-            window.document
-              .getElementById(`order-application-${openApplication?.id ?? ""}`)
-              ?.focus()
-          }
-        />
-      )
-    : undefined;
 
   /* The order as one full-page document, its workflow a switch away (owner,
      2026-10-14). */
@@ -173,9 +131,6 @@ function OrderDoorBody({ door }: { door: OrderDoor }) {
       draft={draft}
       setDraft={setDraft}
       appearances={appearances}
-      applications={hearing ? applications : undefined}
-      onOpenApplication={hearing ? openById : undefined}
-      applicationDialog={applicationDialog}
       historyContent={
         /* ORD-15: the case history with the case's orders in it — grouped, one line per
            process and application, as the cause list's sheet has it (owner,

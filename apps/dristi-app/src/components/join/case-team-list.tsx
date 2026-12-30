@@ -2,21 +2,24 @@
 
 import * as React from "react";
 import { CircleCheckIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 
-import { Button } from "@/components/ui/button";
-import { fill, joinDialog } from "@/lib/join/content";
+import { OthersPopover } from "@/components/join/others-popover";
+import { joinDialog } from "@/lib/join/content";
 import { pick, type Locale } from "@/lib/onboarding/content";
 
-/** Rows a group shows before the rest fold behind "Show N more". */
-const SHOWN = 5;
+/** Names a group prints before the rest fold into "N others". */
+const NAMED = 2;
 
 export type TeamMember = { key: string; name: string };
 
 /**
  * Who from the office can work on the case just joined, under "Add your team" (design
  * critique, Dec 24). Two named groups, so nobody reads as added by the advocate who was
- * not (owner, Dec 29): the people given access in this window, which grows with every
- * send, newest first, and the people who had it already because they are on All cases.
+ * not (owner, Dec 29): the people given access in this window, newest first, and the
+ * people who had it already because they are on All cases. Each is one line of names that
+ * ends in "4 others", which opens the rest, so the window stays the same height however
+ * many people there are (owner, Dec 30).
  */
 export function CaseTeamList({
   added,
@@ -29,19 +32,13 @@ export function CaseTeamList({
 }) {
   if (!added.length && !allCases.length) return null;
   return (
-    <div className="flex flex-col gap-6 pt-2">
+    <div className="flex flex-col gap-4 pt-2">
       <TeamGroup
         heading={pick(joinDialog.teamAdded, locale)}
         icon={<CircleCheckIcon aria-hidden className="size-4 shrink-0 text-success-ink" />}
         people={added}
-        locale={locale}
       />
-      <TeamGroup
-        heading={pick(joinDialog.teamAllCases, locale)}
-        note={pick(joinDialog.teamAllCasesNote, locale)}
-        people={allCases}
-        locale={locale}
-      />
+      <TeamGroup heading={pick(joinDialog.teamAllCases, locale)} people={allCases} />
     </div>
   );
 }
@@ -49,50 +46,40 @@ export function CaseTeamList({
 function TeamGroup({
   heading,
   icon,
-  note,
   people,
-  locale,
 }: {
   heading: string;
   icon?: React.ReactNode;
-  note?: string;
   people: TeamMember[];
-  locale: Locale;
 }) {
-  const [all, setAll] = React.useState(false);
+  const t = useTranslations();
   if (!people.length) return null;
-  const extra = people.length - SHOWN;
-  const visible = all || extra <= 0 ? people : people.slice(0, SHOWN);
+  const names = people.map((person) => person.name);
+  const others = names.slice(NAMED);
+  /* Two names and no more read "A and B"; with others, "A, B and 4 others". */
+  const lead = others.length ? names.slice(0, NAMED) : names.slice(0, -1);
   return (
     <section aria-label={heading} className="flex flex-col gap-1">
-      <h3 className="flex items-center gap-2 text-body-compact font-semibold">
+      <h3 className="flex items-center gap-2 text-body-compact text-muted-foreground">
         {icon}
-        <span>
-          {heading}{" "}
-          <span className="font-normal text-muted-foreground tabular-nums">({people.length})</span>
-        </span>
+        {heading}
       </h3>
-      {note ? <p className="text-body-compact text-muted-foreground">{note}</p> : null}
-      <ul className="flex flex-col divide-y divide-hairline">
-        {visible.map((person) => (
-          <li key={person.key} className="py-2 text-body-compact">
-            {person.name}
-          </li>
-        ))}
-      </ul>
-      {extra > 0 ? (
-        <Button
-          type="button"
-          variant="link"
-          className="h-auto self-start p-0"
-          aria-expanded={all}
-          onClick={() => setAll((current) => !current)}
-        >
-          {all
-            ? pick(joinDialog.teamShowLess, locale)
-            : fill(joinDialog.teamShowMore, locale, { count: String(extra) })}
-        </Button>
-      ) : null}
+      <p className="text-body-compact font-medium">
+        {lead.length ? `${lead.join(", ")} ${t("caseDetails_and")} ` : null}
+        {others.length ? (
+          <OthersPopover
+            label={
+              others.length === 1
+                ? t("caseDetails_1Other")
+                : t("caseDetails_countOthers", { count: others.length })
+            }
+            heading={heading}
+            names={others}
+          />
+        ) : (
+          names[names.length - 1]
+        )}
+      </p>
     </section>
   );
 }

@@ -36,7 +36,7 @@ import {
   type CourtHearingPurposeId,
 } from "@/lib/employee/hearings";
 import { fieldApplies, type ComposerContext, type ItemBlock } from "@/lib/employee/order-composer";
-import { documentIds, exhibitSeriesFor } from "@/lib/employee/order-numbering";
+import { documentIds, onlySeries } from "@/lib/employee/order-numbering";
 import { orderTemplate, type OrderField } from "@/lib/employee/order-templates";
 import {
   channelLabel,
@@ -53,6 +53,10 @@ import {
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { translateText } from "@/i18n/translate-text";
+
+/** A question over its answer: the label, then a full-width control 8px under it. */
+const FIELD = "flex min-w-0 flex-col gap-2";
+const FIELD_NAME = "text-body-compact font-medium";
 
 /**
  * An order item's fields — the top half of its block (Varun's shape: variables on top,
@@ -100,14 +104,21 @@ export function OrderItemFields({
   const after = split < 0 ? [] : fields.slice(split + 1);
   const grid = (group: OrderField[]) =>
     group.length > 0 ? (
-      <div className="grid min-w-0 gap-x-4 gap-y-6 @lg:grid-cols-2">
+      /* Short answers stand two across where there is room for two; a list takes the line. */
+      <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-6 @lg:grid-cols-2">
         {group.map((field) => (
           /* `data-field`: a field found by its key — to open an item on a field. */
           <div
             key={field.key}
             data-field={field.key}
             data-gap={field.key}
-            className={field.kind === "documents" ? "min-w-0 @lg:col-span-2" : "contents"}
+            className={cn(
+              /* A question not asked leaves no gap. */
+              "min-w-0 empty:hidden",
+              (field.kind === "documents" || (field.options?.length ?? 0) > 3) &&
+                field.kind !== "master" &&
+                "@lg:col-span-2",
+            )}
           >
             <OrderField
               block={block}
@@ -125,7 +136,7 @@ export function OrderItemFields({
       </div>
     ) : null;
   return (
-    <div className="@container grid min-w-0 gap-6">
+    <div className="@container flex min-w-0 flex-col gap-6">
       {grid(before)}
       {split < 0 ? null : (
         <div data-field="recipients" className="contents">
@@ -169,11 +180,11 @@ function FieldName({ htmlFor, id, field }: { htmlFor?: string; id?: string; fiel
     </>
   );
   return htmlFor ? (
-    <Label htmlFor={htmlFor} id={id} className="text-body-compact">
+    <Label htmlFor={htmlFor} id={id} className={cn("block", FIELD_NAME)}>
       {content}
     </Label>
   ) : (
-    <span id={id} className="text-body-compact font-medium">
+    <span id={id} className={FIELD_NAME}>
       {content}
     </span>
   );
@@ -206,17 +217,15 @@ function OrderField({
 
   if (isNumberingField(field)) {
     if (!context.numbering) return null;
-    /* A state with one series has nothing to choose: it is filled in and not asked. */
-    if (
-      field.kind === "exhibit-sequence" &&
-      value &&
-      exhibitSeriesFor(context.numbering).length === 1
-    )
-      return null;
+    /* With one series there is nothing to choose, so it is not asked. */
+    if (field.key === "sequence") {
+      const only = onlySeries(block.type, context.numbering);
+      if (only && (!value || value === only)) return null;
+    }
     /* With several, their order decides who takes which number, so the label says so. */
     const arranged = field.kind === "documents" && documentIds(value).length > 1;
     return (
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className={FIELD}>
         <FieldName
           id={labelId}
           field={arranged ? { ...field, label: t("numberingDialog_arrange") } : field}
@@ -227,15 +236,17 @@ function OrderField({
           context={context.numbering}
           labelId={labelId}
           disabled={disabled}
+          invalid={invalid}
           onChange={onChange}
         />
+        <MissingLine mark={missing} />
       </div>
     );
   }
 
   if (field.kind === "fixed") {
     return (
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className={FIELD}>
         <FieldName id={labelId} field={field} />
         <p
           aria-labelledby={labelId}
@@ -253,7 +264,7 @@ function OrderField({
 
   if (field.kind === "side" || field.kind === "choice") {
     return (
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className={FIELD}>
         <FieldName id={labelId} field={field} />
         <SegmentedControl
           type="single"
@@ -286,10 +297,11 @@ function OrderField({
 
   if (field.kind === "date") {
     return (
-      <div className="flex min-w-0 flex-col gap-2">
-        <DateField
+      <div className={FIELD}>
+        <FieldName id={labelId} field={field} />
+        <OrderDatePicker
           id={id}
-          field={field}
+          label={null}
           value={value}
           today={today}
           disabled={disabled}
@@ -304,7 +316,7 @@ function OrderField({
   if (field.kind === "purpose") {
     return (
       /* `Field`s here and below: outside one the DS input drops `aria-invalid`. */
-      <Field className="min-w-0 gap-2">
+      <Field className={FIELD}>
         <FieldName id={labelId} field={field} />
         <PurposeField
           value={value as CourtHearingPurposeId}
@@ -321,7 +333,7 @@ function OrderField({
   if (field.kind === "master") {
     const options = field.options ?? [];
     return (
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className={FIELD}>
         <FieldName id={labelId} field={field} />
         <Select value={value || undefined} disabled={disabled} onValueChange={onChange}>
           <SelectTrigger aria-labelledby={labelId} aria-invalid={invalid} className="w-full">
@@ -345,7 +357,7 @@ function OrderField({
   if (field.kind === "witness") {
     const witnesses = context.people.filter((person) => person.kind === "witness");
     return (
-      <div className="flex min-w-0 flex-col gap-2">
+      <div className={FIELD}>
         <FieldName id={labelId} field={field} />
         {witnesses.length === 0 ? (
           <p className="flex min-h-10 items-center text-body-compact text-muted-foreground">
@@ -374,7 +386,7 @@ function OrderField({
 
   if (field.kind === "amount") {
     return (
-      <Field className="min-w-0 gap-2">
+      <Field className={FIELD}>
         <FieldName htmlFor={id} field={field} />
         <InputGroup>
           <InputGroupAddon>
@@ -400,7 +412,7 @@ function OrderField({
 
   /* `text` — free text (Document details is the catalogue's one free-text variable). */
   return (
-    <Field className="min-w-0 gap-2">
+    <Field className={FIELD}>
       <FieldName htmlFor={id} field={field} />
       <Input
         id={id}
@@ -411,36 +423,6 @@ function OrderField({
       />
       <MissingLine mark={missing} />
     </Field>
-  );
-}
-
-function DateField({
-  id,
-  field,
-  value,
-  today,
-  disabled,
-  invalid,
-  onChange,
-}: {
-  id: string;
-  field: OrderField;
-  value: string;
-  today: string;
-  disabled: boolean;
-  invalid: boolean;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <OrderDatePicker
-      id={id}
-      label={<FieldName id={`${id}-label`} field={field} />}
-      value={value}
-      today={today}
-      disabled={disabled}
-      invalid={invalid}
-      onChange={onChange}
-    />
   );
 }
 
@@ -514,6 +496,42 @@ export function OrderDatePicker({
         </PopoverContent>
       </Popover>
     </div>
+  );
+}
+
+/** One tick, on the answers' edge: the whole line presses, the box on its first line. */
+function TickRow({
+  id,
+  checked,
+  disabled,
+  onChange,
+  className,
+  children,
+}: {
+  id: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (on: boolean) => void;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Label
+      htmlFor={id}
+      className={cn(
+        "-mx-2 flex min-h-10 min-w-0 cursor-pointer items-start gap-3 rounded-lg px-2 py-2.5 text-body-compact font-normal transition-colors hover:bg-accent",
+        className,
+      )}
+    >
+      <Checkbox
+        id={id}
+        className="mt-0.5"
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
+      <span className="min-w-0 break-words">{children}</span>
+    </Label>
   );
 }
 
@@ -613,115 +631,104 @@ function RecipientsField({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      {/* The same half width as the fields around it. */}
-      <div className="grid min-w-0 gap-4 @lg:grid-cols-2">
-        <div data-gap="recipients-Addressed to" className="flex min-w-0 flex-col gap-2">
-          <span id={`${id}-person-label`} className="text-body-compact font-medium">
-            {t("orderItemFields_addressedTo")}
-          </span>
-          <Select
-            value={recipients.person || undefined}
-            disabled={disabled}
-            onValueChange={(value) => onChange({ ...recipients, person: value })}
+      <div data-gap="recipients-Addressed to" className={FIELD}>
+        <span id={`${id}-person-label`} className={FIELD_NAME}>
+          {t("orderItemFields_addressedTo")}
+        </span>
+        <Select
+          value={recipients.person || undefined}
+          disabled={disabled}
+          onValueChange={(value) => onChange({ ...recipients, person: value })}
+        >
+          <SelectTrigger
+            aria-labelledby={`${id}-person-label`}
+            aria-invalid={missing("Addressed to") ? true : undefined}
+            className="w-full"
           >
-            <SelectTrigger
-              aria-labelledby={`${id}-person-label`}
-              aria-invalid={missing("Addressed to") ? true : undefined}
-              className="w-full"
-            >
-              <SelectValue placeholder={t("orderItemFields_chooseAPerson")}>
-                {person ? `${person.name} · ${person.role}` : null}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {context.people.map((entry) => (
-                <SelectItem key={entry.id} value={entry.id}>
-                  {entry.name} · {entry.role}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <MissingLine mark={missing("Addressed to")} />
-        </div>
+            <SelectValue placeholder={t("orderItemFields_chooseAPerson")}>
+              {person ? `${person.name} · ${person.role}` : null}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {context.people.map((entry) => (
+              <SelectItem key={entry.id} value={entry.id}>
+                {entry.name} · {entry.role}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <MissingLine mark={missing("Addressed to")} />
       </div>
 
       {person && asksDestinations ? (
-        <fieldset data-gap="recipients-Addresses" className="flex min-w-0 flex-col gap-3">
-          <legend className="mb-2 text-body-compact font-medium">
+        <div
+          data-gap="recipients-Addresses"
+          role="group"
+          aria-labelledby={`${id}-addresses-label`}
+          className={FIELD}
+        >
+          <span id={`${id}-addresses-label`} className={FIELD_NAME}>
             {t("orderItemFields_addressesOfName", { name: person.name })}
-          </legend>
-          {groups.map((group) => (
-            <div key={group.id} className="flex min-w-0 flex-col gap-2">
-              <span className="text-body-compact text-muted-foreground">{group.label}</span>
-              {group.items.length === 0 ? (
-                <p className="text-body-compact text-muted-foreground">{group.empty}</p>
-              ) : (
-                <div className="grid min-w-0 gap-2 @lg:grid-cols-2">
-                  {group.items.map((item) => {
-                    const checked = recipients.destinations.includes(item.id);
-                    const inputId = `${id}-destination-${item.id}`;
-                    return (
-                      <Label
-                        key={item.id}
-                        htmlFor={inputId}
-                        className={cn(
-                          "flex min-h-10 min-w-0 cursor-pointer items-start gap-3 rounded-lg border bg-card p-3 font-normal transition-colors hover:bg-accent",
-                          checked ? "border-input" : "border-hairline",
-                        )}
-                      >
-                        <Checkbox
-                          id={inputId}
-                          className="mt-0.5"
-                          checked={checked}
-                          disabled={disabled}
-                          onCheckedChange={(next) => toggleDestination(item.id, next === true)}
-                        />
-                        <span
-                          className={cn(
-                            "min-w-0 text-body-compact break-words",
-                            item.mono && "tabular-nums",
-                          )}
-                        >
-                          {item.text}
-                        </span>
-                      </Label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          ))}
+          </span>
+          <div className="flex min-w-0 flex-col">
+            {groups.map((group) => (
+              <div
+                key={group.id}
+                role="group"
+                aria-label={group.label}
+                className="flex min-w-0 flex-col"
+              >
+                {group.items.length === 0 ? (
+                  /* Names the kind itself, so it needs no label over it. */
+                  <p className="py-2.5 text-body-compact text-muted-foreground">{group.empty}</p>
+                ) : (
+                  group.items.map((item) => (
+                    <TickRow
+                      key={item.id}
+                      id={`${id}-destination-${item.id}`}
+                      checked={recipients.destinations.includes(item.id)}
+                      disabled={disabled}
+                      onChange={(on) => toggleDestination(item.id, on)}
+                      className={item.mono ? "tabular-nums" : undefined}
+                    >
+                      {item.text}
+                    </TickRow>
+                  ))
+                )}
+              </div>
+            ))}
+          </div>
           <MissingLine mark={missing("Addresses")} />
-        </fieldset>
+        </div>
       ) : null}
 
-      <fieldset data-gap="recipients-Channels" className="flex min-w-0 flex-col gap-2">
-        <legend className="mb-2 text-body-compact font-medium">
+      <div
+        data-gap="recipients-Channels"
+        role="group"
+        aria-labelledby={`${id}-channels-label`}
+        className={FIELD}
+      >
+        <span id={`${id}-channels-label`} className={FIELD_NAME}>
           {t("orderItemFields_channels")}
-        </legend>
-        <div className="flex min-w-0 flex-wrap gap-x-6 gap-y-1">
-          {allowed.map((channel) => {
-            const inputId = `${id}-channel-${channel.id}`;
-            return (
-              <div key={channel.id} className="flex min-h-10 items-center gap-2">
-                <Checkbox
-                  id={inputId}
-                  checked={recipients.channels.includes(channel.id)}
-                  disabled={disabled}
-                  onCheckedChange={(next) => toggleChannel(channel.id, next === true)}
-                />
-                <Label htmlFor={inputId} className="cursor-pointer text-body-compact font-normal">
-                  {channel.label}
-                </Label>
-              </div>
-            );
-          })}
+        </span>
+        <div className="grid min-w-0 grid-cols-2 gap-x-4 @lg:grid-cols-3">
+          {allowed.map((channel) => (
+            <TickRow
+              key={channel.id}
+              id={`${id}-channel-${channel.id}`}
+              checked={recipients.channels.includes(channel.id)}
+              disabled={disabled}
+              onChange={(on) => toggleChannel(channel.id, on)}
+            >
+              {channel.label}
+            </TickRow>
+          ))}
         </div>
         <MissingLine mark={missing("Channels")} />
-      </fieldset>
+      </div>
 
       {unreachable.length > 0 && person ? (
-        <p className="-mt-4 text-body-compact text-muted-foreground">
+        <p className="-mt-2 text-body-compact text-muted-foreground">
           Nothing goes by {unreachable.map((channel) => channelLabel(channel)).join(" or ")}: no{" "}
           {[
             ...new Set(
@@ -741,14 +748,19 @@ function RecipientsField({
       {needsPoliceStation(recipients) &&
       person &&
       selectedAddresses(person, recipients).length > 0 ? (
-        <fieldset data-gap="recipients-Police station" className="flex min-w-0 flex-col gap-3">
-          <legend className="mb-2 text-body-compact font-medium">
+        <div
+          data-gap="recipients-Police station"
+          role="group"
+          aria-labelledby={`${id}-police-label`}
+          className={FIELD}
+        >
+          <span id={`${id}-police-label`} className={FIELD_NAME}>
             {t("orderItemFields_policeStationForEachAddress")}
-          </legend>
-          <p className="-mt-2 text-body-compact text-muted-foreground">
+          </span>
+          <p className="text-body-compact text-muted-foreground">
             {t("orderItemFields_filledInFromEachAddressChange")}
           </p>
-          <div className="grid min-w-0 gap-3 @lg:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-4 @lg:grid-cols-2">
             {person.addresses
               .map((entry, index) => ({ ...entry, index }))
               .filter((entry) => recipients.destinations.includes(entry.id))
@@ -799,7 +811,7 @@ function RecipientsField({
               })}
           </div>
           <MissingLine mark={missing("Police station")} />
-        </fieldset>
+        </div>
       ) : null}
     </div>
   );

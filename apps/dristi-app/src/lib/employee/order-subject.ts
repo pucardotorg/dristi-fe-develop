@@ -4,15 +4,13 @@
  *
  * The composer used to be a hearing screen. It opened at
  * `/employee/hearings/<id>/order`, looked the hearing up, and everything on it read off
- * that object: the attendance of the people who appeared, the applications pending on
- * the listing, the item number on the day's cause list. A complaint waiting for
+ * that object: the attendance of the people who appeared, the item number on the day's cause list. A complaint waiting for
  * cognizance has none of those — it has never been called — so the screen could not
  * mount for it at all. Hiding two panels would not have helped; the lookup fails first.
  *
  * So the subject is named, and the blocks read the subject rather than a hearing:
  *
- * - a **hearing** — a matter called on today's list, with people who appeared and
- *   applications waiting on it;
+ * - a **hearing** — a matter called on today's list, with people who appeared;
  * - a **complaint at cognizance** — on the register, never listed, carrying one act the
  *   bench has chosen from its file.
  *
@@ -24,7 +22,6 @@
 
 import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { COGNIZANCE_ACTS, hasDelay, type CognizanceAct, type CognizanceCase } from "./cognizance";
-import { applicationsForListing, type ListingApplication } from "./listing-applications";
 import {
   causeTitle,
   courtHearingPurposeLabel,
@@ -79,18 +76,6 @@ export function subjectCauseTitle(subject: OrderSubject): string {
  */
 export function subjectAppearances(subject: OrderSubject): Appearance[] {
   return subject.kind === "hearing" ? appearancesFor(subject.hearing) : [];
-}
-
-/**
- * The interlocutory applications waiting on this listing, for the applications strip.
- *
- * Empty on a complaint. The one application that *is* pending at cognizance — the
- * condonation of delay — is not disposed of by picking it off a strip: the PRD has its
- * acceptance auto-added to the order ahead of the cognizance item, so it arrives in the
- * composition itself (`cognizance-order.ts`). It is answered, not offered.
- */
-export function subjectApplications(subject: OrderSubject): ListingApplication[] {
-  return subject.kind === "hearing" ? applicationsForListing(subject.hearing.id) : [];
 }
 
 /**

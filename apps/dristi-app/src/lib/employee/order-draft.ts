@@ -4,9 +4,8 @@
  * Employee stays self-contained (`content.ts`): nothing here reaches into the
  * advocate-side register. What the bench fills in on a hearing's order is who is present
  * and who is absent, the order's blocks (`order-composer.ts`), and where the case is
- * posted to next. Deciding an application standing on the listing adds an order item
- * block like any other (`ITM-04`), so the applications have no region of their own in
- * the document.
+ * posted to next. An application is decided in its own
+ * flow, never here (owner and product, 2026-12-30).
  *
  * **Nothing here is issued.** Assembling the text is a screen derivation. Saving a
  * draft and previewing it do not file, notify, or sign — the same honesty bargain
@@ -18,7 +17,7 @@ import type { ApplicationOutcome } from "@/lib/employee/application-outcome";
 import type { RichTextValue } from "@/components/cases/rich-text-field";
 
 import { CURRENT_STAFF } from "./content";
-import type { ListingApplicationDecision } from "./listing-applications";
+import type { HearingBusiness } from "./hearing-business";
 import { orderParagraphs, type ComposerBlock } from "./order-composer";
 import {
   CAUSE_LIST,
@@ -131,12 +130,6 @@ export type NextListingChoice = "list" | "none";
 
 export type OrderDraft = {
   marks: Readonly<Record<string, AttendanceMark | undefined>>;
-  /**
-   * How each application standing on this listing was decided, keyed by application id.
-   * The decision itself is an order item block in `blocks`; this is the record the
-   * Applications region and the signing list read, kept in step with it.
-   */
-  applications: Readonly<Record<string, ListingApplicationDecision | undefined>>;
   next: NextListingChoice;
   nextPurpose: CourtHearingPurposeId | "";
   nextDate: string | null;
@@ -170,11 +163,12 @@ export type OrderDraft = {
    * (`application-outcome.ts`). Absent on every other order.
    */
   applicationOutcome?: ApplicationOutcome;
+  /** A hearing's order: whether any business was done, and if not, why (`hearing-business.ts`). */
+  business?: HearingBusiness;
 };
 
 export const EMPTY_ORDER_DRAFT: OrderDraft = {
   marks: {},
-  applications: {},
   next: "list",
   nextPurpose: "",
   nextDate: null,

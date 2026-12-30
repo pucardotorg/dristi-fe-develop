@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { CAUSE_LIST, parseIsoDay } from "./hearings";
-import { applicationsForListing } from "./listing-applications";
 import { blockGaps } from "./order-composer";
 import { composerContextFor } from "./order-context";
 import { appearancesFor } from "./order-draft";
@@ -31,15 +30,11 @@ describe("initialOrderDraft", () => {
     );
   });
 
-  it("decides every application that was pending, ahead of the directions", () => {
-    const applications = applicationsForListing(hearing.id);
-    assert.ok(applications.length > 0);
-    const draft = initialOrderDraft(hearing, "completed", today);
-    for (const application of applications) {
-      assert.equal(draft.applications[application.id], "allowed");
+  it("decides no application: that is its own flow", () => {
+    for (const row of CAUSE_LIST) {
+      const draft = initialOrderDraft(row, "completed", today);
+      assert.ok(draft.blocks.every((block) => block.kind !== "item" || !block.applicationId));
     }
-    const decided = draft.blocks.slice(0, applications.length);
-    assert.ok(decided.every((block) => block.kind === "item" && block.applicationId !== undefined));
   });
 
   it("gives a cognizance listing the finding and the summons", () => {
@@ -48,7 +43,7 @@ describe("initialOrderDraft", () => {
     const draft = initialOrderDraft(row, "completed", today);
     assert.deepEqual(
       draft.blocks
-        .filter((block) => block.kind === "item" && !block.applicationId)
+        .filter((block) => block.kind === "item")
         .map((block) => (block.kind === "item" ? block.type : "text")),
       ["cognizance", "issue-of-summons"],
     );

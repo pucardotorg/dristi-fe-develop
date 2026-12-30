@@ -23,9 +23,8 @@ import {
   type CourtHearingPurposeId,
   type CourtHearingStatus,
 } from "./hearings";
-import { applicationsForListing } from "./listing-applications";
 import { createItemBlock, type ComposerBlock } from "./order-composer";
-import { composerContextFor, decisionBlock } from "./order-context";
+import { composerContextFor } from "./order-context";
 import {
   appearancesFor,
   EMPTY_ORDER_DRAFT,
@@ -164,15 +163,7 @@ export function initialOrderDraft(
 
   const context = composerContextFor(hearing);
   const nextPurpose = NEXT_PURPOSE[hearing.purpose];
-  const applications = applicationsForListing(hearing.id);
 
-  /* Every application that was pending, allowed: the demo item on an evidence listing
-     says the cross-examination could not be finished, so the adjournment asking for the
-     balance to be taken later is allowed, and an order that recorded the opposite would
-     be a screen arguing with itself. Disposals first, then the directions. */
-  const decisions: ComposerBlock[] = applications.map((application) =>
-    decisionBlock(application, "allowed", context, `${hearing.id}-decision-${application.id}`),
-  );
   const items: ComposerBlock[] = ITEM_TYPES[hearing.purpose].map((type, index) => {
     const id = `${hearing.id}-block-${index + 1}`;
     if (type === null) {
@@ -188,13 +179,10 @@ export function initialOrderDraft(
 
   return {
     marks: attendanceOf(hearing),
-    applications: Object.fromEntries(
-      applications.map((application) => [application.id, "allowed" as const]),
-    ),
     next: nextPurpose ? "list" : "none",
     nextPurpose: nextPurpose ?? "",
     nextDate: nextPurpose ? nextSittingDay(today) : null,
-    blocks: [...decisions, ...items],
+    blocks: items,
     links: [],
   };
 }

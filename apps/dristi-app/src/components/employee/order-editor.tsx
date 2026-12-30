@@ -8,6 +8,7 @@ import { FileXIcon, KeyboardIcon, PanelRightOpenIcon, Trash2Icon, Undo2Icon } fr
 
 import { CaseTypeLine } from "@/components/cases/case-type-line";
 import { Identifier } from "@/components/chrome/identifier";
+import { RESOLVE_IN_PLACE, STAGE_SLIDE } from "@/components/chrome/motion";
 import {
   RichTextField,
   RichTextValueView,
@@ -25,13 +26,12 @@ import {
   type EvidenceContext,
 } from "@/components/employee/evidence-view";
 import {
-  ApplicationsSection,
   AttendanceSection,
   NextHearingStrip,
-  OrderDataLabel,
-  type ComposerApplication,
+  OrderDataRow,
   type ComposerFact,
 } from "@/components/employee/order-sections";
+import { HearingBusinessSection } from "@/components/employee/hearing-business-section";
 import { OrderCasePanel } from "@/components/employee/order-case-panel";
 import {
   LinkedDocumentViewer,
@@ -66,15 +66,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
-import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { appendShortcut } from "@/lib/employee/order-shortcuts";
 import { derivedOrderTitle, orderTitle } from "@/lib/employee/order-title";
@@ -84,7 +78,6 @@ import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useIsWide } from "@/hooks/use-min-width";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { ListingApplicationDecision } from "@/lib/employee/listing-applications";
 import {
   createItemBlock,
   missingMandatory,
@@ -756,15 +749,13 @@ export function orderPaperFields({
 }
 
 /**
- * The order data — its items and what was decided on the applications. They write to the
+ * The order data — its items and what is asked about the order itself. They write to the
  * draft's record, never into the order's words: the text is the steno's alone.
  */
 export function OrderWorkflowFields({
   draft,
   setDraft,
   today,
-  applications,
-  onOpenApplication,
   context,
   purpose,
   inHearing,
@@ -776,7 +767,13 @@ export function OrderWorkflowFields({
   orderKey,
   refusal,
   applicationRefusal = 0,
+  appearances,
+  businessRefusal = 0,
 }: {
+  /** The hearing's roll; the hearing's own question is asked only with it (`ADJ-01`). */
+  appearances?: readonly Appearance[];
+  /** Mark order data complete refused over the hearing's own question (`useRefusal`). */
+  businessRefusal?: number;
   /** Send for signing refused over the Application item's gaps: its questions open. */
   applicationRefusal?: number;
   /** The order's draft key, which its type defaults from (`order-type.ts`). */
@@ -795,8 +792,6 @@ export function OrderWorkflowFields({
   draft: OrderDraft;
   setDraft: (update: (current: OrderDraft) => OrderDraft) => void;
   today: string;
-  applications?: ComposerApplication[];
-  onOpenApplication?: (id: string) => void;
   /** The matter the catalogue's items are filled against. */
   context: ComposerContext;
   /** The hearing's purpose, for the items likely at it. */
@@ -809,6 +804,9 @@ export function OrderWorkflowFields({
   const t = useTranslations();
   /* One item open at a time, as the panel's own step (design review 2026-12-10, c9). */
   const [openId, setOpenId] = React.useState<string | null>(null);
+  const [addedId, setAddedId] = React.useState<string | null>(null);
+  /* The list slides back in from a form, and stands still on arrival. */
+  const [returned, setReturned] = React.useState(false);
   const [seenAttempt, setSeenAttempt] = React.useState(refusal?.attempt ?? 0);
   if (refusal && refusal.attempt !== seenAttempt) {
     setSeenAttempt(refusal.attempt);
@@ -849,13 +847,30 @@ export function OrderWorkflowFields({
   /* Items are the order's workflow, as the catalogue defines them: each carries its own
      fields and what it sets moving once the order is signed. In E they are recorded here
      and never written into the text — the words are the steno's (owner, 2026-10-14). A
-     chosen item goes straight in and opens in place, so its answers reach the draft — and
+     chosen item goes straight in and opens, so its answers reach the draft — and
      the order beside it — as they are given (owner, 2026-11-27). */
   function choose(type: OrderTemplateId) {
     const block = createItemBlock(type, context);
     setDraft((current) => ({ ...current, blocks: [...current.blocks, block] }));
     const asks = orderTemplate(type).fields.some((field) => !field.derived);
-    setOpenId(asks ? block.id : null);
+    setAddedId(asks ? null : block.id);
+    if (asks) setOpenId(block.id);
+  }
+
+  function remove(block: ItemBlock) {
+    setDraft((current) => ({
+      ...current,
+      blocks: current.blocks.filter((entry) => entry.id !== block.id),
+    }));
+  }
+
+  /** Back on the list, on the line the form came from. */
+  function closeForm(id: string) {
+    setOpenId(null);
+    setReturned(true);
+    window.requestAnimationFrame(() =>
+      window.document.getElementById(`order-item-${id}`)?.querySelector("button")?.focus(),
+    );
   }
 
   function change(block: ItemBlock) {
@@ -866,6 +881,8 @@ export function OrderWorkflowFields({
   }
 
   const aDiarySame = draft.aDiarySame !== false;
+  /* Its own text settles in when it is asked for here, not on arrival. */
+  const [companionOpened, setCompanionOpened] = React.useState(false);
   /* The companion text, under the state's own name — none on an order of the state's
      alternative type, whose order text is the entry, nor where the state has none. */
   const { profile } = useCourt();
@@ -874,135 +891,131 @@ export function OrderWorkflowFields({
   const companion = companionLabel(type, rules);
 
   const open = items.find((block) => block.id === openId && !disabled);
-  const openTemplate = open ? orderTemplate(open.type) : null;
 
   return (
-    /* One panel for the whole order data (design review 2026-12-10, 1.2, 1.13, c11):
-       plain section labels that hold at its top as it scrolls, 24px between sections,
-       no inner header bands. An item's fields take the panel over as their own step. */
-    <Card variant="raised" className="min-h-0 min-w-0 gap-0 overflow-hidden p-0 lg:h-full">
-      {open && openTemplate ? (
+    /* One panel for the whole order data: the items, then what is asked about the order
+       itself. An item's fields take the panel over, so there is one thing to do at a time. */
+    <Card variant="raised" className="min-h-0 min-w-0 gap-0 overflow-clip p-0 lg:h-full">
+      {open ? (
         <OrderItemForm
           key={open.id}
-          label={openTemplate.label}
+          label={orderTemplate(open.type).label}
           block={open}
           gaps={missingMandatory(open, context).map((gap) => gap.key)}
           context={context}
           today={today}
           attempt={refusal?.id === open.id ? refusal.attempt : 0}
-          removable={!fixedIds.includes(open.id)}
           onChange={change}
-          onRemove={() => {
-            setDraft((current) => ({
-              ...current,
-              blocks: current.blocks.filter((entry) => entry.id !== open.id),
-            }));
-            setOpenId(null);
-          }}
-          onDone={() => {
-            setOpenId(null);
-            /* Back on the list, on the row the form came from. */
-            window.requestAnimationFrame(() =>
-              window.document
-                .querySelector<HTMLElement>(`#order-item-${CSS.escape(open.id)} button`)
-                ?.focus(),
-            );
-          }}
+          onRemove={
+            fixedIds.includes(open.id)
+              ? undefined
+              : () => {
+                  remove(open);
+                  setOpenId(null);
+                  setReturned(true);
+                }
+          }
+          onDone={() => closeForm(open.id)}
         />
       ) : (
-        <div className="flex min-h-0 min-w-0 flex-col gap-6 px-4 pb-6 md:px-6 lg:overflow-y-auto">
-          <ItemsSection
-            items={items}
-            context={context}
-            purpose={purpose}
-            fixedIds={fixedIds}
-            disabled={disabled}
-            reasonFor={reasonFor}
-            onChoose={choose}
-            onEdit={(block) => setOpenId(block.id)}
-            pinned={
-              applicationItem && outcome
-                ? {
-                    label: `Application · ${applicationItem.label}`,
-                    gaps: applicationOutcomeGaps(outcome, Boolean(applicationItem.workflow)).length,
-                    onEdit: () => setOutcomeOpen(true),
-                  }
-                : undefined
-            }
-            onRemove={(block) =>
-              setDraft((current) => ({
-                ...current,
-                blocks: current.blocks.filter((entry) => entry.id !== block.id),
-              }))
-            }
-          />
-
-          {/* Pending applications, under the items (owner, 2026-10-14). */}
-          {applications && applications.length > 0 ? (
-            <ApplicationsSection
-              applications={{
-                list: applications,
-                onDecide: (id, decision) => decideOnly(setDraft, id, decision),
-                onOpen: (id) => onOpenApplication?.(id),
-              }}
+        <div
+          data-order-data-scroll=""
+          className="min-h-0 min-w-0 overflow-x-clip lg:overflow-y-auto"
+        >
+          <div className={returned ? STAGE_SLIDE.back : undefined}>
+            <ItemsSection
+              items={items}
+              context={context}
+              purpose={purpose}
+              fixedIds={fixedIds}
               disabled={disabled}
-              sticky
+              reasonFor={reasonFor}
+              onChoose={choose}
+              onEdit={(block) => setOpenId(block.id)}
+              onRemove={remove}
+              addedId={addedId}
+              pinned={
+                applicationItem && outcome
+                  ? {
+                      label: `Application · ${applicationItem.label}`,
+                      gaps: applicationOutcomeGaps(outcome, Boolean(applicationItem.workflow))
+                        .length,
+                      onEdit: () => setOutcomeOpen(true),
+                    }
+                  : undefined
+              }
             />
-          ) : null}
 
-          {/* The companion text (§6, `PUB-04`): the order text by default, or its own.
+            {/* The companion text (§6, `PUB-04`): the order text by default, or its own.
               Kerala's A-Diary text, Gujarat's Roznama, P&H's Summary; none on a Roznama
-              order. The checkbox says what ticking it does, so no line under it does. */}
-          {companion ? (
-            <section
-              aria-labelledby="order-companion-heading"
-              className="flex min-w-0 flex-col gap-3"
-            >
-              <OrderDataLabel id="order-companion-heading">{companion}</OrderDataLabel>
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  id="order-adiary-same"
-                  checked={aDiarySame}
-                  disabled={disabled}
-                  onCheckedChange={(checked) =>
-                    setDraft((current) => ({
-                      ...current,
-                      aDiarySame: checked === true,
-                      /* Unticked for the first time: start from the order's own words. */
-                      aDiaryText:
-                        checked === true ? current.aDiaryText : (current.aDiaryText ?? orderText),
-                    }))
-                  }
-                />
-                <Label htmlFor="order-adiary-same" className="text-body-compact font-normal">
-                  {t("orderEditor_useTheOrderTextAsTheCompanion", { companion })}
-                </Label>
-              </div>
-              {aDiarySame ? null : (
-                <Textarea
-                  aria-label={companion}
-                  value={draft.aDiaryText ?? ""}
-                  disabled={disabled}
-                  rows={5}
-                  onChange={(event) => {
-                    const aDiaryText = event.target.value;
-                    setDraft((current) => ({ ...current, aDiaryText }));
-                  }}
-                />
-              )}
-            </section>
-          ) : null}
+              order. Read with its heading: "A-Diary text: same as the order text". */}
+            {companion ? (
+              <OrderDataRow
+                id="order-companion-heading"
+                label={companion}
+                value={
+                  <label id="order-adiary-same-label" htmlFor="order-adiary-same">
+                    {t("orderEditor_sameAsTheOrderText")}
+                  </label>
+                }
+                control={
+                  <Switch
+                    id="order-adiary-same"
+                    aria-labelledby="order-companion-heading order-adiary-same-label"
+                    checked={aDiarySame}
+                    disabled={disabled}
+                    onCheckedChange={(checked) => {
+                      setCompanionOpened(true);
+                      setDraft((current) => ({
+                        ...current,
+                        aDiarySame: checked,
+                        /* Switched off for the first time: start from the order's own words. */
+                        aDiaryText: checked
+                          ? current.aDiaryText
+                          : (current.aDiaryText ?? orderText),
+                      }));
+                    }}
+                  />
+                }
+              >
+                {aDiarySame ? null : (
+                  <Textarea
+                    aria-label={companion}
+                    className={companionOpened ? RESOLVE_IN_PLACE : undefined}
+                    value={draft.aDiaryText ?? ""}
+                    disabled={disabled}
+                    rows={5}
+                    onChange={(event) => {
+                      const aDiaryText = event.target.value;
+                      setDraft((current) => ({ ...current, aDiaryText }));
+                    }}
+                  />
+                )}
+              </OrderDataRow>
+            ) : null}
 
-          {/* The order's title, last (`TIT-01`, `TIT-02`; owner, 2026-11-27): it mostly
+            {/* The order's title, after them (`TIT-01`, `TIT-02`; owner, 2026-11-27): it mostly
               carries forward what the items above it say. Editable until triggered. */}
-          <OrderTitleSection
-            title={draft.title ?? ""}
-            suggestion={derivedOrderTitle(draft)}
-            fromItems={items.length > 0}
-            locked={titleLocked}
-            onChange={(title) => setDraft((current) => ({ ...current, title }))}
-            onReset={() => setDraft((current) => ({ ...current, title: undefined }))}
-          />
+            <OrderTitleSection
+              title={draft.title ?? ""}
+              suggestion={derivedOrderTitle(draft)}
+              locked={titleLocked}
+              onChange={(title) => setDraft((current) => ({ ...current, title }))}
+              onReset={() => setDraft((current) => ({ ...current, title: undefined }))}
+            />
+
+            {/* Last (owner, 2026-12-30): what is recorded above it answers it. */}
+            {appearances ? (
+              <HearingBusinessSection
+                business={draft.business}
+                appearances={appearances}
+                marks={draft.marks}
+                onChange={(business) => setDraft((current) => ({ ...current, business }))}
+                disabled={disabled}
+                attempt={businessRefusal}
+              />
+            ) : null}
+          </div>
         </div>
       )}
 
@@ -1027,10 +1040,9 @@ export function OrderWorkflowFields({
 }
 
 /**
- * The order's title. Empty, it goes by its items, and the field says so in its
- * placeholder ("Follows the order items: …"); Enter, → or Use takes that title in to edit
- * from, and typing writes another. Tab only moves on (design review 2026-12-10, 1.15,
- * c12, c13).
+ * The order's title: a field holding the title the order will carry. It follows the items
+ * until someone writes over it; emptied, or written back as the items have it, it goes on
+ * following them.
  */
 function OrderTitleSection({
   title,
@@ -1038,64 +1050,57 @@ function OrderTitleSection({
   locked,
   onChange,
   onReset,
-  fromItems,
 }: {
   title: string;
   suggestion: string;
-  /** The suggestion comes from items; with none, it is only the default name, "Order". */
-  fromItems: boolean;
   locked: boolean;
   onChange: (title: string) => void;
   onReset: () => void;
 }) {
   const t = useTranslations();
-  const offered = !locked && title.length === 0 && fromItems;
+  /* What is in the field while it is being written in, so clearing it can leave it empty. */
+  const [text, setText] = React.useState<string | null>(null);
+  const own = title.trim().length > 0;
+  const shown = own ? title : suggestion;
+
   return (
-    <section aria-labelledby="order-title-heading" className="flex min-w-0 flex-col gap-3">
-      <OrderDataLabel
-        id="order-title-heading"
-        aside={
-          title.trim() && !locked ? (
-            <Button type="button" variant="ghost" className="-mr-3" onClick={onReset}>
-              {t("orderEditor_useTheItemsTitle")}
-            </Button>
-          ) : null
-        }
-      >
-        <label htmlFor="order-title">{t("orderEditor_title")}</label>
-      </OrderDataLabel>
-      {/* In a `Field`: outside one the DS input drops its id, and the label with it. */}
-      <Field>
-        <InputGroup>
-          <InputGroupInput
+    <OrderDataRow
+      id="order-title-heading"
+      label={t("orderEditor_title")}
+      value={locked ? shown : null}
+      control={
+        own && !locked ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="-my-2.5 -mr-3 font-normal text-muted-foreground"
+            onClick={onReset}
+          >
+            {t("orderEditor_useTheItemsTitle")}
+          </Button>
+        ) : null
+      }
+    >
+      {locked ? null : (
+        /* In a `Field`: outside one the DS input drops its id. */
+        <Field>
+          <Input
             id="order-title"
-            value={title}
-            placeholder={
-              fromItems ? t("orderEditor_followsTheOrderItems", { title: suggestion }) : suggestion
-            }
-            disabled={locked}
-            onChange={(event) => onChange(event.target.value)}
-            onKeyDown={(event) => {
-              if (!offered) return;
-              if (event.key !== "Enter" && event.key !== "ArrowRight") return;
-              event.preventDefault();
-              onChange(suggestion);
+            aria-labelledby="order-title-heading"
+            value={text ?? shown}
+            placeholder={suggestion}
+            onFocus={() => setText(shown)}
+            onBlur={() => setText(null)}
+            onChange={(event) => {
+              const next = event.target.value;
+              setText(next);
+              if (!next.trim() || next.trim() === suggestion) onReset();
+              else onChange(next);
             }}
           />
-          {offered ? (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                size="sm"
-                aria-label={t("orderEditor_useTitle", { title: suggestion })}
-                onClick={() => onChange(suggestion)}
-              >
-                {t("orderEditor_use")}
-              </InputGroupButton>
-            </InputGroupAddon>
-          ) : null}
-        </InputGroup>
-      </Field>
-    </section>
+        </Field>
+      )}
+    </OrderDataRow>
   );
 }
 
@@ -1149,18 +1154,6 @@ export function withOnboarded(outcome: ApplicationOutcome, onboarded: boolean): 
   return onboarded ? { ...outcome, onboard: "yes" } : outcome;
 }
 
-/** Record an application's decision — the record only; E's words are the steno's. */
-export function decideOnly(
-  setDraft: (update: (current: OrderDraft) => OrderDraft) => void,
-  id: string,
-  decision: ListingApplicationDecision | null,
-) {
-  setDraft((current) => ({
-    ...current,
-    applications: { ...current.applications, [id]: decision ?? undefined },
-  }));
-}
-
 /* ─────────────────────────────── the composer ──────────────────────────────── */
 
 type EditorView = "order" | "workflow" | "evidence";
@@ -1170,7 +1163,7 @@ type EditorView = "order" | "workflow" | "evidence";
  * title, its facts, the switch between the Order, its Order data and Record statements,
  * and the way on. Below it the work fills the window: in Order, the writing card and the
  * case file beside it, each scrolling on its own; in Order data, the order as it prints
- * beside its title, items, applications and companion text. The foot band never moves:
+ * beside its title, items and companion text. The foot band never moves:
  * Discard on the left; Type, Saved and Send for signing on the right.
  *
  * Drafting ends with **Send for signing**: the order goes to the magistrate in Pending
@@ -1188,9 +1181,6 @@ export function OrderEditorComposer({
   draft,
   setDraft,
   appearances,
-  applications,
-  onOpenApplication,
-  applicationDialog,
   historyContent,
   dataFlagsContent,
   context,
@@ -1220,11 +1210,6 @@ export function OrderEditorComposer({
   draft: OrderDraft;
   setDraft: (update: (current: OrderDraft) => OrderDraft) => void;
   appearances?: Appearance[];
-  applications?: ComposerApplication[];
-  onOpenApplication?: (id: string) => void;
-  applicationDialog?: (
-    decide: (id: string, decision: ListingApplicationDecision | null) => void,
-  ) => React.ReactNode;
   /** The Case history tab (ORD-15) — the case's history with its orders. */
   historyContent?: React.ReactNode;
   /** The Data flags tab (ORD-15) — the listing's attendance history. */
@@ -1476,7 +1461,7 @@ export function OrderEditorComposer({
       >
         {view === "workflow" ? (
           /* Order data: the order as it prints on the left to read, the data on the
-             right, each scrolling on its own. */
+             right, each scrolling on its own. The data keeps a form's width on any screen. */
           <div
             className={cn(
               "grid min-h-0 min-w-0 flex-1 gap-6 lg:grid-rows-[minmax(0,1fr)]",
@@ -1502,11 +1487,10 @@ export function OrderEditorComposer({
                 draft={draft}
                 setDraft={setDraft}
                 today={today}
-                applications={applications}
-                onOpenApplication={onOpenApplication}
                 context={context}
                 purpose={purpose}
                 inHearing={Boolean(appearances)}
+                appearances={appearances}
                 fixedIds={fixedIds}
                 disabled={stage === "triggered" || Boolean(entry?.workflowComplete)}
                 orderText={body.text}
@@ -1874,8 +1858,6 @@ export function OrderEditorComposer({
           setShortcutsOpen(false);
         }}
       />
-
-      {applicationDialog?.((id, decision) => decideOnly(setDraft, id, decision))}
     </div>
   );
 }

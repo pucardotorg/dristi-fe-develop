@@ -2,13 +2,12 @@
 
 import * as React from "react";
 
-import { CheckCheckIcon, CheckIcon, EyeIcon, MinusIcon, PencilIcon, XIcon } from "lucide-react";
+import { CheckCheckIcon, CheckIcon, MinusIcon, PencilIcon, XIcon } from "lucide-react";
 
 import { useCausePostingWriter } from "@/components/employee/cause-posting";
 import { StatusFieldControl, StatusFieldError } from "@/components/feedback";
 import { OrderDatePicker } from "@/components/employee/order-item-fields";
 import { PurposeField } from "@/components/employee/purpose-field";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,7 +15,6 @@ import { Field } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import type { CaseTypeCode } from "@/lib/cases/case-type";
 import { type CourtHearingPurposeId } from "@/lib/employee/hearings";
-import type { ListingApplicationDecision } from "@/lib/employee/listing-applications";
 import {
   attendanceCounts,
   type Appearance,
@@ -27,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
 /*
- * The order screen's hearing sections — Attendance, Applications and Next hearing — and
+ * The order screen's hearing sections — Attendance and Next hearing — and
  * the shapes they and the screen's header share. Drawn on the order's page and in its
  * order data (`order-editor.tsx`).
  */
@@ -48,21 +46,6 @@ export type ComposerAttendance = {
   onMarkAllPresent: () => void;
 };
 
-/** An application standing on the matter, with how it was decided (`APL-01`). */
-export type ComposerApplication = {
-  id: string;
-  number: string;
-  type: string;
-  filed: string;
-  decision: ListingApplicationDecision | undefined;
-};
-
-export type ComposerApplications = {
-  list: ComposerApplication[];
-  onDecide: (id: string, decision: ListingApplicationDecision | null) => void;
-  onOpen: (id: string) => void;
-};
-
 /** Where the matter is posted to, when the order belongs to a hearing (`NXT-01`–`NXT-03`). */
 export type ComposerNextHearing = {
   next: NextListingChoice;
@@ -78,26 +61,47 @@ export type ComposerNextHearing = {
 /* ───────────────────────────────── the sections ────────────────────────────── */
 
 /**
- * A section label in the order data's one panel: 14px semibold on the panel's own white,
- * no band, held at the top of the panel's scroll so nothing slides under a header
- * (design review 2026-12-10, 1.2, c11). `aside` sits at its end — a count, a reset.
+ * One question about the order itself, under its items: what it is and what it says at the
+ * left, the one control that answers it at the right. Anything longer opens underneath,
+ * the panel's full width.
  */
-export function OrderDataLabel({
+export function OrderDataRow({
   id,
+  label,
+  value,
+  control,
   children,
-  aside,
-}: {
+  className,
+  ...props
+}: Omit<React.ComponentProps<"section">, "id"> & {
+  /** The label's id, which names the row. */
   id: string;
-  children: React.ReactNode;
-  aside?: React.ReactNode;
+  label: React.ReactNode;
+  value?: React.ReactNode;
+  control?: React.ReactNode;
 }) {
   return (
-    <div className="sticky top-0 z-10 -mx-4 flex min-h-12 items-center justify-between gap-3 bg-card px-4 md:-mx-6 md:px-6">
-      <h2 id={id} className="text-body-compact font-semibold">
-        {children}
-      </h2>
-      {aside ? <div className="flex items-center text-body-compact">{aside}</div> : null}
-    </div>
+    <section
+      aria-labelledby={id}
+      className={cn(
+        "flex min-w-0 flex-col gap-3 border-t border-hairline px-4 py-4 outline-none md:px-6",
+        className,
+      )}
+      {...props}
+    >
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
+          <h2 id={id} className="text-body-compact font-semibold">
+            {label}
+          </h2>
+          {value ? (
+            <div className="text-body-compact break-words text-muted-foreground">{value}</div>
+          ) : null}
+        </div>
+        {control}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -311,117 +315,6 @@ export function AttendanceSection({
           })}
         </ul>
       )}
-    </section>
-  );
-}
-
-export function ApplicationsSection({
-  applications,
-  disabled,
-  sticky = false,
-}: {
-  applications: ComposerApplications;
-  disabled: boolean;
-  /** A section of the order data's one panel: its label holds at the panel's top. */
-  sticky?: boolean;
-}) {
-  const t = useTranslations();
-  return (
-    <section
-      id="order-applications"
-      tabIndex={-1}
-      aria-labelledby="order-applications-heading"
-      className="flex min-w-0 scroll-mt-40 flex-col gap-3 outline-none"
-    >
-      {sticky ? (
-        <OrderDataLabel id="order-applications-heading">
-          {t("orderSections_applications")}
-        </OrderDataLabel>
-      ) : (
-        <div className="flex min-h-10 items-center">
-          <h2 id="order-applications-heading" className="text-body-compact font-semibold">
-            {t("orderSections_applications")}
-          </h2>
-        </div>
-      )}
-      <div className="min-w-0">
-        <ul className="@container flex min-w-0 flex-col divide-y divide-hairline rounded-xl border border-hairline">
-          {applications.list.map((application) => (
-            <li
-              key={application.id}
-              id={`order-application-${application.id}`}
-              tabIndex={-1}
-              className="flex min-w-0 scroll-mt-40 flex-col gap-4 p-4 outline-none @min-[36rem]:flex-row @min-[36rem]:items-center @min-[36rem]:gap-6"
-            >
-              {/* What the application is, then where it comes from; View opens it. In a
-                  narrow column the decision sits under it at its natural width — never a
-                  full-width bar; where the list is wide (the block composer's page) it
-                  runs on the same line, at the row's end. */}
-              <div className="flex min-w-0 flex-1 items-start justify-between gap-3 @min-[36rem]:items-center">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <p className="text-body-compact font-medium">{application.type}</p>
-                  <p className="flex min-w-0 flex-col text-body-compact text-muted-foreground">
-                    <span className="font-mono">{application.number}</span>
-                    <span>{application.filed}</span>
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="-my-2 -mr-2 shrink-0 text-body-compact @min-[36rem]:my-0 @min-[36rem]:mr-0"
-                  aria-label={t("orderSections_viewTypeNumber", {
-                    type: application.type,
-                    number: application.number,
-                  })}
-                  onClick={() => applications.onOpen(application.id)}
-                >
-                  <EyeIcon data-icon="inline-start" aria-hidden />
-                  {t("orderSections_view")}
-                </Button>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {application.decision ? (
-                  <>
-                    <Badge variant={application.decision === "allowed" ? "success" : "destructive"}>
-                      {application.decision === "allowed"
-                        ? t("orderSections_accepted")
-                        : t("orderSections_rejected")}
-                    </Badge>
-                    {disabled ? null : (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="text-body-compact"
-                        onClick={() => applications.onDecide(application.id, null)}
-                      >
-                        {t("orderSections_undo")}
-                      </Button>
-                    )}
-                  </>
-                ) : disabled ? null : (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="text-destructive-ink"
-                      onClick={() => applications.onDecide(application.id, "dismissed")}
-                    >
-                      {t("orderSections_reject")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="success"
-                      onClick={() => applications.onDecide(application.id, "allowed")}
-                    >
-                      {t("orderSections_accept")}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
     </section>
   );
 }

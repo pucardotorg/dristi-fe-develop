@@ -11,12 +11,7 @@ import {
   initialApplicationOutcome,
 } from "@/lib/employee/application-outcome";
 import { useCognizanceOrderDoor } from "@/components/employee/cognizance-order-screen";
-import { ListingApplicationDialog } from "@/components/employee/listing-application-dialog";
-import {
-  applicationFiled,
-  useCausePosting,
-  type OrderDoor,
-} from "@/components/employee/order-door-screen";
+import { useCausePosting, type OrderDoor } from "@/components/employee/order-door-screen";
 import {
   OrderEditorHeader,
   OrderPaperView,
@@ -24,7 +19,6 @@ import {
   OrderProgress,
   OrderWorkflowFields,
   withOnboarded,
-  decideOnly,
   paperStatus,
 } from "@/components/employee/order-editor";
 import { useCaseOrderDoor } from "@/components/employee/case-order-screen";
@@ -61,10 +55,6 @@ import {
   type CognizanceCase,
 } from "@/lib/employee/cognizance";
 import { hearingById, type CourtHearing } from "@/lib/employee/hearings";
-import {
-  listingApplicationLabel,
-  type ListingApplication,
-} from "@/lib/employee/listing-applications";
 import { orderDraftKey, orderInitialDraft } from "@/lib/employee/order-door";
 import {
   attendanceRecital,
@@ -74,6 +64,11 @@ import {
   type OrderDraft,
 } from "@/lib/employee/order-draft";
 import { markOrdersSigned, returnOrderToDraft } from "@/lib/employee/order-signing";
+import {
+  hearingBusinessGap,
+  NO_BUSINESS_REASON_LABEL,
+  noBusinessReasons,
+} from "@/lib/employee/hearing-business";
 import { missingMandatory } from "@/lib/employee/order-composer";
 import { orderTemplate } from "@/lib/employee/order-templates";
 import {
@@ -82,7 +77,7 @@ import {
   setOrderWorkflowComplete,
   type PendingOrderStage,
 } from "@/lib/employee/pending-orders";
-import { ConfirmMark, IrreversibleNote, notify } from "@/components/feedback";
+import { ConfirmMark, IrreversibleNote, notify, useRefusal } from "@/components/feedback";
 import { PenLineIcon, PencilLineIcon, Undo2Icon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
@@ -197,9 +192,7 @@ function WorkflowDoorBody({ door }: { door: OrderDoor }) {
   const [stored, setDraft] = useOrderDraft(orderDraftKey(door.draftKey), initial);
   const draft = useCausePosting(door, stored);
   const context = useOrderNumbering(door, draft);
-  const [openApplication, setOpenApplication] = React.useState<ListingApplication | null>(null);
   const [ask, setAsk] = React.useState<"sign" | "complete" | null>(null);
-  const listing = door.hearing?.applications ?? [];
   const complete = Boolean(entry?.workflowComplete);
   const signed = signing[door.draftKey] === "signed";
   /* From the roles this seat holds in its state (court-roles §3): signing is the order
@@ -212,7 +205,18 @@ function WorkflowDoorBody({ door }: { door: OrderDoor }) {
   const canComplete = canFill;
   const canReopen = filler && complete && !signed;
   const canMoveBack = seatHolds(seat, court, "order-drafter") && stage === "awaiting-signature";
-  const summary = triggerSummary(draft, appearances, listing);
+  const businessRefusal = useRefusal();
+  const summary = triggerSummary(draft, appearances);
+  if (appearances && draft.business?.done !== undefined) {
+    summary.push({
+      label: t("hearingBusiness_question"),
+      value: draft.business.done
+        ? t("hearingBusiness_yes")
+        : `${t("hearingBusiness_no")}. ${noBusinessReasons(draft.business, appearances, draft.marks)
+            .map((entry) => t(NO_BUSINESS_REASON_LABEL[entry.id]))
+            .join(", ")}`,
+    });
+  }
 
   function askComplete() {
     /* `CMP-02`: only a mandatory field left unanswered holds the order data back. The
@@ -248,47 +252,50 @@ function WorkflowDoorBody({ door }: { door: OrderDoor }) {
       );
       return;
     }
+    /* Then the hearing's own question (`ADJ-03`), refused in place. */
+    if (appearances && hearingBusinessGap(draft.business, appearances, draft.marks)) {
+      businessRefusal.refuse();
+      return;
+    }
+    businessRefusal.reset();
     setAsk("complete");
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    /* The order screen's own frame: the page stands still, and the order and its data each
+       scroll in their own half, so an item's Remove and Done stay in one place. */
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:h-[calc(100svh-3.5rem)] lg:flex-none lg:overflow-hidden">
       <OrderEditorHeader heading={door.heading} facts={door.facts} />
 
-      <div className="flex min-w-0 flex-1 flex-col gap-4 bg-muted p-6 md:p-8 dark:bg-background">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 bg-muted p-6 md:p-8 dark:bg-background">
         <OrderProgress stage={stage} workflowComplete={complete} />
-        <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-          <OrderPaperView
-            frame={{
-              courtLine: door.courtLine,
-              subLine: door.subLine,
-              signatory: courtText(t("pendingOrderScreen_judicialMagistrateOfTheFirstClass")),
-            }}
-            value={draft.body ?? { html: "", text: "" }}
-            status={paperStatus(stage)}
-            parts={orderPaperRecitals(draft, appearances)}
-          />
-          <div className="min-w-0">
+        <div className="grid min-h-0 min-w-0 flex-1 items-start gap-6 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,35rem)]">
+          <div className="min-w-0 rounded-xl lg:overflow-y-auto">
+            <OrderPaperView
+              frame={{
+                courtLine: door.courtLine,
+                subLine: door.subLine,
+                signatory: courtText(t("pendingOrderScreen_judicialMagistrateOfTheFirstClass")),
+              }}
+              value={draft.body ?? { html: "", text: "" }}
+              status={paperStatus(stage)}
+              parts={orderPaperRecitals(draft, appearances)}
+            />
+          </div>
+          <div className="flex min-h-0 min-w-0 flex-col">
             <OrderWorkflowFields
               draft={draft}
               setDraft={setDraft}
               today={door.today}
-              applications={listing.map((application) => ({
-                id: application.id,
-                number: application.number,
-                type: listingApplicationLabel(application),
-                filed: applicationFiled(application),
-                decision: draft.applications[application.id],
-              }))}
-              onOpenApplication={(id) =>
-                setOpenApplication(listing.find((entry) => entry.id === id) ?? null)
-              }
               context={context}
               applicationItem={door.applicationItem}
               purpose={door.hearing?.purpose}
               inHearing={Boolean(door.hearing)}
+              appearances={appearances}
+              businessRefusal={businessRefusal.attempt}
               fixedIds={door.fixedIds}
               disabled={!canFill}
+              titleLocked={stage === "triggered"}
               orderKey={door.draftKey}
             />
           </div>
@@ -422,21 +429,6 @@ function WorkflowDoorBody({ door }: { door: OrderDoor }) {
           )}
         </AlertDialogContent>
       </AlertDialog>
-
-      {door.hearing ? (
-        <ListingApplicationDialog
-          hearing={door.hearing.hearing}
-          application={openApplication}
-          onOpenChange={setOpenApplication}
-          onAllow={(application) => decideOnly(setDraft, application.id, "allowed")}
-          onDismiss={(application) => decideOnly(setDraft, application.id, "dismissed")}
-          onReturnFocus={() =>
-            window.document
-              .getElementById(`order-application-${openApplication?.id ?? ""}`)
-              ?.focus()
-          }
-        />
-      ) : null}
     </div>
   );
 }
@@ -460,7 +452,6 @@ function stageLine(stage: PendingOrderStage, complete: boolean): string {
 function triggerSummary(
   draft: OrderDraft,
   appearances: Appearance[] | undefined,
-  listing: ListingApplication[],
 ): { label: string; value: string }[] {
   const lines: { label: string; value: string }[] = [];
   if (appearances) {
@@ -491,13 +482,6 @@ function triggerSummary(
     lines.push({
       label: template.label,
       value: template.workflow ?? "Recorded in the order",
-    });
-  }
-  for (const application of listing) {
-    const decision = draft.applications[application.id];
-    lines.push({
-      label: listingApplicationLabel(application),
-      value: decision ? (decision === "allowed" ? "Allowed" : "Dismissed") : "Not decided",
     });
   }
   return lines;

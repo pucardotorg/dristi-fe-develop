@@ -247,6 +247,20 @@ in orientation docs until PUCAR confirms them.
     order text, next hearing; `SND-02`, `SND-03`, `ATT-04`) and a refused send goes to the
     first one. The order items' mandatory gaps also hold the send (owner, 2026-11-27),
     which `SND-04` does not ask for; should they?
+- Hearing's own question in the order data (`tickets/adjournment-reasons.md`, 30 Dec 2026):
+  - **Asked the other way round.** `ADJ-01` asks "Was the hearing adjourned without any
+    business being done?". The app asks "Was any business done in this hearing?" (owner),
+    because nearly every hearing ends adjourned to a next date. The app's No is the PRD's
+    Yes, so `ADJ-01` and what Gujarat's CIS takes from it (`CIF-78`) need the same change.
+  - **At least one reason.** The ticket makes the answer mandatory, not the reasons. The app
+    asks for at least one before the order data can be marked complete.
+  - **Business and order items may disagree.** The app does not warn when the answer is No
+    and the order carries order items. In Gujarat such a hearing goes to CIS as no business.
+  - **Auto-fill.** Only _Complainant absent_ and _Accused absent_ fill in, from attendance.
+    A PoA holder's absence fills nothing: the ticket does not name them.
+- Pending applications in the order data (30 Dec 2026): taken off the hearing's order. An
+  application is accepted or rejected in its own flow (owner, confirmed by product).
+  `order-generation.md` still lists them there (`APL-01`, `APL-02`) and needs the change.
 
 ## Case file
 

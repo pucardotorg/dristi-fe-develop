@@ -98,6 +98,7 @@ export function NumberingField({
   context,
   labelId,
   disabled,
+  invalid,
   onChange,
 }: {
   field: OrderField;
@@ -105,6 +106,8 @@ export function NumberingField({
   context: NumberingContext;
   labelId: string;
   disabled: boolean;
+  /** Refused while unanswered: the DS invalid ring. */
+  invalid?: boolean;
   onChange: (value: string) => void;
 }) {
   const t = useTranslations();
@@ -120,6 +123,7 @@ export function NumberingField({
         context={context}
         labelId={labelId}
         disabled={disabled}
+        invalid={invalid}
         onChange={onChange}
       />
     );
@@ -184,7 +188,7 @@ export function NumberingField({
 
   return (
     <Select value={value} disabled={disabled} onValueChange={onChange}>
-      <SelectTrigger aria-labelledby={labelId} className="w-full min-w-0">
+      <SelectTrigger aria-labelledby={labelId} aria-invalid={invalid} className="w-full min-w-0">
         <SelectValue placeholder={t("orderItemFields_chooseOne")}>
           {chosen ? (
             <span className="truncate">
@@ -211,6 +215,7 @@ function DocumentsField({
   context,
   labelId,
   disabled,
+  invalid,
   onChange,
 }: {
   block: ItemBlock;
@@ -218,6 +223,8 @@ function DocumentsField({
   context: NumberingContext;
   labelId: string;
   disabled: boolean;
+  /** Refused while unanswered: the DS invalid ring. */
+  invalid?: boolean;
   onChange: (value: string) => void;
 }) {
   const t = useTranslations();
@@ -239,7 +246,11 @@ function DocumentsField({
       {disabled || rest.length === 0 ? null : (
         /* Always empty: each choice joins the list above and the field is ready again. */
         <Select value="" onValueChange={(id) => onChange(documentsValue([...ids, id]))}>
-          <SelectTrigger aria-label={t("orderNumbering_addADocument")} className="w-full">
+          <SelectTrigger
+            aria-label={t("orderNumbering_addADocument")}
+            aria-invalid={invalid}
+            className="w-full"
+          >
             <SelectValue placeholder={t("orderNumbering_addADocument")} />
           </SelectTrigger>
           <SelectContent position="popper">
@@ -263,61 +274,30 @@ function DocumentsField({
 }
 
 /**
- * What a numbering item is on, under its name: its documents or person and the series,
- * and, once the order is triggered, the number each was given.
+ * Once the order is triggered: every document or person the item was on, with the number
+ * each was given. This list is the record of it, so none is left out.
  */
-export function NumberingItemDetail({
-  block,
-  context,
-}: {
-  block: ItemBlock;
-  context: NumberingContext;
-}) {
+export function NumbersGiven({ block, context }: { block: ItemBlock; context: NumberingContext }) {
   const t = useTranslations();
-  const seriesLabel = useExhibitSeriesLabel();
-  const witnessSeriesLabel = useWitnessSeriesLabel();
   const names = new Map(
     [...context.documents, ...context.parties].map((subject) => [subject.id, subject.name]),
   );
-  const { documents, document, party, sequence, change } = block.values;
-  const ids = block.type === "mark-evidence" ? documentIds(documents) : [document || party];
-  const results = context.results?.[block.id];
-  const now = context.numbering;
-  const series = exhibitSeriesFor(context).find((entry) => entry.id === sequence);
-  const seriesName = !sequence
-    ? null
-    : block.type === "mark-witness" || block.type === "change-witness"
-      ? witnessSeriesLabel(sequence)
-      : series
-        ? seriesLabel(series)
-        : sequence;
-  const act = change === "unmark" ? t("orderNumbering_unmark") : null;
-  if (!ids.some(Boolean) && !seriesName) return null;
   return (
     <span className="flex min-w-0 flex-col gap-0.5 text-body-compact text-muted-foreground">
-      {results ? null : (act ?? seriesName) ? <span>{act ?? seriesName}</span> : null}
-      {ids.filter(Boolean).map((id) => {
-        const result = results?.find((entry) => entry.subjectId === id);
-        const before =
-          result?.was ?? (results ? undefined : (now?.exhibits[id] ?? now?.witnesses[id]));
-        const changing = block.type === "change-exhibit" || block.type === "change-witness";
-        return (
-          <span key={id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <span className="min-w-0">{names.get(id) ?? id}</span>
-            {result?.number ? (
-              <Identifier
-                value={result.number}
-                label={t("orderNumbering_numberGiven")}
-                className="font-medium text-foreground"
-                copyable={false}
-              />
-            ) : null}
-            {changing && before ? (
-              <span className={result ? "line-through" : undefined}>{before}</span>
-            ) : null}
-          </span>
-        );
-      })}
+      {(context.results?.[block.id] ?? []).map(({ subjectId, number, was }) => (
+        <span key={subjectId} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <span className="min-w-0">{names.get(subjectId) ?? subjectId}</span>
+          {number ? (
+            <Identifier
+              value={number}
+              label={t("orderNumbering_numberGiven")}
+              className="font-medium text-foreground"
+              copyable={false}
+            />
+          ) : null}
+          {was ? <span className="line-through">{was}</span> : null}
+        </span>
+      ))}
     </span>
   );
 }

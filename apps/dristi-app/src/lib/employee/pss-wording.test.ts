@@ -15,7 +15,6 @@ import { fitsCaseType, templateNameTaken } from "@/lib/templates/templates";
 
 import { SAMPLE_DEPOSITION_SHORTCUTS } from "./deposition-shortcuts";
 import { CAUSE_LIST } from "./hearings";
-import { applicationsForListing, buildListingApplicationDocument } from "./listing-applications";
 import { createItemBlock } from "./order-composer";
 import { composerContextFor } from "./order-context";
 import { initialOrderDraft } from "./order-demo";
@@ -74,12 +73,6 @@ describe("a Section 25 (PSS Act) case on the court side", () => {
       }
       for (const block of initialOrderDraft(pss, "completed", "2026-09-07").blocks) {
         clean(block.text, `${hearing.id} ${hearing.purpose}`);
-      }
-      for (const application of applicationsForListing(hearing.id)) {
-        const paper = buildListingApplicationDocument(pss, application);
-        clean(JSON.stringify(paper.facts), application.id);
-        /* The reason is the filer's own words, so only a real PSS listing's can be read. */
-        if (hearing.caseType === "pss25") clean(paper.paragraphs.join(" "), application.id);
       }
     }
   });

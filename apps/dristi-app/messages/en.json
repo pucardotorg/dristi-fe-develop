@@ -2433,7 +2433,7 @@
   "caseWorkbench_filingNumber": "filing number",
   "caseWorkbench_forwardForRegistration": "Forward for registration",
   "caseWorkbench_registerCase": "Register case",
-  "caseWorkbench_resubmittedResubmittedByResubmittedBy": " · Resubmitted {resubmitted} by {resubmittedBy}",
+  "caseWorkbench_resubmittedResubmittedByResubmittedBy": "Resubmitted {resubmitted} by {resubmittedBy}",
   "caseWorkbench_saveTitle": "Save title",
   "caseWorkbench_couldNotRemoveTheFlagTryAgain": "Could not remove the flag. Try again.",
   "caseWorkbench_notConnectedToTheBackendYet": "Not connected to the backend yet.",

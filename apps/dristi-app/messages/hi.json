@@ -2434,7 +2434,7 @@
   "caseWorkbench_filingNumber": "फाइलिंग संख्या",
   "caseWorkbench_forwardForRegistration": "पंजीकरण के लिए अग्रेषित करें",
   "caseWorkbench_registerCase": "मामला पंजीकृत करें",
-  "caseWorkbench_resubmittedResubmittedByResubmittedBy": " · {resubmittedBy} द्वारा {resubmitted} को पुनः जमा किया गया",
+  "caseWorkbench_resubmittedResubmittedByResubmittedBy": "{resubmittedBy} द्वारा {resubmitted} को पुनः जमा किया गया",
   "caseWorkbench_saveTitle": "शीर्षक सहेजें",
   "caseWorkbench_couldNotRemoveTheFlagTryAgain": "चिह्न हटाया नहीं जा सका। फिर प्रयास करें।",
   "caseWorkbench_notConnectedToTheBackendYet": "अभी बैकएंड से कनेक्ट नहीं है।",

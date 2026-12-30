@@ -600,7 +600,10 @@ function DetailSection({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <h4 id={id} className="text-body font-semibold text-foreground">
+      <h4
+        id={id}
+        className="rounded-md bg-surface-sunken px-3 py-2 text-body font-semibold text-foreground"
+      >
         {title}
       </h4>
       {children}
@@ -833,7 +836,7 @@ function LitigantDetail({
       />
 
       <DetailSection id="participant-record" title={t("caseParticipants_aboutPerson", { name })}>
-        <DescriptionList className="border-t border-hairline">
+        <DescriptionList>
           <ContactFactRows
             role={role}
             contact={litigant.contact}
@@ -843,8 +846,6 @@ function LitigantDetail({
         </DescriptionList>
         {canAddAddress ? <AlternateAddresses subjectName={litigant.name} /> : null}
       </DetailSection>
-
-      <Separator />
 
       <DetailSection
         id="participant-people"
@@ -943,7 +944,7 @@ function WitnessDetail({
         {/* The side is what the record holds about a witness: who added them
             and the linked party were dropped, since both follow from the side
             (PTY-15, PTY-16). */}
-        <DescriptionList className="border-t border-hairline">
+        <DescriptionList>
           <FactRow
             term={t("caseParticipants_side")}
             value={witness.side === "neither" ? "Neither party" : PARTY_ROLE_LABEL[witness.side]}
@@ -984,7 +985,7 @@ function OfficeMemberDetail({ person }: { person: SupportPerson }) {
         id="participant-office-record"
         title={t("caseParticipants_aboutPerson", { name: displayName(person.name) })}
       >
-        <DescriptionList className="border-t border-hairline">
+        <DescriptionList>
           <FactRow term={t("caseParticipants_role")} value={role} />
           <FactRow
             term={t(

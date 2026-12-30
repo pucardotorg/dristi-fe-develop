@@ -1,3 +1,12 @@
+import {
+  applicationFiledEvent,
+  caseFiledEvent,
+  cognizanceTakenEvent,
+  documentsSubmittedEvent,
+  joinedCaseEvent,
+  orderIssuedEvent,
+  processIssuedEvent,
+} from "./event-catalogue";
 import { hearingRecords } from "./hearing-record";
 import { type CaseSection } from "./sections";
 import { formatCaseDate, type CaseRecord } from "./types";
@@ -71,15 +80,19 @@ export function caseTimelineModel(record: CaseRecord, now: number): CaseTimeline
   return { days };
 }
 
+/**
+ * Names come from the PM's event catalogue, as on Overview (TME-04, OVW-19).
+ * Hearings held have no catalogue event, so they keep their own wording, as
+ * Overview's last hearing does.
+ */
 function featuredEvents(record: CaseRecord): DatedEvent[] {
   return [
     {
+      /* The orders register's order of this date is titled "Application action". */
       id: "hearing-date-order",
       on: "2026-08-10",
       type: "order.hearing-scheduled",
-      label: record.nextHearing
-        ? `Next evidence hearing scheduled for ${formatCaseDate(record.nextHearing.on)}`
-        : "casesTimeline_nextEvidenceHearingScheduled",
+      label: orderIssuedEvent("Application action"),
       ref: "orders-and-notifications",
     },
     {
@@ -90,38 +103,32 @@ function featuredEvents(record: CaseRecord): DatedEvent[] {
       ref: "hearings",
     },
     {
-      id: "pw2-account-records",
+      id: "complainant-documents-0724",
       on: "2026-07-24",
       type: "document.filed",
-      label: "casesTimeline_pw2AccountRecordsFiled",
+      label: documentsSubmittedEvent("complainant"),
       ref: "documents",
     },
     {
-      id: "proof-of-liability",
+      id: "complainant-documents-0722",
       on: "2026-07-22",
       type: "document.filed",
-      label: "casesTimeline_proofOfDebtOrLiabilityFiled",
+      label: documentsSubmittedEvent("complainant"),
       ref: "documents",
     },
     {
-      id: "pw1-chief-affidavit",
+      /* One submission: the chief affidavit and the exhibit index went together. */
+      id: "complainant-documents-0720",
       on: "2026-07-20",
       type: "document.filed",
-      label: "casesTimeline_pw1ChiefAffidavitFiled",
-      ref: "documents",
-    },
-    {
-      id: "complainant-exhibit-index",
-      on: "2026-07-20",
-      type: "document.filed",
-      label: "casesTimeline_complainantExhibitIndexP1P6Filed",
+      label: documentsSubmittedEvent("complainant"),
       ref: "documents",
     },
     {
       id: "production-application",
       on: "2026-07-16",
       type: "application.submitted",
-      label: "casesTimeline_applicationForProductionOfDocumentsSubmitted",
+      label: applicationFiledEvent("Production of documents"),
       ref: "applications",
     },
     {
@@ -135,28 +142,28 @@ function featuredEvents(record: CaseRecord): DatedEvent[] {
       id: "accused-appearance",
       on: "2026-06-25",
       type: "hearing.appearance",
-      label: "casesTimeline_accusedEnteredAppearance",
+      label: joinedCaseEvent("Accused", record.parties.accused),
       ref: "hearings",
     },
     {
       id: "summons-issued",
       on: "2026-06-23",
       type: "summons.issued",
-      label: "casesTimeline_summonsIssuedToTheAccused",
+      label: processIssuedEvent("Summons"),
       ref: "orders-and-notifications",
     },
     {
       id: "cognizance-order",
       on: "2026-06-23",
       type: "order.cognizance",
-      label: "casesTimeline_cognizanceTaken",
+      label: cognizanceTakenEvent(),
       ref: "orders-and-notifications",
     },
     {
       id: "case-filed",
       on: record.filedOn,
       type: "case.registered",
-      label: `Complaint filed and registered as ${record.caseNumber}`,
+      label: caseFiledEvent(),
     },
   ];
 }
@@ -167,7 +174,7 @@ function recordEvents(record: CaseRecord): DatedEvent[] {
       id: `${record.id}-filed`,
       on: record.filedOn,
       type: "case.registered",
-      label: `Complaint filed and registered as ${record.caseNumber}`,
+      label: caseFiledEvent(),
     },
   ];
 
@@ -200,7 +207,8 @@ function recordEvents(record: CaseRecord): DatedEvent[] {
       id: `${record.id}-disposed`,
       on: record.disposal.on,
       type: "case.disposed",
-      label: "Case disposed",
+      /* The judgment is an order: the catalogue names it as one, as Overview does. */
+      label: orderIssuedEvent("Judgment"),
       ref: "orders-and-notifications",
     });
   }

@@ -26,6 +26,11 @@ export const LOOKUP_ORIGINS: readonly string[] = [
   "https://api.postalpincode.in",
 ];
 
+/** The DSC signing utility, which runs on the signer's own computer. Its port comes from the
+ * backend (`action_url` in the e-sign answer), so any port is allowed; the app calls it
+ * only after checking the address is this computer (`dscAgentUrl` in `lib/esign/dsc-agent.ts`). */
+export const DSC_AGENT_ORIGINS: readonly string[] = ["http://localhost:*", "http://127.0.0.1:*"];
+
 /** Where the FasterFixes widget sends feedback unless told otherwise (`@fasterfixes/core`). */
 export const FASTERFIXES_DEFAULT_ORIGIN = "https://www.faster-fixes.com";
 
@@ -59,6 +64,7 @@ export function contentSecurityPolicy({
         "blob:",
         "data:",
         ...connectOrigins,
+        ...DSC_AGENT_ORIGINS,
         ...(dev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : []),
       ],
     ],

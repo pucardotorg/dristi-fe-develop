@@ -88,12 +88,15 @@ export function useHearingOrderDoor(hearing: CourtHearing): OrderDoor {
      reads the live session, so a hearing started from the cause list in another tab
      enables it without a reload. */
   const upNext = nextOngoingListing(hearing, session);
+  /* `hearing` arrives voiced for the court; the list keeps it as filed. */
+  const filed = hearingById(hearing.id) ?? hearing;
 
   return {
     draftKey: hearing.id,
     initial,
     fixedIds: NO_FIXED_ITEMS,
     heading: causeTitle(hearing),
+    listedAs: { heading: causeTitle(filed), caseNumber: filed.caseNumber },
     facts: [
       { label: t("orderScreen_item"), value: String(hearing.item) },
       {

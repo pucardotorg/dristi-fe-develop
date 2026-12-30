@@ -297,14 +297,16 @@ export function CaseWorkbench({
                   record={caseData.filing}
                   label={typeShown ? caseData.filing.type : undefined}
                   typeClassName="text-body-compact"
+                  trailing={
+                    returned
+                      ? tr("caseWorkbench_resubmittedResubmittedByResubmittedBy", {
+                          resubmitted: returned.resubmitted,
+                          resubmittedBy: returned.resubmittedBy,
+                        })
+                      : translateText(tr, party.submitted)
+                  }
                 >
                   <Identifier value={filingNo} label={tr("caseWorkbench_filingNumber")} />
-                  {returned
-                    ? tr("caseWorkbench_resubmittedResubmittedByResubmittedBy", {
-                        resubmitted: returned.resubmitted,
-                        resubmittedBy: returned.resubmittedBy,
-                      })
-                    : ` · ${translateText(tr, party.submitted)}`}
                 </CaseTypeLine>
               </p>
               {editingTitle ? (

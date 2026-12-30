@@ -6,7 +6,6 @@ import { CalendarX2Icon, SearchXIcon, VideoIcon } from "lucide-react";
 
 import { PILL_COUNT, PILL_ITEM, PILL_ROW } from "@/components/chrome/pill-plate";
 import { CaseTypeLine } from "@/components/cases/case-type-line";
-import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { CounselCell } from "@/components/employee/counsel-cell";
 import { CourtDataState } from "@/components/employee/court-data-state";
 import {
@@ -877,7 +876,6 @@ function HearingsItemList({
   onOpenOrder?: (hearing: CourtHearing) => void;
 }) {
   const t = useTranslations();
-  const typeShown = useShowsCaseType();
   return (
     <ul className="flex flex-col gap-3">
       {rows.map((hearing) => {
@@ -912,15 +910,17 @@ function HearingsItemList({
               {courtHearingStatusLabel(hearing.status)}
             </Badge>
             <p className="text-caption text-muted-foreground">
-              <CaseTypeLine record={hearing} typeClassName="text-caption">
+              <CaseTypeLine
+                record={hearing}
+                typeClassName="text-caption"
+                trailing={courtHearingPurposeLabel(hearing.purpose)}
+              >
                 <Identifier
                   value={hearing.caseNumber}
                   caseType={hearing.caseType}
                   label={t("hearingsScreen_caseNumber")}
                 />
               </CaseTypeLine>
-              {typeShown ? null : " · "}
-              {courtHearingPurposeLabel(hearing.purpose)}
             </p>
             {/* Comfortable, not dense: on a phone the +N chip gets the full 40×40
                 target, and a tap opens the same list the pointer hover does. */}

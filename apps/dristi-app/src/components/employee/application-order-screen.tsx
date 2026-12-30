@@ -163,6 +163,7 @@ export function useApplicationOrderDoor(
     initial,
     fixedIds: [],
     heading: matter,
+    listedAs: { heading: matter, caseNumber: record.caseNumber },
     facts: [
       { label: t("applicationOrderScreen_application"), value: application.typeLabel },
       {

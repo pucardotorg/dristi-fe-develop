@@ -96,6 +96,8 @@ export function useCognizanceOrderDoor(matter: CognizanceCase, act: CognizanceAc
   const courtText = useCourtText();
   const { court } = useCourt();
   const subject: OrderSubject = { kind: "cognizance", matter, act };
+  /* `matter` arrives voiced for the court; the list keeps it as filed. */
+  const filed = cognizanceCaseById(matter.id) ?? matter;
   const back = subjectReturn(subject);
   const caseType = useCaseType(matter);
   const context = React.useMemo(
@@ -119,6 +121,10 @@ export function useCognizanceOrderDoor(matter: CognizanceCase, act: CognizanceAc
     /* Every item the act loads can be removed, the act's own included (owner, 2026-10-13). */
     fixedIds: [],
     heading: subjectCauseTitle(subject),
+    listedAs: {
+      heading: subjectCauseTitle({ ...subject, matter: filed }),
+      caseNumber: filed.caseNumber,
+    },
     facts: subjectFacts(subject),
     courtLine: courtText(t("cognizanceOrderScreen_beforeTheCourt", { court: CURRENT_STAFF.court })),
     subLine: `${matter.caseNumber} · ${subjectCauseTitle(subject)} · ${formatOrderDate(today)}`,

@@ -43,6 +43,7 @@ import {
 } from "@/components/cases/party-application";
 import { UPLOAD_HELP, UploadedDocField } from "@/components/cases/uploaded-doc-field";
 import { POA_REASON_MAX_LENGTH } from "@/lib/cases/party-actions";
+import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
 /** Someone already on the case who could take the role over (scenario 8). */
@@ -53,12 +54,14 @@ export function PoaHolderWell({
   partyName,
   caseRef,
   existingPeople,
+  className,
 }: {
   holder: string;
   partyName: string;
   /** How the paper names the case — both actions are applications. */
   caseRef: CaseRef;
   existingPeople: ExistingPersonOption[];
+  className?: string;
 }) {
   const t = useTranslations();
   const [open, setOpen] = useState<"remove" | "replace" | null>(null);
@@ -72,14 +75,19 @@ export function PoaHolderWell({
     <>
       {/* Two actions on a half-pane well truncated the name, so they fold
           into one overflow menu that names its tasks. */}
-      <div className="flex min-h-12 min-w-0 items-center gap-2 rounded-md bg-surface-sunken py-2 pr-2 pl-3">
+      <div
+        className={cn(
+          "flex min-h-12 min-w-0 items-center gap-2 rounded-md border border-hairline py-2 pr-2 pl-3",
+          className,
+        )}
+      >
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-1">
           <span className="block truncate text-body-compact font-medium text-foreground">
             {displayName(holder)}
           </span>
-          {pending ? (
-            <span className="block truncate text-caption text-muted-foreground">{pending}</span>
-          ) : null}
+          <span className="block truncate text-caption font-medium text-muted-foreground">
+            {pending ?? t("caseParticipants_poaHolderRole")}
+          </span>
         </span>
         {!pending ? (
           <DropdownMenu>

@@ -9,8 +9,9 @@ Signing a complaint with "My DSC" now says what went wrong and what to do, in 19
 inside the existing "Add your e-signature" window.
 
 - Signing never started and the fix is short: a yellow notice above the ways to sign.
-  Opened on a phone, no DSC set up, DSC not available, signing app not running, browser
-  blocks the app, setup problem, token unplugged, own attempt still open.
+  No DSC set up, DSC not available, signing app not running, browser blocks the app, setup
+  problem, token unplugged, own attempt still open.
+- On a phone or tablet My DSC isn't listed, so there is nothing to say.
 - Signing started and ended without a saved signature: the outcome takes over the window.
   Taking too long, DSC not accepted (one general message and three exact ones), signature
   didn't go through, signed but not saved, complaint changed.
@@ -35,9 +36,12 @@ Where it lives: `lib/esign/dsc-cases.ts` (the cases and their buttons),
 | 2026-12-29 | A signature made but not saved is kept in memory and only sent again, never signed twice                                                                          | Coordinator | implemented             |
 | 2026-12-29 | "Go to Settings" opens a new tab: leaving Sign takes the complaint out of signature                                                                               | Coordinator | implemented             |
 | 2026-12-29 | Sixty seconds without an answer from the signing app counts as taking too long                                                                                    | Coordinator | implemented, to confirm |
+| 2026-12-30 | On a phone or tablet My DSC is left out of the list, with no message (Ashish's suggestion); a computer still lists it as above                                    | Neer        | implemented             |
 
 ## Changes and tradeoffs
 
+- If DSC is ever the only way offered, a phone says "DSC signing needs a computer" instead of
+  showing an empty list (coordinator's choice, 2026-12-30).
 - The My DSC card is shared, so its new line ("Sign with your Digital Signature Certificate
   token.") also shows in the other signing windows.
 - "How to set up your DSC" was agreed as a link and is left out: there is no such page.

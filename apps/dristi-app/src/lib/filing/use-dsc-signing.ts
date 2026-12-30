@@ -101,7 +101,8 @@ export function useDscSigning({ subject, begin, record, openAttempts, onAttempt 
     let permission: LocalAppPermission | null = null;
     if (!signatureMade) {
       // Known before anything is opened on the backend, so nothing is left open there.
-      if (scenario === "phone" || isHandheld(navigator)) {
+      // The window leaves My DSC out on a phone, so this is only for one that doesn't.
+      if (isHandheld(navigator)) {
         return stoppedBy({ kind: "notice", notice: "phone" }, progress);
       }
       if (!(await dscLinked())) return stoppedBy({ kind: "notice", notice: "link" }, progress);

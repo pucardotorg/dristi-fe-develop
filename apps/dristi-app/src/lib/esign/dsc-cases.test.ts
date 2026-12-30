@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { dscActions, SANDBOX_DSC_SCENARIOS, type DscOutcome } from "./dsc-cases";
+import { dscActions, dscChoice, SANDBOX_DSC_SCENARIOS, type DscOutcome } from "./dsc-cases";
 
 const OUTCOMES: DscOutcome[] = [
   "slow",
@@ -13,6 +13,26 @@ const OUTCOMES: DscOutcome[] = [
   "save",
   "changed",
 ];
+
+describe("dscChoice", () => {
+  it("leaves My DSC out on a phone or tablet", () => {
+    const offered = { dscOffered: true, aadhaarOffered: true };
+    assert.equal(dscChoice({ ...offered, handheld: false }), "card");
+    assert.equal(dscChoice({ ...offered, handheld: true }), "none");
+  });
+
+  it("says to use a computer when a phone would be left with no way to sign", () => {
+    const only = { dscOffered: true, aadhaarOffered: false };
+    assert.equal(dscChoice({ ...only, handheld: true }), "needs-computer");
+    assert.equal(dscChoice({ ...only, handheld: false }), "card");
+  });
+
+  it("never offers a DSC the backend doesn't", () => {
+    for (const handheld of [true, false]) {
+      assert.equal(dscChoice({ dscOffered: false, aadhaarOffered: false, handheld }), "none");
+    }
+  });
+});
 
 describe("dscActions", () => {
   it("never offers Aadhaar where the backend doesn't", () => {

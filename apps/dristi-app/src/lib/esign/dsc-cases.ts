@@ -11,7 +11,7 @@
 
 /** Said above the ways to sign, in the window as it is. */
 export type DscNotice =
-  /** A phone or tablet: the token plugs into a computer. */
+  /** A phone or tablet, with no other way to e-sign offered (`dscChoice`). */
   | "phone"
   /** The person has not added a DSC in Settings. */
   | "link"
@@ -46,6 +46,21 @@ export type DscOutcome =
   /** The complaint was edited after it was opened, so the signature is on an old copy. */
   | "changed";
 
+/**
+ * How My DSC is offered. A phone or tablet can't take the token, so it is left out there
+ * (owner, 2026-12-30). Left out with nothing else offered, the list would be empty: the
+ * window says to use a computer instead.
+ */
+export function dscChoice(on: {
+  dscOffered: boolean;
+  aadhaarOffered: boolean;
+  handheld: boolean;
+}): "card" | "needs-computer" | "none" {
+  if (!on.dscOffered) return "none";
+  if (!on.handheld) return "card";
+  return on.aadhaarOffered ? "none" : "needs-computer";
+}
+
 /** The buttons under an outcome. */
 export type DscAction =
   "again" | "aadhaar" | "later" | "save-again" | "close-unsaved" | "open-latest";
@@ -77,7 +92,8 @@ export function dscActions(outcome: DscOutcome, aadhaarOffered: boolean): readon
 /**
  * Sandbox only: what the next press of "My DSC" runs into, chosen in the signing window,
  * so every case can be seen without a token or a signing app. `first` is the browser's
- * own question the first time; `long` signs, slowly enough to close the window on it.
+ * own question the first time; `long` signs, slowly enough to close the window on it;
+ * `phone` leaves My DSC out at once, as a phone does.
  */
 export type SandboxDscScenario = "works" | "first" | "long" | DscNotice | DscOutcome;
 

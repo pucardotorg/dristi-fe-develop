@@ -76,8 +76,9 @@ import {
 import { beginSandboxDsc, ownAttemptOpensAt } from "@/lib/filing/dsc-signing";
 import { useDscSigning } from "@/lib/filing/use-dsc-signing";
 import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
-import type { DscAction, SandboxDscScenario } from "@/lib/esign/dsc-cases";
+import { dscChoice, type DscAction, type SandboxDscScenario } from "@/lib/esign/dsc-cases";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
+import { useIsHandheld } from "@/lib/esign/use-is-handheld";
 import {
   confirmPaperAsSandbox,
   isPdfFile,
@@ -821,6 +822,12 @@ function SignFlowBody({
     methods.status === "ready" && methods.offered.some((m) => m.method === method);
   /** A filing with no backend case is the demo, which always offers both. */
   const aadhaarOffered = !caseEsign || offers(AADHAAR_SIGNING_METHOD);
+  const handheld = useIsHandheld();
+  const myDsc = dscChoice({
+    dscOffered: !caseEsign || offers(DSC_SIGNING_METHOD),
+    aadhaarOffered,
+    handheld: handheld || (IS_SANDBOX && dscScenario === "phone"),
+  });
 
   /** A new attempt on the signed-in person's next box, and off to C-DAC with it. */
   const openNewAttempt = async (caseId: string) => {
@@ -1038,6 +1045,18 @@ function SignFlowBody({
     }
     setOtp("");
     flow.go("otp");
+  };
+
+  /** My DSC on a sample draft, which has no backend case. */
+  const chooseSampleDsc = () => {
+    // It signs as the real thing does, so what can go wrong shows there too. A scrutiny
+    // correction keeps the demo's own certificate step.
+    if (IS_SANDBOX && !draft.scrutinyReturn) {
+      void startDsc();
+      return;
+    }
+    setDscFound(false);
+    flow.go("dsc");
   };
 
   /** The complaint was edited meanwhile: show the copy that is current, to sign again. */
@@ -1660,24 +1679,20 @@ function SignFlowBody({
               <SectionNotice variant="warning" announce="polite" still={false}>
                 {esignProblemMessage(t, "no-methods")}
               </SectionNotice>
+            ) : myDsc === "needs-computer" ? (
+              <DscNoticeLine
+                problem={{ kind: "notice", notice: "phone" }}
+                aadhaarOffered={aadhaarOffered}
+              />
             ) : caseEsign ? (
               <InstrumentChoice
-                onAadhaar={offers(AADHAAR_SIGNING_METHOD) ? () => void startAadhaar() : undefined}
-                onDsc={offers(DSC_SIGNING_METHOD) ? () => void startDsc() : undefined}
+                onAadhaar={aadhaarOffered ? () => void startAadhaar() : undefined}
+                onDsc={myDsc === "card" ? () => void startDsc() : undefined}
               />
             ) : (
               <InstrumentChoice
                 onAadhaar={chooseAadhaar}
-                onDsc={() => {
-                  // A sample draft signs as the real thing does, so what can go wrong shows
-                  // there too. A scrutiny correction keeps the demo's own certificate step.
-                  if (IS_SANDBOX && !draft.scrutinyReturn) {
-                    void startDsc();
-                    return;
-                  }
-                  setDscFound(false);
-                  flow.go("dsc");
-                }}
+                onDsc={myDsc === "card" ? chooseSampleDsc : undefined}
               />
             )}
 
@@ -1695,8 +1710,15 @@ function SignFlowBody({
                 {t("signFlowDialog_sandboxTryCDacsPage")}
               </Button>
             ) : null}
-            {IS_SANDBOX && !draft.scrutinyReturn && !esignBusy ? (
-              <SandboxDscPicker value={dscScenario} onChange={setDscScenario} />
+            {/* On a real phone there is no My DSC for it to act on. */}
+            {IS_SANDBOX && !draft.scrutinyReturn && !esignBusy && !handheld ? (
+              <SandboxDscPicker
+                value={dscScenario}
+                onChange={(next) => {
+                  dsc.clear();
+                  setDscScenario(next);
+                }}
+              />
             ) : null}
           </StageColumn>
         ) : flow.stage === "otp" ? (

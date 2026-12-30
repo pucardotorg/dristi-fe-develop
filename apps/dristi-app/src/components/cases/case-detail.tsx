@@ -22,7 +22,7 @@ import { complaintTree, parseComplaintPart } from "@/lib/cases/complaint";
 import { FIXTURE_TODAY } from "@/lib/cases/fixtures";
 import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 import { parseSelectedId } from "@/lib/cases/parties";
-import { CASE_SECTIONS, parseCaseOrigin, parseCaseSection } from "@/lib/cases/sections";
+import { CASE_SECTIONS, parseCaseSection } from "@/lib/cases/sections";
 import { type CaseReader } from "@/lib/cases/case-reader";
 import type { AccessCase } from "@/lib/access/content";
 import { CaseReaderProvider } from "@/components/cases/case-reader";
@@ -64,7 +64,6 @@ export function CaseDetail({
   const docId = caseFileDocParam(searchParams.doc);
   const view = parseCaseFileView(searchParams.view);
   const partId = parseComplaintPart(searchParams.part, complaintTree(record.id));
-  const origin = parseCaseOrigin(searchParams.from);
   /* A `?selected=` naming nobody — a stale link from an earlier layout, a
      hand-edited URL — falls back to the first litigant. Retired params like
      `?tab=` and `?side=` are simply unread. */
@@ -103,11 +102,7 @@ export function CaseDetail({
             data-case-page=""
             className="flex min-w-0 flex-1 flex-col gap-6 bg-muted p-6 md:p-8 dark:bg-background"
           >
-            <CaseHeader
-              record={record}
-              hideLongPendingFlag={origin === "long-pending"}
-              orderHref={orderHref}
-            />
+            <CaseHeader record={record} orderHref={orderHref} />
 
             <CaseSectionTabs caseId={caseId} section={section}>
               {section === "overview" ? (

@@ -73,21 +73,10 @@ export function CaseTitle({ record }: { record: CaseRecord }) {
   );
 }
 
-/** A Badge is safe here only because the flag is two words and never localised long. */
-export function CaseFlags({ record }: { record: CaseRecord }) {
-  const t = useTranslations();
-  if (!record.longPending) return null;
-  return (
-    <Badge variant="warning" className="shrink-0">
-      {t("caseIdentity_longPending")}
-    </Badge>
-  );
-}
-
 /**
- * Number + LPR flag. Case name is its own column. `hideLongPendingFlag` drops
- * the flag inside the long pending register itself — every row there is
- * already long pending, so the badge repeats the register's own heading.
+ * The case number. Case name is its own column. `hideLongPendingFlag` marks a
+ * case opened from the long pending register, so its page links back there.
+ * The Long pending badge is gone: the stage says it (case-lifecycle.md #16).
  */
 export function CaseIdentity({
   record,
@@ -101,7 +90,6 @@ export function CaseIdentity({
   return (
     <div className="flex min-w-0 flex-wrap items-center justify-start gap-2">
       <CasePeekTrigger record={record} tone={tone} hideLongPendingFlag={hideLongPendingFlag} />
-      {hideLongPendingFlag ? null : <CaseFlags record={record} />}
     </div>
   );
 }

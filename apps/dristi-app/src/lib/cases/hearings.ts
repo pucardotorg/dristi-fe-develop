@@ -9,7 +9,7 @@
  */
 import { caseTypeOf } from "./case-type";
 import pack from "./hearings-dummy.json";
-import { formatCaseDate, counselFor, type CaseRecord } from "./types";
+import { formatCaseDate, counselFor, prdStage, type CaseRecord, type CaseStage } from "./types";
 
 export type HearingStatus = "scheduled" | "ongoing" | "completed" | "rescheduled" | "abandoned";
 
@@ -566,14 +566,24 @@ function typeFromStage(record: CaseRecord): HearingTypeId {
 
 const MS_DAY = 24 * 60 * 60 * 1000;
 
-/** The trial's stages in order, for the sittings a synthesised case has had. */
-const STAGE_LADDER: CaseRecord["stage"][] = [
-  "cognizance",
-  "appearance",
-  "evidence",
-  "arguments",
-  "judgment",
-];
+/** The trial's rungs in order, for the sittings a synthesised case has had. */
+const STAGE_LADDER: string[] = ["cognizance", "appearance", "evidence", "arguments", "judgment"];
+
+/**
+ * The ladder rung a PRD stage sits on. A long pending case is usually one
+ * whose accused never appeared, so it sits where summons does.
+ */
+const LADDER_RUNG: Partial<Record<CaseStage, string>> = {
+  "pending-cognizance": "cognizance",
+  "pending-appearance": "summons",
+  "long-pending-register": "summons",
+  "bail-and-plea": "appearance",
+  "complainant-evidence": "evidence",
+  "examination-of-accused": "evidence",
+  "defence-evidence": "evidence",
+  arguments: "arguments",
+  "pending-judgement": "judgment",
+};
 
 const EARLIER_TYPE: Record<string, HearingTypeId> = {
   cognizance: "cognizance",
@@ -626,7 +636,8 @@ function defaultHearings(record: CaseRecord, people: HearingPerson[]): Hearing[]
     // stage, five weeks apart, each with its business of the day. Never before
     // the complaint was filed.
     // Summons sits between cognizance and appearance on the ladder.
-    const reached = record.stage === "summons" ? 1 : STAGE_LADDER.indexOf(record.stage);
+    const rung = LADDER_RUNG[prdStage(record.stage)];
+    const reached = rung === "summons" ? 1 : rung ? STAGE_LADDER.indexOf(rung) : -1;
     const ladder = STAGE_LADDER.slice(0, Math.max(0, reached));
     const last = new Date(`${record.previousHearingOn}T00:00:00`).getTime();
     const filed = new Date(`${record.filedOn}T00:00:00`).getTime();

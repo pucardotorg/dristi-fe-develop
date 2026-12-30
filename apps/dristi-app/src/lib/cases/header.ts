@@ -1,5 +1,5 @@
 import { peekExtras } from "./peek";
-import type { CaseRecord, DisposedOutcome } from "./types";
+import { isBeforeRegistration, type CaseRecord, type DisposedOutcome } from "./types";
 
 /**
  * The stage a closed case is in (case-lifecycle.md §3.2): Post-Judgement once a
@@ -44,12 +44,11 @@ const SECONDARY_STAGES: Partial<Record<string, SecondaryStage[]>> = {
 
 /**
  * Documents can be submitted once the case is registered, and disposal does
- * not change that (document-submission.md DSB-29). Here registration is the
- * end of the scrutiny stage (types.ts), so a case still in Scrutiny cannot
- * take documents.
+ * not change that (document-submission.md DSB-29). Before registration
+ * (Filing to Pending Registration) a case cannot take documents.
  */
 export function canSubmitDocuments(record: CaseRecord): boolean {
-  return record.stage !== "scrutiny";
+  return !isBeforeRegistration(record.stage);
 }
 
 /** Empty for a disposed case: a closed matter has no process still running. */

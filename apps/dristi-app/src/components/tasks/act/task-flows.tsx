@@ -456,7 +456,7 @@ function recordOf(kase: Case, filerName: string): CaseRecord {
     filedOn: today,
     updatedOn: today,
     latestUpdate: "",
-    stage: "appearance",
+    stage: "bail-and-plea",
     longPending: false,
     bookmarked: false,
   };

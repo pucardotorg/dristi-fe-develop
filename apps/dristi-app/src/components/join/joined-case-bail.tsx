@@ -33,7 +33,7 @@ function joinedCaseRecord(joinCase: JoinCase, accused: string, advocate?: string
     filedOn,
     updatedOn: filedOn,
     latestUpdate: "",
-    stage: "appearance",
+    stage: "bail-and-plea",
     longPending: false,
     bookmarked: false,
   };

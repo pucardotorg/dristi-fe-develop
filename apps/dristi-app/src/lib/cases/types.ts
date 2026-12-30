@@ -1,21 +1,49 @@
 /**
  * Cases list domain shapes.
  *
- * Stage names follow the prescribed national §138 journey in
- * docs/product/domain/journey.md, plus the pre-cognizance scrutiny step
- * recorded in docs/product/domain/practice-notes.md. Cases enter this list at
- * scrutiny — drafts and returned filings belong to Filings.
- *
- * Registration is a scrutiny substage, not a stage: the national process in
- * journey.md has no discrete registration step.
+ * Stages are the 17 primary stages of the case lifecycle PRD
+ * (case-lifecycle.md §3.2) and outcomes its LCY-13 list. The seven older
+ * stage values stay readable through `prdStage` until stored data moves.
  */
 
 import type { CaseTypeCode } from "./case-type";
 
-export type ActiveStage =
-  "scrutiny" | "cognizance" | "summons" | "appearance" | "evidence" | "arguments" | "judgment";
+/** The 17 primary stages of case-lifecycle.md §3.2, in its order. */
+export type CaseStage =
+  | "filing"
+  | "scrutiny"
+  | "pending-correction"
+  | "pending-registration"
+  | "pending-cognizance"
+  | "pending-appearance"
+  | "bail-and-plea"
+  | "mediation"
+  | "complainant-evidence"
+  | "examination-of-accused"
+  | "defence-evidence"
+  | "arguments"
+  | "pending-judgement"
+  | "post-judgement"
+  | "post-disposal"
+  | "long-pending-register"
+  | "record-room";
 
-export type DisposedOutcome = "convicted" | "acquitted" | "compounded" | "withdrawn" | "dismissed";
+/** @deprecated The seven stages before the PRD's 17. Read through `prdStage`. */
+export type LegacyStage = "cognizance" | "summons" | "appearance" | "evidence" | "judgment";
+
+export type ActiveStage = CaseStage | LegacyStage;
+
+/** The case outcomes of case-lifecycle.md LCY-13. `compounded` is the old word for Settled. */
+export type DisposedOutcome =
+  | "convicted"
+  | "acquitted"
+  | "dismissed"
+  | "withdrawn"
+  | "settled"
+  | "transferred"
+  | "abated"
+  /** @deprecated use "settled" */
+  | "compounded";
 
 /**
  * A folder in the grid. Every view folds: the live views fold by stage, Disposed
@@ -80,30 +108,74 @@ export type CaseRecord = {
   accessCode?: string;
 };
 
-export const ACTIVE_STAGES: { value: ActiveStage; label: string }[] = [
+/** The PRD's 17 primary stages, in its order and words (case-lifecycle.md §3.2). */
+export const ACTIVE_STAGES: { value: CaseStage; label: string }[] = [
+  { value: "filing", label: "Filing" },
   { value: "scrutiny", label: "Scrutiny" },
-  { value: "cognizance", label: "Awaiting cognizance" },
-  { value: "summons", label: "Summons issued" },
-  { value: "appearance", label: "Appearance" },
-  { value: "evidence", label: "Evidence" },
-  { value: "arguments", label: "Final arguments" },
-  { value: "judgment", label: "Reserved for judgment" },
+  { value: "pending-correction", label: "Pending Correction" },
+  { value: "pending-registration", label: "Pending Registration" },
+  { value: "pending-cognizance", label: "Pending Cognizance" },
+  { value: "pending-appearance", label: "Pending Appearance" },
+  { value: "bail-and-plea", label: "Bail & Recording of Plea" },
+  { value: "mediation", label: "Mediation" },
+  { value: "complainant-evidence", label: "Complainant Evidence" },
+  { value: "examination-of-accused", label: "Examination of Accused" },
+  { value: "defence-evidence", label: "Defence Evidence" },
+  { value: "arguments", label: "Arguments" },
+  { value: "pending-judgement", label: "Pending Judgement" },
+  { value: "post-judgement", label: "Post-Judgement" },
+  { value: "post-disposal", label: "Post-Disposal" },
+  { value: "long-pending-register", label: "Moved to Long Pending Register" },
+  { value: "record-room", label: "Consigned to Record Room" },
 ];
 
+const LEGACY_STAGE: Record<LegacyStage, CaseStage> = {
+  cognizance: "pending-cognizance",
+  summons: "pending-appearance",
+  appearance: "bail-and-plea",
+  evidence: "complainant-evidence",
+  judgment: "pending-judgement",
+};
+
+function isLegacyStage(stage: ActiveStage): stage is LegacyStage {
+  return Object.hasOwn(LEGACY_STAGE, stage);
+}
+
+/** The PRD stage for any stored value, old ones included. */
+export function prdStage(stage: ActiveStage): CaseStage {
+  return isLegacyStage(stage) ? LEGACY_STAGE[stage] : stage;
+}
+
+/** Before registration there is no case number: Filing up to Pending Registration (§3.2, 1–4). */
+export function isBeforeRegistration(stage: ActiveStage): boolean {
+  const prd = prdStage(stage);
+  return (
+    prd === "filing" ||
+    prd === "scrutiny" ||
+    prd === "pending-correction" ||
+    prd === "pending-registration"
+  );
+}
+
+/** The PRD's case outcomes, in LCY-13's order and words. */
 export const DISPOSED_OUTCOMES: { value: DisposedOutcome; label: string }[] = [
   { value: "convicted", label: "Convicted" },
   { value: "acquitted", label: "Acquitted" },
-  { value: "compounded", label: "Compounded" },
+  { value: "dismissed", label: "Dismissed" },
   { value: "withdrawn", label: "Withdrawn" },
-  { value: "dismissed", label: "Complaint dismissed" },
+  { value: "settled", label: "Settled" },
+  { value: "transferred", label: "Transferred" },
+  { value: "abated", label: "Abated" },
 ];
 
 export function stageLabel(stage: ActiveStage): string {
-  return ACTIVE_STAGES.find((s) => s.value === stage)?.label ?? stage;
+  const prd = prdStage(stage);
+  return ACTIVE_STAGES.find((s) => s.value === prd)?.label ?? prd;
 }
 
 export function outcomeLabel(outcome: DisposedOutcome): string {
-  return DISPOSED_OUTCOMES.find((o) => o.value === outcome)?.label ?? outcome;
+  const current = outcome === "compounded" ? "settled" : outcome;
+  return DISPOSED_OUTCOMES.find((o) => o.value === current)?.label ?? current;
 }
 
 export function bucketLabel(bucket: BucketKey): string {

@@ -45,7 +45,7 @@ import {
 } from "lucide-react";
 
 import { APPLICATION_TYPES, type ApplicationTypeId } from "./applications";
-import type { ActiveStage } from "./types";
+import { prdStage, type ActiveStage, type CaseStage } from "./types";
 
 export type ApplicationTypeGuide = {
   id: ApplicationTypeId;
@@ -363,14 +363,36 @@ export function applicationTypeGuide(id: ApplicationTypeId): ApplicationTypeGuid
  * stage, because the court can hear any of them at any time and a guess here
  * must never be able to take an application away from someone.
  */
-const SUGGESTED_BY_STAGE: Record<ActiveStage, ApplicationTypeId[]> = {
-  scrutiny: ["condonation-of-delay", "withdrawal"],
-  cognizance: ["condonation-of-delay", "advancement-reschedule", "withdrawal"],
-  summons: ["warrant-by-hand", "advancement-reschedule", "settlement"],
-  appearance: ["bail", "exemption-application", "warrant-by-hand"],
-  evidence: ["exemption-application", "production-of-documents", "postpone"],
+const BEFORE_COGNIZANCE: ApplicationTypeId[] = ["condonation-of-delay", "withdrawal"];
+const AWAITING_ACCUSED: ApplicationTypeId[] = [
+  "warrant-by-hand",
+  "advancement-reschedule",
+  "settlement",
+];
+const EVIDENCE: ApplicationTypeId[] = [
+  "exemption-application",
+  "production-of-documents",
+  "postpone",
+];
+
+const SUGGESTED_BY_STAGE: Record<CaseStage, ApplicationTypeId[]> = {
+  filing: BEFORE_COGNIZANCE,
+  scrutiny: BEFORE_COGNIZANCE,
+  "pending-correction": BEFORE_COGNIZANCE,
+  "pending-registration": BEFORE_COGNIZANCE,
+  "pending-cognizance": ["condonation-of-delay", "advancement-reschedule", "withdrawal"],
+  "pending-appearance": AWAITING_ACCUSED,
+  "bail-and-plea": ["bail", "exemption-application", "warrant-by-hand"],
+  mediation: ["settlement"],
+  "complainant-evidence": EVIDENCE,
+  "examination-of-accused": EVIDENCE,
+  "defence-evidence": EVIDENCE,
   arguments: ["reopen-evidence", "postpone", "exemption-application"],
-  judgment: ["reopen-evidence", "settlement"],
+  "pending-judgement": ["reopen-evidence", "settlement"],
+  "post-judgement": [],
+  "post-disposal": [],
+  "long-pending-register": AWAITING_ACCUSED,
+  "record-room": [],
 };
 
 /** Empty for a disposed case: nothing about a closed case predicts the ask. */
@@ -378,7 +400,7 @@ export function suggestedApplicationTypes(
   stage: ActiveStage,
   disposed: boolean,
 ): ApplicationTypeId[] {
-  return disposed ? [] : SUGGESTED_BY_STAGE[stage];
+  return disposed ? [] : SUGGESTED_BY_STAGE[prdStage(stage)];
 }
 
 /**

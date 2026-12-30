@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { useCourt } from "@/components/court/court-provider";
 import { showsCaseType } from "@/lib/cases/case-type";
-import { buildCasesHref, type CasesQuery } from "@/lib/cases/query";
+import type { CasesQuery } from "@/lib/cases/query";
+import { createCasesQueryNavigator } from "@/lib/cases/query-navigator";
 
 /**
  * Search and court changes write the URL. Crossing from the landing
@@ -17,7 +18,11 @@ export function useCasesNavigation(query: CasesQuery) {
   const pathname = usePathname();
   const [search, setSearch] = React.useState(query.search);
   const pushed = React.useRef(query.search);
-  const debounce = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [navigator] = React.useState(() => createCasesQueryNavigator(query));
+
+  React.useEffect(() => navigator.sync(query), [navigator, query]);
+  /* A search still waiting must not pull the person back here after they leave. */
+  React.useEffect(() => () => navigator.cancel(), [navigator]);
 
   React.useEffect(() => {
     if (query.search !== pushed.current) {
@@ -48,18 +53,20 @@ export function useCasesNavigation(query: CasesQuery) {
 
   const go = React.useCallback(
     (patch: Partial<CasesQuery>) => {
-      goTo(buildCasesHref(effective, patch));
+      /* The box follows a cleared search at once; the URL may never have held it. */
+      if (patch.search !== undefined) {
+        setSearch(patch.search);
+        pushed.current = patch.search;
+      }
+      navigator.go(typed ? patch : { ...patch, type: [] }, goTo);
     },
-    [effective, goTo],
+    [goTo, navigator, typed],
   );
 
   function onSearchChange(value: string) {
     setSearch(value);
     pushed.current = value;
-    clearTimeout(debounce.current);
-    debounce.current = setTimeout(() => {
-      goTo(buildCasesHref({ ...query, search: value }));
-    }, 250);
+    navigator.searchSoon(value, goTo);
   }
 
   return { search, effective, go, onSearchChange };

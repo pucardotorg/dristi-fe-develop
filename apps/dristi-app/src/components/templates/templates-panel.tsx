@@ -68,6 +68,7 @@ import type {
 import { useTemplates } from "@/lib/templates/use-templates";
 import { cn } from "@/lib/utils";
 
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { useCourt } from "@/components/court/court-provider";
 import { CASE_TYPE_LABEL, PLACE_COPY, templateCaseTypes } from "./template-copy";
 import { TemplateEditorDialog } from "./template-editor-dialog";
@@ -99,6 +100,7 @@ export type TemplatesPanelProps = {
 export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
   const t = useTranslations();
   const { profile } = useCourt();
+  const typeShown = useShowsCaseType();
   const { status, templates: every, saveFailed } = useTemplates();
   /* In a case, the ones for its type; in Settings, the ones for the types this court hears. */
   const templates = every.filter((template) =>
@@ -292,9 +294,11 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
                         {t("templates_usedIn")}
                       </TableHead>
                     )}
-                    <TableHead className={cn(TABLE_HEAD, "w-40")}>
-                      {t("templates_appliesTo")}
-                    </TableHead>
+                    {typeShown ? (
+                      <TableHead className={cn(TABLE_HEAD, "w-40")}>
+                        {t("templates_appliesTo")}
+                      </TableHead>
+                    ) : null}
                     <TableHead className={cn(TABLE_HEAD, "w-px")}>
                       <span className="sr-only">{t("templates_actions")}</span>
                     </TableHead>
@@ -343,11 +347,13 @@ export function TemplatesPanel({ places, insert, frame }: TemplatesPanelProps) {
                           </span>
                         </TableCell>
                       )}
-                      <TableCell className={cn(TABLE_CELL, "py-4")}>
-                        <span className="whitespace-nowrap text-body-compact">
-                          {t(CASE_TYPE_LABEL[template.caseType])}
-                        </span>
-                      </TableCell>
+                      {typeShown ? (
+                        <TableCell className={cn(TABLE_CELL, "py-4")}>
+                          <span className="whitespace-nowrap text-body-compact">
+                            {t(CASE_TYPE_LABEL[template.caseType])}
+                          </span>
+                        </TableCell>
+                      ) : null}
                       <TableCell className={TABLE_CELL}>
                         <div
                           className="flex items-center justify-end gap-1"
@@ -491,7 +497,10 @@ function TemplatesFilter({
 }: TemplatesFilterProps) {
   const { profile } = useCourt();
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   const count = picked.length + casesPicked.length;
+  /* One place, in a court that names no case type: nothing to filter by. */
+  if (places.length <= 1 && !typeShown) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -530,28 +539,30 @@ function TemplatesFilter({
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
+            {typeShown ? <DropdownMenuSeparator /> : null}
           </>
         ) : null}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>{t("templates_appliesTo")}</DropdownMenuLabel>
-          {templateCaseTypes(profile.caseTypes).map((caseType) => (
-            <DropdownMenuCheckboxItem
-              key={caseType}
-              checked={casesPicked.includes(caseType)}
-              onSelect={(event) => event.preventDefault()}
-              onCheckedChange={(checked) =>
-                onCasesPickedChange(
-                  checked
-                    ? [...casesPicked, caseType]
-                    : casesPicked.filter((value) => value !== caseType),
-                )
-              }
-            >
-              {t(CASE_TYPE_LABEL[caseType])}
-            </DropdownMenuCheckboxItem>
-          ))}
-        </DropdownMenuGroup>
+        {typeShown ? (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("templates_appliesTo")}</DropdownMenuLabel>
+            {templateCaseTypes(profile.caseTypes).map((caseType) => (
+              <DropdownMenuCheckboxItem
+                key={caseType}
+                checked={casesPicked.includes(caseType)}
+                onSelect={(event) => event.preventDefault()}
+                onCheckedChange={(checked) =>
+                  onCasesPickedChange(
+                    checked
+                      ? [...casesPicked, caseType]
+                      : casesPicked.filter((value) => value !== caseType),
+                  )
+                }
+              >
+                {t(CASE_TYPE_LABEL[caseType])}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuGroup>
+        ) : null}
         {count > 0 ? (
           <>
             <DropdownMenuSeparator />

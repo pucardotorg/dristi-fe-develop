@@ -43,6 +43,7 @@ import {
 import type { Template, TemplateCaseType, TemplatePlace } from "@/lib/templates/types";
 import { cn } from "@/lib/utils";
 
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 import { useCourt } from "@/components/court/court-provider";
 import { CASE_TYPE_LABEL, PLACE_COPY, templateCaseTypes } from "./template-copy";
 
@@ -89,9 +90,14 @@ export function TemplateEditorDialog({
   const choosePlace = !template && places.length > 1;
   const copy = PLACE_COPY[place];
   const [name, setName] = React.useState(template?.name ?? "");
-  const [caseType, setCaseType] = React.useState<TemplateCaseType>(
+  const typeShown = useShowsCaseType();
+  const [pickedCaseType, setCaseType] = React.useState<TemplateCaseType>(
     template?.caseType ?? (place === "additional-details" ? "s138" : "all"),
   );
+  /* A court that names no case type never asks for one. Its Additional details are for the
+     one type it hears, so they can still hold variables (TMP-11). */
+  const caseType =
+    typeShown || place !== "additional-details" ? pickedCaseType : profile.caseTypes[0];
   const [text, setText] = React.useState<RichTextValue>(
     template ? { html: template.html, text: template.text } : EMPTY_RICH_TEXT,
   );
@@ -106,7 +112,7 @@ export function TemplateEditorDialog({
   const dirty =
     name.trim() !== (template?.name ?? "").trim() ||
     text.text.trim() !== (template?.text ?? "").trim() ||
-    caseType !== (template?.caseType ?? (place === "additional-details" ? "s138" : "all")) ||
+    pickedCaseType !== (template?.caseType ?? (place === "additional-details" ? "s138" : "all")) ||
     place !== (template?.place ?? places[0]);
   const guard = useDiscardGuard(open && dirty, () => onOpenChange(false));
 
@@ -210,27 +216,31 @@ export function TemplateEditorDialog({
                 </Field>
               ) : null}
 
-              <Field>
-                <FieldLabel htmlFor={caseTypeId}>{t("templates_appliesTo")}</FieldLabel>
-                <Select
-                  value={caseType}
-                  onValueChange={(value) => setCaseType(value as TemplateCaseType)}
-                >
-                  <SelectTrigger id={caseTypeId} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {templateCaseTypes(profile.caseTypes).map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {t(CASE_TYPE_LABEL[value])}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {place === "additional-details" && !canHaveVariables(caseType) ? (
-                  <FieldDescription>{t("templates_variablesNeedOneCaseTypeHint")}</FieldDescription>
-                ) : null}
-              </Field>
+              {typeShown ? (
+                <Field>
+                  <FieldLabel htmlFor={caseTypeId}>{t("templates_appliesTo")}</FieldLabel>
+                  <Select
+                    value={caseType}
+                    onValueChange={(value) => setCaseType(value as TemplateCaseType)}
+                  >
+                    <SelectTrigger id={caseTypeId} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {templateCaseTypes(profile.caseTypes).map((value) => (
+                        <SelectItem key={value} value={value}>
+                          {t(CASE_TYPE_LABEL[value])}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {place === "additional-details" && !canHaveVariables(caseType) ? (
+                    <FieldDescription>
+                      {t("templates_variablesNeedOneCaseTypeHint")}
+                    </FieldDescription>
+                  ) : null}
+                </Field>
+              ) : null}
             </div>
 
             <Field data-invalid={tried && textError ? true : undefined}>

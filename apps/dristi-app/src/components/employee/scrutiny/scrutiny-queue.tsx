@@ -38,6 +38,7 @@ import {
   type CourtSortSpec,
 } from "@/lib/employee/court-sort";
 import { useTranslations } from "next-intl";
+import { useShowsCaseType } from "@/components/cases/use-case-type-label";
 
 type ScrutinySort = "longest" | "shortest" | "filing";
 
@@ -91,6 +92,7 @@ export function ScrutinyQueue() {
 
   const [stage, setStage] = React.useState("all");
   const [caseType, setCaseType] = React.useState("all");
+  const typeShown = useShowsCaseType();
   const [sort, setSort] = React.useState<ScrutinySort>("longest");
 
   /* Search feeds the fetch debounced, so a keystroke does not fire a request; the input
@@ -224,18 +226,22 @@ export function ScrutinyQueue() {
                         setPage(1);
                       },
                     },
-                    {
-                      id: "scrutiny-case-type",
-                      label: t("scrutinyScrutinyQueue_caseType"),
-                      value: caseType,
-                      all: "all",
-                      allLabel: t("scrutinyScrutinyQueue_allCaseTypes"),
-                      options: columnOptions(fetched, "type"),
-                      onApply: (value) => {
-                        setCaseType(value);
-                        setPage(1);
-                      },
-                    },
+                    ...(typeShown
+                      ? [
+                          {
+                            id: "scrutiny-case-type",
+                            label: t("scrutinyScrutinyQueue_caseType"),
+                            value: caseType,
+                            all: "all",
+                            allLabel: t("scrutinyScrutinyQueue_allCaseTypes"),
+                            options: columnOptions(fetched, "type"),
+                            onApply: (value: string) => {
+                              setCaseType(value);
+                              setPage(1);
+                            },
+                          },
+                        ]
+                      : []),
                   ]}
                   trailing={
                     <CourtSortSelect

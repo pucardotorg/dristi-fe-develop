@@ -29,6 +29,7 @@ import {
 import { useTranslations } from "next-intl";
 
 /** How many columns the spacer row has to span. */
+/** With the case type; one fewer in a court that names none. */
 const COLUMN_COUNT = 7;
 
 /**
@@ -109,6 +110,7 @@ function CauseLink({ filing }: { filing: Filing }) {
  */
 export function ScrutinyQueueTable({ rows }: { rows: Filing[] }) {
   const t = useTranslations();
+  const typeShown = useShowsCaseType();
   return (
     <Table className="w-full border-separate border-spacing-0 text-body-compact">
       <TableHeader>
@@ -127,9 +129,11 @@ export function ScrutinyQueueTable({ rows }: { rows: Filing[] }) {
               cell — the owner asked for the swap on 2026-09-17: the type earns a heading,
               and "1 item open" was saying in prose what Stage and Waiting already say in
               their own columns. */}
-          <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
-            {t("queueTable_caseType")}
-          </TableHead>
+          {typeShown ? (
+            <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
+              {t("queueTable_caseType")}
+            </TableHead>
+          ) : null}
           <TableHead className={cn(TABLE_HEAD, "whitespace-nowrap")}>
             {t("queueTable_advocate")}
           </TableHead>
@@ -147,7 +151,7 @@ export function ScrutinyQueueTable({ rows }: { rows: Filing[] }) {
             `border-separate` has no per-edge row gap, so the gap is one inert row held
             out of the accessibility tree. */}
         <tr aria-hidden="true">
-          <td colSpan={COLUMN_COUNT} className="h-2 p-0" />
+          <td colSpan={typeShown ? COLUMN_COUNT : COLUMN_COUNT - 1} className="h-2 p-0" />
         </tr>
         {rows.map((filing) => (
           <TableRow key={filing.no} {...rowActivation(tableRowClass())}>
@@ -162,7 +166,9 @@ export function ScrutinyQueueTable({ rows }: { rows: Filing[] }) {
             {/* Foreground ink, not muted: as a second line under the parties this was
                 subordinate to them, and as its own column it is a fact of the same
                 standing as Stage. */}
-            <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>{filing.type}</TableCell>
+            {typeShown ? (
+              <TableCell className={cn(TABLE_CELL, "whitespace-nowrap")}>{filing.type}</TableCell>
+            ) : null}
             <TableCell className={cn(TABLE_CELL, "max-w-44 truncate")}>{filing.advocate}</TableCell>
             <TableCell
               className={cn(
@@ -210,11 +216,7 @@ export function ScrutinyQueueItemList({ rows }: { rows: Filing[] }) {
               <Identifier value={filing.no} label={t("queueTable_filingNumber")} />
             </CaseTypeLine>
           </div>
-          <p className="text-caption text-muted-foreground">
-            {/* A court that names no type keeps its card as it was. */}
-            {typeShown ? null : `${filing.type} · `}
-            {filing.stage}
-          </p>
+          <p className="text-caption text-muted-foreground">{filing.stage}</p>
           <p className="text-caption text-muted-foreground">
             {t("queueTable_advocateWithWhoWaiting", { advocate: filing.advocate, who: filing.who })}{" "}
             <WaitingCell filing={filing} />

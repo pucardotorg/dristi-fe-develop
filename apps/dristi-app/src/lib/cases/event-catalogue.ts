@@ -77,3 +77,15 @@ export function documentsSubmittedEvent(by: "complainant" | "accused" | "court")
 export function isCognizanceOrder(title: string): boolean {
   return /\bcogni[sz]ance\b/i.test(title);
 }
+
+/** Process · {Process Type} Issued: an order starts the process workflow (PRC-01). */
+export function processIssuedEvent(processType: string): string {
+  return `${processType.trim()} Issued`;
+}
+
+export type JoiningRole = "Accused" | "Complainant" | "Advocate" | "PoA-Holder";
+
+/** Parties · {Accused/Complainant/Advocate/PoA-Holder} {Name} Joined Case. */
+export function joinedCaseEvent(role: JoiningRole, name: string): string {
+  return `${role} ${name.trim()} Joined Case`;
+}

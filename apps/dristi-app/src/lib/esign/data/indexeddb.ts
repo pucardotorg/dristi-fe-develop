@@ -47,6 +47,9 @@ const DB_VERSION = 1;
 /** How long the stand-in provider page may take, as the backend's transaction TTL. */
 const TTL_MS = 15 * 60 * 1000;
 
+/** How old an open attempt must be before the same signer can replace it (dristi-be #533). */
+const RESTART_COOLDOWN_MS = 30 * 1000;
+
 type StoredTransaction = EsignTransaction & { expiresAt: string };
 
 interface EsignDB extends DBSchema {
@@ -158,14 +161,25 @@ export class IndexedDbEsignRepository implements EsignRepository {
       throw refused(400, "This signing method is not enabled.", "E03028");
     }
     const database = await db();
-    const open = (await database.getAll("transactions")).some(
+    const open = (await database.getAll("transactions")).filter(
       (t) =>
         t.entityType === input.entityType &&
         t.entityId === input.entityId &&
         current(t).status === "SIGNING",
     );
-    if (open) {
-      throw refused(409, "A signing transaction is already open.", "SANDBOX_STILL_OPEN");
+    // An open attempt is replaced once it is 30 seconds old, and refused before that
+    // (dristi-be #533). The sandbox has one signer, so every open attempt is theirs.
+    const now = Date.now();
+    if (open.some((t) => now - (Date.parse(t.expiresAt) - TTL_MS) < RESTART_COOLDOWN_MS)) {
+      throw refused(409, "A signing request for this document is already in progress.", "E03011");
+    }
+    for (const t of open) {
+      await database.put("transactions", {
+        ...t,
+        status: "FAILURE",
+        failureCode: "ESIGN_SUPERSEDED",
+        failureMessage: "Replaced by a newer signing attempt.",
+      });
     }
     const transaction: StoredTransaction = {
       transactionId: crypto.randomUUID(),
@@ -208,15 +222,12 @@ export class IndexedDbEsignRepository implements EsignRepository {
   async retrySigning(transactionId: string): Promise<SigningRequest> {
     const database = await db();
     const stored = await database.get("transactions", transactionId);
-    if (!stored) throw refused(404, "No signing transaction with that id.", "E00404");
-    if (stored.status === "SUCCESS") {
-      throw refused(409, "This signing transaction is already complete.", "E03016");
-    }
-    // An attempt left by the browser's Back gets no callback from C-DAC, so it stays open,
-    // and the backend can't retry it (backend, 2026-12-11).
+    if (!stored) throw refused(404, "Not found.", "E00105");
+    // Only a failed or expired attempt: one left by the browser's Back gets no callback from
+    // C-DAC, so it stays open, and a signed one is done (backend, E03023).
     const t = current(stored);
-    if (t.status === "PENDING" || t.status === "SIGNING") {
-      throw refused(409, "This signing transaction is still open.", "SANDBOX_STILL_OPEN");
+    if (t.status !== "FAILURE" && t.status !== "EXPIRED") {
+      throw refused(409, "Only failed or expired signing attempts can be retried.", "E03023");
     }
     // The same transaction, open again, with a fresh time limit.
     const reopened: StoredTransaction = {

@@ -951,7 +951,7 @@
   "alternateAddresses_addAnAddressForSubjectName": "{subjectName} के लिए पता जोड़ें",
   "alternateAddresses_anotherAddressTheCourtCanTry": "एक और पता जिस पर न्यायालय प्रयास कर सकता है। इसमें किसी अनुमोदन की आवश्यकता नहीं; यह तुरंत प्रभावी होता है।",
   "alternateAddresses_completeTheAddressOnlyTheBuilding": "पता पूरा करें। केवल भवन का नाम वैकल्पिक है।",
-  "alternateAddresses_giveTheCourtAnotherAddressTo": "परिवाद में दिए गए पते के अलावा, न्यायालय को प्रयास करने के लिए एक और पता दें।",
+  "alternateAddresses_giveTheCourtAnotherAddressTo": "परिवाद में दिए गए पते के अलावा, न्यायालय के प्रयास के लिए एक और पता जोड़ें।",
   "alternateAddresses_pinCodesAre6Digits": "पिन कोड 6 अंकों का होता है।",
   "alternateAddresses_policeStationOptional": "पुलिस थाना (वैकल्पिक)",
   "alternateAddresses_removeTheAddressInLocality": "{locality} वाला पता हटाएँ",

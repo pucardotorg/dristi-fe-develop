@@ -3,8 +3,8 @@
 /**
  * Alternate addresses for an accused party or a witness — scenarios 11a and
  * 11b of the party-actions spec. A system action, not an application: the
- * complainant's side may always tell the court of another address to try, so
- * adding one needs no approval and takes effect at once. The new address
+ * complainant's side and court staff may always add another address to try
+ * (PTY-44), so adding one needs no approval and takes effect at once. The new address
  * appears in the pane the moment it is added — that is the confirmation, so
  * the dialog closes without a done stage.
  *

@@ -41,6 +41,7 @@ export function CaseParties({
          dialog has said as much since Aug: "Adding and removing people
          belongs to the advocates on the vakalatnama." */
       viewerCanAct={!court && viewerAccess(record).kind === "vakalatnama"}
+      viewerIsCourt={court}
       /* The viewer's own witness applications already with the magistrate —
          greyed rows in the Witnesses group until the order passes. */
       pendingWitnesses={court ? [] : pendingWitnessesFor(record.id)}

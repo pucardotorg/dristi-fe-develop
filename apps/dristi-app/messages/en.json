@@ -951,7 +951,7 @@
   "alternateAddresses_addAnAddressForSubjectName": "Add an address for {subjectName}",
   "alternateAddresses_anotherAddressTheCourtCanTry": "Another address the court can try. No approval is involved; it takes effect at once.",
   "alternateAddresses_completeTheAddressOnlyTheBuilding": "Complete the address. Only the building name is optional.",
-  "alternateAddresses_giveTheCourtAnotherAddressTo": "Give the court another address to try, beyond what the complaint holds.",
+  "alternateAddresses_giveTheCourtAnotherAddressTo": "Add another address for the court to try, beyond what the complaint holds.",
   "alternateAddresses_pinCodesAre6Digits": "PIN codes are 6 digits.",
   "alternateAddresses_policeStationOptional": "Police station (optional)",
   "alternateAddresses_removeTheAddressInLocality": "Remove the address in {locality}",

@@ -988,22 +988,22 @@ export function AdvocateJoinCaseDialog({
                the full width, and both wrap plainly, filling each line, as in the
                litigant's pop-up (owner, 2026-10-27; row 164 phone breaks, 2026-11-27). */
             <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 text-left">
-              <div className="flex flex-col gap-1 pr-12">
+              <DialogTitle
+                ref={titleRef}
+                tabIndex={-1}
+                aria-describedby={stepCount ? "adv-join-step" : undefined}
+                className="pr-10 text-title-s font-semibold outline-none"
+              >
+                {headerCopy.title}
+              </DialogTitle>
+              <div className="flow-root">
                 <JoinStepCount id="adv-join-step" count={stepCount} locale={locale} />
-                <DialogTitle
-                  ref={titleRef}
-                  tabIndex={-1}
-                  aria-describedby={stepCount ? "adv-join-step" : undefined}
-                  className="text-title-s font-semibold outline-none"
-                >
-                  {headerCopy.title}
-                </DialogTitle>
+                {headerCopy.body ? (
+                  <DialogDescription className="text-body-compact text-muted-foreground">
+                    {headerCopy.body}
+                  </DialogDescription>
+                ) : null}
               </div>
-              {headerCopy.body ? (
-                <DialogDescription className="text-body-compact text-muted-foreground">
-                  {headerCopy.body}
-                </DialogDescription>
-              ) : null}
             </DialogHeader>
           )}
 

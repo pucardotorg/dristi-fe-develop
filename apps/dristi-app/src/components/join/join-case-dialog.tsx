@@ -475,72 +475,72 @@ export function JoinCaseDialog({
             <DialogHeader className="shrink-0 gap-2 border-b border-hairline p-6 text-left">
               {/* Only the title keeps clear of the close button; the lines under it run
                   the full width (owner, 2026-10-27). */}
-              <div className="flex flex-col gap-1 pr-12">
-                <JoinStepCount id="join-step" count={stepCount} locale={locale} />
-                <DialogTitle
-                  ref={titleRef}
-                  tabIndex={-1}
-                  aria-describedby={stepCount ? "join-step" : undefined}
-                  className="text-title-s font-semibold text-balance outline-none"
-                >
-                  {switchingBack ? (
-                    pick(switchBackCopy.title, locale)
-                  ) : (
-                    <>
-                      {isSummonsIntro
-                        ? pick(isPss ? summonsModal.headingPss : summonsModal.heading, locale)
-                        : isSummonsFirst
-                          ? pick(
-                              isPss ? summonsModal.firstHeadingPss : summonsModal.firstHeading,
-                              locale,
-                            )
-                          : pick(joinDialog.title, locale)}
-                    </>
-                  )}
-                </DialogTitle>
-              </div>
-              <DialogDescription className="text-body-compact text-pretty text-muted-foreground">
+              <DialogTitle
+                ref={titleRef}
+                tabIndex={-1}
+                aria-describedby={stepCount ? "join-step" : undefined}
+                className="pr-10 text-title-s font-semibold text-balance outline-none"
+              >
                 {switchingBack ? (
-                  pick(
-                    switchingBack === "back" ? switchBackCopy.bodyBack : switchBackCopy.bodyLeave,
-                    locale,
-                  )
+                  pick(switchBackCopy.title, locale)
                 ) : (
                   <>
-                    {isSummonsIntro ? (
-                      pick(summonsModal.body, locale)
-                    ) : isSummonsFirst && joinCase ? (
-                      <>
-                        {/* Plain wrapping: the line fills to the edge instead of
-                                    pulling words down to even out the last line (owner,
-                                    2026-10-27). */}
-                        <span className="mt-1 block text-wrap">
-                          {emphasise(pick(summonsModal.firstBody, locale), {
-                            complainant: joinCase.complainant,
-                            court: joinCase.court,
-                          })}
-                        </span>
-                        <span className="mt-3 block">
-                          {emphasise(pick(summonsModal.firstCode, locale), {
-                            code: pick(summonsModal.codeWord, locale),
-                          })}
-                        </span>
-                      </>
-                    ) : stage === "lookup" ? (
-                      pick(joinDialog.lookupBody, locale)
-                    ) : stage === "code" ? (
-                      pick(
-                        mode === "summons" ? joinDialog.codeSummonsBody : joinDialog.codeBody,
-                        locale,
-                      )
-                    ) : stage === "details" ? (
-                      pick(joinDialog.detailsBody, locale)
-                    ) : (
-                      pick(joinDialog.identityBody, locale)
-                    )}
+                    {isSummonsIntro
+                      ? pick(isPss ? summonsModal.headingPss : summonsModal.heading, locale)
+                      : isSummonsFirst
+                        ? pick(
+                            isPss ? summonsModal.firstHeadingPss : summonsModal.firstHeading,
+                            locale,
+                          )
+                        : pick(joinDialog.title, locale)}
                   </>
                 )}
-              </DialogDescription>
+              </DialogTitle>
+              <div className="flow-root">
+                <JoinStepCount id="join-step" count={stepCount} locale={locale} />
+                <DialogDescription className="text-body-compact text-pretty text-muted-foreground">
+                  {switchingBack ? (
+                    pick(
+                      switchingBack === "back" ? switchBackCopy.bodyBack : switchBackCopy.bodyLeave,
+                      locale,
+                    )
+                  ) : (
+                    <>
+                      {isSummonsIntro ? (
+                        pick(summonsModal.body, locale)
+                      ) : isSummonsFirst && joinCase ? (
+                        <>
+                          {/* Plain wrapping: the line fills to the edge instead of
+                                    pulling words down to even out the last line (owner,
+                                    2026-10-27). */}
+                          <span className="mt-1 block text-wrap">
+                            {emphasise(pick(summonsModal.firstBody, locale), {
+                              complainant: joinCase.complainant,
+                              court: joinCase.court,
+                            })}
+                          </span>
+                          <span className="mt-3 block">
+                            {emphasise(pick(summonsModal.firstCode, locale), {
+                              code: pick(summonsModal.codeWord, locale),
+                            })}
+                          </span>
+                        </>
+                      ) : stage === "lookup" ? (
+                        pick(joinDialog.lookupBody, locale)
+                      ) : stage === "code" ? (
+                        pick(
+                          mode === "summons" ? joinDialog.codeSummonsBody : joinDialog.codeBody,
+                          locale,
+                        )
+                      ) : stage === "details" ? (
+                        pick(joinDialog.detailsBody, locale)
+                      ) : (
+                        pick(joinDialog.identityBody, locale)
+                      )}
+                    </>
+                  )}
+                </DialogDescription>
+              </div>
             </DialogHeader>
           )}
 

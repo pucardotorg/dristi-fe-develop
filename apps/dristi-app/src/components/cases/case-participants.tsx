@@ -45,6 +45,7 @@ import {
   type SupportPerson,
 } from "@/lib/cases/parties";
 import type { CaseRecord } from "@/lib/cases/types";
+import { canAddAddress, type AddressViewer } from "@/lib/cases/add-address";
 import { ParticipantGroup } from "@/components/cases/participant-group";
 import { isViewer } from "@/lib/cases/viewer";
 import {
@@ -163,6 +164,7 @@ export function CaseParticipants({
   caseRef,
   viewerSide,
   viewerCanAct,
+  viewerIsCourt = false,
   pendingWitnesses,
   selectedId,
   chosen = false,
@@ -180,6 +182,8 @@ export function CaseParticipants({
   /** False when the viewer holds office access only: they read the same
       panes, but removal and PoA actions stay with the vakalatnama holders. */
   viewerCanAct: boolean;
+  /** Court staff: no side, but they may add an address (PTY-44). */
+  viewerIsCourt?: boolean;
   /** The viewer's own witness applications awaiting the order — authored
       seeds; the session's own sends join them through the live layer. */
   pendingWitnesses: string[];
@@ -191,6 +195,11 @@ export function CaseParticipants({
   const litigant = file.litigants.find((row) => row.id === selectedId);
   const witness = file.witnesses.find((row) => row.id === selectedId);
   const officeMember = file.supportPeople.find((row) => row.id === selectedId);
+  const addressViewer: AddressViewer = {
+    court: viewerIsCourt,
+    side: viewerSide,
+    advocateLevel: viewerCanAct,
+  };
 
   return (
     <section className="min-w-0" aria-labelledby={HEADING_ID}>
@@ -295,9 +304,10 @@ export function CaseParticipants({
                     caseRef={caseRef}
                     viewerSide={viewerSide}
                     viewerCanAct={viewerCanAct}
+                    addressViewer={addressViewer}
                   />
                 ) : witness ? (
-                  <WitnessDetail record={record} witness={witness} viewerSide={viewerSide} />
+                  <WitnessDetail record={record} witness={witness} addressViewer={addressViewer} />
                 ) : officeMember ? (
                   <OfficeMemberDetail person={officeMember} />
                 ) : (
@@ -682,6 +692,7 @@ function LitigantDetail({
   caseRef,
   viewerSide,
   viewerCanAct,
+  addressViewer,
 }: {
   record: CaseRecord;
   file: ParticipantsFile;
@@ -689,6 +700,7 @@ function LitigantDetail({
   caseRef: CaseRef;
   viewerSide: PartySideId | null;
   viewerCanAct: boolean;
+  addressViewer: AddressViewer;
 }) {
   const t = useTranslations();
   /* The court has no seat among the advocates, so nobody is "(you)" to it. */
@@ -804,10 +816,13 @@ function LitigantDetail({
     </li>
   ));
 
-  /* 11a — the complainant's side may always give the court another address to
-     try for an accused. A system action, so it lives inline on the opposing
-     party's pane, exactly where every other action here would be forbidden. */
-  const canAddAddress = viewerSide !== null && litigant.side !== viewerSide;
+  /* PTY-44: an accused who has not joined, for the complainant side or the court. */
+  const showAddAddress = canAddAddress(addressViewer, {
+    kind: "litigant",
+    side: litigant.side,
+    advocates: litigant.advocates,
+    partyInPerson: litigant.partyInPerson,
+  });
 
   return (
     <div className="@container flex min-w-0 flex-col gap-6">
@@ -844,7 +859,7 @@ function LitigantDetail({
           />
           <AddressRows role={role} addresses={litigant.contact.addresses} />
         </DescriptionList>
-        {canAddAddress ? <AlternateAddresses subjectName={litigant.name} /> : null}
+        {showAddAddress ? <AlternateAddresses subjectName={litigant.name} /> : null}
       </DetailSection>
 
       <DetailSection
@@ -909,11 +924,11 @@ function litigantSubline(litigant: Litigant): string {
 function WitnessDetail({
   record,
   witness,
-  viewerSide,
+  addressViewer,
 }: {
   record: CaseRecord;
   witness: CaseWitness;
-  viewerSide: PartySideId | null;
+  addressViewer: AddressViewer;
 }) {
   const t = useTranslations();
   return (
@@ -957,9 +972,10 @@ function WitnessDetail({
           <ContactFactRows role="witness" contact={witness.contact} />
           <AddressRows role="witness" addresses={witness.contact.addresses} />
         </DescriptionList>
-        {/* 11b — the side that called the witness keeps the court's addresses
-            for them current; the demo viewer is complainant-side counsel. */}
-        {witness.side === viewerSide ? <AlternateAddresses subjectName={witness.name} /> : null}
+        {/* PTY-44: any witness, for the complainant side or the court. */}
+        {canAddAddress(addressViewer, { kind: "witness" }) ? (
+          <AlternateAddresses subjectName={witness.name} />
+        ) : null}
       </DetailSection>
     </div>
   );

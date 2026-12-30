@@ -57,7 +57,6 @@ import { BotdText } from "@/components/cases/botd-text";
 
 import { AccessCodeLabel, AccessCodeValue, useVisibleAccessCode } from "./access-code-value";
 import { CaseAdvocates } from "./case-advocates";
-import { CaseFlags } from "./case-identity";
 import { CASE_PEEK_ID, useCasePeek } from "./use-case-peek";
 import { useCaseTaskAct } from "./use-case-task-act";
 import { useCaseTypeLabel } from "./use-case-type-label";
@@ -193,9 +192,7 @@ function CasePeekPanel({
   const t = useTranslations();
   const courtText = useCourtText();
   const extras = peekExtras(record.id);
-  const stage = record.disposal
-    ? outcomeLabel(record.disposal.outcome)
-    : (record.substage ?? stageLabel(record.stage));
+  const stage = record.disposal ? outcomeLabel(record.disposal.outcome) : stageLabel(record.stage);
 
   return (
     <SidePanel
@@ -226,7 +223,6 @@ function CasePeekPanel({
       header={
         <>
           <div className={cn(SIDE_PANEL_INSET, "flex flex-col gap-4 pb-4")}>
-            {hideLongPendingFlag ? null : <CaseFlags record={record} />}
             <Button className="w-fit" asChild>
               <Link
                 href={caseDetailHref(record.id, hideLongPendingFlag ? "long-pending" : undefined)}
@@ -298,7 +294,16 @@ function CasePeekOverview({
         {/* A row of its own, not a third item on the number line, where it wrapped on a
             phone (owner, Dec 22). */}
         {caseType ? <PeekRow term={t("casePeek_caseType")}>{caseType}</PeekRow> : null}
-        <PeekRow term={t("casePeek_stage")}>{stage}</PeekRow>
+        {/* The primary stage is the case's Stage (LCY-02); where the case sits
+            inside it is a note under it, not a replacement for it. */}
+        <PeekRow term={t("casePeek_stage")}>
+          {stage}
+          {!record.disposal && record.substage ? (
+            <span className="block text-caption font-normal text-muted-foreground">
+              {record.substage}
+            </span>
+          ) : null}
+        </PeekRow>
         {record.nextHearing ? (
           <PeekRow term={t("casePeek_nextPosting")}>
             {isSameDay(record.nextHearing.on, now)

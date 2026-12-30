@@ -5,7 +5,6 @@ import { viewerAccess } from "@/lib/cases/viewer";
 import { partiesLabel, type CaseRecord } from "@/lib/cases/types";
 
 import { CaseHeaderActions } from "./case-header-actions";
-import { CaseFlags } from "./case-identity";
 import { CaseBackButton, CaseHeaderSubline, CaseNumberLine } from "./case-header-parts";
 import { useTranslations } from "next-intl";
 
@@ -32,16 +31,11 @@ import { useTranslations } from "next-intl";
  */
 export function CaseHeader({
   record,
-  hideLongPendingFlag = false,
   orderHref,
 }: {
   record: CaseRecord;
   /** The court's order screen for this case (`CaseHeaderActions`). */
   orderHref?: string;
-  /** Set when the case detail link was reached from the long pending
-   *  register — that register already established the flag, so the
-   *  header doesn't need to repeat it. */
-  hideLongPendingFlag?: boolean;
 }) {
   const t = useTranslations();
   const numberHistory = caseNumberHistory(record);
@@ -63,7 +57,6 @@ export function CaseHeader({
           <div className="flex min-w-0 flex-col gap-1">
             <span className="flex flex-wrap items-center gap-2">
               <h1 className="text-title font-semibold">{title}</h1>
-              {hideLongPendingFlag ? null : <CaseFlags record={record} />}
             </span>
             {/* Without parties the title already *is* the number. Only the latest
                 number shows (DET-01); the older ones sit behind the icon. */}

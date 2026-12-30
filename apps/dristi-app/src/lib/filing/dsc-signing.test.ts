@@ -98,13 +98,17 @@ describe("ownAttemptOpensAt", () => {
     expiresAt: "2026-12-29T10:10:00Z",
   };
 
-  it("names when the person's own open attempt ends", () => {
+  it("names when the backend lets go of the person's own attempt, not when it expires", () => {
     const at = ownAttemptOpensAt(http(403, "E03005"), [null, attempt], now);
-    assert.equal(at?.toISOString(), "2026-12-29T10:10:00.000Z");
+    assert.equal(at?.toISOString(), "2026-12-29T10:20:00.000Z");
+    // Expired a minute ago, and still held: the clean-up has not come round yet.
+    const expired = { ...attempt, expiresAt: "2026-12-29T09:59:00Z" };
+    const held = ownAttemptOpensAt(http(403, "E03005"), [expired], now);
+    assert.equal(held?.toISOString(), "2026-12-29T10:09:00.000Z");
   });
 
   it("doesn't blame an attempt that is over, or was never made", () => {
-    const over = { ...attempt, expiresAt: "2026-12-29T09:59:00Z" };
+    const over = { ...attempt, expiresAt: "2026-12-29T09:49:00Z" };
     assert.equal(ownAttemptOpensAt(http(403, "E03005"), [over, undefined], now), null);
     assert.equal(ownAttemptOpensAt(http(403, "E03005"), [], now), null);
     assert.equal(ownAttemptOpensAt(http(502), [attempt], now), null);

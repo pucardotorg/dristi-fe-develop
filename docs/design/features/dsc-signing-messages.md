@@ -31,7 +31,7 @@ Where it lives: `lib/esign/dsc-cases.ts` (the cases and their buttons),
 | 2026-12-29 | Copy for all cases as picked in the review; three or more ordered steps read as a numbered list                                                                   | Neer        | implemented             |
 | 2026-12-29 | My DSC stays listed when it can't be used; the message shows only after it is pressed                                                                             | Neer        | implemented             |
 | 2026-12-29 | "Sent for signature" hides once a problem shows                                                                                                                   | Neer        | implemented             |
-| 2026-12-29 | Trying again goes on with the attempt already open, because the backend refuses a second one for 15 to 20 minutes. Kept in memory only, so a page reload loses it | Coordinator | implemented             |
+| 2026-12-29 | Trying again goes on with the attempt already open, because the backend refuses a second one for 20 to 25 minutes. Kept in memory only, so a page reload loses it | Coordinator | implemented             |
 | 2026-12-29 | A signature made but not saved is kept in memory and only sent again, never signed twice                                                                          | Coordinator | implemented             |
 | 2026-12-29 | "Go to Settings" opens a new tab: leaving Sign takes the complaint out of signature                                                                               | Coordinator | implemented             |
 | 2026-12-29 | Sixty seconds without an answer from the signing app counts as taking too long                                                                                    | Coordinator | implemented, to confirm |
@@ -60,4 +60,8 @@ Where it lives: `lib/esign/dsc-cases.ts` (the cases and their buttons),
   did not write. `check:ds-fresh` fails: the local design system is off its pin.
 - Not checked: a real token and signing app, Chrome's own permission question, the backend,
   a person with no Aadhaar option in the browser, a production build.
+- Corrected 2026-12-30: "Your last attempt is still open" named the attempt's expiry, 5 to 10
+  minutes before the backend lets go of it. It now names the end of the longest wait, 25
+  minutes after the attempt began. dristi-be PR 570 cuts this to 30 seconds for the person
+  signing; other signers still wait.
 - Open questions are in `docs/product/open-questions.md`, "DSC signing".

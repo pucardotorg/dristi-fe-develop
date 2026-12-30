@@ -17,6 +17,7 @@ import type { DscAttempt, EsignStart } from "./case-esign";
 import {
   canResume,
   dscProblemOf,
+  HELD_AFTER_EXPIRY_MS,
   ownAttemptOpensAt,
   problemOfStart,
   runDscAttempt,
@@ -116,7 +117,8 @@ export function useDscSigning({ subject, begin, record, openAttempts, onAttempt 
           ? {
               transactionId: "sandbox-open",
               startedAt: new Date().toISOString(),
-              expiresAt: new Date(Date.now() + 2 * 60_000).toISOString(),
+              // Two minutes of waiting, not the backend's 25, so its end can be seen.
+              expiresAt: new Date(Date.now() + 2 * 60_000 - HELD_AFTER_EXPIRY_MS).toISOString(),
             }
           : null;
       try {

@@ -6,7 +6,7 @@
  * `runDscAttempt` goes on from wherever an attempt got to (`DscProgress`), so a signature
  * already made is never asked for twice, and one that never started uses the attempt the
  * backend already holds open. That matters: the backend refuses a second attempt while the
- * first is open (15 to 20 minutes, until dristi-be PR 570), so a new one on every "try
+ * first is open (20 to 25 minutes, until dristi-be PR 570), so a new one on every "try
  * again" would lock the person out over a signing app that was not running.
  *
  * `dscProblemOf` says which case a failure is, by the step it came from.
@@ -165,9 +165,16 @@ export function problemOfStart(kind: Exclude<EsignStart["kind"], "client-signatu
 export const RESTART_COOLDOWN_MS = 30_000;
 
 /**
+ * How long past its `expires_at` the backend can still hold an attempt open, until PR 570:
+ * a 5-minute grace period, then a clean-up that runs every 5 minutes (dristi-be
+ * `expire_stale_transactions`). The longest wait, so the time named is never too early.
+ */
+export const HELD_AFTER_EXPIRY_MS = 10 * 60_000;
+
+/**
  * When the person can sign again, if what refused them is an attempt of their own that is
  * still open; `null` when it is not. Today the backend answers "not permitted" (E03005)
- * until the attempt runs out. With dristi-be PR 570 it answers "in progress" (E03011) for
+ * until it clears the attempt away (`HELD_AFTER_EXPIRY_MS`). With dristi-be PR 570 it answers "in progress" (E03011) for
  * the attempt's first 30 seconds, and after that the same code means someone else.
  */
 export function ownAttemptOpensAt(
@@ -181,7 +188,7 @@ export function ownAttemptOpensAt(
     const end = error.hasCode("E03011")
       ? Date.parse(attempt.startedAt) + RESTART_COOLDOWN_MS
       : error.hasCode("E03005")
-        ? Date.parse(attempt.expiresAt ?? "")
+        ? Date.parse(attempt.expiresAt ?? "") + HELD_AFTER_EXPIRY_MS
         : NaN;
     return end > now.getTime() ? [end] : [];
   });

@@ -62,6 +62,11 @@ describe("areaOf", () => {
     assert.equal(areaOf("/vakalatnama/v-1").href, "/vakalatnama");
   });
 
+  it("knows the hearings page, rather than filing it under tasks", () => {
+    assert.equal(areaOf("/hearings").label, "Hearings");
+    assert.equal(areaOf("/hearings").href, "/hearings");
+  });
+
   it("gives every area root a way back", () => {
     assert.equal(areaOf("/home").href, "/home");
     assert.equal(areaOf("/advocate").href, "/advocate");

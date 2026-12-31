@@ -1182,6 +1182,24 @@ export function buildTasks(): Task[] {
     }),
 
     /* ── To pay ──────────────────────────────────────────────────── */
+    /* ── To file ─────────────────────────────────────────────────── */
+    /* The court asked for objections to the accused's application (ALC-12). It
+       lives here, not in the case's Needs attention (APP-05). */
+    task({
+      id: "t-object412",
+      caseId: "c-412",
+      kind: "file",
+      title: "File objection to production of documents",
+      why: created(-1, "The court invited objections to the accused's application CMP/541/2026"),
+      whatToDo:
+        "File an objection if you have one, by the end of the day before the court decides the application. Filing nothing has no consequence.",
+      dueAt: at(2, 23, 59),
+      dueKind: "court-set",
+      deadlineNote: `${order(-1)}: objections, if any, by the day before the decision`,
+      closesWhen: "Closes when the objection is filed, or when the application is decided",
+      objectionToId: "sub-tw412-accused-production",
+      status: "open",
+    }),
     task({
       id: "t-fee412",
       caseId: "c-412",

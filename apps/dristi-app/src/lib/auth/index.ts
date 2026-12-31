@@ -44,3 +44,11 @@ export type {
   RejectedRegistration,
   ResubmissionDetails,
 } from "./types";
+export {
+  isSessionEndedError,
+  isSessionEndedResponse,
+  RETURN_PATH_PARAM,
+  safeReturnPath,
+  signInAgainPath,
+  watchSessionEnd,
+} from "./session-ended";

@@ -16,6 +16,8 @@ import { Item, ItemActions, ItemContent, ItemTitle } from "@/components/ui/item"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type DueRamp, type DueStatusView } from "@/lib/cases/peek";
 import { cn } from "@/lib/utils";
+import { TaskKindIcon } from "@/components/tasks/task-kind-icon";
+import type { TaskKind } from "@/lib/tasks/types";
 import { RegisterTrayCard } from "@/components/cases/register-card";
 import { REGISTER_CARDS_ONLY, REGISTER_TABLE_ONLY } from "@/components/cases/register-layout";
 import { useTranslations } from "next-intl";
@@ -98,17 +100,20 @@ export function OverviewRow({
 
 /**
  * One pending task, the same row whoever supplies it (the task list, the bond
- * lifecycle, a removal request). Every task answers to the one verb, Respond
+ * lifecycle, a removal request). Every task answers to the one verb, Act
  * (OVW-14), and can be archived (OVW-15); an archived task moves to the
  * Archive tab of the Pending tasks page.
  */
 export function PendingTaskRow({
   title,
+  kind,
   respond,
   onArchive,
   children,
 }: {
   title: string;
+  /** What the task asks for: its icon, as on the Hearings side panel. */
+  kind?: TaskKind;
   respond: { href: string } | { onClick: () => void };
   onArchive?: () => void;
   /** The lines under the title: deadline, owner, note. */
@@ -119,7 +124,7 @@ export function PendingTaskRow({
   return (
     <>
       {/* Under a finger held upright: the register tray card, as on every other
-          list of the case. Respond and Archive wait in the tray; a full-width
+          list of the case. Act and Archive wait in the tray; a full-width
           button on every row made the block a column of buttons (owner,
           Sept 21). */}
       <div role="listitem" className={cn("py-1", REGISTER_CARDS_ONLY)}>
@@ -128,6 +133,7 @@ export function PendingTaskRow({
           open={trayOpen}
           onOpenChange={setTrayOpen}
           className="shadow-none"
+          leading={kind ? <TaskKindIcon kind={kind} /> : undefined}
           actions={
             <>
               {onArchive ? (
@@ -160,6 +166,7 @@ export function PendingTaskRow({
           "md:pointer-fine:flex md:landscape:flex",
         )}
       >
+        {kind ? <TaskKindIcon kind={kind} /> : null}
         <ItemContent className="gap-1.5">
           <ItemTitle className="line-clamp-none min-w-0">{title}</ItemTitle>
           {children}

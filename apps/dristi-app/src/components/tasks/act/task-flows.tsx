@@ -6,6 +6,8 @@ import { FlaskConicalIcon } from "lucide-react";
 import { Identifier } from "@/components/chrome/identifier";
 import { FlowDialogContent } from "@/components/chrome/flow-dialog";
 import { RaiseApplicationForm } from "@/components/cases/raise-application-form";
+import { notify } from "@/components/feedback";
+import { getCasesRepository } from "@/lib/cases/data";
 import { SubmitDocumentsDialog } from "@/components/cases/submit-documents-form";
 import { useCourtText } from "@/components/court/court-provider";
 import {
@@ -72,6 +74,11 @@ import { translateText } from "@/i18n/translate-text";
  * A task that asks for an application rather than a document — to file one, or to
  * finish one already drafted. A reply to the other side's application is a document.
  */
+/** A File objection task (ALC-12): it names the application it objects to. */
+export function isObjectionTask(task: Task): boolean {
+  return Boolean(task.objectionToId);
+}
+
 export function isApplicationTask(task: Task): boolean {
   return /^(file|continue) (the |an )?(draft )?application\b/i.test(task.title);
 }
@@ -439,6 +446,39 @@ function recordOf(kase: Case, filerName: string): CaseRecord {
 }
 
 /**
+ * The case as View case holds it (`tw-<id>` for a case the Pending tasks page
+ * runs on), read through the cases repository. Null while it loads; if it
+ * cannot be read, says so and closes.
+ */
+function useTaskCaseRecord(caseId: string | null, onFail: () => void): CaseRecord | null {
+  const tr = useTranslations();
+  const [record, setRecord] = React.useState<CaseRecord | null>(null);
+  const fail = React.useEffectEvent(() => {
+    notify.error(tr("taskFlows_caseNotLoaded"));
+    onFail();
+  });
+  React.useEffect(() => {
+    if (!caseId) return;
+    let live = true;
+    getCasesRepository()
+      .listOfficeCases()
+      .then((cases) => {
+        if (!live) return;
+        const found = cases.find((item) => item.id === `tw-${caseId}`);
+        if (found) setRecord(found);
+        else throw new Error(`No case ${caseId}`);
+      })
+      .catch(() => {
+        if (live) fail();
+      });
+    return () => {
+      live = false;
+    };
+  }, [caseId]);
+  return record;
+}
+
+/**
  * File the application a task asks for, in View case's Raise application: opened
  * over the page at the type the task names. Finishing it files the task.
  */
@@ -446,7 +486,13 @@ export function TaskApplicationFlow({ ctx, onClose }: { ctx: ActContext; onClose
   const tr = useTranslations();
   const { task, kase, user, finish } = ctx;
   const { act } = useTaskActions();
-  const record = React.useMemo(() => recordOf(kase, user.name), [kase, user.name]);
+  const objectTo = task.objectionToId;
+  const caseRecord = useTaskCaseRecord(objectTo ? kase.id : null, onClose);
+  const stand = React.useMemo(() => recordOf(kase, user.name), [kase, user.name]);
+  /* An objection is filed against the other side's application, so the form
+     needs the case as View case holds it, with that application in it. */
+  const record = objectTo ? caseRecord : stand;
+  if (!record) return null;
   const filer: ApplicationViewer = {
     role: "advocate",
     side: "complainant",
@@ -456,7 +502,8 @@ export function TaskApplicationFlow({ ctx, onClose }: { ctx: ActContext; onClose
     <RaiseApplicationForm
       key={task.id}
       record={record}
-      initialType={applicationTypeOf(task)}
+      initialType={objectTo ? undefined : applicationTypeOf(task)}
+      objectTo={objectTo}
       filer={filer}
       inPlace={{
         onClose,

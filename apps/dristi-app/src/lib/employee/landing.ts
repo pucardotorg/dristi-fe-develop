@@ -45,7 +45,12 @@ export function courtRowsOffered({ role, court, actions, flags }: LandingContext
   const links = courtNavItemsForFlags(courtNavItemsForSeat(COURT_NAV_LINKS, role, court), flags);
   const groups = courtNavGroupsForFlags(
     courtNavGroupsForActions(
-      courtNavGroupsForSeat(courtNavGroupsForCourt(courtNavGroupsFor("tabs"), court), role, court),
+      courtNavGroupsForSeat(
+        courtNavGroupsForCourt(courtNavGroupsFor("tabs"), court),
+        role,
+        court,
+        actions,
+      ),
       actions,
     ),
     flags,

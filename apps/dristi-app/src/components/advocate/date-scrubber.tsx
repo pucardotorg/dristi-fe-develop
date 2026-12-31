@@ -182,7 +182,7 @@ export function DateScrubber({
           onPickDate(picked, event.detail > 0);
         }}
         className={cn(
-          "date-scrubber-face relative z-10 h-18 w-full rounded-xl border border-hairline bg-card p-0 hover:bg-card active:not-aria-[haspopup]:translate-y-0 transition-colors",
+          "date-scrubber-face relative z-10 h-18 w-full rounded-xl border border-hairline bg-card p-0 shadow-raised hover:bg-card active:not-aria-[haspopup]:translate-y-0 transition-colors",
           selectedDay === todayKey
             ? "text-brand-muted-foreground hover:text-brand-muted-foreground"
             : selectedDay < todayKey

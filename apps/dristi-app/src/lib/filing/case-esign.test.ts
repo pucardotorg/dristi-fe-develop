@@ -3,7 +3,13 @@ import { describe, it } from "node:test";
 
 import { ApiError } from "@/lib/api";
 
-import { draftForCase, lockForSigning, readyForSigning, type SigningCases } from "./case-esign";
+import {
+  draftForCase,
+  lockForSigning,
+  readyForSigning,
+  returnCaseToDraft,
+  type SigningCases,
+} from "./case-esign";
 import { createBlankDraft } from "./blank";
 import { lockForPaperSigning, paperProgress, type PaperSigningCases } from "./case-paper-signing";
 import type { FilingDraft, SigningPackage } from "./types";
@@ -97,6 +103,35 @@ describe("lockForSigning", () => {
     const { cases, calls } = fakeCases({ submitError: failure });
     await assert.rejects(lockForSigning("case-1", { cases }), failure);
     assert.deepEqual(calls, ["package", "submit"]);
+  });
+});
+
+describe("returnCaseToDraft", () => {
+  const refusing = (error: unknown) => ({
+    async returnToDraft() {
+      throw error;
+    },
+  });
+  const http = (status: number, code: string | null = null) =>
+    new ApiError({ kind: "http", status, message: "x", code });
+
+  it("returns the case", async () => {
+    assert.equal(await returnCaseToDraft("case-1", { async returnToDraft() {} }), "returned");
+  });
+
+  it("says when the sign-in has ended, whatever the status", async () => {
+    assert.equal(await returnCaseToDraft("case-1", refusing(http(401))), "session-ended");
+    assert.equal(await returnCaseToDraft("case-1", refusing(http(403, "E00102"))), "session-ended");
+    assert.equal(await returnCaseToDraft("case-1", refusing(http(403, "E00103"))), "session-ended");
+  });
+
+  it("keeps someone signing and every other refusal as they were", async () => {
+    assert.equal(
+      await returnCaseToDraft("case-1", refusing(http(409, "E07039"))),
+      "someone-signing",
+    );
+    assert.equal(await returnCaseToDraft("case-1", refusing(http(403))), "failed");
+    assert.equal(await returnCaseToDraft("case-1", refusing(http(403, "E00104"))), "failed");
   });
 });
 

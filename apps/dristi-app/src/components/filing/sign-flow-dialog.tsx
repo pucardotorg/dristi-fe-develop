@@ -62,8 +62,13 @@ import {
   UploadIcon,
 } from "lucide-react";
 
-import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
+import {
+  DiscardQuestion,
+  useDiscardGuard,
+  type DiscardCopy,
+} from "@/components/chrome/discard-guard";
 import { StagedOverlay, useStagedFlow } from "@/components/chrome/staged-overlay";
+import { useLocale } from "@/components/shell/locale";
 import { IS_SANDBOX, isNotIntegratedError } from "@/lib/data/source";
 import { AADHAAR_SIGNING_METHOD, DSC_SIGNING_METHOD, type SigningMethod } from "@/lib/esign/types";
 import {
@@ -75,7 +80,12 @@ import {
 } from "@/lib/filing/case-esign";
 import { beginSandboxDsc, ownAttemptOpensAt } from "@/lib/filing/dsc-signing";
 import { useDscSigning } from "@/lib/filing/use-dsc-signing";
-import { reopensAt, retriesSameAttempt, type EsignOutcome } from "@/lib/filing/esign-outcome";
+import {
+  paperReasonAfter,
+  reopensAt,
+  retriesSameAttempt,
+  type EsignOutcome,
+} from "@/lib/filing/esign-outcome";
 import { dscChoice, type DscAction, type SandboxDscScenario } from "@/lib/esign/dsc-cases";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { useIsHandheld } from "@/lib/esign/use-is-handheld";
@@ -332,6 +342,14 @@ const ATTEMPT_TONE: Record<EsignOutcome, "error" | "neutral" | "info"> = {
   "not-recorded": "error",
 };
 
+/** Closing while a DSC signature is under way: nothing is discarded, it may still go through. */
+const DSC_LEAVE_COPY: DiscardCopy = {
+  title: { en: "dscSigning_leaveTitle" },
+  body: { en: "dscSigning_leaveBody" },
+  keep: { en: "dscSigning_keepWaiting" },
+  discard: { en: "dscSigning_closeAnyway" },
+};
+
 /** How a signature names what made it — the whole line, not a fragment. */
 function instrumentLabel(t: ReturnType<typeof useTranslations>, instrument: SignInstrument) {
   switch (instrument) {
@@ -480,6 +498,7 @@ function SignFlowBody({
   const t = useTranslations();
   const { draft, update, hrefFor, flush } = useFiling();
   const { profile } = useProfile();
+  const { locale } = useLocale();
   const router = useRouter();
   const { pick, input } = useFilePicker();
   const flow = useStagedFlow<Stage>({
@@ -561,6 +580,14 @@ function SignFlowBody({
     return saved && fallbackReasons.some((r) => r.id === saved) ? saved : "";
   });
   const [fallbackNote, setFallbackNote] = React.useState(sign.paperFallback?.note ?? "");
+  /** To paper from an attempt's outcome: the reason it points to starts selected. */
+  const paperFromAttempt = () => {
+    const guess = attemptOutcome ? paperReasonAfter(attemptOutcome) : null;
+    if (!fallbackReason && guess && fallbackReasons.some((r) => r.id === guess)) {
+      setFallbackReason(guess);
+    }
+    flow.go("fallback");
+  };
   /** "Other" says what went wrong: the court's server takes it only with a note (SIG-10). */
   const fallbackGiven =
     fallbackReason !== "" && (fallbackReason !== "other" || fallbackNote.trim() !== "");
@@ -1466,7 +1493,7 @@ function SignFlowBody({
       ) : (
         <>
           {paperOffered ? (
-            <Button type="button" variant="outline" onClick={() => flow.go("fallback")}>
+            <Button type="button" variant="outline" onClick={paperFromAttempt}>
               {t("esignOutcome_uploadASignedCopyInstead")}
             </Button>
           ) : null}
@@ -1849,16 +1876,8 @@ function SignFlowBody({
         )}
         <DiscardQuestion
           guard={guard}
-          question={
-            dscSigning
-              ? {
-                  title: t("dscSigning_leaveTitle"),
-                  body: t("dscSigning_leaveBody"),
-                  keep: t("dscSigning_keepWaiting"),
-                  discard: t("dscSigning_closeAnyway"),
-                }
-              : undefined
-          }
+          locale={locale}
+          copy={dscSigning ? DSC_LEAVE_COPY : undefined}
         />
       </StagedOverlay>
     </>

@@ -3,8 +3,8 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { AdvocateHome } from "@/components/advocate/advocate-home";
 import { AdvocateShellHome } from "@/components/advocate/advocate-shell-home";
+import { DashboardHomeV2 } from "@/components/advocate/home-v2/dashboard-home-v2";
 import { useLocalStorageValue } from "@/hooks/use-local-storage-value";
 import { NEW_ADVOCATE_SHELL_KEY, setNewAdvocateShell } from "@/lib/advocate/new-account";
 import { AdvocateJoinCaseDialog } from "@/components/advocate/join-case-dialog";
@@ -12,7 +12,8 @@ import { useFlag } from "@/components/flags/flags-provider";
 import { useLocale } from "@/components/shell/locale";
 import { useProfile } from "@/components/shell/profile";
 import { ADVOCATE_JOIN_CASE } from "@/lib/advocate/content";
-import { homeConfigFor } from "@/lib/advocate/config";
+import { currentPage, startJoinHandoff } from "@/lib/join/handoff";
+import { useJoinResume } from "@/lib/join/use-join-resume";
 
 /**
  * The advocate home — greets the signed-in account (not a fixed fixture name).
@@ -22,8 +23,10 @@ import { homeConfigFor } from "@/lib/advocate/config";
  * "Join a case" dialog opens on its own, on the served case — mirroring the litigant
  * `/home`. Everywhere else the modal stays one tap away from the Join-a-case rail; the
  * token only decides whether it opens unprompted. `nocase=1` is the served-but-not-in-CIS
- * path: token present, no case behind it, so nothing auto-opens. `slots=2` or `slots=3`
- * previews a day split into sittings (demo only).
+ * path: token present, no case behind it, so nothing auto-opens.
+ *
+ * The full home is the dashboard (draft 2, owner 2026-12-07): the day's hearings board it
+ * replaced lives on `/hearings`.
  */
 function AdvocatePage() {
   const { locale } = useLocale();
@@ -52,8 +55,11 @@ function AdvocatePage() {
   const joinCase = useFlag("FF_JOIN_CASE");
   const newAccount = !fullHome || shellParam === "new" || (shellParam !== "full" && storedNew);
 
-  const [dialogOpen, setDialogOpen] = React.useState(false);
-  const [autoOpened, setAutoOpened] = React.useState(false);
+  /* Back from the litigant side reopens the pop-up where it left off; Leave lands
+     here with it closed, and neither auto-opens it again (row 164). */
+  const { resume, returned, endResume } = useJoinResume("summons");
+  const [dialogOpen, setDialogOpen] = React.useState(Boolean(resume));
+  const [autoOpened, setAutoOpened] = React.useState(returned);
 
   // Arm the modal once, a beat after landing, so the home paints first.
   React.useEffect(() => {
@@ -70,27 +76,26 @@ function AdvocatePage() {
       {newAccount ? (
         <AdvocateShellHome locale={locale} />
       ) : (
-        <AdvocateHome
-          locale={locale}
-          profileFirstName={firstName}
-          config={homeConfigFor(searchParams.get("slots"))}
-          // Demo only: `?filter=a` shows the scope switch beside a names menu; the
-          // default is the single People menu.
-          filterVariant={searchParams.get("filter") === "a" ? "switch" : "menu"}
-        />
+        <DashboardHomeV2 firstName={firstName} />
       )}
       {summonsCase && joinCase ? (
         <AdvocateJoinCaseDialog
+          key={resume ? "resume" : "fresh"}
           open={dialogOpen}
-          onOpenChange={setDialogOpen}
+          onOpenChange={(open) => {
+            setDialogOpen(open);
+            if (!open) endResume();
+          }}
           mode="summons"
           summonsCase={summonsCase}
+          resume={resume}
           locale={locale}
           onJoined={() => {
             /* The dialog's done-stage reports the outcome; Your Cases will surface a
                joined case once that screen is built on this shell. */
           }}
-          onJoinAsLitigant={(kind) => {
+          onJoinAsLitigant={(kind, code) => {
+            startJoinHandoff({ kind, mode: "summons", code, from: currentPage() });
             setDialogOpen(false);
             // Discovering mid-journey that you are a party (or their PoA holder) hands
             // off to the litigant flow with this case already found (JOIN-20).

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { Identifier } from "@/components/chrome/identifier";
 import type { PastCaseNumber } from "@/lib/cases/header";
@@ -68,9 +68,18 @@ export function CaseNumberLine({
  * Secondary stages are not inside the main one: there is no hierarchy, and
  * several can be active at once (PM, Oct 8). So no pointer between them; the
  * main stage's fill against the secondary stages' outline is the only
- * difference, and the tooltip names it.
+ * difference, and the tooltip names it. A closed case's outcome sits beside its
+ * stage, not in its place (view-case.md DET-04).
  */
-export function CaseStageBadges({ stage, subStages }: { stage: ReactNode; subStages: string[] }) {
+export function CaseStageBadges({
+  stage,
+  outcome,
+  subStages,
+}: {
+  stage: ReactNode;
+  outcome?: ReactNode;
+  subStages: string[];
+}) {
   const t = useTranslations();
   return (
     <TooltipProvider>
@@ -81,6 +90,14 @@ export function CaseStageBadges({ stage, subStages }: { stage: ReactNode; subSta
           </TooltipTrigger>
           <TooltipContent side="bottom">{t("caseHeaderParts_caseStage")}</TooltipContent>
         </Tooltip>
+        {outcome ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span>{outcome}</span>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t("caseHeaderParts_caseOutcome")}</TooltipContent>
+          </Tooltip>
+        ) : null}
         {subStages.map((label) => (
           <Tooltip key={label}>
             <TooltipTrigger asChild>
@@ -92,4 +109,39 @@ export function CaseStageBadges({ stage, subStages }: { stage: ReactNode; subSta
       </span>
     </TooltipProvider>
   );
+}
+
+/**
+ * The CSS variable the pinned section tab row publishes its height on, for
+ * whatever sticks below it (the Case File viewer). Set on the page column
+ * (`CASE_PAGE_ATTR`), so it never leaks past this one case.
+ */
+export const CASE_TABS_HEIGHT_VAR = "--case-tabs-h";
+export const CASE_PAGE_ATTR = "data-case-page";
+
+/** The desk layout's pinning: `md` with a mouse, or a tablet on its side. */
+export const DESK_STICKY =
+  "md:pointer-fine:sticky md:landscape:sticky md:pointer-fine:z-20 md:landscape:z-20";
+
+/**
+ * Publishes the element's height on its case page column, and keeps it current
+ * as the element wraps or the window resizes. Removed again on unmount.
+ */
+export function usePublishedHeight<T extends HTMLElement>(variable: string) {
+  const ref = useRef<T | null>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    const column = node?.closest<HTMLElement>(`[${CASE_PAGE_ATTR}]`);
+    if (!node || !column) return;
+    const publish = () =>
+      column.style.setProperty(variable, `${node.getBoundingClientRect().height}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      column.style.removeProperty(variable);
+    };
+  }, [variable]);
+  return ref;
 }

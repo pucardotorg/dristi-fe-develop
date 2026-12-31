@@ -1,9 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { ExternalLinkIcon } from "lucide-react";
+import { ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
 
 import { REGISTER_CARDS_QUERY } from "@/components/cases/register-layout";
 import { SIDE_PANEL_INSET, SidePanel, SidePanelRegion } from "@/components/ui/side-panel";
@@ -17,9 +17,17 @@ import {
   DescriptionRow,
   DescriptionTerm,
 } from "@/components/ui/description-list";
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
+import {
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemSeparator,
+  ItemTitle,
+} from "@/components/ui/item";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
+import { TaskKindIcon } from "@/components/tasks/task-kind-icon";
 import {
   formatChequeAmount,
   formatDueStatus,
@@ -45,6 +53,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { BotdText } from "@/components/cases/botd-text";
 
+import { AccessCodeLabel, AccessCodeValue, useVisibleAccessCode } from "./access-code-value";
 import { CaseFlags } from "./case-identity";
 import { CASE_PEEK_ID, useCasePeek } from "./use-case-peek";
 import { Identifier } from "@/components/chrome/identifier";
@@ -84,9 +93,13 @@ export function CasePeekPushRegion({
   children,
   className,
   pushWhen = "(min-width: 640px)",
+  pushNow,
 }: {
   children: ReactNode;
   className?: string;
+  /** Decides it outright where a media query cannot say: the Cases page pushes only
+   *  while its table shows, which also weighs the list's own width. */
+  pushNow?: boolean;
   /** Where the docked panel makes room for itself. Elsewhere it lies over the
    *  page and nothing behind it moves. Defaults to `sm`, the panel's own width rule. */
   pushWhen?: string;
@@ -94,7 +107,8 @@ export function CasePeekPushRegion({
   const { record, closing } = useCasePeek();
   // Make room only while the panel is actually there. As soon as a close is asked for,
   // `closing` flips and the chrome eases back in step with the panel sliding out.
-  const pushes = useMediaQuery(pushWhen);
+  const mediaPushes = useMediaQuery(pushWhen);
+  const pushes = pushNow ?? mediaPushes;
   return (
     <>
       <SidePanelRegion
@@ -277,9 +291,13 @@ function CasePeekOverview({
   );
   const complainantCounsel = counselFor(record, "complainant");
   const accusedCounsel = counselFor(record, "accused");
+  const accessCode = useVisibleAccessCode(record);
 
   return (
-    <div className="flex flex-col gap-6 pt-6">
+    /* 32px between the facts, the pending tasks and the last hearing, so each
+       heading starts a block of its own rather than running on from the one
+       above (owner, Dec 17; 40px read too loose). */
+    <div className="flex flex-col gap-8 pt-6">
       <DescriptionList>
         <PeekRow term={t("casePeek_stage")}>{stage}</PeekRow>
         {record.nextHearing ? (
@@ -302,6 +320,17 @@ function CasePeekOverview({
           counsel={accusedCounsel}
           appearing={extras.appearingFor === "accused"}
         />
+        {/* Under the sides, as the case page puts it beside the advocates (lead
+            designer, Dec 7): the same people see it, the same way. */}
+        {accessCode ? (
+          <PeekRow
+            term={
+              <AccessCodeLabel label={t("casePeek_accessCode")} code={accessCode} record={record} />
+            }
+          >
+            <AccessCodeValue code={accessCode} />
+          </PeekRow>
+        ) : null}
         {extras.chequeAmount ? (
           <PeekRow term={t("casePeek_chequeAmount")}>
             {formatChequeAmount(extras.chequeAmount)}
@@ -317,9 +346,14 @@ function CasePeekOverview({
           <SectionHeading count={tasks.length}>
             {t("casePeek_pendingBeforeTheHearing")}
           </SectionHeading>
-          <ItemGroup className="gap-3">
-            {tasks.map((task) => (
-              <TaskRow key={task.id} caseId={record.id} task={task} now={now} />
+          {/* One divided list, as the Hearings side panel and the case's Take
+              action card draw tasks (owner, Dec 17), not a stack of grey boxes. */}
+          <ItemGroup className="-mt-1">
+            {tasks.map((task, index) => (
+              <Fragment key={task.id}>
+                {index > 0 ? <ItemSeparator className="my-0 bg-hairline" /> : null}
+                <TaskRow caseId={record.id} task={task} now={now} />
+              </Fragment>
             ))}
           </ItemGroup>
         </section>
@@ -351,7 +385,7 @@ function CasePeekOverview({
  * quiet and the value carries the line. The primitive's per-row full border softens to a
  * hairline so the list reads as a spec, not a grid.
  */
-function PeekRow({ term, children }: { term: string; children: ReactNode }) {
+function PeekRow({ term, children }: { term: ReactNode; children: ReactNode }) {
   return (
     <DescriptionRow className="border-hairline py-2.5">
       <DescriptionTerm>{term}</DescriptionTerm>
@@ -466,6 +500,13 @@ function LastHearingCard({
   );
 }
 
+/**
+ * A task row's box: its text lines up with the section heading, while the
+ * hover fill reaches 12px past it on both sides (owner, Dec 17: flush with the
+ * text it read cramped). `w-auto` lets the negative margins widen it.
+ */
+const PEEK_TASK_ROW = "-mx-3 w-auto items-start gap-3 px-3 py-2.5";
+
 function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: number }) {
   const t = useTranslations();
   const due = formatDueStatus(task.dueOn, now);
@@ -486,52 +527,64 @@ function TaskRow({ caseId, task, now }: { caseId: string; task: CaseTask; now: n
   const dueLabel = (
     <p
       className={cn(
-        "shrink-0 text-caption",
-        due.overdue ? "text-destructive-ink" : "text-muted-foreground",
+        /* 4px more than the gap above, so the deadline stands apart from
+           the line saying who holds the task (owner, Dec 17). */
+        "mt-1 text-caption tabular-nums",
+        due.overdue ? "font-medium text-destructive-ink" : "text-muted-foreground",
       )}
     >
       {translateText(t, due.label)}
     </p>
   );
 
-  // When the task names its verb, the row states the task and offers that action
-  // as its own outline button — the deadline sits quietly beside it. Without a
-  // named verb the whole row is the link to where the task is handled.
+  /* The row every task list draws (owner, Dec 17): the kind's icon, the task,
+     the line saying who holds it, then its deadline, overdue in red as on the
+     Hearings side panel. A task that names its verb offers it as a full-width
+     outline button under the row's text (owner, Dec 17): the peek's verbs run
+     long ("Upload production memo"), and beside the text they squeezed the
+     task and pushed the deadline onto two lines. Without a verb the whole row opens where the task is
+     handled, and a chevron says so. */
+  const head = (
+    <>
+      <ItemTitle className="line-clamp-none text-body-compact font-medium text-foreground">
+        {task.title}
+      </ItemTitle>
+      <ItemDescription className="line-clamp-none text-caption">{detail}</ItemDescription>
+    </>
+  );
+  /* The icon's well turns white under the hover fill, as on the Hearings
+     side panel, so it stays a well rather than sinking into the fill. */
+  const icon = task.kind ? (
+    <TaskKindIcon kind={task.kind} className="transition-colors group-hover/item:bg-card" />
+  ) : null;
+
   if (task.action) {
-    // The statement leads on its own line so it is never squeezed by the action
-    // beside it; the deadline and the action then sit together on a second line,
-    // the button anchored to the right.
     return (
-      <Item variant="muted" size="sm" className="min-h-10 p-4">
-        <ItemContent className="min-w-0 gap-1.5">
-          <ItemTitle className="line-clamp-none text-body-compact font-medium text-foreground">
-            {task.title}
-          </ItemTitle>
-          <ItemDescription className="line-clamp-none text-caption">{detail}</ItemDescription>
-          <div className="mt-1.5 flex items-center justify-between gap-3">
-            {dueLabel}
-            <Button variant="outline" size="xs" asChild>
-              <Link href={caseSectionHref(caseId, task.action.section)}>{task.action.label}</Link>
-            </Button>
-          </div>
+      <Item role="listitem" size="sm" className={PEEK_TASK_ROW}>
+        {icon}
+        <ItemContent className="min-w-0 gap-1">
+          {head}
+          {dueLabel}
+          <Button variant="outline" size="sm" className="mt-2 w-full" asChild>
+            <Link href={caseSectionHref(caseId, task.action.section)}>{task.action.label}</Link>
+          </Button>
         </ItemContent>
       </Item>
     );
   }
 
-  // items-baseline puts the due status on the title's first-line baseline, so the date
-  // reads as sitting on the same plane as the heading rather than floating a little low
-  // (owner, Sept 11).
   return (
-    <Item asChild variant="muted" size="sm" className="min-h-10 items-baseline p-4">
+    <Item asChild size="sm" className={PEEK_TASK_ROW}>
       <Link href={caseSectionHref(caseId, "applications")} role="listitem">
-        <ItemContent className="min-w-0">
-          <ItemTitle className="line-clamp-none text-body-compact font-medium text-foreground">
-            {task.title}
-          </ItemTitle>
-          <ItemDescription className="line-clamp-none text-caption">{detail}</ItemDescription>
+        {icon}
+        <ItemContent className="min-w-0 gap-1">
+          {head}
+          {dueLabel}
         </ItemContent>
-        {dueLabel}
+        <ChevronRightIcon
+          aria-hidden
+          className="size-4 shrink-0 self-center text-muted-foreground"
+        />
       </Link>
     </Item>
   );

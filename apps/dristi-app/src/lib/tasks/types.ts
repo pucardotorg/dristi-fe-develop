@@ -307,6 +307,11 @@ export type Task = {
    * correction posture, so the defects can point at real fields rather than at prose.
    */
   draftId?: string;
+  /**
+   * A File objection task (application lifecycle ALC-12): the other side's
+   * application it objects to. Act opens the objection form against it.
+   */
+  objectionToId?: string;
   /** Set while status is `archived`. */
   archived?: Archived;
   completion?: Completion;

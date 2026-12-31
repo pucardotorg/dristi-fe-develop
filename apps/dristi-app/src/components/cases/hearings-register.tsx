@@ -12,7 +12,7 @@ import {
   tableRowClass,
 } from "@/components/chrome/table-plate";
 import { RestingCard } from "@/components/cases/case-overview-card";
-import { RECENT_ROW, RowViewButton } from "@/components/cases/register-controls";
+import { RowViewButton } from "@/components/cases/register-controls";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -53,14 +53,9 @@ import { useTranslations } from "next-intl";
 export function HearingsList({
   hearings,
   onOpen,
-  recentId = null,
-  recentRowRef,
 }: {
   hearings: HearingRecord[];
   onOpen: (hearing: HearingRecord) => void;
-  /** The hearing the reader just stepped back from; see `useRecentRow`. */
-  recentId?: string | null;
-  recentRowRef?: (node: HTMLTableRowElement | null) => void;
 }) {
   const t = useTranslations();
   const tray = useOneOpen<string>();
@@ -93,7 +88,6 @@ export function HearingsList({
               title={hearing.purpose}
               open={tray.isOpen(hearing.id)}
               onOpenChange={tray.toggle(hearing.id)}
-              className={cn(recentId === hearing.id && RECENT_ROW)}
               actions={
                 <Button type="button" onClick={() => onOpen(hearing)}>
                   {t("hearingsRegister_viewHearing")}
@@ -131,12 +125,7 @@ export function HearingsList({
             {hearings.map((hearing) => (
               <TableRow
                 key={hearing.id}
-                ref={recentId === hearing.id ? recentRowRef : undefined}
-                className={cn(
-                  tableRowClass(),
-                  "cursor-pointer",
-                  recentId === hearing.id && RECENT_ROW,
-                )}
+                className={cn(tableRowClass(), "cursor-pointer")}
                 onClick={() => onOpen(hearing)}
               >
                 <TableCell className={cn(TABLE_CELL, "tabular-nums")}>
@@ -170,12 +159,15 @@ const NOT_RECORDED = <span className="text-muted-foreground">Not recorded</span>
 export function HearingDetail({
   hearing,
   orderHref,
+  onOpenOrder,
   headingRef,
   onBack,
 }: {
   hearing: HearingRecord;
   /** Where the order opens. Absent when no order was passed. */
   orderHref?: string;
+  /** Opens the order as the host dialog's next step, in place of `orderHref`. */
+  onOpenOrder?: () => void;
   headingRef?: RefObject<HTMLHeadingElement | null>;
   /** Absent inside the pop-up, where the way back is the dialog's footer. */
   onBack?: () => void;
@@ -243,7 +235,16 @@ export function HearingDetail({
           )}
         </Row>
         <Row term={t("hearingsRegister_order")}>
-          {hearing.order && orderHref ? (
+          {hearing.order && onOpenOrder ? (
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto px-0 text-left"
+              onClick={onOpenOrder}
+            >
+              {hearing.order.title}
+            </Button>
+          ) : hearing.order && orderHref ? (
             <Button variant="link" asChild className="h-auto px-0 text-left">
               <Link href={orderHref}>{hearing.order.title}</Link>
             </Button>
@@ -290,7 +291,9 @@ export function CaseHearingsSection({
         {openHearing ? (
           <HearingDetail
             hearing={openHearing}
-            orderHref={openHearing.order ? orderHref(caseId, openHearing.order.id) : undefined}
+            orderHref={
+              openHearing.order ? orderHref(caseId, openHearing.order.id, "hearings") : undefined
+            }
             onBack={() => setOpenId(null)}
           />
         ) : (

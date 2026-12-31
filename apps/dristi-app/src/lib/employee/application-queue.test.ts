@@ -15,6 +15,7 @@ import {
 
 import {
   applicationsIn,
+  applicationWorkCount,
   bandsOf,
   countIn,
   matchesQuery,
@@ -145,6 +146,11 @@ describe("the lists", () => {
     assert.equal(countIn(all, "onboard", TODAY), 2);
     assert.equal(countIn(all, "decide", TODAY), 1);
     assert.equal(countIn(all, "later", TODAY), 1);
+  });
+
+  it("gives the rail what is due today or overdue, not what is listed later (NAV-59)", () => {
+    assert.equal(applicationWorkCount(all, TODAY), 3);
+    assert.equal(applicationWorkCount([later], TODAY), 0);
   });
 
   it("searches the type, the parties and both numbers", () => {

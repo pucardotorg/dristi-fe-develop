@@ -8,10 +8,13 @@
  * fills order data" is true in Kerala and Gujarat and false in Punjab & Haryana, where
  * the Ahlmad does — and the code reads that from here.
  *
- * Keep this table identical to court-roles §3 (v10.6). The Post officer is a seat in all
- * three states: it holds Process dispatcher and Process reporter for e-Post only. Which
+ * Keep this table identical to court-roles §3 (v10.19), with one exception: Application
+ * onboarder (withdrawn v10.8) and Evidence marker (withdrawn v10.16) are still held as
+ * they were, because screens still read them; retiring them is a change to those screens.
+ * The Post officer is a seat in all three states: it holds Process dispatcher and Process
+ * reporter for e-Post only. Which
  * process types and channels a process role covers (`RLE-09`) is not carried here —
- * `sign-process.ts` scopes the Post officer to e-Post.
+ * `lib/process/process.ts` reads them for process management.
  *
  * **Still a view rule, not a permission.** Nothing here authenticates anybody; it decides
  * what a screen offers. A real build reads roles from the court directory and enforces
@@ -39,7 +42,16 @@ export type StaffRole =
   | "process-reporter"
   | "evidence-marker"
   | "a-diary-editor"
-  | "a-diary-signer";
+  | "a-diary-signer"
+  | "document-submitter"
+  | "dashboard-viewer"
+  | "register-viewer"
+  | "case-viewer"
+  | "bulk-rescheduler";
+
+/* court-roles §3 (v10.17–v10.18): every title but the Post officer sees the dashboard, the
+   registers and the list of all cases. */
+const VIEWER: readonly StaffRole[] = ["dashboard-viewer", "register-viewer", "case-viewer"];
 
 /* court-roles §3: the Magistrate signs process for warrants only (`RLE-09`); the scope is
    not carried here. Only Kerala's Magistrate registers cases and keeps the A-Diary. */
@@ -51,6 +63,9 @@ const MAGISTRATE: readonly StaffRole[] = [
   "application-onboarder",
   "process-signer",
   "evidence-marker",
+  "document-submitter",
+  ...VIEWER,
+  "bulk-rescheduler",
 ];
 
 const KERALA_MAGISTRATE: readonly StaffRole[] = [
@@ -77,6 +92,9 @@ const BENCH_CLERK: readonly StaffRole[] = [
   "hearing-controller",
   "application-onboarder",
   ...READER_PROCESS,
+  "document-submitter",
+  ...VIEWER,
+  "bulk-rescheduler",
 ];
 
 const PUNJAB_HARYANA_READER: readonly StaffRole[] = BENCH_CLERK.filter(
@@ -93,23 +111,35 @@ const POST_OFFICER: readonly StaffRole[] = ["process-dispatcher", "process-repor
 const SEAT_ROLES: Record<CourtId, Partial<Record<CourtRole, readonly StaffRole[]>>> = {
   kerala: {
     magistrate: KERALA_MAGISTRATE,
-    "scrutiny-officer": ["scrutiny-officer"],
+    "scrutiny-officer": ["scrutiny-officer", "account-approver", ...VIEWER],
     "bench-clerk": BENCH_CLERK,
-    typist: ["order-drafter", "order-data-filler", "next-hearing-setter", "evidence-marker"],
+    typist: [
+      "order-drafter",
+      "order-data-filler",
+      "next-hearing-setter",
+      "evidence-marker",
+      ...VIEWER,
+    ],
     "post-officer": POST_OFFICER,
   },
   gujarat: {
     magistrate: MAGISTRATE,
-    "scrutiny-officer": ["scrutiny-officer", "case-registerer", "account-approver"],
+    "scrutiny-officer": ["scrutiny-officer", "case-registerer", "account-approver", ...VIEWER],
     "bench-clerk": BENCH_CLERK,
-    typist: ["order-drafter", "order-data-filler", "evidence-marker"],
+    typist: ["order-drafter", "order-data-filler", "evidence-marker", ...VIEWER],
     "post-officer": POST_OFFICER,
   },
   "punjab-haryana": {
     magistrate: MAGISTRATE,
     "bench-clerk": PUNJAB_HARYANA_READER,
-    typist: ["order-drafter"],
-    ahlmad: ["scrutiny-officer", "case-registerer", "order-data-filler", "account-approver"],
+    typist: ["order-drafter", ...VIEWER],
+    ahlmad: [
+      "scrutiny-officer",
+      "case-registerer",
+      "order-data-filler",
+      "account-approver",
+      ...VIEWER,
+    ],
     "post-officer": POST_OFFICER,
   },
 };

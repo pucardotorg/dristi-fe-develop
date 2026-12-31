@@ -109,9 +109,19 @@ export function applicationHref(caseId: string, applicationId: string): string {
   return `${caseSectionHref(caseId, "applications")}&application=${applicationId}`;
 }
 
-/** Opens one order over the Orders tab (ORD-03). */
-export function orderHref(caseId: string, orderId: string): string {
-  return `${caseSectionHref(caseId, "orders-and-notifications")}&order=${orderId}`;
+/**
+ * Opens one order (ORD-03) over the tab the link sits on, so closing it leaves
+ * the reader where they were (owner and lead designer, Nov 30). It used to move
+ * them to the Orders tab and mark the row there; from another tab that lost
+ * their place. Without `from`, the Orders tab.
+ */
+export function orderHref(
+  caseId: string,
+  orderId: string,
+  from: CaseSection = "orders-and-notifications",
+): string {
+  const base = caseSectionHref(caseId, from);
+  return `${base}${base.includes("?") ? "&" : "?"}order=${orderId}`;
 }
 
 /**

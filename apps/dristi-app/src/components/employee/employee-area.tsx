@@ -16,8 +16,13 @@ import { FeedbackToaster } from "@/components/ui/feedback-toaster";
  * reads a case file beside the order and needs the width a full rail takes from the
  * page (owner, 2026-09-22), and the application workstation, whose three columns need
  * the same width (owner, 2026-10-08: the side nav "in a collapsed state").
+ *
+ * Settings folds it too, so its own menu is the only one on the left (design review,
+ * 2026-11-20). It is an area of its own rather than "flow", so a rail opened in Settings
+ * does not stay open into the order composer.
  */
-function railAreaOf(pathname: string): "rail" | "flow" {
+function railAreaOf(pathname: string): "rail" | "flow" | "settings" {
+  if (/^\/employee\/settings(?:\/|$)/.test(pathname)) return "settings";
   return /^\/employee\/hearings\/[^/]+\/order(?:\/|$)/.test(pathname) ||
     /^\/employee\/applications\/[^/]+(?:\/|$)/.test(pathname)
     ? "flow"

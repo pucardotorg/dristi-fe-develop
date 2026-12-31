@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronDownIcon, ClockIcon, FileSearchIcon, FileTextIcon } from "lucide-react";
+import { ClockIcon, FileSearchIcon, FileTextIcon } from "lucide-react";
 
 import { ApplicationPaymentDialog } from "@/components/cases/application-payment-dialog";
 import { ApplicationRecordDialog } from "@/components/cases/application-record-dialog";
@@ -26,7 +26,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Empty,
   EmptyDescription,
@@ -45,11 +44,8 @@ import {
 } from "@/components/ui/table";
 import {
   APPLICATION_TYPE_OPTIONS,
-  EXPIRY_NOTICE_DAYS,
   applicationSideLabel,
-  HAS_BULK_SIGNING_TOOL,
   expiringSoon,
-  applicationNumberLabel,
   applicationsRegister,
   groupActions,
   movesKey,
@@ -57,14 +53,12 @@ import {
   type ActionEntry,
   type ApplicationMove,
   type ApplicationRecord,
-  type ObjectionTask,
   filingNoun,
 } from "@/lib/cases/application-record";
 import { resolveApplicationViewer, type ApplicationViewer } from "@/lib/cases/application-access";
 import {
   FILING_STATUSES,
   applicationsFile,
-  quotedOthersTitle,
   type FilingStatus,
   type Submission,
 } from "@/lib/cases/applications";
@@ -93,9 +87,7 @@ import {
   REGISTER_ROW_SEARCH,
   REGISTER_TABLE_ONLY,
 } from "@/components/cases/register-layout";
-import { COLLAPSE_MOTION } from "@/components/cases/motion";
 import { Identifier } from "@/components/chrome/identifier";
-import { SignReviewDialog } from "@/components/cases/sign-review-dialog";
 import { StatusLine } from "@/components/feedback";
 import { useTranslations } from "next-intl";
 
@@ -135,8 +127,6 @@ export function CaseApplications({ record }: { record: CaseRecord }) {
   }
   const [signing, setSigning] = useState<ApplicationRecord[]>([]);
   const [paying, setPaying] = useState<ApplicationRecord[]>([]);
-  /* Several to sign: read them all before one signature covers them. */
-  const [reviewing, setReviewing] = useState<ApplicationRecord[]>([]);
   /* The Raise application form, opened over this tab for a draft or an
      objection: the page under it never changes (owner, Sept 24). */
   const [formFor, setFormFor] = useState<{
@@ -188,14 +178,17 @@ export function CaseApplications({ record }: { record: CaseRecord }) {
   );
   /* Needs attention is the viewer's to-do list, not a view of the table, so
      no filter or search narrows it (owner, Sept 18). */
-  const actions = groupActions(register.applications, register.objectionTasks);
+  /* File objection tasks live in Take action, not here: APP-05 keeps Needs
+     attention to drafts, pending signature and pending payment, "Nothing else
+     is shown there" (owner, 2026-12-16). */
+  const actions = groupActions(register.applications);
   const filtered = types.length > 0 || statuses.length > 0 || filers.length > 0 || needle !== "";
   const openApplication = register.applications.find((item) => item.id === recordOpen) ?? null;
   const canDraft = viewer.role === "advocate" || viewer.role === "pip" || viewer.role === "clerk";
 
   /** The step a filing is waiting on: a draft resumes in its form, the rest
    *  open their dialog. Signing starts from what is signed (owner, Oct 8):
-   *  one application opens its record, several open Sign all's review. */
+   *  the application's record opens first. */
   function act(applications: ApplicationRecord[]) {
     const [lead] = applications;
     if (lead.step === "continue" && lead.source.kind === "application") {
@@ -203,8 +196,7 @@ export function CaseApplications({ record }: { record: CaseRecord }) {
     } else if (lead.step === "pay") {
       setPaying(applications);
     } else if (lead.step === "sign") {
-      if (applications.length === 1) setRecordOpen(lead.id);
-      else setReviewing(applications);
+      setRecordOpen(lead.id);
     }
   }
 
@@ -227,13 +219,7 @@ export function CaseApplications({ record }: { record: CaseRecord }) {
   return (
     <ApplicationsPanel>
       {actions.length > 0 ? (
-        <NeedsAction
-          caseId={record.id}
-          entries={actions}
-          onAct={act}
-          onObject={object}
-          onOpen={setRecordOpen}
-        />
+        <NeedsAction caseId={record.id} entries={actions} onAct={act} onOpen={setRecordOpen} />
       ) : null}
 
       {/* The controls sit directly on the table they narrow, below Needs
@@ -366,21 +352,6 @@ export function CaseApplications({ record }: { record: CaseRecord }) {
           setRecordOpen(null);
         }}
       />
-      <SignReviewDialog
-        record={record}
-        applications={reviewing}
-        onOpenChange={(open) => {
-          if (!open) setReviewing([]);
-        }}
-        onSign={(applications) => {
-          setReviewing([]);
-          sign(applications);
-        }}
-        onEdit={(application) => {
-          setReviewing([]);
-          edit(application);
-        }}
-      />
       <SignAndPayDialogs
         caseId={record.id}
         items={register.applications}
@@ -388,10 +359,7 @@ export function CaseApplications({ record }: { record: CaseRecord }) {
         onSigningChange={setSigning}
         paying={paying}
         onPayingChange={setPaying}
-        onBack={(batch) => {
-          if (batch.length === 1) setRecordOpen(batch[0].id);
-          else setReviewing(batch);
-        }}
+        onBack={(batch) => setRecordOpen(batch[0].id)}
       />
       {formFor ? (
         <RaiseApplicationForm
@@ -664,21 +632,15 @@ export function NeedsAction({
   caseId,
   entries,
   onAct,
-  onObject = () => {},
   onOpen,
 }: {
   caseId: string;
   entries: ActionEntry[];
   onAct: (applications: ApplicationRecord[]) => void;
-  /** Only Applications has File objection tasks. */
-  onObject?: (applicationId: string) => void;
   onOpen: (id: string) => void;
 }) {
   const t = useTranslations();
-  const count = entries.reduce(
-    (sum, entry) => sum + (entry.kind === "group" ? entry.applications.length : 1),
-    0,
-  );
+  const count = entries.length;
   const tray = useOneOpen<string>();
   return (
     <section
@@ -702,32 +664,14 @@ export function NeedsAction({
       <ul className={cn("flex flex-col gap-2", REGISTER_CARDS_ONLY)}>
         {entries.map((entry) => (
           <li key={entry.key}>
-            {entry.kind === "single" ? (
-              <TouchActionCard
-                caseId={caseId}
-                application={entry.application}
-                open={tray.isOpen(entry.key)}
-                onOpenChange={tray.toggle(entry.key)}
-                onAct={onAct}
-                onOpen={onOpen}
-              />
-            ) : entry.kind === "group" ? (
-              <TouchActionGroup
-                entry={entry}
-                open={tray.isOpen(entry.key)}
-                onOpenChange={tray.toggle(entry.key)}
-                onAct={onAct}
-                onOpen={onOpen}
-              />
-            ) : (
-              <TouchObjectionCard
-                task={entry.task}
-                open={tray.isOpen(entry.key)}
-                onOpenChange={tray.toggle(entry.key)}
-                onOpen={onOpen}
-                onObject={onObject}
-              />
-            )}
+            <TouchActionCard
+              caseId={caseId}
+              application={entry.application}
+              open={tray.isOpen(entry.key)}
+              onOpenChange={tray.toggle(entry.key)}
+              onAct={onAct}
+              onOpen={onOpen}
+            />
           </li>
         ))}
       </ul>
@@ -740,18 +684,12 @@ export function NeedsAction({
       >
         {entries.map((entry) => (
           <li key={entry.key} className="rounded-lg bg-card shadow-raised">
-            {entry.kind === "single" ? (
-              <ActionRow
-                caseId={caseId}
-                application={entry.application}
-                onAct={onAct}
-                onOpen={onOpen}
-              />
-            ) : entry.kind === "group" ? (
-              <ActionGroup caseId={caseId} entry={entry} onAct={onAct} onOpen={onOpen} />
-            ) : (
-              <ObjectionRow task={entry.task} onOpen={onOpen} onObject={onObject} />
-            )}
+            <ActionRow
+              caseId={caseId}
+              application={entry.application}
+              onAct={onAct}
+              onOpen={onOpen}
+            />
           </li>
         ))}
       </ul>
@@ -803,15 +741,6 @@ function expiryText(application: ApplicationRecord): string | null {
   return `Expires ${whenIn(application.expiresInDays!)}`;
 }
 
-function groupExpiryText(applications: ApplicationRecord[]): string | null {
-  const soon = applications.filter(expiringSoon);
-  if (soon.length === 0) return null;
-  if (soon.length > 1) {
-    return `${soon.length} expire within ${EXPIRY_NOTICE_DAYS} days`;
-  }
-  return `1 expires ${whenIn(soon[0].expiresInDays!)}`;
-}
-
 /** Who raised it, when the list is not only the viewer's own filings. */
 function filedLine(application: ApplicationRecord): string {
   return application.draftedBy
@@ -846,7 +775,6 @@ function TouchActionCard({
   onOpenChange,
   onAct,
   onOpen,
-  nested = false,
 }: {
   caseId: string;
   application: ApplicationRecord;
@@ -854,7 +782,6 @@ function TouchActionCard({
   onOpenChange: (open: boolean) => void;
   onAct: (applications: ApplicationRecord[]) => void;
   onOpen: (id: string) => void;
-  nested?: boolean;
 }) {
   const t = useTranslations();
   return (
@@ -862,11 +789,7 @@ function TouchActionCard({
       title={
         <CardTitle
           label={application.name}
-          badge={
-            nested ? null : (
-              <Badge variant={application.statusVariant}>{application.statusLabel}</Badge>
-            )
-          }
+          badge={<Badge variant={application.statusVariant}>{application.statusLabel}</Badge>}
         />
       }
       open={open}
@@ -896,141 +819,15 @@ function TouchActionCard({
   );
 }
 
-function groupTitle(entry: Extract<ActionEntry, { kind: "group" }>): string {
-  const count = entry.applications.length;
-  const noun = filingNoun(entry.applications);
-  return entry.step === "sign"
-    ? `${count} ${noun} need a signature`
-    : `${count} ${noun} need payment`;
-}
-
-/**
- * A group on a touch screen (owner, Sept 24): tapping the card slides its tray
- * out from under it, and the tray holds the group. Each member is a small
- * white card with its own View and step; the group's one action (Sign all,
- * Pay all) sits under the last of them. The members live inside the group's
- * own tray, so they read as the group's, not as more cards in the list; there
- * is no separate Show each / Hide each.
- */
-function TouchActionGroup({
-  entry,
-  open,
-  onOpenChange,
-  onAct,
-  onOpen,
-}: {
-  entry: Extract<ActionEntry, { kind: "group" }>;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onAct: (applications: ApplicationRecord[]) => void;
-  onOpen: (id: string) => void;
-}) {
-  const t = useTranslations();
-  const [lead] = entry.applications;
-  const count = entry.applications.length;
-  const signing = entry.step === "sign";
-  /* Bulk signing is only for a filer with the tool set up; everyone else
-     signs each on its own card. */
-  const bulk = !signing || HAS_BULK_SIGNING_TOOL;
-
-  return (
-    <RegisterTrayCard
-      title={
-        <CardTitle
-          label={groupTitle(entry)}
-          badge={
-            <>
-              <Badge variant={lead.statusVariant}>{lead.statusLabel}</Badge>
-              {groupExpiryText(entry.applications) ? (
-                <span className="text-caption font-normal text-muted-foreground">
-                  <ExpiryNote text={groupExpiryText(entry.applications)!} />
-                </span>
-              ) : null}
-            </>
-          }
-        />
-      }
-      open={open}
-      onOpenChange={onOpenChange}
-      tray={
-        <>
-          <ul className="flex flex-col gap-2" aria-label={groupTitle(entry)}>
-            {entry.applications.map((application) => (
-              <li key={application.id}>
-                <GroupMemberCard application={application} onAct={onAct} onOpen={onOpen} />
-              </li>
-            ))}
-          </ul>
-          {bulk ? (
-            <Button type="button" className="w-full" onClick={() => onAct(entry.applications)}>
-              {signing
-                ? t("caseApplications_signAllCount", { count: String(count) })
-                : t("caseApplications_payAllCount", { count: String(count) })}
-            </Button>
-          ) : null}
-        </>
-      }
-    ></RegisterTrayCard>
-  );
-}
-
-/** One application inside a group's tray: what it is, and its two ways in. */
-function GroupMemberCard({
-  application,
-  onAct,
-  onOpen,
-}: {
-  application: ApplicationRecord;
-  onAct: (applications: ApplicationRecord[]) => void;
-  onOpen: (id: string) => void;
-}) {
-  const t = useTranslations();
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-hairline bg-card p-3">
-      <div className="flex flex-col gap-1">
-        <p className="text-body-compact font-semibold text-foreground">{application.name}</p>
-        <div className="flex flex-col gap-1 text-caption font-normal text-muted-foreground">
-          <span>{filedLine(application)}</span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-            <span>
-              {t("caseApplications_createdCreatedShort", {
-                createdShort: application.createdShort,
-              })}
-            </span>
-            {expiryText(application) ? <ExpiryNote text={expiryText(application)!} /> : null}
-          </span>
-        </div>
-      </div>
-      <div className="flex gap-2 [&>*]:flex-1">
-        <Button type="button" variant="outline" onClick={() => onOpen(application.id)}>
-          {t.rich("caseApplications_viewTypeLabel", {
-            typeLabel: application.typeLabel,
-            span: (chunks) => <span className="sr-only">{chunks}</span>,
-          })}
-        </Button>
-        {application.step && application.step !== "continue" ? (
-          <Button type="button" variant="outline" onClick={() => onAct([application])}>
-            {STEP_COPY[application.step]}
-            <span className="sr-only">: {application.typeLabel}</span>
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function ActionRow({
   application,
   onAct,
   onOpen,
-  nested = false,
 }: {
   caseId: string;
   application: ApplicationRecord;
   onAct: (applications: ApplicationRecord[]) => void;
   onOpen: (id: string) => void;
-  /** Inside a group the status is already said once, on the group. */
-  nested?: boolean;
 }) {
   const t = useTranslations();
   const step = application.step ? STEP_COPY[application.step] : null;
@@ -1045,9 +842,7 @@ function ActionRow({
           >
             {application.name}
           </button>
-          {nested ? null : (
-            <Badge variant={application.statusVariant}>{application.statusLabel}</Badge>
-          )}
+          <Badge variant={application.statusVariant}>{application.statusLabel}</Badge>
         </div>
         {/* Who and when, at a note's weight; only the deadline keeps medium
             (owner, Oct 8). */}
@@ -1067,7 +862,7 @@ function ActionRow({
       {step ? (
         <Button
           type="button"
-          variant={nested ? "ghost" : "outline"}
+          variant="outline"
           size="sm"
           className="max-sm:h-10"
           onClick={() => onAct([application])}
@@ -1077,235 +872,6 @@ function ActionRow({
         </Button>
       ) : null}
     </div>
-  );
-}
-
-/** Same step: one entry, one action, with each application still open to
- *  being handled alone (APP-09 to APP-11). */
-function ActionGroup({
-  caseId,
-  entry,
-  onAct,
-  onOpen,
-}: {
-  caseId: string;
-  entry: Extract<ActionEntry, { kind: "group" }>;
-  onAct: (applications: ApplicationRecord[]) => void;
-  onOpen: (id: string) => void;
-}) {
-  const t = useTranslations();
-  const [lead] = entry.applications;
-  const signing = entry.step === "sign";
-  /* Bulk signing is only for a filer with the tool set up; everyone else signs
-     one at a time, so the list opens and the bulk button is not offered. */
-  const bulk = !signing || HAS_BULK_SIGNING_TOOL;
-
-  return (
-    <Collapsible defaultOpen={!bulk}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full">
-          <p className="text-body-compact font-medium text-foreground">{groupTitle(entry)}</p>
-          <Badge variant={lead.statusVariant}>{lead.statusLabel}</Badge>
-          {groupExpiryText(entry.applications) ? (
-            <span className="text-caption font-medium text-muted-foreground">
-              <ExpiryNote text={groupExpiryText(entry.applications)!} />
-            </span>
-          ) : null}
-        </div>
-        <CollapsibleTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="group/expand max-sm:h-10">
-            <span className="group-aria-expanded/expand:hidden">
-              {t("caseApplications_showAll")}
-            </span>
-            <span className="hidden group-aria-expanded/expand:inline">
-              {t("caseApplications_hide")}
-            </span>
-            <ChevronDownIcon
-              data-icon="inline-end"
-              aria-hidden
-              className="transition-transform group-aria-expanded/expand:rotate-180"
-            />
-          </Button>
-        </CollapsibleTrigger>
-        {bulk ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="max-sm:h-10"
-            onClick={() => onAct(entry.applications)}
-          >
-            {signing ? t("caseApplications_signAll") : t("caseApplications_payAll")}
-          </Button>
-        ) : null}
-      </div>
-      <CollapsibleContent className={COLLAPSE_MOTION}>
-        <ul className="border-t border-hairline">
-          {entry.applications.map((application) => (
-            <li key={application.id} className="border-b border-hairline last:border-b-0">
-              <ActionRow
-                caseId={caseId}
-                application={application}
-                onAct={onAct}
-                onOpen={onOpen}
-                nested
-              />
-            </li>
-          ))}
-        </ul>
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
-
-/**
- * The File objection task (PRD citizen-side task, ALC-12). The other side's
- * application, the court's date, and the last day to object: midnight the
- * day before (ALC-13). Filing nothing has no consequence, so the row is a
- * plain to-do, not a warning.
- */
-function objectionTitle(task: ObjectionTask): string {
-  /* "Others" names no ask ("object to others"); the filer's own title
-     does, quoted as typed. */
-  const { application } = task;
-  const type = quotedOthersTitle(application.source) ?? application.typeLabel.toLowerCase();
-  /* A litigant or PoA holder is told, not tasked: their advocate files it
-     (owner, Sept 24). */
-  return task.canFile ? `File objection to ${type}` : `Your advocate can object to ${type}`;
-}
-
-function objectionLine(task: ObjectionTask): string {
-  const { application } = task;
-  const side = application.side === "accused" ? "the accused" : "the complainant";
-  const number = applicationNumberLabel(application);
-  return `${number ? `${number} · ` : ""}Filed by ${side}`;
-}
-
-/**
- * When the objection is due, the way Pending tasks words a due date: relative
- * first, the date in brackets. The PRD gives Needs attention one deadline, the
- * objection's (midnight the day before the decision, ALC-13); the drafts and
- * unsigned or unpaid filings expire on a timer it does not specify, so they
- * carry none. Two days out or less it turns to warning ink with a clock, the
- * rule the Filings dashboard already uses for "File by". It is never overdue:
- * the task closes when the date passes.
- */
-function ObjectionDue({ task }: { task: ObjectionTask }) {
-  const days = Math.round(
-    (Date.parse(`${task.dueOn}T00:00:00Z`) - Date.parse(`${FIXTURE_TODAY}T00:00:00Z`)) / 86_400_000,
-  );
-  const when = days <= 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
-  /* Amber marks a deadline this reader has to meet; a reminder of their
-     advocate's stays muted. */
-  const urgent = task.canFile && days <= 2;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 font-medium whitespace-nowrap tabular-nums",
-        urgent && "font-medium text-warning-ink",
-      )}
-    >
-      {urgent ? <ClockIcon className="size-3.5 shrink-0" aria-hidden /> : null}
-      {task.canFile ? "Object" : "Due"} {when}, by {task.due}
-    </span>
-  );
-}
-
-function ObjectionRow({
-  task,
-  onOpen,
-  onObject,
-}: {
-  task: ObjectionTask;
-  onOpen: (id: string) => void;
-  onObject: (applicationId: string) => void;
-}) {
-  const t = useTranslations();
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5">
-      <div className="flex min-w-0 flex-1 flex-col gap-1 max-sm:basis-full">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onOpen(task.application.id)}
-            className="rounded-sm text-left text-body-compact font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {objectionTitle(task)}
-          </button>
-        </div>
-        <p className="flex flex-wrap items-center gap-x-1 gap-y-1 text-caption font-normal text-muted-foreground tabular-nums">
-          <span>{objectionLine(task)} ·</span>
-          <ObjectionDue task={task} />
-        </p>
-      </div>
-      {task.canFile ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-sm:h-10"
-          onClick={() => onObject(task.application.id)}
-        >
-          {t.rich("caseApplications_fileObjectionTypeLabel", {
-            typeLabel: task.application.typeLabel,
-            span: (chunks) => <span className="sr-only">{chunks}</span>,
-          })}
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="max-sm:h-10"
-          onClick={() => onOpen(task.application.id)}
-        >
-          {t.rich("caseApplications_viewTypeLabel", {
-            typeLabel: task.application.typeLabel,
-            span: (chunks) => <span className="sr-only">{chunks}</span>,
-          })}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function TouchObjectionCard({
-  task,
-  open,
-  onOpenChange,
-  onOpen,
-  onObject,
-}: {
-  task: ObjectionTask;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onOpen: (id: string) => void;
-  onObject: (applicationId: string) => void;
-}) {
-  const t = useTranslations();
-  return (
-    <RegisterTrayCard
-      title={objectionTitle(task)}
-      open={open}
-      onOpenChange={onOpenChange}
-      actions={
-        <>
-          <Button type="button" variant="outline" onClick={() => onOpen(task.application.id)}>
-            {t("caseApplications_view")}
-          </Button>
-          {task.canFile ? (
-            <Button type="button" onClick={() => onObject(task.application.id)}>
-              {t("caseApplications_fileObjection")}
-            </Button>
-          ) : null}
-        </>
-      }
-    >
-      <div className="-mt-1 flex flex-col items-start gap-1 text-caption font-normal text-muted-foreground tabular-nums">
-        <span>{objectionLine(task)}</span>
-        <ObjectionDue task={task} />
-      </div>
-    </RegisterTrayCard>
   );
 }
 

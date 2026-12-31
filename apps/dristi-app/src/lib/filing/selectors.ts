@@ -3,6 +3,7 @@
 import { isIndianMobile, toNationalMobile } from "@/lib/auth/mobile";
 import { advocateSigning, signingRules } from "./config";
 import { mobileFieldCopy } from "./content";
+import { emailIssue, nameIssue, placeIssue, streetIssue } from "./field-rules";
 import {
   addDays,
   addMonths,
@@ -106,25 +107,6 @@ export function documentGroupForParty(
   return groups.find((g) => g.docs.some((d) => !!d.intakeKey && keys.has(d.intakeKey)));
 }
 
-/** Required-document progress for the intake step (supporting docs are optional). */
-export function intakeProgress(intake: Intake) {
-  const required = [
-    ...intake.cheques.flatMap((g) => g.slots),
-    ...intake.notices.flatMap((g) => g.slots),
-    ...intake.parties.flatMap((g) => g.slots),
-  ].filter((s) => s.required);
-  const done = required.filter((s) => s.file).length;
-  const total = required.length;
-  const remaining = total - done;
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  return { done, total, remaining, pct };
-}
-
-/** Files already uploaded at intake — feeds the sidebar count and the documents drawer. */
-export function uploadedIntakeSlots(intake: Intake): IntakeSlot[] {
-  return intakeSlots(intake).filter((s) => !!s.file);
-}
-
 /* ───────────────────────────── Parties ─────────────────────────────── */
 
 export function complainantLabel(c: Complainant, index: number): string {
@@ -226,9 +208,76 @@ export function hasValidMobile(value: string): boolean {
   return isIndianMobile(toNationalMobile(value));
 }
 
+/** A mobile or email that would actually reach the backend; a malformed one is left out. */
+export function reachableBy(contact: { mobile: string; email: string }): boolean {
+  return hasValidMobile(contact.mobile) || (!!contact.email.trim() && !emailIssue(contact.email));
+}
+
 /** An age the backend would store — a positive integer (`age_at_filing` not null). */
 export function hasAge(value: string): boolean {
   return /^\d+$/.test(value.trim());
+}
+
+/*
+ * Values the field rules refuse (`field-rules.ts`), on the fields the step shows. Each one is
+ * already red under its field; Continue takes the filer to the first of them, and the party
+ * does not count as complete until it is put right, so Sign stays locked. They mirror the
+ * screens' branches: a value left in a field that is not on screen (a type switched away
+ * from) must not stop Continue with nothing to show.
+ */
+
+function addressRuleIssue(addr: Address): boolean {
+  return !!(placeIssue(addr.city) || streetIssue(addr.line1));
+}
+
+function emailsRuleIssue(contacts: { email: string }[]): boolean {
+  return contacts.some((c) => !!emailIssue(c.email));
+}
+
+/** Whether this complainant has a value the field rules refuse. */
+export function complainantRuleIssue(c: Complainant): boolean {
+  if (c.type === "institution") {
+    return (
+      !!emailIssue(c.entEmail) ||
+      addressRuleIssue(c.entAddr) ||
+      !!nameIssue(c.rep.name) ||
+      !!emailIssue(c.rep.email) ||
+      addressRuleIssue(c.rep.addr)
+    );
+  }
+  const h = c.poaHolder;
+  const holderShown = c.pip !== "yes" && c.poa === "yes";
+  return (
+    !!nameIssue(c.name) ||
+    !!emailIssue(c.email) ||
+    addressRuleIssue(c.res) ||
+    (c.permSame === "no" && addressRuleIssue(c.perm)) ||
+    (holderShown &&
+      (!!nameIssue(h.name) ||
+        addressRuleIssue(h.res) ||
+        (h.permSame === "no" && addressRuleIssue(h.perm))))
+  );
+}
+
+/** Whether this accused has a value the field rules refuse. Only a person's name is checked. */
+export function accusedRuleIssue(a: Accused): boolean {
+  const own =
+    (a.type === "individual" && !!nameIssue(a.name)) ||
+    emailsRuleIssue(a.contacts) ||
+    a.addresses.some((b) => addressRuleIssue(b.addr));
+  if (own || a.type !== "institution") return own;
+  return a.reps.some(
+    (r) => !!nameIssue(r.name) || !!emailIssue(r.email) || addressRuleIssue(r.addr),
+  );
+}
+
+/** Whether this witness has a value the field rules refuse. */
+export function witnessRuleIssue(w: Witness): boolean {
+  return (
+    !!nameIssue(w.fullName) ||
+    emailsRuleIssue(w.contacts) ||
+    w.addresses.some((b) => addressRuleIssue(b.addr))
+  );
 }
 
 /**
@@ -238,9 +287,10 @@ export function hasAge(value: string): boolean {
  * declaration (PRD ACC-6/7). An institution also needs its entity type and at least one
  * named person responsible (s.141), each with their own complete address and police station;
  * their designation is optional (ACC-15). Mobile/email are not required when the contacts are
- * declared unknown, and an accused's age is not required.
+ * declared unknown, and an accused's age is not required. No value the field rules refuse.
  */
 export function accusedComplete(a: Accused): boolean {
+  if (accusedRuleIssue(a)) return false;
   const declared = accusedContactUnknownDeclared(a);
   const reachable = accusedHasContact(a) || declared;
   if (a.type === "institution") {
@@ -252,7 +302,7 @@ export function accusedComplete(a: Accused): boolean {
       .every(
         (r) =>
           addressBlockComplete({ addr: r.addr, police: r.police ?? "" }, true) &&
-          (!!(r.mobile.trim() || r.email.trim()) || declared),
+          (reachableBy(r) || declared),
       );
     return (
       !!a.name.trim() &&
@@ -266,8 +316,14 @@ export function accusedComplete(a: Accused): boolean {
   return !!a.name.trim() && a.addresses.some((b) => addressBlockComplete(b, true)) && reachable;
 }
 
+/**
+ * A mobile or email the backend would get. A malformed one is left out of the save
+ * (`parties.ts`), so it does not count: it must not lift the "contacts unknown" declaration
+ * and leave the accused with neither. An institution's number is sent as typed (it may be a
+ * landline), so any number counts for one.
+ */
 export function accusedHasContact(a: Accused): boolean {
-  return a.contacts.some((c) => c.mobile.trim() || c.email.trim());
+  return a.contacts.some((c) => reachableBy(c) || (a.type === "institution" && !!c.mobile.trim()));
 }
 
 /** The filer's no-contact declaration, which lapses once a phone or email is added. */
@@ -300,9 +356,10 @@ export function poaHolderComplete(c: Complainant): boolean {
  * type, name and CIN/PAN (or the skip declaration), its own complete address, and an
  * authorised representative with their own name, valid mobile, age, designation and complete
  * address. A complainant who gave Power of Attorney also needs a complete holder.
- * (Email, gender and disability are optional.)
+ * (Email, gender and disability are optional.) No value the field rules refuse.
  */
 export function complainantComplete(c: Complainant): boolean {
+  if (complainantRuleIssue(c)) return false;
   if (c.type === "institution") {
     const r = c.rep;
     const institutionOk =
@@ -549,7 +606,7 @@ export function witnessComplete(w: Witness): boolean {
   // A witness needs a name (or designation) and a complete address. The backend no longer
   // asks for a police station on a witness's address (POLICE_STATION_ROLES is accused-only
   // now); their mobile and age are optional too.
-  return named && w.addresses.some((b) => addressFilled(b.addr));
+  return named && !witnessRuleIssue(w) && w.addresses.some((b) => addressFilled(b.addr));
 }
 
 /** Any detail entered for this witness. Until then the row is not a witness at all. */
@@ -845,6 +902,7 @@ export function phoneConfirmers(draft: FilingDraft): PhoneConfirmer[] {
         name: c.poaHolder.name.trim() || `PoA holder for ${label}`,
         role: `PoA holder for ${label}`,
         mobile: c.poaHolder.mobile.trim(),
+        actsFor: { capacity: "poa", name: label },
       });
     } else if (c.type === "institution") {
       // An entity cannot hold a phone; the person who answers for it does.
@@ -853,6 +911,7 @@ export function phoneConfirmers(draft: FilingDraft): PhoneConfirmer[] {
         name: c.rep.name.trim() || "Authorised representative",
         role: `Complainant ${n} · for ${label}`,
         mobile: c.rep.mobile.trim() || c.entPhone.trim(),
+        actsFor: { capacity: "representative", name: label },
       });
     } else {
       rows.push({
@@ -910,12 +969,11 @@ export function draftTitle(draft: FilingDraft): string {
 }
 
 /**
- * The sections that hold Preview back, not complete yet, in walk order. The upload intake
- * is not one: it never blocks, and the Documents section is where a missing required
- * document holds the filing (e-filing PRD §22, §14).
+ * The sections that hold signing back, not complete yet, in walk order. The Documents
+ * section is where a missing required document holds the filing (e-filing PRD §22, §14).
  */
 export function incompleteSections(draft: FilingDraft): StepId[] {
-  return WALK_ORDER.filter((s) => s !== "upload" && s !== "preview" && s !== "sign").filter(
+  return WALK_ORDER.filter((s) => s !== "preview" && s !== "sign").filter(
     (s) => !sectionComplete(draft, s),
   );
 }
@@ -939,8 +997,6 @@ export function caseTitle(summary: CaseSummary): string {
 /** Whether a section has everything it needs — drives the sidebar progress. */
 export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
   switch (step) {
-    case "upload":
-      return intakeProgress(draft.intake).remaining === 0;
     case "complainant":
       return draft.complainants.length > 0 && draft.complainants.every(complainantComplete);
     case "advocate":
@@ -970,6 +1026,8 @@ export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
       // Optional — a witness with nothing entered is no witness — but any witness the
       // filer has started must be complete.
       return draft.witnesses.filter(witnessEntered).every(witnessComplete);
+    // "upload" is the intake screen's old id, now the Documents step (`getStep`).
+    case "upload":
     case "documents":
       return documentsProgress(draft.documents).remaining === 0;
     case "affidavit":
@@ -990,9 +1048,10 @@ export function sectionComplete(draft: FilingDraft, step: StepId): boolean {
 
 /**
  * Where a section stands in the rail: `done` once it is complete and has been opened,
- * `started` once opened but not complete, and `untouched` before anyone opens it — a
- * section that happens to be complete by default (the pre-written prayer, the optional
- * witnesses) is not done until the person has seen it.
+ * `started` once opened but not complete (or, after Preview, unfinished at all), and
+ * `untouched` before anyone opens it — a section that happens to be complete by default
+ * (the pre-written prayer, the optional witnesses) is not done until the person has seen
+ * it.
  */
 export type SectionState = "done" | "started" | "untouched";
 
@@ -1002,15 +1061,26 @@ export function sectionState(
   progress: DraftProgress,
 ): SectionState {
   if (step === "sign" && draft.status === "filed") return "done";
-  if (!sectionOpened(progress, step)) return "untouched";
+  // Preview reads everything else and is not a section to finish: beside the count of
+  // what is left, an "in progress" mark on it read as one more thing to do. A tick once
+  // everything is complete, otherwise no mark.
+  if (step === "preview") {
+    return sectionOpened(progress, step) && sectionComplete(draft, step) ? "done" : "untouched";
+  }
+  if (!sectionOpened(progress, step)) {
+    // Once Preview has been opened, every unfinished section is part of what is left (the
+    // dialog lists it), so the rail marks it in progress, not as not yet seen.
+    const listedAsLeft =
+      sectionOpened(progress, "preview") && incompleteSections(draft).includes(step);
+    return listedAsLeft ? "started" : "untouched";
+  }
   return sectionComplete(draft, step) ? "done" : "started";
 }
 
 /**
  * The sections progress is counted over: the ones that ask the person for something.
- * Left out are the intake upload (a shortcut the person may skip — the Documents section
- * holds the same requirements), witnesses (optional), the affidavit (composed for them),
- * and the preview (a reading of everything else, so counting it would count twice).
+ * Left out are witnesses (optional), the affidavit (composed for them), and the preview
+ * (a reading of everything else, so counting it would count twice).
  */
 export const PROGRESS_STEPS: StepId[] = [
   "complainant",

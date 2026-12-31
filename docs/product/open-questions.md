@@ -243,6 +243,18 @@ in orientation docs until PUCAR confirms them.
   left out of the save as a malformed mobile already is, and does not count as a way to
   reach the accused.
 
+## DSC signing
+
+- Who does a person contact when their DSC setup has a problem? The message says "contact
+  support" and names no one.
+- Is there a page on setting up a DSC (`SGM-18`)? The link to it is left out until there is.
+- How does the app learn that a person has no DSC set up? The backend does not say yet.
+- Will the backend tell a DSC that belongs to someone else, one that has expired and one
+  from an unlicensed authority apart? Until then all three get one general message.
+- How long may the signing app take before the app says it is taking too long? 60 seconds
+  was the stand-in; there is no limit until engineering builds one.
+- The Hindi for these messages is a draft and needs sign-off.
+
 ## Evidence still needed
 
 - Confirmed product requirements / JTBD from PUCAR (not only statutory Requirements).

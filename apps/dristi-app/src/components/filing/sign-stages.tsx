@@ -212,7 +212,7 @@ export function InstrumentChoice({
           icon={<ShieldCheckIcon className="size-5" />}
           onClick={onDsc}
         >
-          {t("signStages_theDigitalSignatureCertificateAlreadySet")}
+          {t("signStages_signWithYourDscToken")}
         </ChoiceCard>
       ) : null}
     </div>

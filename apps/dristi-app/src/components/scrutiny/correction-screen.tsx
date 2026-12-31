@@ -1487,8 +1487,8 @@ export function CorrectionScreen({
           open={signOpen}
           start={openedAt}
           statusActions={statusActions}
-          completeNote="The corrected complaint can go back to scrutiny."
-          unlocks="It can go back to scrutiny"
+          completeNote={tr("correctionScreen_canGoBackToScrutiny")}
+          unlocks={tr("correctionScreen_itCanGoBackToScrutiny")}
           outcome={
             sent
               ? {

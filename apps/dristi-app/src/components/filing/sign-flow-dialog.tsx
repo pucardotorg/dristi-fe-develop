@@ -45,7 +45,8 @@
  *
  * On a filing saved to the backend case, the cards are the ways the backend offers, and
  * both sign for real: Aadhaar OTP through C-DAC (`startAadhaar` below), a DSC through the
- * signing utility on this computer (`startDsc`), and so does paper (`receiveSignedCopy`).
+ * signing utility on this computer (`startDsc`), and so does paper (`receiveSignedCopy`). A
+ * DSC that can't start says so on `sign`; one that came back unsaved is `dsc-result`.
  * Everything else here writes to the draft and nothing more: the links to other parties
  * send no message, and every screen that stands in for a real service says so in place.
  */
@@ -61,8 +62,13 @@ import {
   UploadIcon,
 } from "lucide-react";
 
-import { DiscardQuestion, useDiscardGuard } from "@/components/chrome/discard-guard";
+import {
+  DiscardQuestion,
+  useDiscardGuard,
+  type DiscardCopy,
+} from "@/components/chrome/discard-guard";
 import { StagedOverlay, useStagedFlow } from "@/components/chrome/staged-overlay";
+import { useLocale } from "@/components/shell/locale";
 import { IS_SANDBOX, isNotIntegratedError } from "@/lib/data/source";
 import { AADHAAR_SIGNING_METHOD, DSC_SIGNING_METHOD, type SigningMethod } from "@/lib/esign/types";
 import {
@@ -73,13 +79,22 @@ import {
   retryCaseEsign,
   signCaseWithDsc,
 } from "@/lib/filing/case-esign";
+import { dscScreenFor } from "@/lib/filing/dsc-signing";
 import {
   paperReasonAfter,
   reopensAt,
   retriesSameAttempt,
   type EsignOutcome,
 } from "@/lib/filing/esign-outcome";
+import {
+  dscChoice,
+  previewedScreen,
+  type DscAction,
+  type DscScreen,
+  type SandboxDscPreview,
+} from "@/lib/esign/dsc-cases";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
+import { useIsHandheld } from "@/lib/esign/use-is-handheld";
 import {
   confirmPaperAsSandbox,
   isPdfFile,
@@ -119,6 +134,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
+import {
+  DscNoticeLine,
+  DscOutcomeActions,
+  DscOutcomeHeader,
+  SandboxDscPicker,
+} from "@/components/filing/dsc-messages";
 import { SectionNotice } from "@/components/filing/notices";
 import { OathCapture } from "@/components/filing/oath-capture";
 import {
@@ -163,7 +184,9 @@ type Stage =
   | "uploaded"
   | "oath"
   | "sworn"
-  | "attempt";
+  | "attempt"
+  /* A DSC signature that was started and came back without being saved. */
+  | "dsc-result";
 
 /**
  * Every stage, in the order the act moves through them — read by `useStagedFlow` for the
@@ -183,6 +206,7 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "sign",
     "otp",
     "dsc",
+    "dsc-result",
     "fallback",
     "paper",
     "uploaded",
@@ -192,6 +216,7 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "sign",
     "otp",
     "dsc",
+    "dsc-result",
     "done",
     "fallback",
     "paper",
@@ -199,7 +224,19 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "oath",
     "sworn",
   ],
-  sign: ["sign", "otp", "dsc", "done", "fallback", "paper", "uploaded", "oath", "sworn", "choose"],
+  sign: [
+    "sign",
+    "otp",
+    "dsc",
+    "dsc-result",
+    "done",
+    "fallback",
+    "paper",
+    "uploaded",
+    "oath",
+    "sworn",
+    "choose",
+  ],
   fallback: [
     "fallback",
     "paper",
@@ -210,16 +247,42 @@ const ORDER: Record<SignFlowStart, readonly Stage[]> = {
     "sign",
     "otp",
     "dsc",
+    "dsc-result",
     "done",
   ],
-  paper: ["paper", "uploaded", "oath", "sworn", "choose", "sign", "otp", "dsc", "done", "fallback"],
-  oath: ["oath", "sworn", "choose", "sign", "otp", "dsc", "done", "fallback", "paper", "uploaded"],
+  paper: [
+    "paper",
+    "uploaded",
+    "oath",
+    "sworn",
+    "choose",
+    "sign",
+    "otp",
+    "dsc",
+    "dsc-result",
+    "done",
+    "fallback",
+  ],
+  oath: [
+    "oath",
+    "sworn",
+    "choose",
+    "sign",
+    "otp",
+    "dsc",
+    "dsc-result",
+    "done",
+    "fallback",
+    "paper",
+    "uploaded",
+  ],
   /* Back from Aadhaar e-sign without a signature: the outcome first, then the way on. */
   attempt: [
     "attempt",
     "sign",
     "otp",
     "dsc",
+    "dsc-result",
     "done",
     "oath",
     "sworn",
@@ -247,6 +310,7 @@ const SCENES: Record<Stage, string> = {
   oath: "oath",
   sworn: "oath",
   attempt: "attempt",
+  "dsc-result": "dsc-result",
 };
 
 /** What the window says about an attempt that came back without a signature. */
@@ -284,13 +348,27 @@ const ATTEMPT_TONE: Record<EsignOutcome, "error" | "neutral" | "info"> = {
   "not-recorded": "error",
 };
 
-/** How a signature names what made it — the whole line, not a fragment. */
-const INSTRUMENT_LABEL: Record<SignInstrument, string> = {
-  aadhaar: "Signed with Aadhaar OTP",
-  dsc: "Signed with a DSC",
-  paper: "Signed on paper",
-  otp: "Signed with mobile OTP",
+/** Closing while a DSC signature is under way, which only the sandbox preview asks for now. */
+const DSC_LEAVE_COPY: DiscardCopy = {
+  title: { en: "dscSigning_leaveTitle" },
+  body: { en: "dscSigning_leaveBody" },
+  keep: { en: "dscSigning_keepWaiting" },
+  discard: { en: "dscSigning_closeAnyway" },
 };
+
+/** How a signature names what made it — the whole line, not a fragment. */
+function instrumentLabel(t: ReturnType<typeof useTranslations>, instrument: SignInstrument) {
+  switch (instrument) {
+    case "aadhaar":
+      return t("signFlowDialog_signedWithAadhaarOtp");
+    case "dsc":
+      return t("signFlowDialog_signedWithADsc");
+    case "paper":
+      return t("signFlowDialog_signedOnPaper");
+    case "otp":
+      return t("signFlowDialog_signedWithMobileOtp");
+  }
+}
 
 export function SignFlowDialog({
   open,
@@ -398,7 +476,7 @@ function SignFlowBody({
   onDownload,
   statusActions,
   completeNote,
-  unlocks = "The court fee opens",
+  unlocks: unlocksWords,
   outcome,
   justSigned,
   esignOutcome,
@@ -426,6 +504,7 @@ function SignFlowBody({
   const t = useTranslations();
   const { draft, update, hrefFor, flush } = useFiling();
   const { profile } = useProfile();
+  const { locale } = useLocale();
   const router = useRouter();
   const { pick, input } = useFilePicker();
   const flow = useStagedFlow<Stage>({
@@ -527,11 +606,15 @@ function SignFlowBody({
   const [otpFor, setOtpFor] = React.useState<string | null>(null);
   const [rowOtp, setRowOtp] = React.useState("");
   const [rowResent, setRowResent] = React.useState<string | null>(null);
+  /** Sandbox only: a DSC screen being looked at, with nothing signed behind it. */
+  const [dscPreview, setDscPreview] = React.useState<SandboxDscPreview>("none");
   /* A code part-typed is the one thing here a close would lose: every signature, upload
      and request is kept on the complaint as it happens. "I'll sign later" is a choice,
      not a mistake, and stays a plain close. */
   const guard = useDiscardGuard(
-    (flow.stage === "otp" && otp.length > 0) || (otpFor !== null && rowOtp.length > 0),
+    (flow.stage === "otp" && otp.length > 0) ||
+      (otpFor !== null && rowOtp.length > 0) ||
+      dscPreview === "long",
     onClose,
   );
   const rowResendTimer = React.useRef<number | null>(null);
@@ -723,6 +806,10 @@ function SignFlowBody({
     | { status: "blocked"; problem: EsignProblem; instrument: EsignInstrument; detail?: string }
   >({ status: "idle" });
   const esignBusy = esign.status === "opening" || esign.status === "dsc-signing";
+  /** What stopped a DSC signature, where it has a screen of its own (`dscScreenFor`). */
+  const [dscScreen, setDscScreen] = React.useState<DscScreen | null>(null);
+  const dscNotice = dscScreen?.kind === "notice" ? dscScreen.notice : null;
+  const dscOutcome = dscScreen?.kind === "outcome" ? dscScreen.outcome : null;
 
   const [methods, setMethods] = React.useState<
     | { status: "loading" }
@@ -747,6 +834,14 @@ function SignFlowBody({
   }, [caseEsign, onInstrumentStage, methods.status]);
   const offers = (method: string) =>
     methods.status === "ready" && methods.offered.some((m) => m.method === method);
+  /** A filing with no backend case is the demo, which always offers both. */
+  const aadhaarOffered = !caseEsign || offers(AADHAAR_SIGNING_METHOD);
+  const handheld = useIsHandheld();
+  const myDsc = dscChoice({
+    dscOffered: !caseEsign || offers(DSC_SIGNING_METHOD),
+    aadhaarOffered,
+    handheld: handheld || dscPreview === "phone",
+  });
 
   /** A new attempt on the signed-in person's next box, and off to C-DAC with it. */
   const openNewAttempt = async (caseId: string) => {
@@ -810,9 +905,16 @@ function SignFlowBody({
   const blockedBy = (error: unknown) =>
     setEsign({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
 
+  /** Back to the window as it opens, without a DSC screen: real or previewed. */
+  const clearDsc = () => {
+    setDscScreen(null);
+    setDscPreview("none");
+  };
+
   const startAadhaar = async () => {
     const caseId = draft.caseId;
     if (!caseId || esignBusy) return;
+    clearDsc();
     setEsign({ status: "opening" });
     try {
       await openNewAttempt(caseId);
@@ -919,9 +1021,16 @@ function SignFlowBody({
     return () => window.clearTimeout(timer);
   }, [reopenTime, openAttemptId]);
 
+  /** A DSC screen: over the window for an outcome, above the ways to sign for a notice. */
+  const showDscScreen = (screen: DscScreen) => {
+    setDscScreen(screen);
+    flow.go(screen.kind === "outcome" ? "dsc-result" : "sign");
+  };
+
   const startDsc = async () => {
     const caseId = draft.caseId;
     if (!caseId || esignBusy) return;
+    clearDsc();
     setEsign({ status: "dsc-signing" });
     try {
       const started = await beginCaseEsign(caseId, draft, profile, DSC_SIGNING_METHOD);
@@ -940,7 +1049,69 @@ function SignFlowBody({
       setSignedWith("dsc");
       flow.go("done");
     } catch (error) {
+      const screen = dscScreenFor(error);
+      if (screen) {
+        setEsign({ status: "idle" });
+        showDscScreen(screen);
+        return;
+      }
       setEsign({ status: "blocked", instrument: "dsc", ...esignProblemOf(error) });
+    }
+  };
+
+  /** Aadhaar, the way this filing offers it: C-DAC on the backend case, else the demo's OTP. */
+  const chooseAadhaar = () => {
+    if (caseEsign) {
+      void startAadhaar();
+      return;
+    }
+    clearDsc();
+    setOtp("");
+    flow.go("otp");
+  };
+
+  /** Sandbox only: show a DSC screen as it is. */
+  const previewDsc = (preview: SandboxDscPreview) => {
+    setEsign({ status: "idle" });
+    setDscScreen(null);
+    setDscPreview(preview);
+    const screen = previewedScreen(preview);
+    if (screen) showDscScreen(screen);
+  };
+
+  /** The complaint was edited meanwhile: show the copy that is current, to sign again. */
+  const openLatestCopy = async () => {
+    const latest = await onRefreshPackage?.();
+    onClose();
+    // Out of signature now, so what is on the page behind is old: read it all again.
+    if (caseEsign && !latest) {
+      await flush();
+      window.location.reload();
+    }
+  };
+
+  /** The buttons under a DSC outcome. */
+  const onDscAction = (action: DscAction) => {
+    switch (action) {
+      case "again":
+      case "save-again": {
+        const previewed = dscPreview !== "none";
+        clearDsc();
+        flow.go("sign");
+        // Nothing was signed behind a preview, so there is nothing to try again.
+        if (!previewed) void startDsc();
+        return;
+      }
+      case "aadhaar":
+        if (caseEsign) flow.go("sign");
+        chooseAadhaar();
+        return;
+      case "open-latest":
+        void openLatestCopy();
+        return;
+      case "later":
+      case "close-unsaved":
+        onClose();
     }
   };
 
@@ -1141,6 +1312,8 @@ function SignFlowBody({
     oath: t("signFlowDialog_takeYourOath"),
     sworn: t("signFlowDialog_oathRecorded"),
     attempt: attemptOutcome ? attemptCopy(t, attemptOutcome).title : "",
+    // The outcome carries its own title (`DscOutcomeHeader`).
+    "dsc-result": "",
   }[flow.stage];
   /* Once the host has acted (sent to scrutiny), the roster stages say so. */
   const settledStage = flow.stage === "done" || flow.stage === "sworn";
@@ -1149,7 +1322,13 @@ function SignFlowBody({
     flow.stage === "done" ||
     flow.stage === "uploaded" ||
     flow.stage === "sworn" ||
-    flow.stage === "attempt";
+    flow.stage === "attempt" ||
+    flow.stage === "dsc-result";
+  /* What everyone's signature opens next, where the host doesn't say otherwise. */
+  const unlocks = unlocksWords ?? t("signFlowDialog_theCourtFeeOpens");
+  const waitsNote = signingRules().oath
+    ? t("signFlowDialog_waitsForSignaturesAndOaths")
+    : t("signFlowDialog_waitsForSignatures");
   /* How many have signed, on the roster's label row now that the header steps aside. */
   const signedCount = (
     <Badge variant={pending === 0 ? "success" : "secondary"}>
@@ -1166,7 +1345,7 @@ function SignFlowBody({
       everyone.length > 1
         ? `All ${everyone.length} signatories sign the same way.`
         : t("signFlowDialog_chooseHowThisComplaintIsSigned"),
-    sign: t("signFlowDialog_eitherOneIsYourOwnSignature"),
+    sign: t("signFlowDialog_thisAddsYourOwnSignature"),
     otp: mobileTail
       ? `Sent to your Aadhaar-linked mobile ending ${mobileTail}.`
       : t("signFlowDialog_sentToYourAadhaarLinkedMobile"),
@@ -1182,13 +1361,14 @@ function SignFlowBody({
     oath: t("signFlowDialog_recordYourselfReadingTheOathIt"),
     sworn: null,
     attempt: null,
+    "dsc-result": null,
   }[flow.stage];
 
   const footer = {
     choose: null,
     sign: (
-      <Button type="button" variant="ghost" onClick={onClose}>
-        {t("signFlowDialog_illSignLater")}
+      <Button type="button" variant="ghost" onClick={guard.close}>
+        {dscPreview === "long" ? t("common_close") : t("signFlowDialog_illSignLater")}
       </Button>
     ),
     otp: (
@@ -1320,6 +1500,13 @@ function SignFlowBody({
           </Button>
         </>
       ),
+    "dsc-result": dscOutcome ? (
+      <DscOutcomeActions
+        outcome={dscOutcome}
+        aadhaarOffered={aadhaarOffered}
+        onAction={onDscAction}
+      />
+    ) : null,
   }[flow.stage];
 
   /** Said on the stage the choice was made on, while the host locks the case or after it failed. */
@@ -1380,6 +1567,10 @@ function SignFlowBody({
               </div>
             ) : null}
           </>
+        ) : flow.stage === "dsc-result" ? (
+          dscOutcome ? (
+            <DscOutcomeHeader outcome={dscOutcome} />
+          ) : null
         ) : flow.stage === "choose" ? (
           <StageColumn>
             {commitStatus}
@@ -1433,7 +1624,7 @@ function SignFlowBody({
             {/* Only as the outcome of "Sign digitally" in this same opening. Opened
                 straight on this stage, the request went out on an earlier visit and the
                 line would be stale — and could be false, if the other party has signed. */}
-            {sentThisOpening && otherSigners > 0 ? (
+            {sentThisOpening && otherSigners > 0 && !dscScreen && esign.status !== "blocked" ? (
               <SectionNotice
                 variant="success"
                 announce="polite"
@@ -1454,20 +1645,32 @@ function SignFlowBody({
               </SectionNotice>
             ) : null}
 
-            {esign.status === "opening" ||
-            esign.status === "dsc-signing" ||
-            (caseEsign && methods.status === "loading") ? (
-              <p
-                role="status"
-                className="flex items-center gap-3 py-6 text-body-compact text-muted-foreground"
-              >
-                <Spinner className="size-5" />
-                {esign.status === "opening"
-                  ? t("signFlowDialog_openingAadhaarESign")
-                  : esign.status === "dsc-signing"
-                    ? t("signFlowDialog_waitingForYourDsc")
-                    : t("signFlowDialog_checkingHowYouCanSign")}
-              </p>
+            {dscNotice ? (
+              <DscNoticeLine notice={dscNotice} aadhaarOffered={aadhaarOffered} />
+            ) : null}
+
+            {/* Their own attempt is still open: no way of signing works until it ends. */}
+            {dscNotice === "open" ? null : esignBusy ||
+              dscPreview === "first" ||
+              dscPreview === "long" ||
+              (caseEsign && methods.status === "loading") ? (
+              /* The preview keeps room under its line for the question a close asks, which
+                 docks at the bottom: the line must stay in sight above it. */
+              <div className={dscPreview === "long" ? "min-h-48 sm:min-h-36" : undefined}>
+                <p
+                  role="status"
+                  className="flex items-center gap-3 py-6 text-body-compact text-muted-foreground"
+                >
+                  <Spinner className="size-5 shrink-0" />
+                  {esign.status === "opening"
+                    ? t("signFlowDialog_openingAadhaarESign")
+                    : esign.status === "dsc-signing" || dscPreview === "long"
+                      ? t("dscSigning_signing")
+                      : dscPreview === "first"
+                        ? t("dscSigning_firstTime")
+                        : t("signFlowDialog_checkingHowYouCanSign")}
+                </p>
+              </div>
             ) : caseEsign && methods.status === "failed" ? (
               <div className="flex flex-col items-start gap-3">
                 <SectionNotice variant="warning" announce="polite" still={false}>
@@ -1485,28 +1688,32 @@ function SignFlowBody({
               <SectionNotice variant="warning" announce="polite" still={false}>
                 {esignProblemMessage(t, "no-methods")}
               </SectionNotice>
+            ) : myDsc === "needs-computer" ? (
+              <DscNoticeLine notice="phone" aadhaarOffered={aadhaarOffered} />
             ) : caseEsign ? (
               <InstrumentChoice
-                onAadhaar={offers(AADHAAR_SIGNING_METHOD) ? () => void startAadhaar() : undefined}
-                onDsc={offers(DSC_SIGNING_METHOD) ? () => void startDsc() : undefined}
+                onAadhaar={aadhaarOffered ? () => void startAadhaar() : undefined}
+                onDsc={myDsc === "card" ? () => void startDsc() : undefined}
               />
             ) : (
               <InstrumentChoice
-                onAadhaar={() => {
-                  setOtp("");
-                  flow.go("otp");
-                }}
-                onDsc={() => {
-                  setDscFound(false);
-                  flow.go("dsc");
-                }}
+                onAadhaar={chooseAadhaar}
+                onDsc={
+                  myDsc === "card"
+                    ? () => {
+                        clearDsc();
+                        setDscFound(false);
+                        flow.go("dsc");
+                      }
+                    : undefined
+                }
               />
             )}
 
             {/* A sample draft has no backend case, so Aadhaar OTP above is the pretend OTP.
                 This takes it through the stand-in C-DAC page instead, where success,
                 failure, a cancel and the browser's Back can each be tried. */}
-            {IS_SANDBOX && !caseEsign && esign.status !== "opening" ? (
+            {IS_SANDBOX && !caseEsign && !esignBusy ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -1516,6 +1723,10 @@ function SignFlowBody({
                 <FlaskConicalIcon data-icon="inline-start" aria-hidden />
                 {t("signFlowDialog_sandboxTryCDacsPage")}
               </Button>
+            ) : null}
+            {/* On a real phone My DSC is left out, and its screens with it. */}
+            {IS_SANDBOX && !draft.scrutinyReturn && !esignBusy && !handheld ? (
+              <SandboxDscPicker value={dscPreview} onChange={previewDsc} />
             ) : null}
           </StageColumn>
         ) : flow.stage === "otp" ? (
@@ -1544,22 +1755,22 @@ function SignFlowBody({
               outcome
                 ? outcome.headline
                 : youSigned && signedWith
-                  ? INSTRUMENT_LABEL[signedWith]
+                  ? instrumentLabel(t, signedWith)
                   : outstanding === 0
                     ? signingRules().oath
-                      ? "Every signature and oath is in"
-                      : "Every signature is in"
-                    : "Sent for signature"
+                      ? t("signFlowDialog_everySignatureAndOathIsIn")
+                      : t("signFlowDialog_everySignatureIsIn")
+                    : t("signFlowDialog_sentForSignature")
             }
             rows={everyone}
             footnote={
               outcome
                 ? outcome.footnote
                 : youSigned && oathOwed
-                  ? `Your oath is next. ${unlocks} once every signature and oath is in.`
+                  ? t("signFlowDialog_yourOathIsNext", { unlocks })
                   : outstanding === 0
-                    ? (completeNote ?? "You can pay the court fee now.")
-                    : `It waits under Take action until every signature${signingRules().oath ? " and oath" : ""} is in.`
+                    ? (completeNote ?? t("signSection_youCanPayTheCourtFee"))
+                    : waitsNote
             }
           />
         ) : flow.stage === "paper" ? (
@@ -1616,12 +1827,12 @@ function SignFlowBody({
           <SettledCard
             title={title}
             aside={signedCount}
-            headline="Signed copy accepted"
+            headline={t("signFlowDialog_signedCopyAccepted")}
             rows={everyone}
             footnote={
               outstanding === 0
-                ? (completeNote ?? "You can pay the court fee now.")
-                : `${unlocks} once every signature is in.`
+                ? (completeNote ?? t("signSection_youCanPayTheCourtFee"))
+                : t("signFlowDialog_onceEverySignatureIsIn", { unlocks })
             }
           />
         ) : flow.stage === "oath" ? (
@@ -1633,18 +1844,22 @@ function SignFlowBody({
           <SettledCard
             title={title}
             aside={signedCount}
-            headline={outcome ? outcome.headline : "Oath recorded"}
+            headline={outcome ? outcome.headline : t("signFlowDialog_oathRecorded")}
             rows={everyone}
             footnote={
               outcome
                 ? outcome.footnote
                 : outstanding === 0
-                  ? (completeNote ?? "You can pay the court fee now.")
-                  : `It waits under Take action until every signature${signingRules().oath ? " and oath" : ""} is in.`
+                  ? (completeNote ?? t("signSection_youCanPayTheCourtFee"))
+                  : waitsNote
             }
           />
         )}
-        <DiscardQuestion guard={guard} />
+        <DiscardQuestion
+          guard={guard}
+          locale={locale}
+          copy={dscPreview === "long" ? DSC_LEAVE_COPY : undefined}
+        />
       </StagedOverlay>
     </>
   );

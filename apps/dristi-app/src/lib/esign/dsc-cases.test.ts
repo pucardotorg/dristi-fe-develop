@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { dscActions, dscChoice, SANDBOX_DSC_SCENARIOS, type DscOutcome } from "./dsc-cases";
+import {
+  dscActions,
+  dscChoice,
+  previewedScreen,
+  SANDBOX_DSC_PREVIEWS,
+  type DscOutcome,
+} from "./dsc-cases";
 
 const OUTCOMES: DscOutcome[] = [
   "slow",
@@ -61,6 +67,18 @@ describe("dscActions", () => {
   });
 });
 
-it("the sandbox can show every outcome", () => {
-  for (const outcome of OUTCOMES) assert.ok(SANDBOX_DSC_SCENARIOS.includes(outcome), outcome);
+describe("previewedScreen", () => {
+  it("can show every outcome", () => {
+    for (const outcome of OUTCOMES) {
+      assert.ok(SANDBOX_DSC_PREVIEWS.includes(outcome), outcome);
+      assert.deepEqual(previewedScreen(outcome), { kind: "outcome", outcome });
+    }
+  });
+
+  it("shows a notice as one, and has no screen for the window's own states", () => {
+    assert.deepEqual(previewedScreen("token"), { kind: "notice", notice: "token" });
+    for (const state of ["none", "first", "long", "phone"] as const) {
+      assert.equal(previewedScreen(state), null, state);
+    }
+  });
 });

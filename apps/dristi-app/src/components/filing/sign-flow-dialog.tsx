@@ -45,8 +45,8 @@
  *
  * On a filing saved to the backend case, the cards are the ways the backend offers, and
  * both sign for real: Aadhaar OTP through C-DAC (`startAadhaar` below), a DSC through the
- * signing app on this computer (`startDsc`), and so does paper (`receiveSignedCopy`). A DSC
- * that can't start says so on `sign`; one that started and was not saved is `dsc-result`.
+ * signing utility on this computer (`startDsc`), and so does paper (`receiveSignedCopy`). A
+ * DSC that can't start says so on `sign`; one that came back unsaved is `dsc-result`.
  * Everything else here writes to the draft and nothing more: the links to other parties
  * send no message, and every screen that stands in for a real service says so in place.
  */
@@ -77,16 +77,22 @@ import {
   listSigningMethods,
   readEsignAttempt,
   retryCaseEsign,
+  signCaseWithDsc,
 } from "@/lib/filing/case-esign";
-import { beginSandboxDsc, ownAttemptOpensAt } from "@/lib/filing/dsc-signing";
-import { useDscSigning } from "@/lib/filing/use-dsc-signing";
+import { dscScreenFor } from "@/lib/filing/dsc-signing";
 import {
   paperReasonAfter,
   reopensAt,
   retriesSameAttempt,
   type EsignOutcome,
 } from "@/lib/filing/esign-outcome";
-import { dscChoice, type DscAction, type SandboxDscScenario } from "@/lib/esign/dsc-cases";
+import {
+  dscChoice,
+  previewedScreen,
+  type DscAction,
+  type DscScreen,
+  type SandboxDscPreview,
+} from "@/lib/esign/dsc-cases";
 import { ESIGN_RETURN_PATH } from "@/lib/esign/esign-flow";
 import { useIsHandheld } from "@/lib/esign/use-is-handheld";
 import {
@@ -98,7 +104,7 @@ import {
 } from "@/lib/filing/case-paper-signing";
 import { signingRules } from "@/lib/filing/config";
 import { caseFilingErrorMessage } from "@/lib/filing/data/cases-api";
-import { getCaseFilingRepository, storeUpload } from "@/lib/filing/data";
+import { storeUpload } from "@/lib/filing/data";
 import { discardStoredFile, formatBytes, getFileBlob } from "@/lib/filing/files";
 import { useFilingSettings } from "@/lib/filing/use-filing-settings";
 import { useProfile } from "@/lib/filing/profile";
@@ -342,7 +348,7 @@ const ATTEMPT_TONE: Record<EsignOutcome, "error" | "neutral" | "info"> = {
   "not-recorded": "error",
 };
 
-/** Closing while a DSC signature is under way: nothing is discarded, it may still go through. */
+/** Closing while a DSC signature is under way, which only the sandbox preview asks for now. */
 const DSC_LEAVE_COPY: DiscardCopy = {
   title: { en: "dscSigning_leaveTitle" },
   body: { en: "dscSigning_leaveBody" },
@@ -600,6 +606,17 @@ function SignFlowBody({
   const [otpFor, setOtpFor] = React.useState<string | null>(null);
   const [rowOtp, setRowOtp] = React.useState("");
   const [rowResent, setRowResent] = React.useState<string | null>(null);
+  /** Sandbox only: a DSC screen being looked at, with nothing signed behind it. */
+  const [dscPreview, setDscPreview] = React.useState<SandboxDscPreview>("none");
+  /* A code part-typed is the one thing here a close would lose: every signature, upload
+     and request is kept on the complaint as it happens. "I'll sign later" is a choice,
+     not a mistake, and stays a plain close. */
+  const guard = useDiscardGuard(
+    (flow.stage === "otp" && otp.length > 0) ||
+      (otpFor !== null && rowOtp.length > 0) ||
+      dscPreview === "long",
+    onClose,
+  );
   const rowResendTimer = React.useRef<number | null>(null);
 
   React.useEffect(
@@ -785,44 +802,14 @@ function SignFlowBody({
   const [esign, setEsign] = React.useState<
     | { status: "idle" }
     | { status: "opening" }
+    | { status: "dsc-signing" }
     | { status: "blocked"; problem: EsignProblem; instrument: EsignInstrument; detail?: string }
   >({ status: "idle" });
-
-  /** Sandbox only: what the next press of "My DSC" runs into. One press each. */
-  const [dscScenario, setDscScenario] = React.useState<SandboxDscScenario>("works");
-  const dsc = useDscSigning({
-    // This person, on this copy: a signature kept for an older copy is never sent for it.
-    subject: [draft.id, profile?.mobile, signingPackage?.currentFileId].join(":"),
-    begin: () =>
-      draft.caseId
-        ? beginCaseEsign(draft.caseId, draft, profile, DSC_SIGNING_METHOD)
-        : beginSandboxDsc(draft.id),
-    record: async ({ caseId, participantId }, signedFileId) => {
-      // A sample draft has no backend case to record on: the draft is marked below.
-      if (draft.caseId) {
-        await getCaseFilingRepository().recordSignature(caseId, participantId, signedFileId);
-      }
-    },
-    openAttempts: [sign.dscAttempt, sign.esignAttempt],
-    onAttempt: (attempt) =>
-      update((d) => {
-        d.sign.dscAttempt = attempt;
-      }),
-  });
-  const dscSigning = dsc.state.status === "signing";
-  const dscProblem = dsc.state.status === "stopped" ? dsc.state.problem : null;
-  const dscOutcome = dscProblem?.kind === "outcome" ? dscProblem.outcome : null;
-  const esignBusy = esign.status === "opening" || dscSigning;
-  /* A code part-typed is the one thing here a close would lose: every signature, upload
-     and request is kept on the complaint as it happens. "I'll sign later" is a choice,
-     not a mistake, and stays a plain close. A DSC still signing asks too, in its own words:
-     closing does not stop it, so the person should know a signature may still arrive. */
-  const guard = useDiscardGuard(
-    (flow.stage === "otp" && otp.length > 0) ||
-      (otpFor !== null && rowOtp.length > 0) ||
-      dscSigning,
-    onClose,
-  );
+  const esignBusy = esign.status === "opening" || esign.status === "dsc-signing";
+  /** What stopped a DSC signature, where it has a screen of its own (`dscScreenFor`). */
+  const [dscScreen, setDscScreen] = React.useState<DscScreen | null>(null);
+  const dscNotice = dscScreen?.kind === "notice" ? dscScreen.notice : null;
+  const dscOutcome = dscScreen?.kind === "outcome" ? dscScreen.outcome : null;
 
   const [methods, setMethods] = React.useState<
     | { status: "loading" }
@@ -853,7 +840,7 @@ function SignFlowBody({
   const myDsc = dscChoice({
     dscOffered: !caseEsign || offers(DSC_SIGNING_METHOD),
     aadhaarOffered,
-    handheld: handheld || (IS_SANDBOX && dscScenario === "phone"),
+    handheld: handheld || dscPreview === "phone",
   });
 
   /** A new attempt on the signed-in person's next box, and off to C-DAC with it. */
@@ -915,21 +902,19 @@ function SignFlowBody({
     }
   };
 
-  const blockedBy = (error: unknown) => {
-    // Refused over their own DSC attempt: it says when, not just "you can't sign".
-    const opensAt = ownAttemptOpensAt(error, [sign.dscAttempt], new Date());
-    if (opensAt && flow.stage !== "attempt") {
-      setEsign({ status: "idle" });
-      dsc.waitUntil(opensAt);
-      return;
-    }
+  const blockedBy = (error: unknown) =>
     setEsign({ status: "blocked", instrument: "aadhaar", ...esignProblemOf(error) });
+
+  /** Back to the window as it opens, without a DSC screen: real or previewed. */
+  const clearDsc = () => {
+    setDscScreen(null);
+    setDscPreview("none");
   };
 
   const startAadhaar = async () => {
     const caseId = draft.caseId;
     if (!caseId || esignBusy) return;
-    dsc.clear();
+    clearDsc();
     setEsign({ status: "opening" });
     try {
       await openNewAttempt(caseId);
@@ -1036,54 +1021,62 @@ function SignFlowBody({
     return () => window.clearTimeout(timer);
   }, [reopenTime, openAttemptId]);
 
-  /* A DSC can take a while to answer, so the stage moves by the window as it is then. */
-  const goNow = React.useRef(flow.go);
-  React.useEffect(() => {
-    goNow.current = flow.go;
-  });
+  /** A DSC screen: over the window for an outcome, above the ways to sign for a notice. */
+  const showDscScreen = (screen: DscScreen) => {
+    setDscScreen(screen);
+    flow.go(screen.kind === "outcome" ? "dsc-result" : "sign");
+  };
 
   const startDsc = async () => {
-    if ((!draft.caseId && !IS_SANDBOX) || esignBusy) return;
-    setEsign({ status: "idle" });
-    setDscScenario("works");
-    const result = await dsc.start(dscScenario);
-    if (!result) return;
-    if (result.kind === "problem") {
-      const { problem } = result;
-      goNow.current(problem.kind === "outcome" ? "dsc-result" : "sign");
-      return;
-    }
-    if (caseEsign) {
+    const caseId = draft.caseId;
+    if (!caseId || esignBusy) return;
+    clearDsc();
+    setEsign({ status: "dsc-signing" });
+    try {
+      const started = await beginCaseEsign(caseId, draft, profile, DSC_SIGNING_METHOD);
+      if (started.kind !== "client-signature") {
+        // A DSC attempt the backend answers with a provider form has no utility to go to.
+        const problem = started.kind === "redirect" ? "bad-provider" : started.kind;
+        setEsign({ status: "blocked", problem, instrument: "dsc" });
+        return;
+      }
+      if (!(await signCaseWithDsc(started.attempt))) {
+        setEsign({ status: "blocked", problem: "other", instrument: "dsc" });
+        return;
+      }
       await onSigned?.("dsc");
+      setEsign({ status: "idle" });
       setSignedWith("dsc");
-    } else {
-      markSignedByYou("dsc");
+      flow.go("done");
+    } catch (error) {
+      const screen = dscScreenFor(error);
+      if (screen) {
+        setEsign({ status: "idle" });
+        showDscScreen(screen);
+        return;
+      }
+      setEsign({ status: "blocked", instrument: "dsc", ...esignProblemOf(error) });
     }
-    dsc.clear();
-    goNow.current("done");
   };
 
   /** Aadhaar, the way this filing offers it: C-DAC on the backend case, else the demo's OTP. */
   const chooseAadhaar = () => {
-    dsc.clear();
     if (caseEsign) {
       void startAadhaar();
       return;
     }
+    clearDsc();
     setOtp("");
     flow.go("otp");
   };
 
-  /** My DSC on a sample draft, which has no backend case. */
-  const chooseSampleDsc = () => {
-    // It signs as the real thing does, so what can go wrong shows there too. A scrutiny
-    // correction keeps the demo's own certificate step.
-    if (IS_SANDBOX && !draft.scrutinyReturn) {
-      void startDsc();
-      return;
-    }
-    setDscFound(false);
-    flow.go("dsc");
+  /** Sandbox only: show a DSC screen as it is. */
+  const previewDsc = (preview: SandboxDscPreview) => {
+    setEsign({ status: "idle" });
+    setDscScreen(null);
+    setDscPreview(preview);
+    const screen = previewedScreen(preview);
+    if (screen) showDscScreen(screen);
   };
 
   /** The complaint was edited meanwhile: show the copy that is current, to sign again. */
@@ -1101,15 +1094,17 @@ function SignFlowBody({
   const onDscAction = (action: DscAction) => {
     switch (action) {
       case "again":
+      case "save-again": {
+        const previewed = dscPreview !== "none";
+        clearDsc();
         flow.go("sign");
-        void startDsc();
+        // Nothing was signed behind a preview, so there is nothing to try again.
+        if (!previewed) void startDsc();
         return;
+      }
       case "aadhaar":
         if (caseEsign) flow.go("sign");
         chooseAadhaar();
-        return;
-      case "save-again":
-        void startDsc();
         return;
       case "open-latest":
         void openLatestCopy();
@@ -1120,18 +1115,14 @@ function SignFlowBody({
     }
   };
 
-  /** Writes your signature on the draft, for every signatory you are. */
-  const markSignedByYou = (instrument: "aadhaar" | "dsc") => {
+  /** One person's own signature, by the instrument in their own hands. */
+  const signYou = (instrument: "aadhaar" | "dsc") => {
+    if (yous.length === 0) return;
     const at = new Date().toISOString();
     update((d) => {
       for (const s of yous) d.sign.signed[s.id] = { at, with: instrument };
     });
     setSignedWith(instrument);
-  };
-  /** One person's own signature, by the instrument in their own hands. */
-  const signYou = (instrument: "aadhaar" | "dsc") => {
-    if (yous.length === 0) return;
-    markSignedByYou(instrument);
     flow.go("done");
   };
 
@@ -1377,7 +1368,7 @@ function SignFlowBody({
     choose: null,
     sign: (
       <Button type="button" variant="ghost" onClick={guard.close}>
-        {dscSigning ? t("common_close") : t("signFlowDialog_illSignLater")}
+        {dscPreview === "long" ? t("common_close") : t("signFlowDialog_illSignLater")}
       </Button>
     ),
     otp: (
@@ -1513,7 +1504,6 @@ function SignFlowBody({
       <DscOutcomeActions
         outcome={dscOutcome}
         aadhaarOffered={aadhaarOffered}
-        busy={dsc.state.status === "stopped" && dsc.state.saving}
         onAction={onDscAction}
       />
     ) : null,
@@ -1579,11 +1569,7 @@ function SignFlowBody({
           </>
         ) : flow.stage === "dsc-result" ? (
           dscOutcome ? (
-            /* Its own key each time, so a save that fails again is said again. */
-            <DscOutcomeHeader
-              key={dsc.state.status === "stopped" ? dsc.state.at : 0}
-              outcome={dscOutcome}
-            />
+            <DscOutcomeHeader outcome={dscOutcome} />
           ) : null
         ) : flow.stage === "choose" ? (
           <StageColumn>
@@ -1638,7 +1624,7 @@ function SignFlowBody({
             {/* Only as the outcome of "Sign digitally" in this same opening. Opened
                 straight on this stage, the request went out on an earlier visit and the
                 line would be stale — and could be false, if the other party has signed. */}
-            {sentThisOpening && otherSigners > 0 && !dscProblem && esign.status !== "blocked" ? (
+            {sentThisOpening && otherSigners > 0 && !dscScreen && esign.status !== "blocked" ? (
               <SectionNotice
                 variant="success"
                 announce="polite"
@@ -1659,22 +1645,18 @@ function SignFlowBody({
               </SectionNotice>
             ) : null}
 
-            {dscProblem?.kind === "notice" ? (
-              <DscNoticeLine problem={dscProblem} aadhaarOffered={aadhaarOffered} />
-            ) : dscProblem?.kind === "other" ? (
-              <SectionNotice variant="warning" announce="polite" still={false}>
-                {esignProblemMessage(t, dscProblem.reason, { instrument: "dsc" })}
-              </SectionNotice>
+            {dscNotice ? (
+              <DscNoticeLine notice={dscNotice} aadhaarOffered={aadhaarOffered} />
             ) : null}
 
             {/* Their own attempt is still open: no way of signing works until it ends. */}
-            {dscProblem?.kind === "notice" && dscProblem.notice === "open" ? null : esign.status ===
-                "opening" ||
-              dscSigning ||
+            {dscNotice === "open" ? null : esignBusy ||
+              dscPreview === "first" ||
+              dscPreview === "long" ||
               (caseEsign && methods.status === "loading") ? (
-              /* A DSC still signing keeps room under its line for the question a close asks,
-                 which docks at the bottom: the line must stay in sight above it. */
-              <div className={dscSigning ? "min-h-48 sm:min-h-36" : undefined}>
+              /* The preview keeps room under its line for the question a close asks, which
+                 docks at the bottom: the line must stay in sight above it. */
+              <div className={dscPreview === "long" ? "min-h-48 sm:min-h-36" : undefined}>
                 <p
                   role="status"
                   className="flex items-center gap-3 py-6 text-body-compact text-muted-foreground"
@@ -1682,11 +1664,11 @@ function SignFlowBody({
                   <Spinner className="size-5 shrink-0" />
                   {esign.status === "opening"
                     ? t("signFlowDialog_openingAadhaarESign")
-                    : dsc.state.status === "signing"
-                      ? dsc.state.asking
+                    : esign.status === "dsc-signing" || dscPreview === "long"
+                      ? t("dscSigning_signing")
+                      : dscPreview === "first"
                         ? t("dscSigning_firstTime")
-                        : t("dscSigning_signing")
-                      : t("signFlowDialog_checkingHowYouCanSign")}
+                        : t("signFlowDialog_checkingHowYouCanSign")}
                 </p>
               </div>
             ) : caseEsign && methods.status === "failed" ? (
@@ -1707,10 +1689,7 @@ function SignFlowBody({
                 {esignProblemMessage(t, "no-methods")}
               </SectionNotice>
             ) : myDsc === "needs-computer" ? (
-              <DscNoticeLine
-                problem={{ kind: "notice", notice: "phone" }}
-                aadhaarOffered={aadhaarOffered}
-              />
+              <DscNoticeLine notice="phone" aadhaarOffered={aadhaarOffered} />
             ) : caseEsign ? (
               <InstrumentChoice
                 onAadhaar={aadhaarOffered ? () => void startAadhaar() : undefined}
@@ -1719,7 +1698,15 @@ function SignFlowBody({
             ) : (
               <InstrumentChoice
                 onAadhaar={chooseAadhaar}
-                onDsc={myDsc === "card" ? chooseSampleDsc : undefined}
+                onDsc={
+                  myDsc === "card"
+                    ? () => {
+                        clearDsc();
+                        setDscFound(false);
+                        flow.go("dsc");
+                      }
+                    : undefined
+                }
               />
             )}
 
@@ -1737,15 +1724,9 @@ function SignFlowBody({
                 {t("signFlowDialog_sandboxTryCDacsPage")}
               </Button>
             ) : null}
-            {/* On a real phone there is no My DSC for it to act on. */}
+            {/* On a real phone My DSC is left out, and its screens with it. */}
             {IS_SANDBOX && !draft.scrutinyReturn && !esignBusy && !handheld ? (
-              <SandboxDscPicker
-                value={dscScenario}
-                onChange={(next) => {
-                  dsc.clear();
-                  setDscScenario(next);
-                }}
-              />
+              <SandboxDscPicker value={dscPreview} onChange={previewDsc} />
             ) : null}
           </StageColumn>
         ) : flow.stage === "otp" ? (
@@ -1877,7 +1858,7 @@ function SignFlowBody({
         <DiscardQuestion
           guard={guard}
           locale={locale}
-          copy={dscSigning ? DSC_LEAVE_COPY : undefined}
+          copy={dscPreview === "long" ? DSC_LEAVE_COPY : undefined}
         />
       </StagedOverlay>
     </>

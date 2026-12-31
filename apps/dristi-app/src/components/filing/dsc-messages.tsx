@@ -16,15 +16,15 @@ import { OutcomeHeader, StatusLine } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/spinner";
 import {
   dscActions,
-  SANDBOX_DSC_SCENARIOS,
+  SANDBOX_DSC_PREVIEWS,
   type DscAction,
+  type DscNotice,
   type DscOutcome,
-  type SandboxDscScenario,
+  type SandboxDscPreview,
 } from "@/lib/esign/dsc-cases";
-import { clockTime, nextMinute, type DscProblem } from "@/lib/filing/dsc-signing";
+import { clockTime, nextMinute } from "@/lib/filing/dsc-signing";
 
 type Translate = ReturnType<typeof useTranslations>;
 
@@ -53,18 +53,24 @@ function SettingsLink() {
   );
 }
 
+/** How far off the sample time in "Your last attempt is still open" is. */
+const SAMPLE_WAIT_MS = 20 * 60_000;
+
 /** A DSC that can't be used right now, said above the ways to sign. */
 export function DscNoticeLine({
-  problem,
+  notice,
   aadhaarOffered,
 }: {
-  problem: Extract<DscProblem, { kind: "notice" }>;
+  notice: DscNotice;
   aadhaarOffered: boolean;
 }) {
   const t = useTranslations();
   const locale = useLocale();
+  /* Only the sandbox's preview shows `open`, so the time in it is a sample. Engineering
+     brings the real one with the flow that can run into it. */
+  const [opensAt] = React.useState(() => new Date(Date.now() + SAMPLE_WAIT_MS));
   const { title, body } = ((): { title: string; body: React.ReactNode } => {
-    switch (problem.notice) {
+    switch (notice) {
       case "phone":
         return { title: t("dscSigning_phoneTitle"), body: t("dscSigning_phoneBody") };
       case "link":
@@ -127,7 +133,7 @@ export function DscNoticeLine({
           ),
         };
       case "open": {
-        const time = clockTime(nextMinute(problem.opensAt), locale);
+        const time = clockTime(nextMinute(opensAt), locale);
         return {
           title: t("dscSigning_openTitle"),
           body: aadhaarOffered
@@ -207,13 +213,10 @@ function actionLabel(t: Translate, action: DscAction): string {
 export function DscOutcomeActions({
   outcome,
   aadhaarOffered,
-  busy,
   onAction,
 }: {
   outcome: DscOutcome;
   aadhaarOffered: boolean;
-  /** The main button's act is running. */
-  busy: boolean;
   onAction: (action: DscAction) => void;
 }) {
   const t = useTranslations();
@@ -226,28 +229,26 @@ export function DscOutcomeActions({
         key={action}
         type="button"
         variant={main ? "default" : leaves ? "ghost" : "outline"}
-        disabled={busy && main}
         onClick={() => onAction(action)}
       >
-        {busy && main ? <Spinner data-icon="inline-start" aria-hidden /> : null}
         {actionLabel(t, action)}
       </Button>
     );
   });
 }
 
-/** Sandbox only: choose what the next press of "My DSC" runs into. */
+/** Sandbox only: choose a DSC screen to look at. */
 export function SandboxDscPicker({
   value,
   onChange,
 }: {
-  value: SandboxDscScenario;
-  onChange: (value: SandboxDscScenario) => void;
+  value: SandboxDscPreview;
+  onChange: (value: SandboxDscPreview) => void;
 }) {
   const t = useTranslations();
   const id = React.useId();
-  const labels: Record<SandboxDscScenario, string> = {
-    works: t("dscSigning_sandbox_works"),
+  const labels: Record<SandboxDscPreview, string> = {
+    none: t("dscSigning_sandbox_none"),
     phone: t("dscSigning_sandbox_phone"),
     link: t("dscSigning_sandbox_link"),
     off: t("dscSigning_sandbox_off"),
@@ -270,20 +271,20 @@ export function SandboxDscPicker({
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id} className="text-muted-foreground">
-        {t("dscSigning_sandboxNextPress")}
+        {t("dscSigning_sandboxPreview")}
       </Label>
       <NativeSelect
         id={id}
         className="w-full"
         value={value}
         onChange={(event) => {
-          const next = SANDBOX_DSC_SCENARIOS.find((s) => s === event.target.value);
+          const next = SANDBOX_DSC_PREVIEWS.find((s) => s === event.target.value);
           if (next) onChange(next);
         }}
       >
-        {SANDBOX_DSC_SCENARIOS.map((scenario) => (
-          <NativeSelectOption key={scenario} value={scenario}>
-            {labels[scenario]}
+        {SANDBOX_DSC_PREVIEWS.map((preview) => (
+          <NativeSelectOption key={preview} value={preview}>
+            {labels[preview]}
           </NativeSelectOption>
         ))}
       </NativeSelect>

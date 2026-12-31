@@ -252,7 +252,7 @@ in orientation docs until PUCAR confirms them.
 - Will the backend tell a DSC that belongs to someone else, one that has expired and one
   from an unlicensed authority apart? Until then all three get one general message.
 - How long may the signing app take before the app says it is taking too long? 60 seconds
-  is a stand-in.
+  was the stand-in; there is no limit until engineering builds one.
 - The Hindi for these messages is a draft and needs sign-off.
 
 ## Evidence still needed

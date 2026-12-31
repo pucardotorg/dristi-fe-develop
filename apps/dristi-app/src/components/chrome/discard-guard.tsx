@@ -72,9 +72,6 @@ export function useDiscardGuard(dirty: boolean, onDiscard: () => void) {
   React.useEffect(() => {
     onDiscardRef.current = onDiscard;
   });
-  /* What was being asked about is over (a signature that finished while the question was
-     up): the question goes with it, so the next close is a plain one. */
-  if (asking && !dirty) setAsking(false);
   const holding = dirty || asking;
 
   const close = React.useCallback(() => {

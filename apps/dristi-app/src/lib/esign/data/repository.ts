@@ -11,9 +11,7 @@
  * id: the backend knows who is asking.
  */
 
-import type { SandboxDscScenario } from "../dsc-cases";
 import type {
-  DscLink,
   EsignTransaction,
   SandboxSigningOutcome,
   SigningMethod,
@@ -24,9 +22,6 @@ import type {
 export interface EsignRepository {
   /** The ways to sign the backend offers right now (Aadhaar e-sign as `cdac`, …). */
   listSigningMethods(signal?: AbortSignal): Promise<SigningMethod[]>;
-
-  /** Whether the signed-in person has added a DSC in Settings, so one can be used to sign. */
-  getDscLink(signal?: AbortSignal): Promise<DscLink>;
 
   /** Open a signing attempt; returns the form the browser posts to the provider. */
   startSigning(input: StartSigningInput): Promise<SigningRequest>;
@@ -59,12 +54,6 @@ export interface EsignRepository {
    * callback does for the backend. Sandbox-only: `http.ts` need not implement it.
    */
   settleSandboxTransaction(transactionId: string, outcome: SandboxSigningOutcome): Promise<void>;
-
-  /**
-   * What the next DSC signature in the sandbox runs into, until it is set again.
-   * Sandbox-only: `http.ts` need not implement it.
-   */
-  setSandboxDscScenario(scenario: SandboxDscScenario): Promise<void>;
 
   /**
    * Wipe the sandbox's data ("Reset sandbox data", shown only in the sandbox).
